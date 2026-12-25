@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Count } from "../badge/badge.ts";
 import { CsrfField } from "../form/form.ts";
 
@@ -35,7 +35,7 @@ export type KanbanLabels = {
   countLimit: string;
   /** Shown beside the count while a column holds more cards than its limit. @default "Over limit" */
   over: string;
-  /** What an empty column says when it has no `empty` of its own. @default "No cards" */
+  /** What an empty column says when it has no `empty` of its own. @default "Nothing to show." */
   empty: string;
   /** The no-script move menu's button. @default "Move" */
   move: string;
@@ -46,7 +46,7 @@ export type KanbanLabels = {
 /** English defaults of {@link KanbanLabels}. */
 export const KANBAN_LABELS: KanbanLabels = {
   instructions:
-    "Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one), Space or Enter to drop it, Escape to cancel.",
+    "Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one, Home and End to its top and bottom), Space or Enter to drop it, Escape to cancel.",
   lifted: "{card} lifted. {column}, position {position} of {total}.",
   moved: "Moved {card} to {column}, position {position} of {total}.",
   dropped: "{card} dropped in {column}, position {position} of {total}.",
@@ -54,13 +54,10 @@ export const KANBAN_LABELS: KanbanLabels = {
   count: "Cards: {count}",
   countLimit: "Cards: {count} of {limit}",
   over: "Over limit",
-  empty: "No cards",
+  empty: "Nothing to show.",
   move: "Move",
   moveTo: "Move {card} to {column}",
 };
-
-const fill = (template: string, values: Readonly<Record<string, string | number>>): string =>
-  template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole));
 
 /** One card. Only `id` and `title` are needed; the rest are slots. */
 export type KanbanCardData = {
@@ -178,7 +175,7 @@ function moveMenu(board: KanbanProps, column: KanbanColumnData, card: KanbanCard
           name="card" value="${card.id}"><input type="hidden" name="from" value="${column.id}">${others.map((c) =>
             html`
               <button type="submit" class="kanban__move-to" name="column" value="${c.id}"
-                aria-label="${fill(
+                aria-label="${fillLabel(
                   l.moveTo,
                   { card: card.title, column: c.title },
                 )}">${c.title}</button>
@@ -230,7 +227,7 @@ export function KanbanColumn(board: KanbanProps, column: KanbanColumnData | stri
   const count = col.count ?? col.cards.length;
   const over = col.limit !== undefined && count > col.limit;
   const figure = col.limit === undefined ? String(count) : `${count} / ${col.limit}`;
-  const spoken = fill(col.limit === undefined ? l.count : l.countLimit, { count, limit: col.limit ?? "" });
+  const spoken = fillLabel(col.limit === undefined ? l.count : l.countLimit, { count, limit: col.limit ?? "" });
   const heading = html`<h${level} class="kanban__title" id="${id}-title">${col.title}</h${level}>`;
   return html`
     <section ${classAttrs(
@@ -325,8 +322,8 @@ export function Kanban(props: KanbanProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-kanban": "",
-        "data-kanban-live": props.live?.channel,
-        "data-kanban-live-action": props.live?.action,
+        "data-live-channel": props.live?.channel,
+        "data-live-action": props.live?.action,
         "aria-labelledby": props.label ? labelId : undefined,
         "aria-label": props.label ? undefined : props.ariaLabel,
         ...labelAttrs({

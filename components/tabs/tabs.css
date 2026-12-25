@@ -5,9 +5,6 @@
   --tabs-pill-bg: var(--color-primary);
   --tabs-pill-color: var(--color-primary-contrast);
   --tabs-pill-radius: var(--radius-full);
-  /* How far a disabled tab fades: --color-disabled-text alone is the muted
-     colour every unselected tab already wears. */
-  --tabs-disabled-opacity: 0.5;
 }
 
 /* The strip's rule is an inset shadow, not a border: the active tab's own
@@ -84,7 +81,7 @@
 }
 
 .tabs__tab:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
 .tabs__tab[aria-selected="true"] {
@@ -97,7 +94,7 @@
 .tabs__tab[aria-disabled="true"],
 .tabs__tab[aria-disabled="true"]:hover {
   color: var(--color-disabled-text);
-  opacity: var(--tabs-disabled-opacity);
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -334,7 +331,7 @@ a.tabs__tab {
 
 /* A vertical list's tabs keep their forced edge: together they read as the
    rail, and the selected one stands out of it. */
-@media (forced-colors: active) and (min-width: 768px) {
+@media screen and (forced-colors: active) and (min-width: 768px) {
   .tabs--vertical:not(.tabs--pills) > .tabs__list > .tabs__tab[aria-selected="true"],
   .tabs--vertical:not(.tabs--pills) > .tabs__list > .tabs__tab[aria-current="page"] {
     border-inline-end-color: Highlight;

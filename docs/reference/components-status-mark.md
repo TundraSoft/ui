@@ -27,7 +27,9 @@ colours (one colour) still tell them apart.
 
 ### `StatusMarkTone`
 
-What the mark says: done, failed or a warning (a tick, a cross, an exclamation mark).
+What the mark says: done, failed or a warning (a tick, a cross, an
+exclamation mark). A result is one of these three, so the kit's other
+tones have no glyph here.
 
 - `"success"`
 - `"danger"`
@@ -45,27 +47,27 @@ How big the mark is drawn: 1.5rem, 3rem or 4.5rem across.
 
 The words a `StatusMark` says of its own: its accessible name per tone.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `success` | `string` | yes | Default: "Done". |
-| `danger` | `string` | yes | Default: "Failed". |
-| `warning` | `string` | yes | Default: "Warning". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `success` | `string` | yes | `"Done"` |  |
+| `danger` | `string` | yes | `"Failed"` |  |
+| `warning` | `string` | yes | `"Warning"` |  |
 
 ### `StatusMarkProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `tone` | `StatusMarkTone` | yes |  |
-| `size` | `StatusMarkSize` |  | Default: "md". |
-| `caption` | `string | Html` |  | A line under the mark ("Payment sent"). |
-| `draw` | `boolean` |  | Draw the mark when it comes into view (the ring, then the glyph, then a small settle). `false`: it is simply there. @default true |
-| `ariaLabel` | `string` |  | The mark's accessible name. @default `labels[tone]` |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link StatusMarkLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `tone` | `StatusMarkTone` | yes |  |  |
+| `size` | `StatusMarkSize` |  | `"md"` |  |
+| `caption` | `string \| Html` |  |  | A line under the mark ("Payment sent"). |
+| `draw` | `boolean` |  | `true` | Draw the mark when it comes into view (the ring, then the glyph, then a small settle). `false`: it is simply there. |
+| `ariaLabel` | `string` |  | `labels[tone]` | The mark's accessible name. |
+| `labels` | `Partial<StatusMarkLabels>` |  |  | Built-in text, any subset replaced (see [`StatusMarkLabels`](#statusmarklabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `STATUS_MARK_LABELS`: `StatusMarkLabels` — English defaults of {@link StatusMarkLabels}.
+- `STATUS_MARK_LABELS`: `StatusMarkLabels` — English defaults of [`StatusMarkLabels`](#statusmarklabels).
 
 ## Usage
 
@@ -117,6 +119,6 @@ Classes defined by `components/status-mark/status-mark.css` — structural, toke
 
 ## Behaviour
 
-`components/status-mark/status-mark.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/status-mark/status-mark.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-status-mark`.

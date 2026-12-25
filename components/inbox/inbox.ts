@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { Empty } from "../empty/empty.ts";
 import { CsrfField } from "../form/form.ts";
 import { LiveFeed } from "../live-feed/live-feed.ts";
@@ -41,7 +42,7 @@ export type InboxLabels = InboxItemLabels & {
   unreadTab: string;
   /** The All tab. @default "All" */
   allTab: string;
-  /** The button that marks every row read. @default "Mark all read" */
+  /** The button that marks every row read. @default "Mark all as read" */
   markAll: string;
   /** The Unread tab with nothing in it. @default "You're all caught up" */
   emptyUnread: string;
@@ -60,7 +61,7 @@ export const INBOX_LABELS: InboxLabels = {
   tabs: "Show",
   unreadTab: "Unread",
   allTab: "All",
-  markAll: "Mark all read",
+  markAll: "Mark all as read",
   emptyUnread: "You're all caught up",
   emptyUnreadText: "New notifications show up here.",
   emptyAll: "No notifications yet",
@@ -83,8 +84,8 @@ export type InboxEntry = {
   unread?: boolean;
   /** Before the text: an `Avatar` of who did it. */
   avatar?: Html;
-  /** Before the text, when there is no person: an `Icon`, drawn in a disc. */
-  icon?: Html;
+  /** Before the text, when there is no person: an icon name or markup, drawn in a disc. */
+  icon?: IconSlot;
   /** Extra attributes on the row; a `class` merges. */
   attrs?: Attrs;
 };
@@ -109,8 +110,6 @@ export type InboxItemProps = InboxEntry & {
   labels?: Partial<InboxItemLabels>;
 };
 
-const fill = (route: string, id: string) => route.replaceAll("{id}", encodeURIComponent(id));
-
 /** `#<id>` as a CSS selector (what `data-target` holds): a notification key may carry `/` or `:`. */
 const selectorOf = (id: string) =>
   "#" +
@@ -133,7 +132,7 @@ export function InboxItem(props: InboxItemProps): Html {
   const lead = props.avatar
     ? html`<span class="inbox__lead">${props.avatar}</span>`
     : props.icon
-    ? html`<span class="inbox__lead inbox__lead--icon" aria-hidden="true">${props.icon}</span>`
+    ? html`<span class="inbox__lead inbox__lead--icon" aria-hidden="true">${iconOf(props.icon, 16)}</span>`
     : "";
   const marks = props.unread
     ? html`<span class="inbox__dot" aria-hidden="true"></span><span class="sr-only" data-inbox-unread>${l.unread}</span>`
@@ -151,7 +150,7 @@ export function InboxItem(props: InboxItemProps): Html {
     }>${Icon("check", { size: 16 })}</button>`;
   let read: Html | string = "";
   if (props.unread && props.action) {
-    const action = fill(props.action, props.id);
+    const action = fillLabel(props.action, { id: encodeURIComponent(props.id) });
     read = html`<form${
       renderAttrs({
         class: "inbox__read",
@@ -251,7 +250,7 @@ export type InboxProps = {
  * pattern. The bell (`NotificationBell`) opens a floating panel
  * (`Popover`), or the panel sits in the page. Unread / All tabs filter the
  * rows; each row is a link (`InboxItem`), an unread one bold with a dot and
- * a mark-as-read form beside it; "Mark all read" is a form too. With a
+ * a mark-as-read form beside it; "Mark all as read" is a form too. With a
  * `channel` a pushed notification arrives through `LiveFeed`, slides in at
  * the top, rings the bell and rolls every count.
  *
@@ -298,11 +297,11 @@ export function Inbox(props: InboxProps): Html {
         {
           label: l.unreadTab,
           href: hrefs.unread,
-          current: view === "unread",
+          active: view === "unread",
           count,
           attrs: { "data-inbox-tab": "unread" },
         },
-        { label: l.allTab, href: hrefs.all, current: view === "all", attrs: { "data-inbox-tab": "all" } },
+        { label: l.allTab, href: hrefs.all, active: view === "all", attrs: { "data-inbox-tab": "all" } },
       ],
     })
     : html`<p class="inbox__title">${l.name}</p>`;
@@ -379,6 +378,7 @@ export function Inbox(props: InboxProps): Html {
       type: "button",
       class: "btn btn--ghost btn--icon inbox__trigger",
       "data-popover-trigger": "",
+      "aria-haspopup": "dialog",
       "aria-expanded": props.open ? "true" : "false",
       "aria-controls": `${props.id}-panel`,
     })

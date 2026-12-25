@@ -360,6 +360,15 @@ html.theme-wiping::view-transition-new(root) {
    (shared/liquid.ts `liquidY`), not design values. */
 .liquid {
   --liquid: var(--color-accent);
+  /* The motion Rating and LikeButton share: they start it from their own
+     states, with their own delay. */
+  --liquid-rise: 1300ms cubic-bezier(0.22, 1.45, 0.45, 1);
+  --liquid-fall: 900ms cubic-bezier(0.55, 0, 0.35, 1);
+  --liquid-wave-back: liquid-wave-back 3.2s linear infinite;
+  --liquid-wave-front: liquid-wave-front 2s linear infinite;
+  --liquid-slosh: liquid-slosh 2s ease-out;
+  --liquid-pour: liquid-pour 1100ms var(--ease-in-out);
+  --liquid-bubble: liquid-bubble 1300ms ease-out;
   overflow: visible;
 }
 
@@ -405,22 +414,22 @@ html.theme-wiping::view-transition-new(root) {
 /* Waves roll only where a component says the liquid is showing. */
 .liquid.is-rolling .liquid__wave--back,
 .liquid.is-pouring .liquid__wave--back {
-  animation: liquid-wave-back 3.2s linear infinite;
+  animation: var(--liquid-wave-back);
 }
 
 .liquid.is-rolling .liquid__wave--front,
 .liquid.is-pouring .liquid__wave--front {
-  animation: liquid-wave-front 2s linear infinite;
+  animation: var(--liquid-wave-front);
 }
 
 /* A script-driven level (liquid.js): rises overshoot, falls drain. */
 .liquid[data-liquid-live] .liquid__level {
   transform: translateY(var(--liquid-y));
-  transition: transform 1300ms cubic-bezier(0.22, 1.45, 0.45, 1) var(--liquid-delay, 0ms);
+  transition: transform var(--liquid-rise) var(--liquid-delay, 0ms);
 }
 
 .liquid[data-liquid-live].is-draining .liquid__level {
-  transition: transform 900ms cubic-bezier(0.55, 0, 0.35, 1) var(--liquid-delay, 0ms);
+  transition: transform var(--liquid-fall) var(--liquid-delay, 0ms);
 }
 
 .liquid__slosh {
@@ -430,7 +439,7 @@ html.theme-wiping::view-transition-new(root) {
 }
 
 .liquid.is-pouring .liquid__slosh {
-  animation: liquid-slosh 2s ease-out var(--liquid-delay, 0ms) both;
+  animation: var(--liquid-slosh) var(--liquid-delay, 0ms) both;
 }
 
 .liquid.is-draining .liquid__slosh {
@@ -444,7 +453,7 @@ html.theme-wiping::view-transition-new(root) {
 }
 
 .liquid.is-pouring .liquid__stream {
-  animation: liquid-pour 1100ms var(--ease-in-out) var(--liquid-delay, 0ms) both;
+  animation: var(--liquid-pour) var(--liquid-delay, 0ms) both;
 }
 
 .liquid__bubble {
@@ -453,7 +462,7 @@ html.theme-wiping::view-transition-new(root) {
 }
 
 .liquid.is-pouring .liquid__bubble {
-  animation: liquid-bubble 1300ms ease-out calc(var(--liquid-delay, 0ms) + 350ms) both;
+  animation: var(--liquid-bubble) calc(var(--liquid-delay, 0ms) + 350ms) both;
 }
 
 .liquid.is-pouring .liquid__bubble:nth-of-type(2) {

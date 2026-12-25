@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { ComboboxList, type ComboboxListLabels, type ComboboxOption } from "../combobox/combobox.ts";
 import { Select, type SelectLabels } from "../select/select.ts";
 import { Textarea } from "../textarea/textarea.ts";
@@ -39,7 +39,9 @@ export type EditorPreview = "tab" | "split";
  * editor POSTs its value to `action` (urlencoded, the field named like
  * the editor, with the CSRF and swap headers read from `<body data-*>`)
  * and says so in the status bar — Saving…, Saved, or Not saved with a
- * Retry button. Any 2xx reply is a save; the body is not read.
+ * Try again button. Any 2xx reply is a save; the body is not read. A draft
+ * still waiting goes out as the page is left, and the browser asks before
+ * leaving only while the last save failed.
  */
 export type EditorAutosave = {
   /** The route that stores a draft. */
@@ -204,7 +206,7 @@ export type EditorLabels = {
   uploadFailed: string;
   /** The status message for an upload the server refused; `{status}` is the HTTP status (editor.js). @default "Upload failed ({status})" */
   uploadFailedStatus: string;
-  /** The status message for an upload whose reply held no usable URL (editor.js). @default "Upload failed: no URL returned" */
+  /** The status message for an upload whose reply held no usable URL (editor.js). @default "The image was sent, but no address came back." */
   uploadNoUrl: string;
   /** Title and accessible name of the `/` list (`slash`). @default "Blocks" */
   slashList: string;
@@ -227,10 +229,18 @@ export type EditorLabels = {
   autosaveSaving: string;
   /** Autosave: once the server took it (editor.js). @default "Saved" */
   autosaveSaved: string;
-  /** Autosave: the save failed; the Retry button shows beside it (editor.js). @default "Not saved" */
+  /** Autosave: the save failed; the button that tries again shows beside it (editor.js). @default "Not saved" */
   autosaveFailed: string;
-  /** Autosave: the button that tries a failed save again. @default "Retry" */
+  /** Autosave: the button that tries a failed save again. @default "Try again" */
   autosaveRetry: string;
+  /** Under the link or image form's address field when it is empty (editor.js). @default "Enter an address." */
+  urlMissing: string;
+  /** Under it when the address is refused: a script address, or no address at all (editor.js). @default "Enter an address that starts with https:// or /." */
+  urlInvalid: string;
+  /** The field's error, announced once, when the text passes `maxLength`: `{max}` allowed (editor.js). @default "Use {max} characters or fewer." */
+  tooLong: string;
+  /** Read with the markdown textarea's name, for keyboard users: Tab indents a list there. @default "In a list, Tab indents. Press Escape, then Tab, to leave the text." */
+  keyboardHelp: string;
 };
 
 /** English defaults of {@link EditorLabels}. */
@@ -310,7 +320,7 @@ export const EDITOR_LABELS: EditorLabels = {
   uploadName: "image",
   uploadFailed: "Upload failed",
   uploadFailedStatus: "Upload failed ({status})",
-  uploadNoUrl: "Upload failed: no URL returned",
+  uploadNoUrl: "The image was sent, but no address came back.",
   slashList: "Blocks",
   mentionList: "People",
   emojiList: "Emoji",
@@ -322,7 +332,11 @@ export const EDITOR_LABELS: EditorLabels = {
   autosaveSaving: "Saving…",
   autosaveSaved: "Saved",
   autosaveFailed: "Not saved",
-  autosaveRetry: "Retry",
+  autosaveRetry: "Try again",
+  urlMissing: "Enter an address.",
+  urlInvalid: "Enter an address that starts with https:// or /.",
+  tooLong: "Use {max} characters or fewer.",
+  keyboardHelp: "In a list, Tab indents. Press Escape, then Tab, to leave the text.",
 };
 
 /* ------------------------------------------------------ suggestions */
@@ -371,7 +385,7 @@ export type EditorMention = {
   name: string;
   /** A second line of the row, beside the name: a handle, an email, a team. */
   hint?: string;
-  /** Before the name: an `Avatar({ size: "xs" })`, say. */
+  /** Before the name: an `Avatar({ size: "sm" })`, say. */
   lead?: Html;
 };
 
@@ -457,7 +471,8 @@ export type EditorMentionListProps = {
  * What a `mentionAction` route answers: the `@` list's options for the
  * text typed after the `@` (`?q=`), swapped into the editor's people
  * list (`#<id>-mention-list`) by rAPId's runtime. The same markup as a
- * `ComboboxList`, so a Combobox's own route can serve both.
+ * `ComboboxList`, so a Combobox's own route can serve both. A run of
+ * options with no element around them, so there is no root for `attrs`.
  */
 export function EditorMentionList(props: EditorMentionListProps): Html {
   return ComboboxList({
@@ -484,20 +499,30 @@ function suggestPanel(id: string, trigger: string, name: string, list: Html, act
 }
 
 export type EditorProps = {
+  /** Required: the textarea's id; its parts' ids derive from it, and the root is `<id>-editor`. */
   id: string;
+  /** The form field the text submits as. */
   name: string;
+  /**
+   * What it edits and submits: Markdown source in a textarea, or HTML on a
+   * formatted surface. @default "markdown"
+   */
   mode?: EditorMode;
   /** Markdown source, or (html mode) trusted HTML the server already sanitised. */
   value?: string;
+  /** Hint text while it is empty. */
   placeholder?: string;
   /**
    * Accessible name of the editing surface in html mode, and of the
    * textarea in markdown mode, when no `<label for="<id>">` names it. A
    * FormField's label does: in html mode label-control.js points the
    * surface's `aria-labelledby` at it and a click on it focuses the
-   * surface. @default the placeholder, else `labels.label` ("Editor")
+   * surface. Wins over that label and `labelledBy`.
+   * @default the placeholder, else `labels.label` ("Editor")
    */
   ariaLabel?: string;
+  /** Id of the visible label that names it (a FormField passes it) → `aria-labelledby`. */
+  labelledBy?: string;
   /** Built-in text, any subset replaced (see {@link EditorLabels}). */
   labels?: Partial<EditorLabels>;
   /**
@@ -506,7 +531,9 @@ export type EditorProps = {
    * bar, passed on as their `labels`.
    */
   selectLabels?: Partial<SelectLabels>;
+  /** The textarea's visible lines. @default 8 */
   rows?: number;
+  /** Cannot be edited, and is left out of the submit. */
   disabled?: boolean;
   /**
    * Something must be written. In html mode the hidden textarea that
@@ -516,6 +543,9 @@ export type EditorProps = {
    * counts as empty.
    */
   required?: boolean;
+  /** Text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
+  /** Paint the error state (a server-side `RapidFormError` for this field): the danger frame and `aria-invalid`. */
   invalid?: boolean;
   /** Ids for the text's `aria-describedby` (a FormField's help or error) — the surface's in html mode. */
   describedBy?: string;
@@ -627,11 +657,14 @@ export type EditorProps = {
   /** The footer with the live word and character count. @default true */
   statusBar?: boolean;
   /**
-   * Longest text accepted: the status bar counts down to it and the
-   * textarea carries `maxlength` (markdown mode — in html mode the limit
-   * applies to the visible text and is reported in the status bar only).
+   * Longest text accepted, in characters of the visible text in html mode:
+   * the status bar counts against it and the markdown textarea carries
+   * `maxlength`. Text past it (a tool or a link can add some, and the html
+   * surface does not stop typing) makes the field invalid, with
+   * `labels.tooLong`, so the form does not submit.
    */
   maxLength?: number;
+  /** Extra attributes on the root (`<id>-editor`); a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -714,16 +747,12 @@ const LEVELS: { value: string; label: "paragraph" | "heading1" | "heading2" | "h
 
 const LANGUAGES = ["plain", "js", "ts", "html", "css", "json", "bash", "sql", "python"];
 
-/** `{key}` placeholders of a label replaced by their values. */
-const fill = (text: string, values: Record<string, string | number>) =>
-  text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
-
 /** One toolbar button; `disabled` follows the editor. */
 function tool(t: Tool, disabled: boolean | undefined, l: EditorLabels): Html {
   const label = l[t.cmd];
   return html`
     <button type="button" class="editor__tool" data-editor-cmd="${t.cmd}" aria-label="${label}" title="${t.key
-      ? fill(l.shortcut, { label, key: fill(t.key, { ctrl: l.ctrl, shift: l.shift }) })
+      ? fillLabel(l.shortcut, { label, key: fillLabel(t.key, { ctrl: l.ctrl, shift: l.shift }) })
       : label}"
       ${renderAttrs({ disabled: disabled ? "" : undefined })}>${t.glyph
         ? html`<span class="editor__glyph" aria-hidden="true">${t.glyph}</span>`
@@ -817,11 +846,10 @@ function uploadTemplate(l: EditorLabels): Html {
   }</button></span></template>`;
 }
 
-/** The autosave state in the status bar: a dot, the words, a polite announcement, Retry. */
+/** The autosave state in the status bar: a dot, the words (editor.js announces the outcome), the try-again button. */
 function saveState(l: EditorLabels, disabled: boolean | undefined): Html {
   return html`<span class="editor__save" data-editor-save data-state="idle"><span class="editor__save-dot"
-      aria-hidden="true"></span><span class="editor__save-text" data-editor-save-text aria-hidden="true"></span><span
-      class="sr-only" data-editor-save-live role="status"></span><button type="button" class="editor__save-retry"
+      aria-hidden="true"></span><span class="editor__save-text" data-editor-save-text aria-hidden="true"></span><button type="button" class="editor__save-retry"
       data-editor-save-retry hidden${
     renderAttrs({ disabled: disabled ? "" : undefined })
   }>${l.autosaveRetry}</button></span>`;
@@ -836,6 +864,11 @@ const CURSORS = html`
             class="editor__cursor-name" data-field="name"></span></span></span></template>
 `;
 
+/**
+ * A text editor with a toolbar over one textarea, for Markdown or for HTML
+ * (`mode`). The textarea is what submits, and what a page without the script
+ * shows. Rendering and sanitising the text is the server's job.
+ */
 export function Editor(props: EditorProps): Html {
   const l = resolveLabels(EDITOR_LABELS, props.labels);
   const name = props.ariaLabel;
@@ -892,10 +925,7 @@ export function Editor(props: EditorProps): Html {
     : mode === "markdown"
     ? html`
       <span class="editor__views" role="group"
-        aria-label="${l
-          .views}"><button type="button" class="editor__view" data-editor-view="write" aria-pressed="true">${l
-          .write}</button><button type="button" class="editor__view" data-editor-view="preview" aria-pressed="false">${l
-          .preview}</button></span>
+        aria-label="${l.views}">${viewButton("write", l.write, true)}${viewButton("preview", l.preview, false)}</span>
     `
     : sourceView
     ? html`<span class="editor__views" role="group" aria-label="${l.views}">${viewButton("visual", l.visual, true)}${
@@ -918,6 +948,9 @@ export function Editor(props: EditorProps): Html {
 
   const suggest = suggestions(props, l, mode);
 
+  // The hidden textarea of html mode reports on the surface.
+  const proxied = mode === "html" && Boolean(props.required || props.maxLength);
+  const keysId = `${props.id}-keys`;
   const source = Textarea({
     id: props.id,
     name: props.name,
@@ -925,17 +958,18 @@ export function Editor(props: EditorProps): Html {
     placeholder: props.placeholder,
     rows: props.rows ?? 8,
     disabled: props.disabled,
-    // `ariaLabel` names the markdown textarea the way it names the html surface.
-    attrs: name || (suggest && mode === "markdown") || mode === "html" && props.required
+    // They name the markdown textarea the way they name the html surface.
+    ariaLabel: name,
+    labelledBy: props.labelledBy,
+    attrs: (suggest && mode === "markdown") || proxied
       ? {
-        ...(name ? { "aria-label": name } : {}),
         ...(suggest && mode === "markdown" ? { "data-suggest-field": "" } : {}),
-        // html mode: the hidden textarea reports on the surface.
-        ...(mode === "html" && props.required ? { "data-validate-proxy": `#${props.id}-surface` } : {}),
+        ...(proxied ? { "data-validate-proxy": `#${props.id}-surface` } : {}),
       }
       : undefined,
-    describedBy: mode === "markdown" ? props.describedBy : undefined,
+    describedBy: mode === "markdown" ? [props.describedBy, keysId].filter(Boolean).join(" ") : undefined,
     required: props.required,
+    requiredMessage: props.requiredMessage,
     invalid: props.invalid,
     maxLength: mode === "markdown" ? props.maxLength : undefined,
     extraClass: "editor__source",
@@ -948,7 +982,10 @@ export function Editor(props: EditorProps): Html {
           id: `${props.id}-surface`,
           // A FormField's <label for="<id>"> names and focuses the surface (label-control.js).
           "data-field-control": props.id,
-          "aria-label": name ?? props.placeholder ?? l.label,
+          "data-field-named": name ? "" : undefined,
+          ...(name || !props.labelledBy
+            ? { "aria-label": name ?? props.placeholder ?? l.label }
+            : { "aria-labelledby": props.labelledBy }),
           "aria-invalid": props.invalid ? "true" : undefined,
           "aria-required": props.required ? "true" : undefined,
           "aria-describedby": props.describedBy,
@@ -968,7 +1005,9 @@ export function Editor(props: EditorProps): Html {
         <label class="editor__dialog-field" data-editor-field-wrap="url"><span class="editor__dialog-label"
             data-editor-dialog-label="url">${l
               .url}</span><input class="input input--sm" type="text" data-editor-field="url"
-            placeholder="${l.urlPlaceholder}" autocomplete="off"></label>
+            placeholder="${l.urlPlaceholder}" autocomplete="off" aria-describedby="${props
+              .id}-url-error"></label>
+        <p class="form-field__error" id="${props.id}-url-error" data-editor-url-error role="alert" hidden></p>
         <label class="editor__dialog-field" data-editor-field-wrap="text"><span class="editor__dialog-label"
             data-editor-dialog-label="text">${l
               .text}</span><input class="input input--sm" type="text" data-editor-field="text"
@@ -1008,9 +1047,9 @@ export function Editor(props: EditorProps): Html {
   const autosave = props.autosave?.action ? props.autosave : undefined;
   const status = props.statusBar === false ? "" : html`
     <div class="editor__status">
-      <span class="editor__count" data-editor-count aria-live="off">${fill(l.count, {
-        words: fill(l.wordsOther, { n: 0 }),
-        characters: fill(l.charactersOther, { n: 0 }),
+      <span class="editor__count" data-editor-count aria-live="off">${fillLabel(l.count, {
+        words: fillLabel(l.wordsOther, { n: 0 }),
+        characters: fillLabel(l.charactersOther, { n: 0 }),
       })}</span>
       <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>${autosave
         ? saveState(l, props.disabled)
@@ -1053,7 +1092,7 @@ export function Editor(props: EditorProps): Html {
     )} data-editor data-editor-mode="${mode}" data-dropdown-clip
       ${renderAttrs({
         // Focus moving between the surface and the toolbar is not leaving the field.
-        "data-validate-group": mode === "html" && props.required ? "" : undefined,
+        "data-validate-group": proxied ? "" : undefined,
         "data-editor-preview": mode === "markdown" ? props.previewAction : undefined,
         "data-editor-source": sourceView ? "" : undefined,
         "data-editor-sanitize": mode === "html" ? props.sanitizeAction || undefined : undefined,
@@ -1086,6 +1125,9 @@ export function Editor(props: EditorProps): Html {
           previewMissing: l.previewMissing,
           sanitizing: sourceView ? l.sanitizing : undefined,
           sanitizeFailed: sourceView ? l.sanitizeFailed : undefined,
+          urlMissing: l.urlMissing,
+          urlInvalid: l.urlInvalid,
+          tooLong: props.maxLength === undefined ? undefined : l.tooLong,
           uploading: l.uploading,
           uploadName: l.uploadName,
           uploadFailed: l.uploadFailed,
@@ -1105,6 +1147,8 @@ export function Editor(props: EditorProps): Html {
               mode === "markdown"
                 ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
                 : ""
-            }`}${status}${saveBar}</div>
+            }`}${status}${saveBar}${mode === "markdown"
+            ? html`<span id="${keysId}" hidden>${l.keyboardHelp}</span>`
+            : ""}</div>
   `;
 }

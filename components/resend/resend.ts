@@ -44,6 +44,7 @@ export type ResendProps = {
   size?: ButtonSize;
   /** Built-in text; see `ResendLabels`. */
   labels?: Partial<ResendLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

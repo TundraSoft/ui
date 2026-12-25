@@ -73,7 +73,13 @@ const docActions = (row: Doc): ExplorerActions => ({
     { label: row.kind === "folder" ? "Open" : "Details", href: "#" },
     { label: "Rename", href: "#" },
     { label: "Move to…", href: "#" },
-    { label: "Delete", href: "#", danger: true },
+    {
+      label: "Delete",
+      post: "?delete",
+      fields: { id: row.id },
+      danger: true,
+      confirm: `Delete ${row.label}?`,
+    },
   ],
 });
 
@@ -84,7 +90,14 @@ const iconActions = (row: Doc): ExplorerActions => ({
     { label: row.kind === "folder" ? "Open" : "Details", icon: row.kind === "folder" ? "folder" : "file", href: "#" },
     { label: "Rename", icon: "edit", href: "#" },
     { label: "Move to…", icon: "send", href: "#" },
-    { label: "Delete", icon: "trash", href: "#", danger: true },
+    {
+      label: "Delete",
+      icon: "trash",
+      post: "?delete",
+      fields: { id: row.id },
+      danger: true,
+      confirm: `Delete ${row.label}?`,
+    },
   ],
 });
 
@@ -149,7 +162,11 @@ const bulk = (...ops: [string, string][]) =>
         size: "sm",
         variant: op === "delete" ? "danger" : "outline",
         type: "submit",
-        attrs: { name: "op", value: op },
+        attrs: {
+          name: "op",
+          value: op,
+          "data-confirm": op === "delete" ? "Delete the selected rows?" : undefined,
+        },
       })
     )
   }`;
@@ -209,7 +226,7 @@ const linkColumns: ExplorerColumn<Link>[] = [
   {
     key: "status",
     label: "Status",
-    cell: (row) => row.status ? Badge({ label: row.status, tone: STATUS[row.status] }) : "",
+    render: (row) => row.status ? Badge({ label: row.status, tone: STATUS[row.status] }) : "",
   },
   {
     key: "clicks",
@@ -217,7 +234,7 @@ const linkColumns: ExplorerColumn<Link>[] = [
     numeric: true,
     sortable: true,
     tile: true,
-    cell: (row) => row.clicks.toLocaleString("en-US"),
+    render: (row) => row.clicks.toLocaleString("en-US"),
   },
   { key: "created", label: "Created", sortable: true },
 ];
@@ -301,7 +318,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               ariaLabel: "Status",
               variant: "pills",
               items: [
-                { label: "All", href: "?", current: true, count: 4 },
+                { label: "All", href: "?", active: true, count: 4 },
                 { label: "Active", href: "?status=eq:active", count: 2 },
                 { label: "Disabled", href: "?status=eq:disabled", count: 1 },
                 { label: "Expired", href: "?status=eq:expired", count: 1 },

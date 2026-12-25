@@ -20,14 +20,14 @@ One centred column, no distractions.
 
 ### `FocusLayoutProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `header` | `Html` |  | Minimal: a logo and an exit link, typically. |
-| `content` | `Html` | yes |  |
-| `footer` | `Html` |  |  |
-| `width` | `"narrow" | "wide"` |  |  |
-| `contentId` | `string` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `header` | `Html` |  |  | Minimal: a logo and an exit link, typically. |
+| `content` | `Html` | yes |  |  |
+| `footer` | `Html` |  |  |  |
+| `width` | `"narrow" \| "wide"` |  |  |  |
+| `contentId` | `string` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -61,7 +61,7 @@ FocusLayout({
       <ol class="wizard__steps">
         <li class="wizard__step wizard__step--done">
           <span class="wizard__step-index" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="wizard__step-text">
             <span class="wizard__step-label">

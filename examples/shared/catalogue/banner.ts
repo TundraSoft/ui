@@ -1,23 +1,23 @@
 /** Catalogue cases for components/banner — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
-import { Banner, type BannerVariant } from "../../../components/banner/banner.ts";
+import { Banner, type BannerTone } from "../../../components/banner/banner.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
-const variants: BannerVariant[] = ["neutral", "info", "success", "warning", "danger", "accent"];
+const tones: BannerTone[] = ["neutral", "info", "success", "warning", "danger", "accent"];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "banner",
     cases: [
-      ...variants.map((variant) =>
+      ...tones.map((tone) =>
         caseOf(
-          `variant ${variant}`,
+          `tone ${tone}`,
           Banner({
-            id: `cat-banner-${variant}`,
-            variant,
-            body: `A ${variant} notice across the top of the page.`,
+            id: `cat-banner-${tone}`,
+            tone,
+            body: `A ${tone} notice across the top of the page.`,
             action: { label: "Learn more", href: "#" },
           }),
         )
@@ -26,7 +26,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "dismissible — the close button removes the strip (#cat-banner-dismiss)",
         Banner({
           id: "cat-banner-dismiss",
-          variant: "info",
+          tone: "info",
           body: "Scheduled maintenance on Sunday 02:00–03:00 UTC.",
           dismissible: true,
         }),
@@ -35,7 +35,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "storageKey — rendered visible (no script, no jump), dismissed once and removed on later visits in this browser (#cat-banner-stored)",
         Banner({
           id: "cat-banner-stored",
-          variant: "accent",
+          tone: "accent",
           body: "Workspaces are here: one account, every team.",
           action: { label: "See what changed", href: "#" },
           dismissible: true,
@@ -58,7 +58,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           <div class="cat-banner-scroll" role="region" aria-label="Sticky banner sample" tabindex="0">
             ${Banner({
               id: "cat-banner-sticky",
-              variant: "warning",
+              tone: "warning",
               sticky: true,
               body: "Read-only while we migrate.",
             })}<p>Scroll inside this box: the strip stays put.</p>

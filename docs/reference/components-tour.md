@@ -30,14 +30,14 @@ button does nothing.
 
 The text `Tour` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `skip` | `string` | yes | The button that ends the tour early. Default "Skip". |
-| `back` | `string` | yes | The button to the previous step. Default "Back". |
-| `next` | `string` | yes | The button to the next step (tour.js writes it from `data-next-label`). Default "Next". |
-| `done` | `string` | yes | The same button on the last step (`data-done-label`). Default "Done". |
-| `progress` | `string` | yes | The progress line; `{n}` and `{total}` are filled by tour.js (`data-template`). Default "{n} of {total}". |
-| `name` | `string` | yes | The dialog's accessible name when `ariaLabel` is not given. Default "Tour". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `skip` | `string` | yes | `"Skip"` | The button that ends the tour early. |
+| `back` | `string` | yes | `"Back"` | The button to the previous step. |
+| `next` | `string` | yes | `"Next"` | The button to the next step (tour.js writes it from `data-label-next`). |
+| `done` | `string` | yes | `"Done"` | The same button on the last step (`data-label-done`). |
+| `progress` | `string` | yes | `"{n} of {total}"` | The progress line; `{n}` and `{total}` are filled by tour.js (`data-label-progress`). |
+| `name` | `string` | yes | `"Tour"` | What the tour is called when `ariaLabel` is not given: read before each step's title. |
 
 ### `TourPlacement`
 
@@ -57,24 +57,25 @@ Where the card sits relative to the step's target; flipped by the script when th
 
 ### `TourStep`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `target` | `string` |  | CSS selector of the element this step points at; none → the card is centred. |
-| `title` | `string | Html` | yes |  |
-| `body` | `string | Html` | yes |  |
-| `placement` | `TourPlacement` |  | Default: "bottom". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `target` | `string` |  |  | CSS selector of the element this step points at; none → the card is centred. A step whose target is not on the page is passed over and not counted in "2 of 5". |
+| `title` | `string \| Html` | yes |  |  |
+| `body` | `string \| Html` | yes |  |  |
+| `placement` | `TourPlacement` |  | `"bottom"` |  |
 
 ### `TourProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: `data-tour-start="#<id>"` on any element starts it. |
-| `steps` | `TourStep[]` | yes |  |
-| `ariaLabel` | `string` |  | Accessible name of the dialog. @default `labels.name` ("Tour") |
-| `startOn` | `TourStart` |  | Default: "manual". |
-| `storageKey` | `string` |  | A `localStorage` key under which finishing (or skipping) is recorded, so a `load` tour runs once per browser. Omit it and a `load` tour runs on every visit. |
-| `labels` | `Partial` |  | Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: `data-tour-start="#<id>"` on any element starts it. |
+| `steps` | `TourStep[]` | yes |  |  |
+| `ariaLabel` | `string` |  | `labels.name` ("Tour") | What the tour is called: read before each step's title. |
+| `headingLevel` | `HeadingLevel` |  | `3` | The level of each step's heading. |
+| `startOn` | `TourStart` |  | `"manual"` |  |
+| `storageKey` | `string` |  |  | A `localStorage` key under which finishing (or skipping) is recorded, so a `load` tour runs once per browser. Omit it and a `load` tour runs on every visit. |
+| `labels` | `Partial<TourLabels>` |  |  | Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -106,13 +107,13 @@ Tour({
 <div class="tour" id="first-run" hidden="" data-tour="" data-tour-start-on="load" data-tour-key="tour:first-run">
   <div class="tour__scrim" data-tour-scrim></div>
   <div class="tour__spot" aria-hidden="true"></div>
-  <div class="tour__card" role="dialog" aria-modal="true" aria-label="Welcome tour" tabindex="-1">
+  <div class="tour__card" id="first-run-card" role="dialog" aria-modal="true" aria-label="Welcome tour" tabindex="-1">
     <ol class="tour__steps">
-      <li class="tour__step" data-tour-step="" data-target="#new-project" data-placement="bottom" hidden="" id="first-run-step-1">
+      <li class="tour__step" data-tour-step="" data-tour-target="#new-project" data-placement="bottom" hidden="" id="first-run-step-1">
         <h3 class="tour__title" id="first-run-step-1-title">Create a project</h3>
         <div class="tour__body" id="first-run-step-1-body">Everything starts here.</div>
       </li>
-      <li class="tour__step" data-tour-step="" data-target="#search" data-placement="end" hidden="" id="first-run-step-2">
+      <li class="tour__step" data-tour-step="" data-tour-target="#search" data-placement="end" hidden="" id="first-run-step-2">
         <h3 class="tour__title" id="first-run-step-2-title">Find anything</h3>
         <div class="tour__body" id="first-run-step-2-body">Or press ⌘K anywhere.</div>
       </li>
@@ -122,11 +123,11 @@ Tour({
       </li>
     </ol>
     <div class="tour__footer">
-      <span class="tour__progress" data-tour-progress data-template="{n} of {total}"></span>
+      <span class="tour__progress" data-tour-progress data-label-progress="{n} of {total}"></span>
       <div class="tour__actions">
         <button type="button" class="btn btn--ghost btn--sm" data-tour-skip>Skip</button>
         <button type="button" class="btn btn--outline btn--sm" data-tour-back>Back</button>
-        <button type="button" class="btn btn--sm" data-tour-next data-next-label="Next" data-done-label="Done">Next</button>
+        <button type="button" class="btn btn--sm" data-tour-next data-label-next="Next" data-label-done="Done">Next</button>
       </div>
     </div>
   </div>
@@ -155,8 +156,13 @@ Classes defined by `components/tour/tour.css` — structural, token-driven; over
 
 ## Behaviour
 
-`components/tour/tour.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/tour/tour.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-done-label`, `data-next-label`, `data-placement`, `data-target`, `data-template`, `data-tour`, `data-tour-back`, `data-tour-key`, `data-tour-next`, `data-tour-progress`, `data-tour-skip`, `data-tour-start`, `data-tour-start-on`, `data-tour-started`, `data-tour-step`.
+Attributes it reads or writes: `data-label-done`, `data-label-next`, `data-label-progress`, `data-placement`, `data-tour`, `data-tour-back`, `data-tour-key`, `data-tour-next`, `data-tour-progress`, `data-tour-scrim`, `data-tour-skip`, `data-tour-start`, `data-tour-start-on`, `data-tour-started`, `data-tour-step`, `data-tour-target`.
 
-Events: `rapid:swapped`, `tour:done`, `tour:step`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `tour:done` |  | `completed` | on the tour when it ends; `completed` is false when it was left early |
+| `tour:step` |  | `index`, `total`, `target` | on the tour for each step shown |

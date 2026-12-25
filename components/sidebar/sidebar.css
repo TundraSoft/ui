@@ -127,11 +127,11 @@
 }
 
 .sidebar__collapse-toggle:hover {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 .sidebar__collapse-toggle:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
 .sidebar__foot ~ .sidebar__collapse-toggle {
@@ -159,13 +159,14 @@
 
   /* A Dropdown's panel in the head or foot floats beside the rail, so the
      rail rules leave what is inside it alone (`:where()` adds no weight):
-     its menu keeps its labels, badges and carets when it opens. */
+     its menu keeps its labels, badges and carets when it opens. The same
+     goes for what is inside a parent's flyout, nested parents included. */
   .sidebar--collapsed .sidebar__brand-label,
-  .sidebar--collapsed .menu__badge:where(:not(.dropdown__panel *)),
-  .sidebar--collapsed .menu__caret:where(:not(.dropdown__panel *)),
-  .sidebar--collapsed .menu__shortcut:where(:not(.dropdown__panel *)),
-  .sidebar--collapsed .menu__disclosure:where(:not(.dropdown__panel *)),
-  .sidebar--collapsed .menu__sublist:where(:not(.dropdown__panel *)),
+  .sidebar--collapsed .menu__badge:where(:not(.dropdown__panel *, .menu__sublist--flyout *)),
+  .sidebar--collapsed .menu__caret:where(:not(.dropdown__panel *, .menu__sublist--flyout *)),
+  .sidebar--collapsed .menu__shortcut:where(:not(.dropdown__panel *, .menu__sublist--flyout *)),
+  .sidebar--collapsed .menu__disclosure:where(:not(.dropdown__panel *, .menu__sublist--flyout *)),
+  .sidebar--collapsed .menu__sublist:where(:not(.dropdown__panel *, .menu__sublist--flyout *)),
   .sidebar--collapsed .sidebar__collapse-label,
   .sidebar--collapsed .sidebar__section-label,
   .sidebar--collapsed .sidebar__foot {
@@ -175,7 +176,7 @@
   /* A link's or a head control's label is hidden from sight only: it
      still names its link, and collapse-sidebar.js shows it as the kit
      tooltip (data-tip) on hover and keyboard focus. */
-  .sidebar--collapsed .menu__link-label:where(:not(.dropdown__panel *)),
+  .sidebar--collapsed .menu__link-label:where(:not(.dropdown__panel *, .menu__sublist--flyout *)),
   .sidebar--collapsed .sidebar__label:where(:not(.dropdown__panel *)) {
     position: absolute;
     width: 1px;
@@ -264,7 +265,7 @@
   }
 
   .sidebar__resize:focus-visible {
-    outline-offset: 0;
+    outline-offset: var(--ring-offset-tight);
   }
 
   .sidebar__resize:focus-visible::before,
@@ -301,11 +302,11 @@
     display: none;
   }
 
-  .sidebar--collapsed .menu__link:where(:not(.dropdown__panel *)) {
+  .sidebar--collapsed .menu__link:where(:not(.dropdown__panel *, .menu__sublist--flyout *)) {
     justify-content: center;
   }
 
-  .sidebar--collapsed .menu__link--current-parent:where(:not(.dropdown__panel *)) {
+  .sidebar--collapsed .menu__link--current-parent:where(:not(.dropdown__panel *, .menu__sublist--flyout *)) {
     background: var(--color-surface-alt);
     font-weight: var(--font-weight-medium);
   }
@@ -325,7 +326,7 @@
   }
 
   /* A parent's sublist opened from the collapsed rail floats beside it
-     (collapse-sidebar.js positions it), labels back on. */
+     (collapse-sidebar.js positions it). */
   .sidebar--collapsed .menu__sublist.menu__sublist--flyout {
     display: flex;
     position: fixed;
@@ -344,33 +345,18 @@
     box-shadow: var(--shadow-md);
   }
 
-  .sidebar--collapsed .menu__sublist--flyout .menu__link-label {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-  }
-
   [dir="rtl"] .sidebar--collapsed .menu__sublist.menu__sublist--flyout {
     transform-origin: right center;
   }
 
-  .sidebar--collapsed .menu__sublist--flyout .menu__badge,
-  .sidebar--collapsed .menu__sublist--flyout .menu__shortcut {
-    display: inline-flex;
-  }
-
   /* A parent that is also a link: in the rail, the link alone. */
-  .sidebar--collapsed .menu__item--split:where(:not(.dropdown__panel *)) {
+  .sidebar--collapsed .menu__item--split:where(:not(.dropdown__panel *, .menu__sublist--flyout *)) {
     display: block;
   }
 
   /* The badge is hidden on the rail; an alerting item keeps a dot on its
      icon instead (MenuItem.alert, on by default for a danger badge). */
-  .sidebar--collapsed .menu__link--alert:where(:not(.dropdown__panel *)) > .menu__icon::after {
+  .sidebar--collapsed .menu__link--alert:where(:not(.dropdown__panel *, .menu__sublist--flyout *)) > .menu__icon::after {
     content: "";
     position: absolute;
     inset-block-start: calc(var(--sidebar-alert-dot-size) / -3);
@@ -380,14 +366,6 @@
     border-radius: var(--radius-full);
     background: var(--color-danger);
     box-shadow: 0 0 0 2px var(--color-surface);
-  }
-
-  .sidebar--collapsed .menu__sublist--flyout .menu__link--alert > .menu__icon::after {
-    content: none;
-  }
-
-  .sidebar--collapsed .menu__sublist--flyout .menu__link {
-    justify-content: flex-start;
   }
 
   .menu__flyout-title {
@@ -463,12 +441,6 @@
   /* The resize handle is a desktop affordance. */
   .sidebar__resize {
     display: none;
-  }
-
-  /* While the drawer is open it is modal (toggle.js): the page behind it
-     stops scrolling. */
-  html.has-drawer {
-    overflow: hidden;
   }
 
   /* The drawer's own close button (Sidebar renders it when it has an id);

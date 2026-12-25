@@ -31,18 +31,19 @@ prices show, the seat field submits, the total is hidden.
 
 The text `PricingTable` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `billingPeriod` | `string` | yes | Accessible name of the monthly / yearly switch. Default "Billing period". |
-| `yearlySuffix` | `string` | yes | Printed after a yearly price on a page without the script, where both prices show (pricing.css reads it from `data-label-yearly-suffix`). Default " / yr". |
-| `save` | `string` | yes | The saving badge of `toggle.save: true`; `{percent}` is the saving, worked out from the plans' `amount` and `amountYearly`. Default "Save {percent}%". |
-| `seats` | `string` | yes | Label of a plan's seat control (a `seats.label` wins). Default "Seats". |
-| `total` | `string` | yes | Word before a plan's seat total. Default "Total". |
-| `totalPeriod` | `string` | yes | Words after a plan's seat total (a `seats.period` wins). Default "per month". |
-| `excluded` | `string` | yes | What a screen reader hears after a feature a plan lacks. Default "Not included". |
-| `recommended` | `string` | yes | The badge on a `recommended` plan that sets no `badge`. Default "Recommended". |
-| `hint` | `string` | yes | Name of a feature's help button; `{feature}` is its label. Default "About {feature}". |
-| `billedYearly` | `string` | yes | The line under a plan's price while Yearly is picked (`toggle.billedYearly`); `{amount}` is what the year costs. Default "{amount} billed yearly". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `billingPeriod` | `string` | yes | `"Billing period"` | Accessible name of the monthly / yearly switch. |
+| `yearlySuffix` | `string` | yes | `" / yr"` | Printed after a yearly price on a page without the script, where both prices show (pricing.css reads it from `data-label-yearly-suffix`). |
+| `save` | `string` | yes | `"Save {percent}%"` | The saving badge of `toggle.save: true`; `{percent}` is the saving, worked out from the plans' `amount` and `amountYearly`. |
+| `seats` | `string` | yes | `"Seats"` | Label of a plan's seat control (a `seats.label` wins). |
+| `total` | `string` | yes | `"Total"` | Word before a plan's seat total. |
+| `totalPeriod` | `string` | yes | `"per month"` | Words after a plan's seat total (a `seats.period` wins). |
+| `excluded` | `string` | yes | `"Not included"` | What a screen reader hears after a feature a plan lacks. |
+| `recommended` | `string` | yes | `"Recommended"` | The badge on a `recommended` plan that sets no `badge`. |
+| `hint` | `string` | yes | `"About {feature}"` | Name of a feature's help button; `{feature}` is its label. |
+| `billedYearly` | `string` | yes | `"{amount} billed yearly"` | The line under a plan's price while Yearly is picked (`toggle.billedYearly`); `{amount}` is what the year costs. |
+| `periodShown` | `string` | yes | `"{period} prices shown"` | What a screen reader hears when the switch changes every price; `{period}` is the option picked (`toggle.monthly` / `toggle.yearly`). |
 
 ### `PricingPeriod`
 
@@ -68,17 +69,17 @@ current `amount` by it and rolls the total as it changes; without the
 script the field still posts and the per-seat price line stands, the
 total hidden.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Id of the field (its label's `for`). |
-| `name` | `string` |  | The field's name, what the form posts. Give each plan its own when several carry seats. @default "seats" |
-| `min` | `number` |  | Default: 1. |
-| `max` | `number` | yes |  |
-| `step` | `number` |  | Default: 1. |
-| `value` | `number` |  | The count the page opens with (the server's, after a round trip). @default min |
-| `label` | `string` |  | The control's label. @default labels.seats |
-| `control` | `PricingSeatsControl` |  | Default: "slider". |
-| `period` | `string` |  | Words after the total: what `amount` is per. @default labels.totalPeriod |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Id of the field (its label's `for`). |
+| `name` | `string` |  | `"seats"` | The field's name, what the form posts. Give each plan its own when several carry seats. |
+| `min` | `number` |  | `1` |  |
+| `max` | `number` | yes |  |  |
+| `step` | `number` |  | `1` |  |
+| `value` | `number` |  | min | The count the page opens with (the server's, after a round trip). |
+| `label` | `string` |  | labels.seats | The control's label. |
+| `control` | `PricingSeatsControl` |  | `"slider"` |  |
+| `period` | `string` |  | labels.totalPeriod | Words after the total: what `amount` is per. |
 
 ### `PricingColumns`
 
@@ -93,11 +94,11 @@ four are two by two from 768px and four across from 992px.
 
 The heading level of the plans' names.
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `PricingFeature`
 
@@ -106,50 +107,54 @@ The heading level of the plans' names.
 
 ### `PricingPlan`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes |  |
-| `price` | `string | Html` |  | The price as shown — "$12", "Free", "Let's talk". Required unless `amount` is set, which replaces it. |
-| `priceYearly` | `string | Html` |  | The price under the yearly toggle; without it the plan shows `price` in both. |
-| `amount` | `number` |  | The price as a number, in the table's `currency`: printed with `Intl.NumberFormat` (no fraction digits when every amount of the plan is whole) as a `RollingNumber`, so the digits roll when the period changes. Replaces `price`. |
-| `amountYearly` | `number` |  | The `amount` under the yearly toggle, in the same unit (per seat per month, say). @default amount |
-| `seats` | `PricingSeats` |  | A seat count whose total (`amount` × seats) rolls as it changes. Needs `amount`. |
-| `period` | `string` |  | "per seat / month" — the line under the price. |
-| `description` | `string | Html` |  |  |
-| `features` | `PricingFeature[]` | yes |  |
-| `action` | `Html` | yes | The call to action — a `Button({ href })`. |
-| `recommended` | `boolean` |  | The plan to steer towards: raised, accent-framed, badged (`badge`, else `labels.recommended`). The same word `CompareTable` uses. |
-| `badge` | `string` |  | A label on the card's top edge — "Most popular". @default labels.recommended on a `recommended` plan |
+A plan. It needs a price: `price` as text, or `amount` as a number.
+
+Extends `({ price: string | Html } | { amount: number })`.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes |  |  |
+| `price` | `string \| Html` |  |  | The price as shown — "$12", "Free", "Let's talk". Required unless `amount` is set, which replaces it. |
+| `priceYearly` | `string \| Html` |  |  | The price under the yearly toggle; without it the plan shows `price` in both. |
+| `amount` | `number` |  |  | The price as a number, in the table's `currency`: printed with `Intl.NumberFormat` (no fraction digits when every amount of the plan is whole) as a `RollingNumber`, so the digits roll when the period changes. Replaces `price`. |
+| `amountYearly` | `number` |  | amount | The `amount` under the yearly toggle, in the same unit (per seat per month, say). |
+| `seats` | `PricingSeats` |  |  | A seat count whose total (`amount` × seats) rolls as it changes. Needs `amount`. |
+| `period` | `string` |  |  | "per seat / month" — the line under the price. |
+| `description` | `string \| Html` |  |  |  |
+| `features` | `PricingFeature[]` | yes |  |  |
+| `action` | `Html` | yes |  | The call to action — a `Button({ href })`. |
+| `recommended` | `boolean` |  |  | The plan to steer towards: raised, accent-framed, badged (`badge`, else `labels.recommended`). The same word `CompareTable` uses. |
+| `badge` | `string` |  | labels.recommended on a `recommended` plan | A label on the card's top edge — "Most popular". |
 
 ### `PricingToggle`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `monthly` | `string` | yes | Label of the first option. |
-| `yearly` | `string` | yes | Label of the second option. |
-| `id` | `string` |  | The switch's id (a `Segmented`). @default `<table id>-period`, else `<name>-period` |
-| `name` | `string` |  | The radio group's name, if the choice should submit. @default "billing" |
-| `note` | `string` |  | A note beside the yearly option — "save 20%". Always shown. |
-| `value` | `PricingPeriod` |  | The period the page opens on — what the server read from the submitted `name`, so a `?billing=yearly` round trip renders yearly. Default: "monthly". |
-| `save` | `string | "true"` |  | A badge that pops in beside the switch while yearly is picked and leaves when monthly is: its text, or `true` for `labels.save` with the saving worked out from the plans' `amount` / `amountYearly` (the recommended plan's, else the largest). Without the script it shows. |
-| `billedYearly` | `boolean` |  | A line under the price of each plan with `amount` and an `amountYearly` above zero, shown only while Yearly is picked: what is charged once a year, `amountYearly` × 12 (× the seat count of a plan with `seats`, kept current as it changes), in the table's currency and locale and worded by `labels.billedYearly`. Without the script, where both prices show, it shows under them. @default false |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `monthly` | `string` | yes |  | Label of the first option. |
+| `yearly` | `string` | yes |  | Label of the second option. |
+| `id` | `string` |  | `<table id>-period`, else `<name>-period` | The switch's id (a `Segmented`). |
+| `name` | `string` |  | `"billing"` | The radio group's name, if the choice should submit. |
+| `note` | `string` |  |  | A note beside the yearly option — "save 20%". Always shown. |
+| `value` | `PricingPeriod` |  | `"monthly"` | The period the page opens on — what the server read from the submitted `name`, so a `?billing=yearly` round trip renders yearly. |
+| `save` | `string \| true` |  |  | A badge that pops in beside the switch while yearly is picked and leaves when monthly is: its text, or `true` for `labels.save` with the saving worked out from the plans' `amount` / `amountYearly` (the recommended plan's, else the largest). Without the script it shows. |
+| `billedYearly` | `boolean` |  | `false` | A line under the price of each plan with `amount` and an `amountYearly` above zero, shown only while Yearly is picked: what is charged once a year, `amountYearly` × 12 (× the seat count of a plan with `seats`, kept current as it changes), in the table's currency and locale and worded by `labels.billedYearly`. Without the script, where both prices show, it shows under them. |
 
 ### `PricingTableProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The table's id; also the base of its feature hints' ids (`<id>-hint-<plan>-<feature>`). |
-| `plans` | `PricingPlan[]` | yes |  |
-| `columns` | `PricingColumns` |  | Default: "3". |
-| `headingLevel` | `PricingHeadingLevel` |  | The plans' names' heading level — one below the section's title. @default 3 |
-| `recommendedFirst` | `boolean` |  | On a phone (below 768px, where plans stack), list the recommended plan first. |
-| `toggle` | `PricingToggle` |  | A monthly / yearly switch above the plans: the kit's `Segmented` — real radios (they submit, they work without JS) under a sliding thumb; pricing.js mirrors the choice to `data-billing` on the root and the stylesheet shows the matching price. Without JS both prices show, labelled. |
-| `currency` | `string` |  | ISO 4217 code every `amount` is in. @default "USD" |
-| `locale` | `string` |  | The locale amounts are formatted in, on the server and when they roll in the browser. @default "en" |
-| `currencyDisplay` | `"symbol" | "narrowSymbol" | "code" | "name"` |  | How the currency is written (`Intl.NumberFormat`'s `currencyDisplay`): `"narrowSymbol"` always prints a plain "$", where `"symbol"` prints "US$" in a locale whose own dollar differs. @default "symbol" |
-| `labels` | `Partial` |  | Built-in text; see `PricingLabels`. |
-| `numberLabels` | `Partial` |  | Built-in text of a `control: "number"` seat field's steppers. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The table's id; also the base of its feature hints' ids (`<id>-hint-<plan>-<feature>`). |
+| `plans` | `PricingPlan[]` | yes |  |  |
+| `columns` | `PricingColumns` |  | `"3"` |  |
+| `headingLevel` | `PricingHeadingLevel` |  | `3` | The plans' names' heading level — one below the section's title. |
+| `recommendedFirst` | `boolean` |  |  | On a phone (below 768px, where plans stack), list the recommended plan first. |
+| `toggle` | `PricingToggle` |  |  | A monthly / yearly switch above the plans: the kit's `Segmented` — real radios (they submit, they work without JS) under a sliding thumb; pricing.js mirrors the choice to `data-billing` on the root and the stylesheet shows the matching price. Without JS both prices show, labelled. |
+| `currency` | `string` |  | `"USD"` | ISO 4217 code every `amount` is in. |
+| `locale` | `string` |  | `"en"` | The locale amounts are formatted in, on the server and when they roll in the browser. |
+| `currencyDisplay` | `"symbol" \| "narrowSymbol" \| "code" \| "name"` |  | `"symbol"` | How the currency is written (`Intl.NumberFormat`'s `currencyDisplay`): `"narrowSymbol"` always prints a plain "$", where `"symbol"` prints "US$" in a locale whose own dollar differs. |
+| `labels` | `Partial<PricingLabels>` |  |  | Built-in text; see `PricingLabels`. |
+| `numberLabels` | `Partial<NumberInputLabels>` |  |  | Built-in text of a `control: "number"` seat field's steppers. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -197,15 +202,15 @@ PricingTable({
 ```
 
 ```html
-<div class="pricing pricing--3" data-pricing="" data-billing="monthly">
+<div class="pricing pricing--3" data-pricing="" data-billing="monthly" data-label-period-shown="{period} prices shown">
   <div class="pricing__switch">
-    <div class="segmented pricing__toggle" role="radiogroup" id="billing-period" data-segmented aria-label="Billing period">
+    <div class="segmented pricing__toggle" role="radiogroup" id="billing-period" data-segmented="" aria-label="Billing period">
       <span class="segmented__item">
-        <input class="segmented__input" type="radio" id="billing-period-0" name="billing" value="monthly" data-pricing-period="" checked="">
+        <input class="segmented__input" data-pricing-period="" type="radio" id="billing-period-0" name="billing" value="monthly" checked="">
         <label class="segmented__label" for="billing-period-0">Monthly</label>
       </span>
       <span class="segmented__item">
-        <input class="segmented__input" type="radio" id="billing-period-1" name="billing" value="yearly" data-pricing-period="">
+        <input class="segmented__input" data-pricing-period="" type="radio" id="billing-period-1" name="billing" value="yearly">
         <label class="segmented__label" for="billing-period-1">Yearly</label>
       </span>
     </div>
@@ -223,13 +228,13 @@ PricingTable({
       <ul class="pricing__features">
         <li class="pricing__feature">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">10 invoices a month</span>
         </li>
         <li class="pricing__feature pricing__feature--off">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">
             Reminders
@@ -254,19 +259,19 @@ PricingTable({
       <ul class="pricing__features">
         <li class="pricing__feature">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">Unlimited invoices</span>
         </li>
         <li class="pricing__feature">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">Reminders</span>
         </li>
         <li class="pricing__feature">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">Card payments</span>
         </li>
@@ -287,19 +292,19 @@ PricingTable({
       <ul class="pricing__features">
         <li class="pricing__feature">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">Everything in Team</span>
         </li>
         <li class="pricing__feature">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">Approvals</span>
         </li>
         <li class="pricing__feature">
           <span class="pricing__feature-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="pricing__feature-label">Priority support</span>
         </li>
@@ -353,15 +358,15 @@ html`<form method="post" action="/checkout">${
 
 ```html
 <form method="post" action="/checkout">
-  <div class="pricing pricing--3" data-pricing="" data-billing="monthly">
+  <div class="pricing pricing--3" data-pricing="" data-billing="monthly" data-label-period-shown="{period} prices shown">
     <div class="pricing__switch">
-      <div class="segmented pricing__toggle" role="radiogroup" id="billing-period" data-segmented aria-label="Billing period">
+      <div class="segmented pricing__toggle" role="radiogroup" id="billing-period" data-segmented="" aria-label="Billing period">
         <span class="segmented__item">
-          <input class="segmented__input" type="radio" id="billing-period-0" name="billing" value="monthly" data-pricing-period="" checked="">
+          <input class="segmented__input" data-pricing-period="" type="radio" id="billing-period-0" name="billing" value="monthly" checked="">
           <label class="segmented__label" for="billing-period-0">Monthly</label>
         </span>
         <span class="segmented__item">
-          <input class="segmented__input" type="radio" id="billing-period-1" name="billing" value="yearly" data-pricing-period="">
+          <input class="segmented__input" data-pricing-period="" type="radio" id="billing-period-1" name="billing" value="yearly">
           <label class="segmented__label" for="billing-period-1">Yearly</label>
         </span>
       </div>
@@ -411,13 +416,13 @@ html`<form method="post" action="/checkout">${
         <ul class="pricing__features">
           <li class="pricing__feature">
             <span class="pricing__feature-icon" aria-hidden="true">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </span>
             <span class="pricing__feature-label">Unlimited invoices</span>
           </li>
           <li class="pricing__feature">
             <span class="pricing__feature-icon" aria-hidden="true">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </span>
             <span class="pricing__feature-label">Reminders</span>
           </li>
@@ -443,11 +448,11 @@ html`<form method="post" action="/checkout">${
             <label class="pricing__seats-label" for="business-seats">Seats</label>
             <div class="number-input number-input--sm" data-number-input>
               <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
               <input class="input number-input__field input--sm" type="number" inputmode="decimal" id="business-seats" name="business-seats" value="5" min="5" max="500" step="5">
               <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </div>
           </div>
@@ -462,13 +467,13 @@ html`<form method="post" action="/checkout">${
         <ul class="pricing__features">
           <li class="pricing__feature">
             <span class="pricing__feature-icon" aria-hidden="true">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </span>
             <span class="pricing__feature-label">Everything in Team</span>
           </li>
           <li class="pricing__feature">
             <span class="pricing__feature-icon" aria-hidden="true">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </span>
             <span class="pricing__feature-label">Approvals</span>
           </li>
@@ -490,6 +495,6 @@ Classes defined by `components/pricing/pricing.css` — structural, token-driven
 
 ## Behaviour
 
-`components/pricing/pricing.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/pricing/pricing.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-amount-monthly`, `data-billing`, `data-pricing`, `data-pricing-billed`, `data-pricing-period`, `data-pricing-plan`, `data-pricing-price`, `data-pricing-save`, `data-pricing-seats`, `data-pricing-total`, `data-rolling-number`.
+Attributes it reads or writes: `data-amount-monthly`, `data-billing`, `data-label-period-shown`, `data-pricing`, `data-pricing-billed`, `data-pricing-period`, `data-pricing-plan`, `data-pricing-price`, `data-pricing-save`, `data-pricing-seats`, `data-pricing-total`, `data-rolling-number`.

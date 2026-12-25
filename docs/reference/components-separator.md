@@ -16,7 +16,7 @@ Separator(props: SeparatorProps): Html
 
 A rule, optionally with a label in it; vertical for toolbars. It has no
 outer margin: the parent's gap spaces it (`.stack`, `.cluster`, a
-Toolbar), or a margin utility in `attrs.class`.
+Toolbar), or a class of the page's own in `attrs.class`.
 
 ## Types
 
@@ -27,14 +27,14 @@ Toolbar), or a margin utility in `attrs.class`.
 
 ### `SeparatorProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` |  | Text set into the rule ("or", "Today"). A `separator` role hides its children from assistive technology, so a string label is also the rule's `aria-label`; for markup, say it in `ariaLabel`. |
-| `ariaLabel` | `string` |  | Accessible name of the rule. @default `label` when it is a string |
-| `orientation` | `SeparatorOrientation` |  |  |
-| `decorative` | `boolean` |  | Purely visual: `aria-hidden` instead of `role="separator"`. |
-| `beam` | `boolean` |  | A soft light travels along the rule from the reading start, then rests; a label lights up as it passes (a masked, `aria-hidden` lit copy drawn over the rule). Horizontal only; off under reduced motion, in forced colours and on paper. Tune with `--separator-beam-color` (the lit rule), `--separator-beam-text` (the lit label) and `--separator-beam-duration`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` |  |  | Text set into the rule ("or", "Today"). A `separator` role hides its children from assistive technology, so a string label is also the rule's `aria-label`; for markup, say it in `ariaLabel`. |
+| `ariaLabel` | `string` |  | `label` when it is a string | Accessible name of the rule. |
+| `orientation` | `SeparatorOrientation` |  |  |  |
+| `decorative` | `boolean` |  |  | Purely visual: `aria-hidden` instead of `role="separator"`. |
+| `beam` | `boolean` |  |  | A soft light travels along the rule from the reading start, then rests; a label lights up as it passes (a masked, `aria-hidden` lit copy drawn over the rule). Horizontal only; off under reduced motion, in forced colours and on paper. Tune with `--separator-beam-color` (the lit rule), `--separator-beam-text` (the lit label) and `--separator-beam-duration`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 

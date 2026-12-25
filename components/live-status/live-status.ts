@@ -12,7 +12,7 @@ export type LiveStatusLabels = {
   lost: string;
   /** The browser itself reports no network. @default "You are offline." */
   offline: string;
-  /** Shown for a moment once the connection is back. @default "Back online" */
+  /** Shown for a moment once the connection is back. @default "Back online." */
   restored: string;
 };
 
@@ -20,7 +20,7 @@ export type LiveStatusLabels = {
 export const LIVE_STATUS_LABELS: LiveStatusLabels = {
   lost: "Connection lost. Reconnecting…",
   offline: "You are offline.",
-  restored: "Back online",
+  restored: "Back online.",
 };
 
 export type LiveStatusProps = {
@@ -34,7 +34,7 @@ export type LiveStatusProps = {
    * @default 1500
    */
   delay?: number;
-  /** How long "Back online" stays before the indicator leaves, in ms. @default 2500 */
+  /** How long "Back online." stays before the indicator leaves, in ms. @default 2500 */
   linger?: number;
   /** The words shown, any subset replaced (see {@link LiveStatusLabels}). */
   labels?: Partial<LiveStatusLabels>;

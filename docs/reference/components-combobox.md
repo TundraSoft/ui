@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/combobox.
 ### `toneDot`
 
 ```ts
-toneDot(tone?: ComboboxTone): Html | literal
+toneDot(tone?: Tone): Html | literal
 ```
 
 An option's tone, as the dot before its label (and its token's, and a Select's closed value).
@@ -23,7 +23,9 @@ ComboboxList(props: ComboboxListProps): Html
 ```
 
 The listbox alone — what a route returns for a swap of `#<id>-list`
-(§3: every swap target needs a self-contained partial).
+(§3: every swap target needs a self-contained partial). It is what the
+listbox holds, with no element of its own around it, so it takes no
+`attrs`: those go on the `Combobox`.
 
 ### `Combobox`
 
@@ -36,7 +38,8 @@ or a click. The value travels in a hidden input (single) or one per
 token (`multi`); the text box itself is never submitted. `action` makes
 the server filter (it answers with `ComboboxList`), `creatable` lets
 text that matches nothing become a value, and `multi` + `creatable` +
-`tags` is a free-text tag field.
+`tags` is a free-text tag field. `combobox:change` fires on the root for
+every change a person makes: `detail.value`, or `detail.values` (`multi`).
 
 Combobox or Select? A one-of-these-options field whose options are in
 the page is a `Select` (native-backed, works without the script); a
@@ -54,28 +57,17 @@ with `multi`), then closes the create form.
 
 ## Types
 
-### `ComboboxTone`
-
-The kit's tone vocabulary, for an option's dot.
-
-- `"neutral"`
-- `"accent"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
-
 ### `ComboboxOption`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes | What is submitted when the option is picked. |
-| `label` | `string` | yes | What is shown, searched and compared with typed text. |
-| `group` | `string` |  | A heading the option sits under; consecutive options with the same group share one. |
-| `meta` | `string` |  | Secondary text at the end of the row — a role, a count. |
-| `disabled` | `boolean` |  | Rendered and announced, but not pickable. |
-| `lead` | `Html` |  | Rendered before the label — an avatar or badge. |
-| `tone` | `ComboboxTone` |  | A small dot in this tone before the label — on the option, on its token (`multi`) and, in a `Select`, beside the closed value — plus `data-tone` on `.combobox__option` and `.combobox__token` for an app's own styling. Colour alone: the label still has to say what it means. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  | What is submitted when the option is picked. |
+| `label` | `string` | yes |  | What is shown, searched and compared with typed text. |
+| `group` | `string` |  |  | A heading the option sits under; consecutive options with the same group share one. |
+| `meta` | `string` |  |  | Secondary text at the end of the row — a role, a count. |
+| `disabled` | `boolean` |  |  | Rendered and announced, but not pickable. |
+| `lead` | `Html` |  |  | Rendered before the label — an avatar or badge. |
+| `tone` | `Tone` |  |  | A small dot in this tone before the label — on the option, on its token (`multi`) and, in a `Select`, beside the closed value — plus `data-tone` on `.combobox__option` and `.combobox__token` for an app's own styling. Colour alone: the label still has to say what it means. |
 
 ### `ComboboxOpenOn`
 
@@ -95,40 +87,43 @@ where it differs from these defaults (the script knows them):
 `data-label-*` on the root for the tokens, on the count for the
 matches, on the create row for its text.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `remove` | `string` | yes | Accessible name of a token's remove button. @default "Remove {label}" |
-| `added` | `string` | yes | Announced, politely, when a token is added. @default "{label} added." |
-| `addedMany` | `string` | yes | Announced when several tokens arrive at once (a pasted list). @default "{count} added." |
-| `removed` | `string` | yes | Announced, politely, when a token is removed. @default "{label} removed." |
-| `duplicate` | `string` | yes | Announced when the text typed is a token already. @default "{label} is already added." |
-| `selected` | `string` | yes | What the field is described by while it holds tokens. @default "{count} selected: {list}." |
-| `create` | `string` | yes | The create row's text (`creatable`); `{value}` is what was typed. @default 'Create "{value}"' |
-| `empty` | `string` | yes | Shown in the list when nothing matches. @default "No matches." |
-| `alreadySelected` | `string` | yes | Shown when a search matches only options that are already picked (`multi`). @default "Already selected." |
-| `more` | `string` | yes | The note under a capped list (`total`); `{shown}` and `{total}` are filled in. @default "Showing {shown} of {total}. Keep typing to narrow." |
-| `navigate` | `string` | yes | The hint bar: what the arrow keys do. @default "navigate" |
-| `select` | `string` | yes | The hint bar: what Enter does. @default "select" |
-| `matchOne` | `string` | yes | The hint bar's count when one option matches. @default "{n} match" |
-| `matchOther` | `string` | yes | The hint bar's count otherwise. @default "{n} matches" |
-| `required` | `string` | yes | Reported while a required field has no pick, unless `requiredMessage` words it. @default "Please select an item in the list." |
-| `requiredMulti` | `string` | yes | The same for a required `multi` field with no token. @default "Please select at least one item." |
-| `createTitle` | `string` | yes | The create form's heading (`createForm`). @default "New item" |
-| `createSave` | `string` | yes | The create form's save button. @default "Create" |
-| `createCancel` | `string` | yes | The create form's cancel button. @default "Cancel" |
-| `createOpen` | `string` | yes | Accessible name of the + button that opens the create form (`createButton`). @default "Create new" |
-| `createFailed` | `string` | yes | Shown in the create form when saving failed and the reply said nothing more. @default "Could not create it. Try again." |
-| `searching` | `string` | yes | Shown while a server search (`action`) is on its way. @default "Searching…" |
-| `pattern` | `string` | yes | `tags`: a token `tags.pattern` does not match. @default "“{value}” is not a valid tag." |
-| `maxLength` | `string` | yes | `tags`: a token longer than `tags.maxLength`. @default "A tag can be at most {max} characters long." |
-| `max` | `string` | yes | `tags`: a token beyond `tags.max`. @default "No more than {max} tags." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `remove` | `string` | yes | `"Remove {label}"` | Accessible name of a token's remove button. |
+| `added` | `string` | yes | `"{label} added."` | Announced, politely, when a token is added. |
+| `addedMany` | `string` | yes | `"{count} added."` | Announced when several tokens arrive at once (a pasted list). |
+| `removed` | `string` | yes | `"{label} removed."` | Announced, politely, when a token is removed. |
+| `duplicate` | `string` | yes | `"{label} is already added."` | Announced when the text typed is a token already. |
+| `selected` | `string` | yes | `"{count} selected: {list}."` | What the field is described by while it holds tokens. |
+| `create` | `string` | yes | `'Create "{value}"'` | The create row's text (`creatable`); `{value}` is what was typed. |
+| `empty` | `string` | yes | `"No matches."` | Shown in the list when nothing matches. |
+| `alreadySelected` | `string` | yes | `"Already selected."` | Shown when a search matches only options that are already picked (`multi`). |
+| `more` | `string` | yes | `"Showing {shown} of {total}. Keep typing to narrow."` | The note under a capped list (`total`); `{shown}` and `{total}` are filled in. |
+| `navigate` | `string` | yes | `"navigate"` | The hint bar: what the arrow keys do. |
+| `select` | `string` | yes | `"select"` | The hint bar: what Enter does. |
+| `matchOne` | `string` | yes | `"{n} match"` | The hint bar's count when one option matches. |
+| `matchOther` | `string` | yes | `"{n} matches"` | The hint bar's count otherwise. |
+| `required` | `string` | yes | `"Please select an item in the list."` | Reported while a required field has no pick, unless `requiredMessage` words it. |
+| `requiredMulti` | `string` | yes | `"Please select at least one item."` | The same for a required `multi` field with no token. |
+| `createTitle` | `string` | yes | `"New item"` | The create form's heading (`createForm`). |
+| `createSave` | `string` | yes | `"Create"` | The create form's save button. |
+| `createCancel` | `string` | yes | `"Cancel"` | The create form's cancel button. |
+| `createOpen` | `string` | yes | `"Create new"` | Accessible name of the + button that opens the create form (`createButton`). |
+| `createFailed` | `string` | yes | `"Could not create it. Try again."` | Shown in the create form when saving failed and the reply said nothing more. |
+| `searching` | `string` | yes | `"Searching…"` | Shown while a server search (`action`) is on its way. |
+| `error` | `string` | yes | `"Could not search. Try again."` | Shown in the list, and announced, when a server search failed. |
+| `pattern` | `string` | yes | `"“{value}” is not a valid tag."` | `tags`: a token `tags.pattern` does not match. |
+| `maxLength` | `string` | yes | `"A tag can be at most {max} characters long."` | `tags`: a token longer than `tags.maxLength`. |
+| `maxLengthOne` | `string` | yes | `"A tag can be at most {max} character long."` | The same when `tags.maxLength` is 1. |
+| `max` | `string` | yes | `"No more than {max} tags."` | `tags`: a token beyond `tags.max`. |
+| `maxOne` | `string` | yes | `"No more than {max} tag."` | The same when `tags.max` is 1. |
 
 ### `ComboboxListLabels`
 
-The part of {@link ComboboxLabels} a `ComboboxList` prints: what a route passes with the fragment it answers.
+The part of [`ComboboxLabels`](#comboboxlabels) a `ComboboxList` prints: what a route passes with the fragment it answers.
 
 ```ts
-type ComboboxListLabels = Pick
+type ComboboxListLabels = Pick<ComboboxLabels, "create" | "empty" | "more" | "navigate" | "select" | "matchOne" | "matchOther">
 ```
 
 ### `ComboboxTags`
@@ -141,75 +136,77 @@ markup is one text box holding the separated list, named `name` — what a
 page without the script posts. `tagsFrom(body, name)` in `shared/compose`
 reads either. `options` are suggestions (value and label both the tag).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `separators` | `string[]` |  | What ends a token as it is typed, and splits a pasted list (a paste also splits on line breaks and tabs). Enter always ends one. The first is what the no-script list is joined with. A tag cannot contain one. Default: [","]. |
-| `max` | `number` |  | The most tokens the field takes; one more is refused with `labels.max`. |
-| `maxLength` | `number` |  | The longest a token may be, in characters; a longer one is refused with `labels.maxLength`. |
-| `pattern` | `string` |  | A regular expression every token must match in full, as the `pattern` attribute would (`"[a-z0-9-]+"`). A token that does not is refused — left in the text box, with `labels.pattern` as the field's validity, so form.js (or the browser, in a plain form) reports it. The server must check every token too. |
-| `addOnBlur` | `boolean` |  | Text still in the box becomes a token when focus leaves the field (it always does when the form is submitted). @default true |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `separators` | `string[]` |  | `[","]` | What ends a token as it is typed, and splits a pasted list (a paste also splits on line breaks and tabs). Enter always ends one. The first is what the no-script list is joined with. A tag cannot contain one. |
+| `max` | `number` |  |  | The most tokens the field takes; one more is refused with `labels.max`. |
+| `maxLength` | `number` |  |  | The longest a token may be, in characters; a longer one is refused with `labels.maxLength`. |
+| `pattern` | `string` |  |  | A regular expression every token must match in full, as the `pattern` attribute would (`"[a-z0-9-]+"`). A token that does not is refused — left in the text box, with `labels.pattern` as the field's validity, so form.js (or the browser, in a plain form) reports it. The server must check every token too. |
+| `addOnBlur` | `boolean` |  | `true` | Text still in the box becomes a token when focus leaves the field (it always does when the form is submitted). |
 
 ### `ComboboxProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the listbox is a swap target and needs a stable id. |
-| `name` | `string` | yes | The field name the pick is submitted under (one hidden input, or one per token with `multi`). |
-| `label` | `string` |  | Visible label text, tied to the input. |
-| `ariaLabel` | `string` |  | The input's accessible name when there is no visible `label` — a toolbar filter ("Organisation"). Names the listbox too. Ignored when `label` or `labelledBy` is given. |
-| `labelledBy` | `string` |  | Id(s) of the element(s) that name the input — a heading or a toolbar caption already on the page. Wins over `label` and `ariaLabel`. |
-| `placeholder` | `string` |  | Placeholder of the text input. |
-| `query` | `string` |  | Current text in the input (what the server matched against). |
-| `options` | `ComboboxOption[]` | yes | The options the list holds — all of them, or the page the server matched. |
-| `selected` | `string | string[]` |  | The picked value(s). With `creatable`, a value no option holds is one that was created: it is shown as its own text. |
-| `selectedOptions` | `ComboboxOption[]` |  | Options for picked values that `options` does not hold — with a server-searched list the first page rarely contains them, and a token (or a single combobox's text) would otherwise show the raw value. Used for labels only; never rendered in the list. |
-| `open` | `boolean` |  | Render the list open (a server-rendered search result). |
-| `multi` | `boolean` |  | Several picks, shown as tokens in the field. |
-| `creatable` | `boolean` |  | Text that matches no option can be added. The list then ends with a "Create …" row (`labels.create`) — a real option: the arrows reach it, Enter or a click takes it — whenever the text typed is not an option's label and not already picked (compared trimmed, ignoring case). Single: the text becomes the value. `multi`: it becomes a token. Either way `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. What is submitted: `<name>` carries every pick as before — the option's value, or the text of a created one — and `<name>-new` repeats the created ones, so `<name>-new` is how a handler tells the two apart (`picksFrom()` in `shared/compose` splits them). Without the script nothing can be picked from a list, so the text box itself posts as `<name>-new`: match that text against your labels before creating anything, which a handler has to do anyway. With `action` the route decides: it renders the row by passing the query as `ComboboxList({ create })` when the text names nothing yet. |
-| `createForm` | `Html` |  | Fields asked for before something is created — a category, a colour, who it is shared with: any markup, kit controls included. Picking "Create …" (or the + button, `createButton`) opens them in a panel under the field instead of adding the bare text; the field marked `data-combobox-create-text` (else the first text field) gets what was typed. Implies `creatable`. The fields belong to no form — they are rendered in a disabled `<fieldset>` and the script gives each a `form` attribute naming none — so a Combobox inside a bigger form never posts them with it. Saving (the panel's button, or Enter in a field) checks their native rules, then: 1. fires `combobox:creating` on the root, cancelable, with `detail: { text, data, done(option), fail(message) }` (`data` is a `FormData` of the fields). Call `preventDefault()` to handle it yourself — an API call, a dialog of your own — then `done({ value, label, lead? })` (`lead` is text or a Node) or `fail("why")`; 2. otherwise, with `createAction`, POSTs the fields there; 3. otherwise adds the typed text as a created value, as `creatable` does. Whatever is created also joins the list as an option, so removing its token offers it again; with `action` the list is fetched again too. |
-| `createAction` | `string` |  | Where `createForm` saves: a POST of the fields (urlencoded, with the CSRF and swap headers from `<body data-*>`). Answer with `ComboboxCreated({ value, label, lead? })` once it exists; any other reply is the fields again, rendered with their errors (§6), and replaces them in place. |
-| `createButton` | `boolean` |  | A + button in the field that opens `createForm` with nothing typed. |
-| `tokenLead` | `boolean` |  | `multi`: a token shows its option's `lead` (a kind chip, an avatar) before its text — also for options created through `createForm`. |
-| `required` | `boolean` |  | A pick is required: one option (single) or at least one token (`multi`). combobox.js keeps a custom validity on the input while nothing is picked — typed text that matches nothing does not count — so the browser (a plain form) or form.js (`Form({ validate })`) reports it like any rule. The server must check it too. |
-| `requiredMessage` | `string` |  | This field's wording while nothing is picked. @default `labels.required` / `labels.requiredMulti` |
-| `disabled` | `boolean` |  | Nothing can be typed, picked or removed, and nothing is submitted. |
-| `invalid` | `boolean` |  | The field is in error (`aria-invalid` and the danger border). Implied by `error`. |
-| `describedBy` | `string` |  | Id(s) of the text that describes the field (a `FormField`'s help or error, which passes it): added to the input's `aria-describedby`. |
-| `error` | `string` |  | An error message under the field — `RapidFormError.fields[name]`. It sits in the slot form.js reports into, so inside `Form({ validate })` it goes when the field is edited. |
-| `action` | `string` |  | URL that returns a fresh `ComboboxList(...)` fragment for `?q=<text>`. combobox.js debounces `input` and calls `window.rapid.swap()` on it; without it (or without rAPId's runtime) the rendered options are filtered client-side instead. |
-| `loadOnFocus` | `boolean` |  | With `action`: fetch the list once when the field first gets focus, before anything is typed (`?q=` empty) — "the organisation's tags" rather than an empty box. Without it the first fetch waits for typing. |
-| `openOn` | `ComboboxOpenOn` |  | When the list opens. `"type"` keeps it shut on focus and click, and opens it (fetching first, with `action`) only once `minChars` characters are typed — nothing loads for someone who only tabs past. Default: "focus". |
-| `minChars` | `number` |  | With `openOn: "type"`: characters needed before the list opens. @default 1 |
-| `caret` | `boolean` |  | The chevron at the end of the field (a click on it toggles the list). Default: true, false with `openOn: "type"` (there is no list to show until something is typed). |
-| `hideSelected` | `boolean` |  | `multi` only: options already picked (shown as tokens) are left out of the list each time it opens or is searched. While it stays open a pick keeps its row, ticked, so the rows under the pointer do not move. Default: true. |
-| `total` | `number` |  | How many options match in all, when `options` is one page of them (a server-searched list capped at, say, 50). Above `options.length` the list ends with a note — `labels.more` — and the hints count shows it. |
-| `hint` | `string` |  | Help text under the field. |
-| `hints` | `boolean` |  | The keyboard-hint bar under the list ("↑↓ navigate · ↵ select · 12 matches"). Turn it off where the list reads as a dropdown, not a search. @default true |
-| `size` | `InputSize` |  | Field height and type size, matching `Input({ size })`. @default "md" |
-| `tags` | `boolean | ComboboxTags` |  | With `multi` and `creatable`: a free-text tag field (see {@link ComboboxTags}). `true` takes every default. The list opens only once something is typed (`openOn` defaults to `"type"`), and there is no list at all without `options` or `action`. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ComboboxLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes for the root element; `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the listbox is a swap target and needs a stable id. |
+| `name` | `string` | yes |  | The field name the pick is submitted under (one hidden input, or one per token with `multi`). |
+| `label` | `string` |  |  | Visible label text, tied to the input. |
+| `ariaLabel` | `string` |  |  | The input's accessible name when there is no visible `label` — a toolbar filter ("Organisation"). Names the listbox too, and wins over `label` and `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id(s) of the element(s) that name the input: the visible label (a FormField passes it), a heading or a caption already on the page. Wins over `label`. |
+| `placeholder` | `string` |  |  | Placeholder of the text input. |
+| `query` | `string` |  |  | Current text in the input (what the server matched against). |
+| `options` | `ComboboxOption[]` | yes |  | The options the list holds — all of them, or the page the server matched. |
+| `value` | `string \| string[]` |  |  | The picked value(s). With `creatable`, a value no option holds is one that was created: it is shown as its own text. |
+| `selectedOptions` | `ComboboxOption[]` |  |  | Options for picked values that `options` does not hold — with a server-searched list the first page rarely contains them, and a token (or a single combobox's text) would otherwise show the raw value. Used for labels only; never rendered in the list. |
+| `open` | `boolean` |  |  | Render the list open (a server-rendered search result). |
+| `multi` | `boolean` |  |  | Several picks, shown as tokens in the field. |
+| `creatable` | `boolean` |  |  | Text that matches no option can be added. The list then ends with a "Create …" row (`labels.create`) — a real option: the arrows reach it, Enter or a click takes it — whenever the text typed is not an option's label and not already picked (compared trimmed, ignoring case). Single: the text becomes the value. `multi`: it becomes a token. Either way `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. What is submitted: `<name>` carries every pick as before — the option's value, or the text of a created one — and `<name>-new` repeats the created ones, so `<name>-new` is how a handler tells the two apart (`picksFrom()` in `shared/compose` splits them). Without the script nothing can be picked from a list, so the text box itself posts as `<name>-new`: match that text against your labels before creating anything, which a handler has to do anyway. With `action` the route decides: it renders the row by passing the query as `ComboboxList({ create })` when the text names nothing yet. |
+| `createForm` | `Html` |  |  | Fields asked for before something is created — a category, a colour, who it is shared with: any markup, kit controls included. Picking "Create …" (or the + button, `createButton`) opens them in a panel under the field instead of adding the bare text; the field marked `data-combobox-create-text` (else the first text field) gets what was typed. Implies `creatable`. The fields belong to no form — they are rendered in a disabled `<fieldset>` and the script gives each a `form` attribute naming none — so a Combobox inside a bigger form never posts them with it. Saving (the panel's button, or Enter in a field) checks their native rules, then: 1. fires `combobox:creating` on the root, cancelable, with `detail: { text, data, done(option), fail(message) }` (`data` is a `FormData` of the fields). Call `preventDefault()` to handle it yourself — an API call, a dialog of your own — then `done({ value, label, lead? })` (`lead` is text or a Node) or `fail("why")`; 2. otherwise, with `createAction`, POSTs the fields there; 3. otherwise adds the typed text as a created value, as `creatable` does. Whatever is created also joins the list as an option, so removing its token offers it again; with `action` the list is fetched again too. |
+| `createAction` | `string` |  |  | Where `createForm` saves: a POST of the fields (urlencoded, with the CSRF and swap headers from `<body data-*>`). Answer with `ComboboxCreated({ value, label, lead? })` once it exists; any other reply is the fields again, rendered with their errors (§6), and replaces them in place. |
+| `createButton` | `boolean` |  |  | A + button in the field that opens `createForm` with nothing typed. |
+| `tokenLead` | `boolean` |  |  | `multi`: a token shows its option's `lead` (a kind chip, an avatar) before its text — also for options created through `createForm`. |
+| `required` | `boolean` |  |  | A pick is required: one option (single) or at least one token (`multi`). combobox.js keeps a custom validity on the input while nothing is picked — typed text that matches nothing does not count — so the browser (a plain form) or form.js (`Form({ validate })`) reports it like any rule. The server must check it too. |
+| `requiredMessage` | `string` |  | `labels.required` / `labels.requiredMulti` | This field's wording while nothing is picked. |
+| `disabled` | `boolean` |  |  | Nothing can be typed, picked or removed, and nothing is submitted. |
+| `invalid` | `boolean` |  |  | The field is in error (`aria-invalid` and the danger border). Implied by `error`. |
+| `describedBy` | `string` |  |  | Id(s) of the text that describes the field (a `FormField`'s help or error, which passes it): added to the input's `aria-describedby`. |
+| `error` | `string` |  |  | An error message under the field — `RapidFormError.fields[name]`. It sits in the slot form.js reports into, so inside `Form({ validate })` it goes when the field is edited. |
+| `action` | `string` |  |  | URL that returns a fresh `ComboboxList(...)` fragment for `?q=<text>`. combobox.js debounces `input` and calls `window.rapid.swap()` on it; without it (or without rAPId's runtime) the rendered options are filtered client-side instead. |
+| `loadOnFocus` | `boolean` |  |  | With `action`: fetch the list once when the field first gets focus, before anything is typed (`?q=` empty) — "the organisation's tags" rather than an empty box. Without it the first fetch waits for typing. |
+| `openOn` | `ComboboxOpenOn` |  | `"focus"` | When the list opens. `"type"` keeps it shut on focus and click, and opens it (fetching first, with `action`) only once `minChars` characters are typed — nothing loads for someone who only tabs past. |
+| `minChars` | `number` |  | `1` | With `openOn: "type"`: characters needed before the list opens. |
+| `caret` | `boolean` |  | `true`, false with `openOn: "type"` (there is no list to show until something is typed) | The chevron at the end of the field (a click on it toggles the list). |
+| `hideSelected` | `boolean` |  | `true` | `multi` only: options already picked (shown as tokens) are left out of the list each time it opens or is searched. While it stays open a pick keeps its row, ticked, so the rows under the pointer do not move. |
+| `total` | `number` |  |  | How many options match in all, when `options` is one page of them (a server-searched list capped at, say, 50). Above `options.length` the list ends with a note — `labels.more` — and the hints count shows it. |
+| `hint` | `string` |  |  | Help text under the field. |
+| `hints` | `boolean` |  | `true` | The keyboard-hint bar under the list ("↑↓ navigate · ↵ select · 12 matches"). Turn it off where the list reads as a dropdown, not a search. |
+| `size` | `InputSize` |  | `"md"` | Field height and type size, matching `Input({ size })`. |
+| `tags` | `boolean \| ComboboxTags` |  |  | With `multi` and `creatable`: a free-text tag field (see [`ComboboxTags`](#comboboxtags)). `true` takes every default. The list opens only once something is typed (`openOn` defaults to `"type"`), and there is no list at all without `options` or `action`. |
+| `labels` | `Partial<ComboboxLabels>` |  |  | Built-in text, any subset replaced (see [`ComboboxLabels`](#comboboxlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes for the root element; `class` merges. |
 
 ### `ComboboxListProps`
 
-Extends `Pick`.
+Extends `Pick<ComboboxProps, "id" | "options" | "query" | "total">`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `create` | `string` |  | Text to offer as a "Create …" row after the options (a creatable Combobox, a tag field with suggestions). The route passes the query when it names nothing that exists yet — it knows; with a server-searched list the page cannot. Empty or absent: no row. |
-| `labels` | `Partial` |  | The list's own text, any subset replaced (see {@link ComboboxListLabels}): pass what the `Combobox` (or `Select`) around it was given, so a swapped-in list reads the same. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `selected` | `string \| string[]` |  |  | The picked value(s): the rows that carry the tick (`Combobox({ value })`). |
+| `create` | `string` |  |  | Text to offer as a "Create …" row after the options (a creatable Combobox, a tag field with suggestions). The route passes the query when it names nothing that exists yet — it knows; with a server-searched list the page cannot. Empty or absent: no row. |
+| `labels` | `Partial<ComboboxListLabels>` |  |  | The list's own text, any subset replaced (see [`ComboboxListLabels`](#comboboxlistlabels)): pass what the `Combobox` (or `Select`) around it was given, so a swapped-in list reads the same. |
 
 ### `ComboboxCreatedProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes | The new option's value, what its token posts. |
-| `label` | `string` | yes | Its text. |
-| `lead` | `Html` |  | Its lead (a kind chip): shown in the list, and in the token with `tokenLead`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  | The new option's value, what its token posts. |
+| `label` | `string` | yes |  | Its text. |
+| `lead` | `Html` |  |  | Its lead (a kind chip): shown in the list, and in the token with `tokenLead`. |
+| `attrs` | `Attrs` |  |  | Extra attributes for the root element; `class` merges. |
 
 ## Constants
 
-- `COMBOBOX_LABELS`: `ComboboxLabels` — English defaults of {@link ComboboxLabels}.
+- `COMBOBOX_LABELS`: `ComboboxLabels` — English defaults of [`ComboboxLabels`](#comboboxlabels).
 
 ## Usage
 
@@ -262,10 +259,10 @@ html`${
     <div class="combobox__field">
       <input class="combobox__input" id="tags" type="text" role="combobox" autocomplete="off" value="" placeholder="" aria-expanded="false" aria-controls="tags-list" aria-autocomplete="list" name="tags-new" aria-describedby="tags-selected">
       <button type="button" class="combobox__create-open" aria-label="Create new" data-combobox-create-open>
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </button>
       <span class="combobox__caret">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
     </div>
     <div class="combobox__list" id="tags-list" role="listbox" aria-labelledby="tags-label" aria-multiselectable="true" hidden>
@@ -284,11 +281,10 @@ html`${
     </div>
   </div>
   <span class="sr-only" id="tags-selected" data-combobox-selected></span>
-  <span class="sr-only" role="status" data-combobox-status></span>
   <template data-combobox-token>
     <span class="chip chip--removable combobox__token">
       <button type="button" class="chip__remove combobox__token-remove" aria-label="Remove {label}" data-combobox-remove="">
-        <svg width="11" height="11" width="2" …>…</svg>
+        <svg width="11" height="11" …>…</svg>
       </button>
       <input type="hidden" name="tags" value="">
       <input type="hidden" name="tags-new" value="" data-combobox-new>
@@ -297,7 +293,7 @@ html`${
   <template data-combobox-create-template>
     <div class="combobox__option combobox__option--create" role="option" id="tags-opt-create" aria-selected="false" data-combobox-create data-value="">
       <span class="combobox__option-lead" aria-hidden="true">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
       <span class="combobox__option-label">Create &quot;&quot;</span>
     </div>
@@ -325,7 +321,7 @@ html`${
                 <span class="select__text" data-select-text>Person</span>
               </button>
               <span class="combobox__caret">
-                <svg width="15" height="15" width="2" …>…</svg>
+                <svg width="15" height="15" …>…</svg>
               </span>
             </div>
             <div class="combobox__list combobox__list--popup" id="tag-kind-list" hidden>
@@ -409,7 +405,7 @@ Combobox({
       <input type="hidden" name="reviewer" value="" data-combobox-value>
       <input class="combobox__input" id="reviewer" type="text" role="combobox" autocomplete="off" value="" placeholder="Type a name…" aria-expanded="false" aria-controls="reviewer-list" aria-autocomplete="list" data-combobox-action="/fragments/reviewers" data-combobox-target="#reviewer-list">
       <span class="combobox__caret">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
     </div>
     <div class="combobox__list" id="reviewer-list" role="listbox" aria-labelledby="reviewer-label" hidden>
@@ -455,7 +451,7 @@ Combobox({
       <input type="hidden" name="org" value="" data-combobox-value>
       <input class="combobox__input" id="org-scope" type="text" role="combobox" autocomplete="off" value="" placeholder="All organisations" aria-expanded="false" aria-controls="org-scope-list" aria-autocomplete="list" aria-label="Organisation">
       <span class="combobox__caret">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
     </div>
     <div class="combobox__list" id="org-scope-list" role="listbox" aria-label="Organisation" hidden>
@@ -517,7 +513,7 @@ Combobox({
   minChars: 2,
   action: "/fragments/people",
   options: [],
-  selected: ["u_8812"],
+  value: ["u_8812"],
   selectedOptions: [{ value: "u_8812", label: "Grace Hopper" }],
 })
 ```
@@ -530,7 +526,7 @@ Combobox({
       <span class="chip chip--removable combobox__token">
         Grace Hopper
         <button type="button" class="chip__remove combobox__token-remove" aria-label="Remove Grace Hopper" data-combobox-remove="u_8812">
-          <svg width="11" height="11" width="2" …>…</svg>
+          <svg width="11" height="11" …>…</svg>
         </button>
         <input type="hidden" name="watchers" value="u_8812">
       </span>
@@ -546,11 +542,10 @@ Combobox({
     </div>
   </div>
   <span class="sr-only" id="watchers-selected" data-combobox-selected>1 selected: Grace Hopper.</span>
-  <span class="sr-only" role="status" data-combobox-status></span>
   <template data-combobox-token>
     <span class="chip chip--removable combobox__token">
       <button type="button" class="chip__remove combobox__token-remove" aria-label="Remove {label}" data-combobox-remove="">
-        <svg width="11" height="11" width="2" …>…</svg>
+        <svg width="11" height="11" …>…</svg>
       </button>
       <input type="hidden" name="watchers" value="">
     </span>
@@ -583,7 +578,7 @@ Combobox({
       <input type="hidden" name="client-new" value="" data-combobox-new disabled>
       <input class="combobox__input" id="client" type="text" role="combobox" autocomplete="off" value="" placeholder="" aria-expanded="false" aria-controls="client-list" aria-autocomplete="list" name="client-new" required="" aria-required="true" data-combobox-required="Please select an item in the list.">
       <span class="combobox__caret">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
     </div>
     <div class="combobox__list" id="client-list" role="listbox" aria-labelledby="client-label" hidden>
@@ -605,7 +600,7 @@ Combobox({
   <template data-combobox-create-template>
     <div class="combobox__option combobox__option--create" role="option" id="client-opt-create" aria-selected="false" data-combobox-create data-value="" data-label-create="Add &quot;{value}&quot; as a new client">
       <span class="combobox__option-lead" aria-hidden="true">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
       <span class="combobox__option-label">Add &quot;&quot; as a new client</span>
     </div>
@@ -630,7 +625,7 @@ ComboboxList({
 ```html
 <div class="combobox__option combobox__option--create" role="option" id="client-opt-create" aria-selected="false" data-combobox-create data-value="Fabrikam" data-label-create="Add &quot;{value}&quot; as a new client">
   <span class="combobox__option-lead" aria-hidden="true">
-    <svg width="15" height="15" width="2" …>…</svg>
+    <svg width="15" height="15" …>…</svg>
   </span>
   <span class="combobox__option-label">Add &quot;Fabrikam&quot; as a new client</span>
 </div>
@@ -654,7 +649,7 @@ Combobox({
   creatable: true,
   tags: { max: 5, maxLength: 24, pattern: "[a-z0-9-]+" },
   options: [],
-  selected: ["design", "ops"],
+  value: ["design", "ops"],
   hint: "Lowercase letters, digits and dashes; five at most.",
 })
 ```
@@ -668,11 +663,10 @@ Combobox({
     </div>
   </div>
   <span class="sr-only" id="tags-selected" data-combobox-selected></span>
-  <span class="sr-only" role="status" data-combobox-status></span>
   <template data-combobox-token>
     <span class="chip chip--removable combobox__token">
       <button type="button" class="chip__remove combobox__token-remove" aria-label="Remove {label}" data-combobox-remove="">
-        <svg width="11" height="11" width="2" …>…</svg>
+        <svg width="11" height="11" …>…</svg>
       </button>
       <input type="hidden" name="tags" value="">
     </span>
@@ -694,7 +688,7 @@ Combobox({
   creatable: true,
   tags: true,
   options: ["TypeScript", "Deno", "PostCSS"].map((tag) => ({ value: tag, label: tag })),
-  selected: ["TypeScript"],
+  value: ["TypeScript"],
   required: true,
 })
 ```
@@ -727,11 +721,10 @@ Combobox({
     </div>
   </div>
   <span class="sr-only" id="skills-selected" data-combobox-selected></span>
-  <span class="sr-only" role="status" data-combobox-status></span>
   <template data-combobox-token>
     <span class="chip chip--removable combobox__token">
       <button type="button" class="chip__remove combobox__token-remove" aria-label="Remove {label}" data-combobox-remove="">
-        <svg width="11" height="11" width="2" …>…</svg>
+        <svg width="11" height="11" …>…</svg>
       </button>
       <input type="hidden" name="skills" value="">
     </span>
@@ -739,7 +732,7 @@ Combobox({
   <template data-combobox-create-template>
     <div class="combobox__option combobox__option--create" role="option" id="skills-opt-create" aria-selected="false" data-combobox-create data-value="" data-label-create="Add &quot;{value}&quot;">
       <span class="combobox__option-lead" aria-hidden="true">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
       <span class="combobox__option-label">Add &quot;&quot;</span>
     </div>
@@ -755,8 +748,15 @@ Classes defined by `components/combobox/combobox.css` — structural, token-driv
 
 ## Behaviour
 
-`components/combobox/combobox.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/combobox/combobox.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-combobox`, `data-combobox-action`, `data-combobox-creatable`, `data-combobox-create`, `data-combobox-create-action`, `data-combobox-create-cancel`, `data-combobox-create-error`, `data-combobox-create-fields`, `data-combobox-create-for`, `data-combobox-create-open`, `data-combobox-create-panel`, `data-combobox-create-save`, `data-combobox-create-template`, `data-combobox-create-text`, `data-combobox-created`, `data-combobox-empty`, `data-combobox-entry`, `data-combobox-hide-selected`, `data-combobox-load-on-focus`, `data-combobox-loaded`, `data-combobox-min-chars`, `data-combobox-name`, `data-combobox-new`, `data-combobox-note`, `data-combobox-open-on`, `data-combobox-pending`, `data-combobox-remove`, `data-combobox-required`, `data-combobox-search`, `data-combobox-selected`, `data-combobox-selected-text`, `data-combobox-status`, `data-combobox-target`, `data-combobox-token`, `data-combobox-token-lead`, `data-combobox-total`, `data-combobox-tucked`, `data-combobox-value`, `data-flash`, `data-label`, `data-label-`, `data-label-added`, `data-label-added-many`, `data-label-create`, `data-label-create-failed`, `data-label-duplicate`, `data-label-match-one`, `data-label-match-other`, `data-label-remove`, `data-label-removed`, `data-label-searching`, `data-label-selected`, `data-msg-max`, `data-msg-max-length`, `data-msg-pattern`, `data-select-text`, `data-select-ui`, `data-tag-blur`, `data-tag-input`, `data-tag-max`, `data-tag-max-length`, `data-tag-pattern`, `data-tag-separators`, `data-tone`, `data-validate`, `data-validate-proxy`, `data-value`.
+Attributes it reads or writes: `data-combobox`, `data-combobox-action`, `data-combobox-creatable`, `data-combobox-create`, `data-combobox-create-action`, `data-combobox-create-cancel`, `data-combobox-create-error`, `data-combobox-create-fields`, `data-combobox-create-for`, `data-combobox-create-open`, `data-combobox-create-panel`, `data-combobox-create-save`, `data-combobox-create-template`, `data-combobox-create-text`, `data-combobox-created`, `data-combobox-entry`, `data-combobox-error`, `data-combobox-hide-selected`, `data-combobox-load-on-focus`, `data-combobox-loaded`, `data-combobox-min-chars`, `data-combobox-name`, `data-combobox-new`, `data-combobox-note`, `data-combobox-open-on`, `data-combobox-pending`, `data-combobox-remove`, `data-combobox-required`, `data-combobox-search`, `data-combobox-selected`, `data-combobox-target`, `data-combobox-token`, `data-combobox-token-lead`, `data-combobox-total`, `data-combobox-tucked`, `data-combobox-value`, `data-flash`, `data-label`, `data-label-added`, `data-label-added-many`, `data-label-already-selected`, `data-label-create`, `data-label-create-failed`, `data-label-duplicate`, `data-label-empty`, `data-label-error`, `data-label-match-one`, `data-label-match-other`, `data-label-remove`, `data-label-removed`, `data-label-searching`, `data-label-selected`, `data-msg-max`, `data-msg-max-length`, `data-msg-pattern`, `data-select-text`, `data-select-ui`, `data-tag-blur`, `data-tag-input`, `data-tag-max`, `data-tag-max-length`, `data-tag-pattern`, `data-tag-separators`, `data-tone`, `data-validate`, `data-validate-proxy`, `data-value`.
 
-Events: `combobox:change`, `combobox:create`, `combobox:creating`, `combobox:pick`, `select:refresh`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `combobox:change` |  | `value`, `values` | on the root once per change a person made; `values` on a multi field, `value` on a single one. |
+| `combobox:create` |  | `value`, `label` | on the root when typed text, or a create form's answer, becomes an option. |
+| `combobox:creating` |  | `text`, `data`, `done`, `fail` | on the root when the create form is saved; can be cancelled — then call `done({ value, label, lead })` or `fail(message)` yourself. |
+| `combobox:pick` |  | `value`, `label`, `created` | on the root when a single field takes an option, also the one it had. |

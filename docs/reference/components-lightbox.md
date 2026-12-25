@@ -18,11 +18,12 @@ A full-screen image viewer: a native `<dialog>` holding one image at
 a time, with a caption, a counter and prev/next/close. Open it from any
 element carrying `data-lightbox="#<id>"` and `data-lightbox-index`
 (`LightboxLink` renders one — a plain link to the full image, so a page
-without the script still opens the picture). Arrow keys, a swipe and
-the buttons move between items, each change announced politely (the
+without the script still opens the picture). Arrow keys, Home and End, a
+swipe and the buttons move between items, each change announced politely (the
 new image's position and text); an image still loading is veiled with a
 spinner, one that fails says so. Escape and a click on the backdrop
-close it, and focus returns to the trigger.
+close it, and focus returns to the trigger. The dialog fires
+`lightbox:open` and `lightbox:close`.
 
 ### `LightboxLink`
 
@@ -36,51 +37,51 @@ A thumbnail that opens its `Lightbox` — and is a plain link to the image witho
 
 ### `LightboxItem`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `src` | `string` | yes | The full-size image. |
-| `srcset` | `string` |  | Larger and smaller files of the same image (`srcset`); the browser picks one for the screen. |
-| `sizes` | `string` |  | How wide the image shows (`sizes`), for `srcset`. @default "100vw" with a `srcset` |
-| `alt` | `string` | yes |  |
-| `caption` | `string | Html` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `src` | `string` | yes |  | The full-size image. |
+| `srcset` | `string` |  |  | Larger and smaller files of the same image (`srcset`); the browser picks one for the screen. |
+| `sizes` | `string` |  | `"100vw"` with a `srcset` | How wide the image shows (`sizes`), for `srcset`. |
+| `alt` | `string` | yes |  |  |
+| `caption` | `string \| Html` |  |  |  |
 
 ### `LightboxLabels`
 
 The words a `Lightbox` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | Accessible name of the dialog, when `ariaLabel` gives none. @default "Image viewer" |
-| `close` | `string` | yes | Accessible name of the close button. @default "Close" |
-| `prev` | `string` | yes | Accessible name of the previous button. @default "Previous image" |
-| `next` | `string` | yes | Accessible name of the next button. @default "Next image" |
-| `counter` | `string` | yes | The counter: `{n}` the image shown, `{total}` how many there are. @default "{n} / {total}" |
-| `announce` | `string` | yes | What a screen reader hears when the image changes: `{n}`, `{total}` and `{alt}` (the new image's text). @default "Image {n} of {total}: {alt}" |
-| `error` | `string` | yes | Shown in place of an image that failed to load. @default "This image could not be loaded." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes | `"Image viewer"` | Accessible name of the dialog, when `ariaLabel` gives none. |
+| `close` | `string` | yes | `"Close"` | Accessible name of the close button. |
+| `prev` | `string` | yes | `"Previous image"` | Accessible name of the previous button. |
+| `next` | `string` | yes | `"Next image"` | Accessible name of the next button. |
+| `counter` | `string` | yes | `"{n} / {total}"` | The counter: `{n}` the image shown, `{total}` how many there are; not shown for a single image. |
+| `announce` | `string` | yes | `"Image {n} of {total}: {alt}"` | What a screen reader hears when the image changes: `{n}`, `{total}` and `{alt}` (the new image's text). |
+| `error` | `string` | yes | `"Could not load this image."` | Shown in place of an image that failed to load. |
 
 ### `LightboxProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `items` | `LightboxItem[]` | yes |  |
-| `ariaLabel` | `string` |  | Accessible name of the dialog. @default `labels.label`, "Image viewer" |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link LightboxLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `items` | `LightboxItem[]` | yes |  |  |
+| `ariaLabel` | `string` |  | `labels.label`, "Image viewer" | Accessible name of the dialog. |
+| `labels` | `Partial<LightboxLabels>` |  |  | Built-in text, any subset replaced (see [`LightboxLabels`](#lightboxlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `LightboxLinkProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `controls` | `string` | yes | The `Lightbox` id. |
-| `index` | `number` | yes | Which item opens (0-based). |
-| `href` | `string` | yes | The full-size image — what a page without the script navigates to. |
-| `content` | `Html` | yes | The thumbnail (an `<img>`), or anything clickable. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `controls` | `string` | yes |  | The `Lightbox` id. |
+| `index` | `number` | yes |  | Which item opens (0-based). |
+| `href` | `string` | yes |  | The full-size image — what a page without the script navigates to. |
+| `content` | `Html` | yes |  | The thumbnail (an `<img>`), or anything clickable. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `LIGHTBOX_LABELS`: `LightboxLabels` — English defaults of {@link LightboxLabels}.
+- `LIGHTBOX_LABELS`: `LightboxLabels` — English defaults of [`LightboxLabels`](#lightboxlabels).
 
 ## Usage
 
@@ -107,30 +108,29 @@ html`
 ```
 
 ```html
-<a class="lightbox-link" href="/photos/office-1.jpg" data-lightbox="#office" data-lightbox-index="0">
+<a class="lightbox-link" href="/photos/office-1.jpg" data-lightbox="#office" data-lightbox-index="0" aria-haspopup="dialog">
   <img src="/photos/office-1-thumb.jpg" width="400" height="250" alt="The office, morning" loading="lazy">
 </a>
-<a class="lightbox-link" href="/photos/office-2.jpg" data-lightbox="#office" data-lightbox-index="1">
+<a class="lightbox-link" href="/photos/office-2.jpg" data-lightbox="#office" data-lightbox-index="1" aria-haspopup="dialog">
   <img src="/photos/office-2-thumb.jpg" width="400" height="250" alt="The office, evening" loading="lazy">
 </a>
 <dialog class="lightbox" id="office" data-lightbox-dialog="" data-lightbox-items="[{&quot;src&quot;:&quot;/photos/office-1.jpg&quot;,&quot;alt&quot;:&quot;The office, morning&quot;,&quot;caption&quot;:&quot;Morning light&quot;},{&quot;src&quot;:&quot;/photos/office-2.jpg&quot;,&quot;alt&quot;:&quot;The office, evening&quot;}]" aria-label="Image viewer" data-label-counter="{n} / {total}" data-label-announce="Image {n} of {total}: {alt}">
   <div class="lightbox__chrome">
     <span class="lightbox__counter" data-lightbox-counter>1 / 2</span>
     <button type="button" class="btn btn--ghost btn--icon lightbox__close" data-lightbox-close aria-label="Close">
-      <svg width="18" height="18" width="2" …>…</svg>
+      <svg width="18" height="18" …>…</svg>
     </button>
   </div>
   <figure class="lightbox__figure" data-lightbox-figure>
     <img class="lightbox__image" data-lightbox-image src="/photos/office-1.jpg" alt="The office, morning">
-    <p class="lightbox__error" data-lightbox-error hidden>This image could not be loaded.</p>
+    <p class="lightbox__error" data-lightbox-error hidden>Could not load this image.</p>
     <figcaption class="lightbox__caption" data-lightbox-caption>Morning light</figcaption>
   </figure>
-  <p class="sr-only" data-lightbox-status aria-live="polite" aria-atomic="true"></p>
   <button type="button" class="btn btn--outline btn--icon lightbox__nav lightbox__nav--prev" data-lightbox-prev aria-label="Previous image">
-    <svg width="18" height="18" width="2" …>…</svg>
+    <svg width="18" height="18" …>…</svg>
   </button>
   <button type="button" class="btn btn--outline btn--icon lightbox__nav lightbox__nav--next" data-lightbox-next aria-label="Next image">
-    <svg width="18" height="18" width="2" …>…</svg>
+    <svg width="18" height="18" …>…</svg>
   </button>
 </dialog>
 ```
@@ -143,6 +143,13 @@ Classes defined by `components/lightbox/lightbox.css` — structural, token-driv
 
 ## Behaviour
 
-`components/lightbox/lightbox.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/lightbox/lightbox.js` and `shared/js/dialog.js` ship in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-error`, `data-label-announce`, `data-label-counter`, `data-lightbox`, `data-lightbox-caption`, `data-lightbox-close`, `data-lightbox-counter`, `data-lightbox-dialog`, `data-lightbox-error`, `data-lightbox-figure`, `data-lightbox-image`, `data-lightbox-index`, `data-lightbox-items`, `data-lightbox-next`, `data-lightbox-prev`, `data-lightbox-status`, `data-loading`.
+Attributes it reads or writes: `data-error`, `data-label-announce`, `data-label-counter`, `data-lightbox`, `data-lightbox-caption`, `data-lightbox-close`, `data-lightbox-counter`, `data-lightbox-dialog`, `data-lightbox-error`, `data-lightbox-figure`, `data-lightbox-image`, `data-lightbox-index`, `data-lightbox-items`, `data-lightbox-next`, `data-lightbox-prev`, `data-loading`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `lightbox:close` |  |  | on the dialog once it has closed |
+| `lightbox:open` |  | `opener` | on the dialog once it is open |

@@ -16,6 +16,9 @@
  * offline assertively, "back" politely). `live-status:change` (`detail: { state }`) bubbles from
  * the root on every change; `idle` is the hidden state. The English
  * below is only for hand-written markup that left a label out.
+ *
+ * @event live-status:change { state }: on the root when the connection state it
+ *   shows changes
  */
 (() => {
   const ROOT = "[data-live-status]";
@@ -27,7 +30,7 @@
   const LABELS = {
     lost: ["data-label-lost", "Connection lost. Reconnecting…"],
     offline: ["data-label-offline", "You are offline."],
-    restored: ["data-label-restored", "Back online"],
+    restored: ["data-label-restored", "Back online."],
   };
 
   const down = () => liveDown || netDown;

@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 
 export type ChoiceCardType = "radio" | "checkbox";
 export type ChoiceCardSize = "sm" | "md" | "lg";
@@ -36,8 +37,20 @@ export type ChoiceCardProps = CardFace & {
   checked?: boolean;
   /** The native rule: this box must be ticked, or one radio of the set picked. */
   required?: boolean;
+  /** Text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
   /** The invalid state: a danger frame and `aria-invalid`. */
   invalid?: boolean;
+  /** Accessible name instead of the title; wins over `labelledBy`. */
+  ariaLabel?: string;
+  /**
+   * Id of a visible label outside the card (a FormField passes it) →
+   * `aria-labelledby`. With an `id` the card's title follows it in the
+   * name; without one the outside label is the whole name.
+   */
+  labelledBy?: string;
+  /** Id(s) of text that describes the input (a FormField's help or error), before the description and aside. */
+  describedBy?: string;
   /** @default "md" */
   size?: ChoiceCardSize;
   /** Extra attributes on the `<input>`; a `class` merges. */
@@ -61,7 +74,13 @@ export type ChoiceCardProps = CardFace & {
 export function ChoiceCard(props: ChoiceCardProps): Html {
   const size = props.size ?? "md";
   const id = props.id;
-  const described = cx(id && props.description && `${id}-description`, id && props.aside && `${id}-aside`);
+  // A FormField's label is `<id>-label`, so beside one the title is `<id>-title`.
+  const titleId = id && (props.labelledBy ? `${id}-title` : `${id}-label`);
+  const described = cx(
+    props.describedBy,
+    id && props.description && `${id}-description`,
+    id && props.aside && `${id}-aside`,
+  );
   const input: Attrs = mergeAttrs(props.inputAttrs, {
     id,
     name: props.name,
@@ -69,14 +88,20 @@ export function ChoiceCard(props: ChoiceCardProps): Html {
     checked: props.checked ? "" : undefined,
     disabled: props.disabled ? "" : undefined,
     required: props.required ? "" : undefined,
-    "aria-labelledby": id ? `${id}-label` : undefined,
+    "data-msg-required": props.required ? props.requiredMessage : undefined,
+    ...nameAttrs({
+      ariaLabel: props.ariaLabel,
+      labelledBy: props.labelledBy && titleId ? `${props.labelledBy} ${titleId}` : props.labelledBy ?? titleId,
+    }, props.inputAttrs),
     "aria-describedby": described || undefined,
     "aria-invalid": props.invalid ? "true" : undefined,
   });
   const part = (tag: "label" | "description" | "aside", content: string | Html | undefined) =>
     content
       ? html`
-        <span class="choice-card__${tag}" ${renderAttrs({ id: id && `${id}-${tag}` })}>${content}</span>
+        <span class="choice-card__${tag}" ${renderAttrs({
+          id: tag === "label" ? titleId : id && `${id}-${tag}`,
+        })}>${content}</span>
       `
       : "";
 
@@ -102,6 +127,9 @@ export type ChoiceCardItem = CardFace & {
   attrs?: Attrs;
 };
 
+/** Cards per row from 768px, written as the other grids' columns are. */
+export type ChoiceCardColumns = "1" | "2" | "3" | "4";
+
 export type ChoiceCardGroupProps = {
   /** The fieldset's id; the cards are `<id>-0`, `<id>-1`, … and the texts `<id>-hint` and `<id>-error`. */
   id: string;
@@ -109,14 +137,18 @@ export type ChoiceCardGroupProps = {
   type: ChoiceCardType;
   /** The field name every card submits under. */
   name: string;
-  /** The legend: the visible name of the group. */
-  label: string | Html;
+  /** The legend: the visible name of the group. Leave it out inside a FormField, whose label names the group. */
+  label?: string | Html;
+  /** Accessible name when no visible label names the group; wins over `label` and `labelledBy`. */
+  ariaLabel?: string;
+  /** Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. */
+  labelledBy?: string;
   /** The cards, in order. */
   items: readonly ChoiceCardItem[];
   /** The checked value, or the checked values of a checkbox group (`RapidFormError.values[name]`). */
   value?: string | readonly string[];
-  /** Cards per row from 768px. A phone stacks them; from 576px there are two per row when more are asked for. @default 1 */
-  columns?: 1 | 2 | 3 | 4;
+  /** Cards per row from 768px. A phone stacks them; from 576px there are two per row when more are asked for. @default "1" */
+  columns?: ChoiceCardColumns;
   /** Help text under the cards; part of the group's description. */
   hint?: string | Html;
   /**
@@ -131,6 +163,12 @@ export type ChoiceCardGroupProps = {
    * rule HTML has; the server checks it.
    */
   required?: boolean;
+  /** Radios: the text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
+  /** The invalid state without a message of its own (a FormField around it shows it): every card in the danger frame. */
+  invalid?: boolean;
+  /** Id(s) of text that describes the group (a FormField's help or error), before its own error and hint. */
+  describedBy?: string;
   /** Disables the whole fieldset, every card with it. */
   disabled?: boolean;
   /** @default "md" */
@@ -152,12 +190,15 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
   const picked = props.value === undefined
     ? undefined
     : new Set(typeof props.value === "string" ? [props.value] : props.value);
-  const columns = props.columns ?? 1;
+  const columns = props.columns ?? "1";
   const root: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     role: radio ? "radiogroup" : undefined,
     "aria-required": radio && props.required ? "true" : undefined,
-    "aria-describedby": cx(props.error && `${props.id}-error`, props.hint && `${props.id}-hint`) || undefined,
+    ...nameAttrs(props, props.attrs),
+    "aria-invalid": props.invalid ? "true" : undefined,
+    "aria-describedby": cx(props.describedBy, props.error && `${props.id}-error`, props.hint && `${props.id}-hint`) ||
+      undefined,
     disabled: props.disabled ? "" : undefined,
     // form.js: moving between the cards is not leaving the field.
     "data-validate-group": "",
@@ -167,9 +208,12 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
   // the cards' danger frame is a sibling rule off it, so the frame and
   // the message always come and go together.
   return html`
-    <fieldset${classAttrs("choice-card-group", root, columns > 1 && `choice-card-group--cols-${columns}`)}>
-      <legend class="choice-card-group__legend">${props.label}${props.required &&
-        html`<span class="form-field__required" aria-hidden="true">*</span>`}</legend>
+    <fieldset${classAttrs("choice-card-group", root, columns !== "1" && `choice-card-group--cols-${columns}`)}>
+      ${props.label &&
+        html`<legend class="choice-card-group__legend">${props.label}${
+          props.required &&
+          html`<span class="form-field__required" aria-hidden="true">*</span>`
+        }</legend>`}
       <div
         class="choice-card-group__field form-field">${props.error &&
           html`<p class="choice-card-group__error form-field__error" id="${props.id}-error" role="alert">${props.error}</p>`}<div class="choice-card-group__cards">${props
@@ -181,6 +225,8 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
               name: props.name,
               checked: picked ? picked.has(item.value) : item.checked,
               required: radio && props.required,
+              requiredMessage: props.requiredMessage,
+              invalid: props.invalid,
               size: props.size,
             })
           )}</div>${props.hint &&

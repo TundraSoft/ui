@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 
 /** The text `Wizard` prints of its own. */
 export type WizardLabels = {
@@ -56,6 +56,7 @@ export type WizardProps = {
   labels?: Partial<WizardLabels>;
   /** Attributes on the `<ol>` itself (a class merges). */
   listAttrs?: Attrs;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -100,10 +101,7 @@ export function Wizard(props: WizardProps): Html {
     }</li>`;
   });
 
-  const progress = l.progress.replace("{n}", () => String(Math.min(current, total))).replace(
-    "{total}",
-    () => String(total),
-  );
+  const progress = fillLabel(l.progress, { n: Math.min(current, total), total });
 
   return html`
     <div ${classAttrs(

@@ -79,8 +79,8 @@ pairs, or `{ x, y }` points (`y` an array for candlestick/boxPlot/
 range types). Circular types (pie, donut, radialBar, polarArea,
 gauge, waffle) take a plain number array plus `labels`.
 
-- `typeOperator`
-- `typeOperator`
+- `readonly number[]`
+- `readonly { name?: string; data: readonly unknown[] }[]`
 
 ### `ChartFormat`
 
@@ -111,19 +111,19 @@ Anything that is not a number (a category name) is shown as it is.
 - `"integer"`
 - `"compact"`
 - `"percent"`
-- `currency:${string}`
-- `unit:${string}`
+- `'currency:${string}'`
+- `'unit:${string}'`
 - `ChartFormatOptions`
 
 ### `ChartFormatOptions`
 
-The object form of a {@link ChartFormat}.
+The object form of a [`ChartFormat`](#chartformat).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `intl` | `Intl.NumberFormatOptions` |  | `Intl.NumberFormat` options, e.g. `{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }`. |
-| `prefix` | `string` |  | Text before the formatted number. |
-| `suffix` | `string` |  | Text after the formatted number (`" sh"`, `"¢"`). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `intl` | `Intl.NumberFormatOptions` |  |  | `Intl.NumberFormat` options, e.g. `{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }`. |
+| `prefix` | `string` |  |  | Text before the formatted number. |
+| `suffix` | `string` |  |  | Text after the formatted number (`" sh"`, `"¢"`). |
 
 ### `ChartText`
 
@@ -132,40 +132,40 @@ chart's `labels` are its data labels.) ApexCharts' own wording — the
 toolbar, "No data" — is the engine's: set it through `options`
 (`chart.locales`, `noData`).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `legendVisible` | `string` | yes | Accessible name of a legend toggle whose series is shown; `{name}` is the series. @default "{name} — visible. Press Enter or Space to toggle." |
-| `legendHidden` | `string` | yes | Accessible name of a legend toggle whose series is hidden. @default "{name} — hidden. Press Enter or Space to toggle." |
-| `data` | `string` | yes | The data table's caption when the chart has no `title`. @default "Chart data" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `legendVisible` | `string` | yes | `"{name} — visible. Press Enter or Space to toggle."` | Accessible name of a legend toggle whose series is shown; `{name}` is the series. |
+| `legendHidden` | `string` | yes | `"{name} — hidden. Press Enter or Space to toggle."` | Accessible name of a legend toggle whose series is hidden. |
+| `data` | `string` | yes | `"Chart data"` | The data table's caption when the chart has no `title`. |
 
 ### `ChartProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `type` | `ChartType` | yes |  |
-| `series` | `ChartSeries` | yes |  |
-| `categories` | `typeOperator` |  | X-axis categories for axis charts. |
-| `labels` | `typeOperator` |  | Slice labels for circular charts. |
-| `height` | `number | string` |  | Pixel height (ApexCharts also accepts a CSS string). @default 240 |
-| `title` | `string` |  |  |
-| `stacked` | `boolean` |  |  |
-| `horizontal` | `boolean` |  | Horizontal bars. |
-| `sparkline` | `boolean` |  | Sparkline: no axes, grid, legend or toolbar — for a Stat tile. |
-| `toolbar` | `boolean` |  | ApexCharts' zoom/export toolbar. @default false |
-| `format` | `ChartFormat` |  | How values read: the value axis (the y axis; the x axis of horizontal bars), the tooltip and the data labels; for a circular chart, the tooltip and a donut's centre value. Without it the value axis still uses `"number"`. See {@link ChartFormat}. |
-| `xFormat` | `ChartFormat` |  | How a numeric x axis reads (scatter, bubble, histogram) — its labels and the tooltip's x. |
-| `options` | `Readonly` |  | Anything else, verbatim ApexCharts options (apexcharts.com/docs/ options) — deep-merged over what the props above produce, so a key here always wins. Colours, fonts and light/dark mode come from the library's tokens (chart.css maps `--apx-*` to them) and should not normally be set. JSON only: a function (an ApexCharts `formatter`, an event handler) cannot reach the page and is dropped, with a warning — use `format` / `xFormat` for numbers. |
-| `summary` | `string` |  | One or two sentences saying what the chart shows and what to take from it ("Revenue rose 12% in Q3; costs stayed flat"). Rendered for screen readers and wired as the chart's description; the drawn chart itself carries no values a screen reader can reach. |
-| `table` | `boolean` |  | Render the series as a `<table>` too: hidden from sight while the chart is drawn (a screen reader can read every value), shown in its place when there is no script or the engine never loads (CSP, offline). Default: true. |
-| `text` | `Partial` |  | Built-in text, any subset replaced (see {@link ChartText}) — what other components call `labels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `type` | `ChartType` | yes |  |  |
+| `series` | `ChartSeries` | yes |  |  |
+| `categories` | `readonly (string \| number)[]` |  |  | X-axis categories for axis charts. |
+| `labels` | `readonly string[]` |  |  | Slice labels for circular charts. |
+| `height` | `number \| string` |  | `240` | Pixel height (ApexCharts also accepts a CSS string). |
+| `title` | `string` |  |  |  |
+| `stacked` | `boolean` |  |  |  |
+| `horizontal` | `boolean` |  |  | Horizontal bars. |
+| `sparkline` | `boolean` |  |  | Sparkline: no axes, grid, legend or toolbar — for a Stat tile. |
+| `toolbar` | `boolean` |  | `false` | ApexCharts' zoom/export toolbar. |
+| `format` | `ChartFormat` |  |  | How values read: the value axis (the y axis; the x axis of horizontal bars), the tooltip, the data labels and the data table; for a circular chart, the tooltip, a donut's centre value and the table. Without it the value axis still uses `"number"`. See [`ChartFormat`](#chartformat). |
+| `xFormat` | `ChartFormat` |  |  | How a numeric x axis reads (scatter, bubble, histogram) — its labels, the tooltip's x and the table's row names. |
+| `options` | `Readonly<Record<string, unknown>>` |  |  | Anything else, verbatim ApexCharts options (apexcharts.com/docs/ options) — deep-merged over what the props above produce, so a key here always wins. Colours, fonts and light/dark mode come from the library's tokens (chart.css maps `--apx-*` to them) and should not normally be set. JSON only: a function (an ApexCharts `formatter`, an event handler) cannot reach the page and is dropped, with a warning — use `format` / `xFormat` for numbers. |
+| `summary` | `string` |  |  | One or two sentences saying what the chart shows and what to take from it ("Revenue rose 12% in Q3; costs stayed flat"). Rendered for screen readers and wired as the chart's description; the drawn chart itself carries no values a screen reader can reach. |
+| `table` | `boolean` |  | `true` | Render the series as a `<table>` too: hidden from sight while the chart is drawn (a screen reader can read every value), shown in its place when there is no script or the engine never loads (CSP, offline). |
+| `text` | `Partial<ChartText>` |  |  | Built-in text, any subset replaced (see [`ChartText`](#charttext)) — what other components call `labels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `APEXCHARTS`: `{ version: string; src: string; integrity: string; styleHashes: typeOperator }` — The one charting engine this library supports: ApexCharts, pinned. It is NOT bundled (§8: a small, stable set of file paths) — a page adds it with `ChartScript()` (static HTML) or `createCoreTemplate({ scripts: [APEXCHARTS] })` (a rAPId app), and chart.js (this component's behaviour script) renders every `[data-chart]` it finds once `window.ApexCharts` exists — a silent no-op on a page that never loaded the library. Bump the version here and nowhere else; the integrity hash is the sha384 of the file at that exact URL (`openssl dgst -sha384 -binary \| base64`). `styleHashes` is for a strict Content-Security-Policy. ApexCharts adds `<style>` elements at run time (one in `<head>`, one inside every chart), and a `style-src` without `'unsafe-inline'` drops them — charts still draw, but tooltips and legends lose their layout — unless their hashes are listed. These are those hashes for this version, already in source-list form: `style-src 'self' ${APEXCHARTS.styleHashes.join(" ")}`. They change only with the version; `test-catalogue.ts` hashes what the engine really injects and fails when this list is out of date. (Everything else the engine styles goes through the CSSOM, which a style policy does not restrict.)
-- `chartTypes`: `typeOperator`
-- `CHART_TEXT`: `ChartText` — English defaults of {@link ChartText}.
+- `APEXCHARTS`: `{ version: string; src: string; integrity: string; styleHashes: readonly string[] }` — The one charting engine this library supports: ApexCharts, pinned. It is NOT bundled (§8: a small, stable set of file paths) — a page adds it with `ChartScript()` (static HTML) or `createCoreTemplate({ scripts: [APEXCHARTS] })` (a rAPId app), and chart.js (this component's behaviour script) renders every `[data-chart]` it finds once `window.ApexCharts` exists — a silent no-op on a page that never loaded the library. Bump the version here and nowhere else; the integrity hash is the sha384 of the file at that exact URL (`openssl dgst -sha384 -binary | base64`). `styleHashes` is for a strict Content-Security-Policy. ApexCharts adds `<style>` elements at run time (one in `<head>`, one inside every chart), and a `style-src` without `'unsafe-inline'` drops them — charts still draw, but tooltips and legends lose their layout — unless their hashes are listed. These are those hashes for this version, already in source-list form: `style-src 'self' ${APEXCHARTS.styleHashes.join(" ")}`. They change only with the version; `test-catalogue.ts` hashes what the engine really injects and fails when this list is out of date. (Everything else the engine styles goes through the CSSOM, which a style policy does not restrict.)
+- `chartTypes`: `readonly ChartType[]`
+- `CHART_TEXT`: `ChartText` — English defaults of [`ChartText`](#charttext).
 
 ## Usage
 
@@ -188,7 +188,7 @@ html`
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/apexcharts@7.4.0/dist/apexcharts.min.js" integrity="sha384-fnhrfzODrKsQTTXTYoDIc5f/SIP1KuiO4hz6PmkcIBHYVaAj8QpSOtByqodkU2iO" crossorigin="anonymous" defer></script>
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;area&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Revenue&quot;,&quot;data&quot;:[12,19,14,22,28]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;May&quot;,&quot;Jun&quot;,&quot;Jul&quot;,&quot;Aug&quot;,&quot;Sep&quot;]}}" data-chart-type="area" id="revenue" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="revenue-data">
+<div class="chart" id="revenue" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="revenue-data" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;area&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Revenue&quot;,&quot;data&quot;:[12,19,14,22,28]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;May&quot;,&quot;Jun&quot;,&quot;Jul&quot;,&quot;Aug&quot;,&quot;Sep&quot;]}}" data-chart-type="area">
   <svg width="0" height="255" …>…</svg>
   <div class="chart__data" id="revenue-data">
     <table>
@@ -241,7 +241,7 @@ Chart({
 ```
 
 ```html
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;line&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Equity&quot;,&quot;data&quot;:[12000,12450.5,12210,12890]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;Q1&quot;,&quot;Q2&quot;,&quot;Q3&quot;,&quot;Q4&quot;]}}" data-chart-type="line" id="equity" data-chart-format="{&quot;value&quot;:&quot;currency:USD&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="equity-data">
+<div class="chart" id="equity" data-chart-format="{&quot;value&quot;:&quot;currency:USD&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="equity-data" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;line&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Equity&quot;,&quot;data&quot;:[12000,12450.5,12210,12890]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;Q1&quot;,&quot;Q2&quot;,&quot;Q3&quot;,&quot;Q4&quot;]}}" data-chart-type="line">
   <svg width="0" height="255" …>…</svg>
   <div class="chart__data" id="equity-data">
     <table>
@@ -255,19 +255,19 @@ Chart({
       <tbody>
         <tr>
           <th scope="row">Q1</th>
-          <td>12,000</td>
+          <td>$12,000.00</td>
         </tr>
         <tr>
           <th scope="row">Q2</th>
-          <td>12,450.5</td>
+          <td>$12,450.50</td>
         </tr>
         <tr>
           <th scope="row">Q3</th>
-          <td>12,210</td>
+          <td>$12,210.00</td>
         </tr>
         <tr>
           <th scope="row">Q4</th>
-          <td>12,890</td>
+          <td>$12,890.00</td>
         </tr>
       </tbody>
     </table>
@@ -290,7 +290,7 @@ Chart({
 ```
 
 ```html
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Flags&quot;,&quot;data&quot;:[0,1,0,1]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;20 Nov&quot;,&quot;21 Nov&quot;,&quot;22 Nov&quot;,&quot;23 Nov&quot;]}}" data-chart-type="bar" id="flags" data-chart-format="{&quot;value&quot;:&quot;integer&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="flags-data">
+<div class="chart" id="flags" data-chart-format="{&quot;value&quot;:&quot;integer&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="flags-data" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Flags&quot;,&quot;data&quot;:[0,1,0,1]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;20 Nov&quot;,&quot;21 Nov&quot;,&quot;22 Nov&quot;,&quot;23 Nov&quot;]}}" data-chart-type="bar">
   <svg width="0" height="255" …>…</svg>
   <div class="chart__data" id="flags-data">
     <table>
@@ -328,12 +328,10 @@ Chart({
 
 Classes defined by `components/chart/chart.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.apexcharts-datalabels-group`, `.apexcharts-grid-borders`, `.apexcharts-gridline`, `.apexcharts-legend-series`, `.apexcharts-legend-text`, `.apexcharts-menu`, `.apexcharts-menu-item`, `.apexcharts-pie`, `.apexcharts-radar-series`, `.apexcharts-subtitle-text`, `.apexcharts-title-text`, `.apexcharts-tooltip`, `.apexcharts-tooltip-title`, `.apexcharts-waterfall-connector`, `.apexcharts-xaxis-label`, `.apexcharts-xaxis-tick`, `.apexcharts-xaxis-title-text`, `.apexcharts-xaxistooltip`, `.apexcharts-yaxis`, `.apexcharts-yaxis-label`, `.apexcharts-yaxis-title-text`, `.apexcharts-yaxistooltip`, `.chart`, `.chart--fallback`, `.chart__data`, `.chart__reserve`
+`.apexcharts-datalabels-group`, `.apexcharts-grid-borders`, `.apexcharts-gridline`, `.apexcharts-legend-series`, `.apexcharts-legend-text`, `.apexcharts-pie`, `.apexcharts-radar-series`, `.apexcharts-subtitle-text`, `.apexcharts-title-text`, `.apexcharts-waterfall-connector`, `.apexcharts-xaxis-label`, `.apexcharts-xaxis-tick`, `.apexcharts-xaxis-title-text`, `.apexcharts-yaxis`, `.apexcharts-yaxis-label`, `.apexcharts-yaxis-title-text`, `.chart`, `.chart--fallback`, `.chart__data`, `.chart__reserve`
 
 ## Behaviour
 
-`components/chart/chart.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/chart/chart.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-chart`, `data-chart-format`, `data-chart-initialized`, `data-label-legend-hidden`, `data-label-legend-visible`, `data-theme`, `data-theme-default`.
-
-Events: `data:collapsed`.

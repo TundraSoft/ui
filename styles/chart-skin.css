@@ -1,0 +1,59 @@
+/*
+ * The chart engine's floating panels on the kit's tokens: tooltip, axis
+ * tips, export menu, context menu. Outside every cascade layer, like
+ * page.css: ApexCharts adds unlayered `<style>` elements at run time, and
+ * a layered rule never beats those. Each selector weighs one class more
+ * than the engine's own dark-theme rule for the same panel, and sets the
+ * engine's custom properties wherever it reads one, so arrows and borders
+ * follow. A theme retunes the tokens, or repeats a selector (it loads
+ * later). A tooltip filled with its series' colour keeps the engine's look.
+ */
+.chart .apexcharts-canvas {
+  --apx-menu-bg: var(--color-surface);
+  --apx-menu-fg: var(--color-text);
+  --apx-menu-border: var(--color-border);
+  --apx-menu-hover: var(--color-surface-sunken);
+}
+
+.chart .apexcharts-tooltip:not(.apexcharts-tooltip-fill-series) {
+  --apx-tt-bg: var(--color-surface);
+  --apx-tt-border: var(--color-border);
+  --apx-tt-color: var(--color-text);
+  --apx-tt-color-muted: var(--color-text-muted);
+  --apx-tt-shadow: var(--shadow-md);
+
+  border-radius: var(--radius-md);
+}
+
+/* The title's band reaches the panel's edge: it covers the engine's 2px padding. */
+.chart .apexcharts-tooltip:not(.apexcharts-tooltip-fill-series) .apexcharts-tooltip-title {
+  margin-block-start: -2px;
+  padding-block: var(--space-1);
+  background: var(--color-surface-sunken);
+  border-bottom: var(--border-width) solid var(--color-border);
+  border-radius: calc(var(--radius-md) - var(--border-width)) calc(var(--radius-md) - var(--border-width)) 0 0;
+}
+
+.chart .apexcharts-canvas .apexcharts-xaxistooltip,
+.chart .apexcharts-canvas .apexcharts-yaxistooltip {
+  --apx-axt-bg: var(--color-surface);
+  --apx-axt-border: var(--color-border);
+  --apx-axt-color: var(--color-text);
+  --apx-axt-shadow: var(--shadow-md);
+
+  border-radius: var(--radius-sm);
+}
+
+.chart .apexcharts-canvas .apexcharts-menu {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-family: var(--font-family-base);
+}
+
+.chart .apexcharts-canvas .apexcharts-menu-item:hover,
+.chart .apexcharts-canvas .apexcharts-menu-item:focus-visible {
+  background: var(--color-surface-sunken);
+}

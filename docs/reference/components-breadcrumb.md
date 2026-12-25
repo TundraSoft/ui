@@ -22,33 +22,34 @@ press, Escape (focus back on the "…") or a pick (shared/js/details.js).
 
 ### `BreadcrumbItem`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes |  |
-| `href` | `string` |  |  |
-| `attrs` | `Attrs` |  | Extra attributes on the crumb's link (a rAPId swap: `data-action`, `data-target`, `data-push`); `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  |  |
+| `href` | `string` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the crumb's link (a rAPId swap: `data-action`, `data-target`, `data-push`); `class` merges. |
 
 ### `BreadcrumbLabels`
 
 The words a `Breadcrumb` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `nav` | `string` | yes | Accessible name of the `<nav>` landmark. @default "Breadcrumb" |
-| `more` | `string` | yes | Accessible name of the "…" disclosure that holds the folded crumbs (`collapse`). @default "Show the path" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `nav` | `string` | yes | `"Breadcrumb"` | Accessible name of the `<nav>` landmark. |
+| `more` | `string` | yes | `"Show the path"` | Accessible name of the "…" disclosure that holds the folded crumbs (`collapse`). |
 
 ### `BreadcrumbProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `items` | `BreadcrumbItem[]` | yes |  |
-| `collapse` | `boolean` |  | When the trail does not fit its container, fold the middle crumbs into a "…" disclosure listing them, keeping the first and the current page whole. A container query, no script: give the breadcrumb a width to measure (it is a block; in a flex row, let it grow). |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BreadcrumbLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the `<nav>` landmark (the root); `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `BreadcrumbItem[]` | yes |  |  |
+| `ariaLabel` | `string` |  | `labels.nav` ("Breadcrumb") | The `<nav>`'s accessible name. |
+| `collapse` | `boolean` |  |  | When the trail does not fit its container, fold the middle crumbs into a "…" disclosure listing them, keeping the first and the current page whole. A container query, no script: give the breadcrumb a width to measure (it is a block; in a flex row, let it grow). |
+| `labels` | `Partial<BreadcrumbLabels>` |  |  | Built-in text, any subset replaced (see [`BreadcrumbLabels`](#breadcrumblabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<nav>` landmark (the root); `class` merges. |
 
 ## Constants
 
-- `BREADCRUMB_LABELS`: `BreadcrumbLabels` — English defaults of {@link BreadcrumbLabels}.
+- `BREADCRUMB_LABELS`: `BreadcrumbLabels` — English defaults of [`BreadcrumbLabels`](#breadcrumblabels).
 
 ## Usage
 

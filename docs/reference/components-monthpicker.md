@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/monthpick
 ### `formatMonth`
 
 ```ts
-formatMonth(value?: string, names = …: string[], pattern = …: string): string
+formatMonth(value?: string, names?: string[], pattern?: string): string
 ```
 
 `"2026-09"` → `"September 2026"` (pass `names` for another language, or
@@ -41,7 +41,7 @@ Safari have no month input and show a text box there, so the field
 carries a `pattern` and a `YYYY-MM` placeholder. monthpicker.js turns
 it into a hidden input and runs the panel; month names follow the
 page's language (`Intl`) unless `labels` sets them. Fires
-`monthpicker:change` (`detail: { value, end }`) on the root, and
+`monthpicker:change` (`detail: { value, valueEnd }`) on the root, and
 `change` on the field.
 
 ### `YearPicker`
@@ -69,91 +69,104 @@ root, and `change` on the field.
 
 Every piece of text a `MonthPicker` renders.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `placeholder` | `string` | yes | The trigger's text while nothing is picked. @default "Pick a month" |
-| `start` | `string` | yes | A range: the trigger's text for a start that is not picked yet, and the name of the first no-script field. @default "Start month" |
-| `end` | `string` | yes | A range: the same for the end. @default "End month" |
-| `field` | `string` | yes | Accessible name of the field a page without the script shows (when `ariaLabel` is not set). @default "Month" |
-| `panel` | `string` | yes | Accessible name of the panel. @default "Months" |
-| `previous` | `string` | yes | The previous-year button. @default "Previous year" |
-| `next` | `string` | yes | The next-year button. @default "Next year" |
-| `format` | `string` | yes | The hint inside the no-script field — a text box where the browser has no month input. @default "YYYY-MM" |
-| `incomplete` | `string` | yes | Reported (by monthpicker.js) for a required range with a start and no end, unless `incompleteMessage` words it for this field. Default: "Pick an end month.". |
-| `months` | `string[]` | yes | Twelve month names, January first (the `DatePicker`'s by default): the cells' accessible names and the trigger's text. Set them (or `monthsShort`) and the script keeps them; left alone, it takes the names from `Intl` when the page declares a language other than English, and these are what an English page, or one without `Intl`, shows. |
-| `monthsShort` | `string[]` | yes | Twelve short names, January first: the cells' text, and a range's trigger. |
-| `month` | `string` | yes | A month with its year — a cell's accessible name, the trigger's text. @default "{month} {year}" |
-| `clear` | `string` | yes | Accessible name of the × that empties the field (`clearable`). @default "Clear month" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `placeholder` | `string` | yes | `"Pick a month"` | The trigger's text while nothing is picked. |
+| `start` | `string` | yes | `"Start month"` | A range: the trigger's text for a start that is not picked yet, and the name of the first no-script field. |
+| `end` | `string` | yes | `"End month"` | A range: the same for the end. |
+| `field` | `string` | yes | `"Month"` | Accessible name of the field a page without the script shows (when `ariaLabel` is not set). |
+| `panel` | `string` | yes | `"Months"` | Accessible name of the panel. |
+| `previous` | `string` | yes | `"Previous year"` | The previous-year button. |
+| `next` | `string` | yes | `"Next year"` | The next-year button. |
+| `format` | `string` | yes | `"YYYY-MM"` | The hint inside the no-script field — a text box where the browser has no month input. |
+| `incomplete` | `string` | yes | `"Pick an end month."` | Reported (by monthpicker.js) for a required range with a start and no end, unless `messages.incomplete` words it for this field. |
+| `required` | `string` | yes | `"Pick a month."` | Reported while a `required` picker is empty, unless `requiredMessage` words it. |
+| `months` | `string[]` | yes |  | Twelve month names, January first (the `DatePicker`'s by default): the cells' accessible names and the trigger's text. Set them (or `monthsShort`) and the script keeps them; left alone, it takes the names from `Intl` when the page declares a language other than English, and these are what an English page, or one without `Intl`, shows. |
+| `monthsShort` | `string[]` | yes |  | Twelve short names, January first: the cells' text, and a range's trigger. |
+| `month` | `string` | yes | `"{month} {year}"` | A month with its year — a cell's accessible name, the trigger's text. |
+| `clear` | `string` | yes | `"Clear month"` | Accessible name of the × that empties the field (`clearable`). |
 
 ### `YearPickerLabels`
 
 Every piece of text a `YearPicker` renders.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `placeholder` | `string` | yes | The trigger's text while nothing is picked. @default "Pick a year" |
-| `field` | `string` | yes | Accessible name of the field a page without the script shows (when `ariaLabel` is not set). @default "Year" |
-| `panel` | `string` | yes | Accessible name of the panel. @default "Years" |
-| `previous` | `string` | yes | The button that pages twelve years back. @default "Previous 12 years" |
-| `next` | `string` | yes | The button that pages twelve years on. @default "Next 12 years" |
-| `format` | `string` | yes | The hint inside the no-script field. @default "YYYY" |
-| `clear` | `string` | yes | Accessible name of the × that empties the field (`clearable`). @default "Clear year" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `placeholder` | `string` | yes | `"Pick a year"` | The trigger's text while nothing is picked. |
+| `required` | `string` | yes | `"Pick a year."` | Reported while a `required` picker is empty, unless `requiredMessage` words it. |
+| `field` | `string` | yes | `"Year"` | Accessible name of the field a page without the script shows (when `ariaLabel` is not set). |
+| `panel` | `string` | yes | `"Years"` | Accessible name of the panel. |
+| `previous` | `string` | yes | `"Previous 12 years"` | The button that pages twelve years back. |
+| `next` | `string` | yes | `"Next 12 years"` | The button that pages twelve years on. |
+| `format` | `string` | yes | `"YYYY"` | The hint inside the no-script field. |
+| `clear` | `string` | yes | `"Clear year"` | Accessible name of the × that empties the field (`clearable`). |
 
 ### `PeriodPickerProps`
 
 The props `MonthPicker` and `YearPicker` share.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: goes on the root; the trigger, the value field and the panel derive theirs from it (`<id>-trigger`, `<id>-value`, `<id>-panel`, `<id>-heading`). |
-| `name` | `string` | yes | The field that posts the value. |
-| `open` | `boolean` |  | Render the panel open. |
-| `align` | `"start" | "end"` |  | Which edge of the trigger the floating panel aligns to. |
-| `inline` | `boolean` |  | Render the panel in normal flow instead of floating below the trigger. An inline panel is page content: a pick, Escape or a click elsewhere leaves it open (the trigger still toggles it). |
-| `disabled` | `boolean` |  | Disable the trigger, the field and every cell. |
-| `size` | `InputSize` |  | The trigger's height and type, as `Input({ size })`. @default "md" |
-| `clearable` | `boolean` |  | A × beside the value while there is one: it empties the field (and a range's end), fires `change` and returns focus to the trigger. Hidden without the script (the native field is the control then). @default false |
-| `required` | `boolean` |  | A value must be picked. The native field carries `required`, so a page without the script enforces it; enhanced, the field stays in the page (hidden by CSS) and reports through the trigger — `Form({ validate: true })` shows the message in the field's error slot, a plain form blocks the submit and shows it the same way. The server must check it either way. |
-| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
-| `invalid` | `boolean` |  | Paint the error state on the trigger (a server-side `RapidFormError` for this field). |
-| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script fields'). |
-| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`): the native field a page without the script shows takes it as `aria-labelledby`. |
-| `ariaLabel` | `string` |  | Accessible name for the control when no visible text names it (a filter in a toolbar): the root becomes a named group and the no-script field takes the same name. |
-| `attrs` | `Attrs` |  | Extra attributes for the root (a caller's `class` is merged). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: goes on the root; the trigger, the value field and the panel derive theirs from it (`<id>-trigger`, `<id>-value`, `<id>-panel`, `<id>-heading`). |
+| `name` | `string` | yes |  | The field that posts the value. |
+| `open` | `boolean` |  |  | Render the panel open. |
+| `align` | `"start" \| "end"` |  |  | Which edge of the trigger the floating panel aligns to. |
+| `inline` | `boolean` |  |  | Render the panel in normal flow instead of floating below the trigger. An inline panel is page content: a pick, Escape or a click elsewhere leaves it open (the trigger still toggles it). |
+| `disabled` | `boolean` |  |  | Disable the trigger, the field and every cell. |
+| `size` | `InputSize` |  | `"md"` | The trigger's height and type, as `Input({ size })`. |
+| `clearable` | `boolean` |  | `false` | A × beside the value while there is one: it empties the field (and a range's end), fires `change` and returns focus to the trigger. Hidden without the script (the native field is the control then). |
+| `required` | `boolean` |  |  | A value must be picked. The native field carries `required`, so a page without the script enforces it; enhanced, the field stays in the page (hidden by CSS) and reports through the trigger — `Form({ validate: true })` shows the message in the field's error slot, a plain form blocks the submit and shows it the same way. The server must check it either way. |
+| `requiredMessage` | `string` |  | `labels.required` | This field's wording while nothing is picked. |
+| `readonly` | `boolean` |  |  | The value shows and posts but cannot be changed: the panel does not open (an `inline` one takes no pick) and there is no clear button. Not a disabled look, and a screen reader hears "read-only". |
+| `invalid` | `boolean` |  |  | Paint the error state on the trigger (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  |  | Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script fields'). |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the picker (a FormField passes it): the trigger's `aria-labelledby`, the value shown following it, and that of the native field a page without the script shows. |
+| `ariaLabel` | `string` |  |  | Accessible name for the control when no visible text names it (a filter in a toolbar): the root becomes a named group and the no-script field takes the same name. Wins over `labelledBy`. |
+| `attrs` | `Attrs` |  |  | Extra attributes for the root (a caller's `class` is merged). |
+
+### `MonthPickerMessages`
+
+Messages for a MonthPicker's rules besides `required` (`requiredMessage`).
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `incomplete` | `string` |  | `labels.incomplete` | A required range with a start and no end. |
+| `min` | `string` |  |  | A month before `min` (on a required field, which the browser checks). |
+| `max` | `string` |  |  | A month after `max`. |
 
 ### `MonthPickerProps`
 
 Extends `PeriodPickerProps`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` |  | The picked month, ISO `YYYY-MM` (a range: its start). Anything else renders empty. |
-| `end` | `string` |  | A range's end, ISO `YYYY-MM`. |
-| `range` | `boolean` |  | Pick a start and an end month: the first pick is the start, the next one on or after it the end. Posts `name` and `<name>_end`. |
-| `min` | `string` |  | Earliest month accepted, ISO `YYYY-MM`; earlier cells are disabled. |
-| `max` | `string` |  | Latest month accepted, ISO `YYYY-MM`. |
-| `today` | `string` |  | The current month, ISO `YYYY-MM` (a full date works too); defaults to the clock. Pass it wherever the markup must not change from day to day. |
-| `year` | `number` |  | The year shown; defaults to the value's, else today's. |
-| `incompleteMessage` | `string` |  | This field's wording for a required range with a start and no end. @default `labels.incomplete` |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link MonthPickerLabels}); `months` / `monthsShort` / `month` also stop the script from localising the names. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` |  |  | The picked month, ISO `YYYY-MM` (a range: its start). Anything else renders empty. |
+| `valueEnd` | `string` |  |  | A range's end, ISO `YYYY-MM`. |
+| `range` | `boolean` |  |  | Pick a start and an end month: the first pick is the start, the next one on or after it the end. Posts `name` and `<name>_end`. |
+| `min` | `string` |  |  | Earliest month accepted, ISO `YYYY-MM`; earlier cells are disabled. |
+| `max` | `string` |  |  | Latest month accepted, ISO `YYYY-MM`. |
+| `today` | `string` |  |  | The current month, ISO `YYYY-MM` (a full date works too); defaults to the clock. Pass it wherever the markup must not change from day to day. |
+| `year` | `number` |  |  | The year shown; defaults to the value's, else today's. |
+| `messages` | `MonthPickerMessages` |  |  | Messages for the picker's other rules (see [`MonthPickerMessages`](#monthpickermessages)). |
+| `labels` | `Partial<MonthPickerLabels>` |  |  | Built-in text, any subset replaced (see [`MonthPickerLabels`](#monthpickerlabels)); `months` / `monthsShort` / `month` also stop the script from localising the names. |
 
 ### `YearPickerProps`
 
 Extends `PeriodPickerProps`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string | number` |  | The picked year, `YYYY`. Anything else renders empty. |
-| `min` | `string | number` |  | Earliest year accepted; earlier cells are disabled. |
-| `max` | `string | number` |  | Latest year accepted. |
-| `today` | `string | number` |  | The current year; defaults to the clock. Pass it wherever the markup must not change from day to day. |
-| `year` | `number` |  | A year on the page of twelve that is shown; defaults to the value, else today. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link YearPickerLabels}). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string \| number` |  |  | The picked year, `YYYY`. Anything else renders empty. |
+| `min` | `string \| number` |  |  | Earliest year accepted; earlier cells are disabled. |
+| `max` | `string \| number` |  |  | Latest year accepted. |
+| `today` | `string \| number` |  |  | The current year; defaults to the clock. Pass it wherever the markup must not change from day to day. |
+| `year` | `number` |  |  | A year on the page of twelve that is shown; defaults to the value, else today. |
+| `labels` | `Partial<YearPickerLabels>` |  |  | Built-in text, any subset replaced (see [`YearPickerLabels`](#yearpickerlabels)). |
 
 ## Constants
 
-- `MONTH_PICKER_LABELS`: `MonthPickerLabels` — English defaults of {@link MonthPickerLabels}; the month names are `DATE_PICKER_LABELS`'.
-- `YEAR_PICKER_LABELS`: `YearPickerLabels` — English defaults of {@link YearPickerLabels}.
+- `MONTH_PICKER_LABELS`: `MonthPickerLabels` — English defaults of [`MonthPickerLabels`](#monthpickerlabels); the month names are `DATE_PICKER_LABELS`'.
+- `YEAR_PICKER_LABELS`: `YearPickerLabels` — English defaults of [`YearPickerLabels`](#yearpickerlabels).
 
 ## Usage
 
@@ -191,19 +204,19 @@ FormField({
   <div class="monthpicker monthpicker--month datepicker datepicker--client" id="billing" data-monthpicker="month" data-monthpicker-view="2026" data-monthpicker-min="2026-01" data-monthpicker-today="2026-09" data-label-placeholder="Pick a month" data-validate-group="">
     <button type="button" id="billing-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="billing-panel" data-monthpicker-trigger="" data-field-control="">
       <span class="datepicker__trigger-icon">
-        <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
-      <span data-monthpicker-label>September 2026</span>
+      <span id="billing-trigger-text" data-monthpicker-label>September 2026</span>
     </button>
     <input class="input datepicker__native" required="" data-validate-proxy="#billing-trigger" data-msg-required="Pick a billing month." type="month" min="2026-01" pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM" id="billing-value" name="billing" value="2026-09" aria-label="Month" data-monthpicker-value="">
     <div class="datepicker__panel monthpicker__panel" id="billing-panel" role="group" aria-label="Months" data-monthpicker-panel="" hidden="">
       <div class="datepicker__header">
         <button type="button" class="datepicker__nav" aria-label="Previous year" data-monthpicker-nav="prev" aria-disabled="true">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
         <span class="datepicker__month" id="billing-heading" aria-live="polite" data-monthpicker-heading>2026</span>
         <button type="button" class="datepicker__nav" aria-label="Next year" data-monthpicker-nav="next">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </div>
       <div class="monthpicker__grid" role="grid" aria-labelledby="billing-heading">
@@ -243,7 +256,7 @@ MonthPicker({
   name: "period",
   range: true,
   value: "2026-04",
-  end: "2026-06",
+  valueEnd: "2026-06",
   align: "end",
   today: "2026-09",
   labels: { start: "From", end: "To" },
@@ -254,20 +267,20 @@ MonthPicker({
 <div class="monthpicker monthpicker--month datepicker datepicker--client datepicker--end" id="period" data-monthpicker="month" data-monthpicker-view="2026" data-monthpicker-range="" data-monthpicker-today="2026-09" data-label-start="From" data-label-end="To" data-label-placeholder="Pick a month">
   <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-monthpicker-trigger="" data-field-control="">
     <span class="datepicker__trigger-icon">
-      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+      <svg width="15" height="15" …>…</svg>
     </span>
-    <span data-monthpicker-label>Apr 2026 – Jun 2026</span>
+    <span id="period-trigger-text" data-monthpicker-label>Apr 2026 – Jun 2026</span>
   </button>
   <input class="input datepicker__native" type="month" pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM" id="period-value" name="period" value="2026-04" aria-label="From" data-monthpicker-value="">
   <input class="input datepicker__native" type="month" pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM" id="period-value-end" name="period_end" value="2026-06" aria-label="To" data-monthpicker-end="">
   <div class="datepicker__panel monthpicker__panel" id="period-panel" role="group" aria-label="Months" data-monthpicker-panel="" hidden="">
     <div class="datepicker__header">
       <button type="button" class="datepicker__nav" aria-label="Previous year" data-monthpicker-nav="prev">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
       <span class="datepicker__month" id="period-heading" aria-live="polite" data-monthpicker-heading>2026</span>
       <button type="button" class="datepicker__nav" aria-label="Next year" data-monthpicker-nav="next">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
     </div>
     <div class="monthpicker__grid" role="grid" aria-labelledby="period-heading" aria-multiselectable="true">
@@ -308,19 +321,19 @@ YearPicker({ id: "tax-year", name: "tax_year", value: 2025, min: 2015, max: 2026
 <div class="monthpicker monthpicker--year datepicker datepicker--client" id="tax-year" data-monthpicker="year" data-monthpicker-view="2016" data-monthpicker-min="2015" data-monthpicker-max="2026" data-monthpicker-today="2026" data-label-placeholder="Pick a year">
   <button type="button" id="tax-year-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="tax-year-panel" data-monthpicker-trigger="" data-field-control="">
     <span class="datepicker__trigger-icon">
-      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+      <svg width="15" height="15" …>…</svg>
     </span>
-    <span data-monthpicker-label>2025</span>
+    <span id="tax-year-trigger-text" data-monthpicker-label>2025</span>
   </button>
   <input class="input datepicker__native" type="number" id="tax-year-value" name="tax_year" value="2025" min="2015" max="2026" step="1" inputmode="numeric" placeholder="YYYY" aria-label="Year" data-monthpicker-value="">
   <div class="datepicker__panel monthpicker__panel" id="tax-year-panel" role="group" aria-label="Years" data-monthpicker-panel="" hidden="">
     <div class="datepicker__header">
       <button type="button" class="datepicker__nav" aria-label="Previous 12 years" data-monthpicker-nav="prev">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
       <span class="datepicker__month" id="tax-year-heading" aria-live="polite" data-monthpicker-heading>2016 – 2027</span>
       <button type="button" class="datepicker__nav" aria-label="Next 12 years" data-monthpicker-nav="next" aria-disabled="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
     </div>
     <div class="monthpicker__grid" role="grid" aria-labelledby="tax-year-heading">
@@ -353,12 +366,22 @@ YearPicker({ id: "tax-year", name: "tax_year", value: 2025, min: 2015, max: 2026
 
 Classes defined by `components/monthpicker/monthpicker.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.datepicker__month`, `.datepicker__nav`, `.monthpicker`, `.monthpicker__cell`, `.monthpicker__cell--in-range`, `.monthpicker__grid`, `.monthpicker__panel`, `.monthpicker__row`
+`.datepicker__month`, `.monthpicker`, `.monthpicker__cell`, `.monthpicker__cell--in-range`, `.monthpicker__grid`, `.monthpicker__panel`, `.monthpicker__row`
 
 ## Behaviour
 
-`components/monthpicker/monthpicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/monthpicker/monthpicker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-clear`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
+Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-clear`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-readonly`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
 
-Events: `monthpicker:change`, `monthpicker:refresh`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `monthpicker:change` |  | `value`, `valueEnd` | on the root when a month or year is picked; `valueEnd` is there for a range only |
+
+Events a page can send it:
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `monthpicker:refresh` |  | `value` | takes `detail.value` in when given, then draws the panel again |

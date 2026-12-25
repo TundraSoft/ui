@@ -43,7 +43,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
-        "no action, no runtime — the page answers the cancelable pullrefresh:refresh event and calls detail.done(); nobody answering, the cue settles back (and the console says why), never a silent reload (#cat-pull-event)",
+        "no action, no runtime — the page answers the cancelable pull-refresh:refresh event and calls detail.done(); nobody answering, the cue settles back (and the console says why), never a silent reload (#cat-pull-event)",
         html`<div class="cat-narrow">${
           PullRefresh({ id: "cat-pull-event", title: "Activity", size: "md", content: inbox(INBOX.slice(0, 6)) })
         }</div>`,

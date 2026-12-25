@@ -6,7 +6,7 @@ export type GridColSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 /**
  * The grid's breakpoints, mobile first: `xs` is every width, `sm` from
  * 576px, `md` from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from
- * 1400px — the same bands the layouts and the `.d-*-*` utilities use
+ * 1400px — the same bands the layouts and the `.hide-*` helpers use
  * (`xl` was 1400px in earlier releases; `xxl` is that width now).
  */
 export type GridBreakpoint = "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
@@ -78,6 +78,7 @@ export type GridColProps = {
    */
   span?: GridColSpan | GridColSpans;
   content: Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

@@ -22,11 +22,11 @@ between them.
 
 ### `ToolbarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `start` | `Html` |  | Controls at the start (search, filters). |
-| `end` | `Html` |  | Controls pushed to the end (a primary action, a date range). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `start` | `Html` |  |  | Controls at the start (search, filters). |
+| `end` | `Html` |  |  | Controls pushed to the end (a primary action, a date range). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -56,7 +56,7 @@ Toolbar({
   <span class="input-clear" data-input-clear>
     <input type="search" class="input input--sm" data-table-search="" placeholder="Search invoices">
     <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
   </span>
   <div class="select" data-select data-validate-group>
@@ -73,12 +73,12 @@ Toolbar({
             <span class="select__text select__text--placeholder" data-select-text>All statuses</span>
           </button>
           <span class="combobox__caret">
-            <svg width="15" height="15" width="2" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </span>
         </div>
         <div class="combobox__list combobox__list--popup" id="select-list" hidden>
           <div class="combobox__search">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
             <input type="search" class="combobox__search-input" id="select-search" form="select-search-scope" placeholder="Search…" aria-label="Search options" aria-controls="select-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
           </div>
           <div class="combobox__options" id="select-listbox" role="listbox">

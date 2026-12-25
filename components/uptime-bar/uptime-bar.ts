@@ -1,19 +1,31 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 import { tipAttrs } from "../tooltip/tooltip.ts";
 
 /** The text `UptimeBar` prints of its own. */
 export type UptimeBarLabels = {
-  /** The bar list's accessible name when there is no `ariaLabel`; `{n}` is the number of days. @default "Uptime over the last {n} days" */
+  /**
+   * The bar list's accessible name when there is no `ariaLabel`, after the
+   * `title`; `{n}` is the number of days shown (half of them on a phone).
+   * @default "Uptime over the last {n} days"
+   */
   list: string;
+  /** The same when one day is shown. @default "Uptime over the last day" */
+  listOne: string;
 };
 
 /** English defaults of `UptimeBarLabels`. */
-export const UPTIME_BAR_LABELS: UptimeBarLabels = { list: "Uptime over the last {n} days" };
+export const UPTIME_BAR_LABELS: UptimeBarLabels = {
+  list: "Uptime over the last {n} days",
+  listOne: "Uptime over the last day",
+};
 
-/** A day's state: up (`success`), degraded (`warning`), down (`danger`), or no data (`neutral`). */
+/**
+ * A day's state: up (`success`), degraded (`warning`), down (`danger`), or
+ * no data (`neutral`). The kit's other tones say nothing about a day.
+ */
 export type UptimeTone = "success" | "warning" | "danger" | "neutral";
 
 /** Where a day's text shows while it is hovered or focused. */
@@ -33,7 +45,7 @@ export type UptimeDay = {
 };
 
 export type UptimeBarProps = {
-  /** Required: the detail slot is `<id>-detail`. */
+  /** Required: the title is `<id>-title`, the detail slot `<id>-detail`. */
   id: string;
   /** Oldest first, one bar each (90 for a quarter). */
   days: UptimeDay[];
@@ -41,7 +53,7 @@ export type UptimeBarProps = {
   title?: string | Html;
   /** Beside the title: "99.98% uptime". */
   summary?: string | Html;
-  /** The list's accessible name. @default `labels.list` */
+  /** The list's accessible name. @default the title and `labels.list` */
   ariaLabel?: string;
   /** Captions under the first and last bar: "90 days ago", "Today". */
   start?: string;
@@ -63,6 +75,7 @@ export type UptimeBarProps = {
   entrance?: boolean;
   /** Built-in text; see `UptimeBarLabels`. */
   labels?: Partial<UptimeBarLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -99,9 +112,9 @@ export function UptimeBar(props: UptimeBarProps): Html {
     }><span class="sr-only">${day.label}</span></li>`;
   });
   const head = props.title || props.summary
-    ? html`<div class="uptime__head">${props.title && html`<span class="uptime__title">${props.title}</span>`}${
-      props.summary && html`<span class="uptime__summary">${props.summary}</span>`
-    }</div>`
+    ? html`<div class="uptime__head">${
+      props.title && html`<span class="uptime__title" id="${props.id}-title">${props.title}</span>`
+    }${props.summary && html`<span class="uptime__summary">${props.summary}</span>`}</div>`
     : "";
   const axis = props.start || props.end
     ? html`<div class="uptime__axis" aria-hidden="true">${
@@ -116,6 +129,18 @@ export function UptimeBar(props: UptimeBarProps): Html {
   const detail = tip
     ? ""
     : html`<p class="uptime__detail" id="${detailId}" aria-hidden="true" data-uptime-detail>${props.idle ?? ""}</p>`;
+  // The name counts the days a reader can walk: a phone hides the older half.
+  const nameId = `${props.id}-name`;
+  const count = (days: number) => fillLabel(days === 1 ? l.listOne : l.list, { n: days });
+  const name = props.ariaLabel ? "" : html`<span class="sr-only" id="${nameId}"><span
+    class="uptime__name-wide">${count(n)}</span><span class="uptime__name-phone">${count(n - older)}</span></span>`;
+  const list = html`<ol${
+    renderAttrs({
+      class: "uptime__bars",
+      "aria-label": props.ariaLabel,
+      "aria-labelledby": props.ariaLabel ? undefined : props.title ? `${props.id}-title ${nameId}` : nameId,
+    })
+  }>${bars}</ol>`;
   return html`<div${
     classAttrs(
       "uptime",
@@ -126,7 +151,5 @@ export function UptimeBar(props: UptimeBarProps): Html {
         "data-uptime-still": props.entrance === false ? "" : undefined,
       }),
     )
-  }>${head}<ol class="uptime__bars" aria-label="${
-    props.ariaLabel ?? l.list.replace("{n}", String(n))
-  }">${bars}</ol>${axis}${detail}</div>`;
+  }>${head}${name}${list}${axis}${detail}</div>`;
 }

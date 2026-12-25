@@ -87,14 +87,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A page with nothing to pick: the button stays focusable, and says so. */
-.monthpicker .datepicker__nav[aria-disabled="true"],
-.monthpicker .datepicker__nav:disabled {
-  background: var(--color-surface);
-  color: var(--color-disabled-text);
-  cursor: not-allowed;
-}
-
 /* Colours are replaced in forced-colours mode, and the pick, the range
    and the current cell are told apart by colour: say them with system
    colours and outlines instead. */
@@ -117,8 +109,7 @@
     text-decoration: underline;
   }
 
-  .monthpicker__cell:disabled,
-  .monthpicker .datepicker__nav[aria-disabled="true"] {
+  .monthpicker__cell:disabled {
     color: GrayText;
   }
 }

@@ -9,5 +9,5 @@ Import: `import { cx } from "@tundralibs/ui/shared/classnames"`
 ### `cx`
 
 ```ts
-cx(arg: Array): string
+cx(arg: Array<string | false | null | undefined>): string
 ```

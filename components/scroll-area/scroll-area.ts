@@ -38,6 +38,7 @@ export type ScrollAreaProps = {
   ariaLabel?: string;
   /** Built-in text, any subset replaced — see {@link ScrollAreaLabels}. */
   labels?: Partial<ScrollAreaLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

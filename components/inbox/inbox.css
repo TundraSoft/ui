@@ -91,8 +91,8 @@
 .inbox__all-button:is([disabled], [aria-disabled="true"]) {
   border-color: transparent;
   background: transparent;
-  color: var(--color-text-subtle);
-  cursor: default;
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
 }
 
 .inbox__count {
@@ -156,7 +156,7 @@
 }
 
 .inbox__link:focus-visible {
-  outline-offset: calc(var(--ring-offset) * -1);
+  outline-offset: var(--ring-offset-inset);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -283,7 +283,7 @@
 }
 
 .inbox__empty:focus-visible {
-  outline-offset: calc(var(--ring-offset) * -1);
+  outline-offset: var(--ring-offset-inset);
 }
 
 .inbox__empty > .empty--inline {

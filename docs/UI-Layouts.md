@@ -73,7 +73,7 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
   `subheader?`, `content`, `footer?`, `width?`, `stickyHeader?`, `contentId?`, `tabBar?`. A `footer` sits under the
   content beside the rail; on a phone it is what pads clear of the tab bar. On a phone the rail is a bottom tab bar,
   padded above the home indicator (`env(safe-area-inset-bottom)`: add `viewport-fit=cover` to the viewport meta,
-  `createCoreTemplate`'s `viewport`). `tabBar: { labels: true }` puts each item's `label` under its icon there (the
+  `createCoreTemplate`'s `viewport`). `tabBar: { showLabels: true }` puts each item's `label` under its icon there (the
   desktop rail stays icon-only); with more items than `tabBar.max` (5, More included) the first four stay and the rest
   open from a More tab in a bottom `Sheet` (`moreId`, default `rail-more`; More is marked current when the current page
   is in it; `more: false` keeps every item on a bar that scrolls sideways, which is also what a page without JS gets).
@@ -82,8 +82,9 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
   pinned to the bottom — `Form({ saveBar })`, a toast region, a back-to-top button — offsets by
   `var(--layout-tabbar-height, 0px) + env(safe-area-inset-bottom)`.
 - **SplitLayout** — `header?`, `subheader?`, `pane`, `paneId?`, `content`, `contentId?`,
-  `mobileView?: "pane" | "detail"` (a route decision on phones), `footer?` (under both panes), `stickyHeader?`. A skip
-  link aimed at `#<contentId>` lets a keyboard pass a long list.
+  `mobileView?: "pane" | "detail"` (a route decision on phones), `footer?` (under both panes), `stickyHeader?`. Both
+  panes sit in the one `<main>`, so whichever a phone shows is in it. A skip link aimed at `#<contentId>` lets a
+  keyboard pass a long list; on a phone showing the list alone, it goes to the list.
 - **ArticleLayout** — `header?`, `subheader?`, `content`, `aside?`, `asideSide?`, `footer?`,
   `measure?: "reading" | "wide"`, `stickyHeader?`, `contentId?`. `asideSide: "start"` swaps the grid columns, so in a
   right-to-left page the aside lands on the right and the text keeps its direction.
@@ -111,9 +112,10 @@ const shell = asRapidLayout((body) => StackedLayout({ header: nav, width: "boxed
 app.get("/", { template: Home, layout: shell }, handler);
 ```
 
-The frame is fixed at initialise time (it is not per-request data) — it is a closure. Per page it receives the body, the
-route's `title`, and (rAPId ≥ 0.9) the route's `layoutData` as `data.page`. `PageCrumbs(data.page)` draws
-`layoutData.crumbs` as a breadcrumb; other keys are yours to define:
+The frame's configuration is fixed at initialise time — it is a closure. Per page it receives the body, then `data` with
+the route's `title` and (rAPId ≥ 0.9) its `layoutData` as `data.page`, then rAPId's `view`. Build whatever needs the
+request inside the closure: a sidebar with an item that posts takes `csrfToken: view.csrfToken`. `PageCrumbs(data.page)`
+draws `layoutData.crumbs` as a breadcrumb; other keys are yours to define:
 
 ```ts
 import { asRapidLayout, PageCrumbs } from "@tundralibs/ui/templates/layout";
@@ -121,11 +123,13 @@ import { asRapidLayout, PageCrumbs } from "@tundralibs/ui/templates/layout";
 const shell = asRapidLayout((body, data) =>
   StackedLayout({ header: nav, width: "boxed", content: html`${PageCrumbs(data.page)}${body}`, footer })
 );
-app.get("/links/:id", {
+app.get("/links/:id:", {
   template: {
     render: LinkView,
-    title: (d) => d.link.display,
-    layoutData: (d) => ({ crumbs: [{ label: "Links", href: "/links" }, { label: d.link.display }] }),
+    title: (d) => (d as { link: Link }).link.display, // rAPId hands these the content untyped
+    layoutData: (d) => ({
+      crumbs: [{ label: "Links", href: "/links" }, { label: (d as { link: Link }).link.display }],
+    }),
   },
   layout: shell,
 }, handler);
@@ -133,7 +137,7 @@ app.get("/links/:id", {
 
 A swap never renders the layout, so `layoutData` only matters on a full page.
 `createLayoutTemplate({ brand, navLinks, navActions, sidebarItems })` is the config shortcut for a navbar (+ sidebar)
-frame.
+frame; its posting sidebar items carry the request's token (`csrfField` renames the field).
 
 ### Static pages
 
@@ -147,8 +151,15 @@ The class vocabulary is the template's output: `.layout.layout--stacked`, `.layo
 ## Sticky headers and anchors
 
 `--scroll-padding-top` (default 4.5rem) is both the `scroll-padding-top` on `html` — so a `#tab-…` deep link lands below
-a sticky header — and the offset every sticky sidebar, aside and TOC sits under. Retune it together with the navbar
-height in a theme.
+a sticky header — and the offset every sticky sidebar, aside and TOC sits under. With the script the first sticky
+`.layout__header` is measured and its height written to the property on `<html>` (`shared/js/header-offset.js`), so a
+`subheader` or a taller bar needs no tuning; a value you set on `<html>`'s own style is left alone. Without the script
+the token stands, so a theme with another header height sets it. Under `stickyHeader: false` the columns stick to the
+top of the window, and an anchor lands there too (where the layout is a direct child of `<body>`).
+
+`--layout-header-room` is the other half: the room the header takes at the top of the page, sticky or not. It is
+declared on `.layout`: `--scroll-padding-top` by default, the measured height under `stickyHeader: false`, 0 in a layout
+without a header. A filled `Hero` and the error page subtract it, so they end at the window's foot in every case.
 
 A `SidebarLayout`'s sidebar is sticky and one viewport tall, which is invisible in use but shows in a full-page capture:
 a screenshot tool that stitches the page under a fixed viewport (Puppeteer's `fullPage`, Playwright's `fullPage`) draws

@@ -154,6 +154,17 @@ async function waitForSwaps(page: Page, n: number, label: string) {
     `home: expected 2 server toasts, got ${JSON.stringify(toasts)}`,
   );
   ok(await stillSamePage(page), "home: toast click caused a full navigation");
+  // A reply's `notice` (rapid:notice) shows as a toast the page's region draws.
+  await click(page, '[data-action="/fragments/notice"]');
+  await waitForSwaps(page, before + 3, "home notice");
+  const noticed = await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("#toast-region > .toast--success")].some((t) =>
+        t.textContent?.includes("Settings saved")
+      ) && document.querySelector("#home-notice")?.textContent?.trim() === "Saved.",
+    { timeout: 3000 },
+  ).then(() => true, () => false);
+  ok(noticed, "home: a reply's notice did not show as a success toast");
   await page.screenshot({ path: `${outDir}/home.png`, fullPage: true });
   await page.close();
 }
@@ -336,6 +347,9 @@ for (const name of layoutNames) {
   // scroll-into-view can leave it above the viewport; a DOM click on the
   // submit button still submits the form with it as the submitter.
   await page.$eval('#invoices [data-bulk-bar] button[value="delete"]', (b) => (b as HTMLButtonElement).click());
+  // A destructive bulk button asks first.
+  await page.waitForSelector("dialog[data-confirm-dialog][open]");
+  await page.$eval("[data-confirm-ok]", (b) => (b as HTMLButtonElement).click());
   await waitForSwaps(page, 3, "data invoices bulk delete");
   const rowsLeft = await page.$$eval("#invoices tbody tr", (rows) => rows.map((r) => r.getAttribute("data-row-key")));
   ok(rowsLeft.length === 6 && !rowsLeft.includes("INV-2046"), `data: bulk delete did not remove the row (${rowsLeft})`);
@@ -376,9 +390,18 @@ for (const name of layoutNames) {
     const el = document.querySelector("#inv-row-INV-2048-strip") as HTMLElement;
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { open: !el.hidden, visible: !!hit && el.contains(hit), items: el.querySelectorAll("a").length };
+    // Three links and the delete, which posts (a form of its own) and asks first.
+    return {
+      open: !el.hidden,
+      visible: !!hit && el.contains(hit),
+      items: el.querySelectorAll("a").length,
+      posts: el.querySelectorAll("form[method=post] button[data-confirm]").length,
+    };
   });
-  ok(kebab.open && kebab.visible && kebab.items === 4, `data: invoices row action strip (${JSON.stringify(kebab)})`);
+  ok(
+    kebab.open && kebab.visible && kebab.items === 3 && kebab.posts === 1,
+    `data: invoices row action strip (${JSON.stringify(kebab)})`,
+  );
   await page.close();
 }
 
@@ -902,7 +925,11 @@ for (const name of layoutNames) {
   await retype(page, "#palette input", "csv");
   await waitForSwaps(page, 1, "navigation page command");
   await pause(200);
-  const cmds = await page.$$eval("#palette-list [role=option]", (els) => els.map((e) => e.textContent?.trim() ?? ""));
+  // The "No matches." note is an option too (a listbox may hold nothing else); it is rendered hidden while rows match.
+  const cmds = await page.$$eval(
+    "#palette-list [role=option]:not([hidden])",
+    (els) => els.map((e) => e.textContent?.trim() ?? ""),
+  );
   ok(
     cmds.length === 1 && cmds[0].includes("CSV"),
     `navigation page: command list not server-filtered for "csv": ${JSON.stringify(cmds)}`,

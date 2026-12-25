@@ -65,7 +65,7 @@
 .popover--start .popover__panel {
   inset-inline-start: 0;
   translate: var(--float-shift-x, 0px) 0;
-  transform-origin: top left;
+  transform-origin: top var(--origin-start);
 }
 
 .popover--start .popover__arrow {
@@ -77,7 +77,7 @@
   inset-inline-start: auto;
   inset-inline-end: 0;
   translate: var(--float-shift-x, 0px) 0;
-  transform-origin: top right;
+  transform-origin: top var(--origin-end);
 }
 
 .popover--end .popover__arrow {
@@ -87,11 +87,11 @@
 }
 
 .popover--above.popover--start .popover__panel {
-  transform-origin: bottom left;
+  transform-origin: bottom var(--origin-start);
 }
 
 .popover--above.popover--end .popover__panel {
-  transform-origin: bottom right;
+  transform-origin: bottom var(--origin-end);
 }
 
 .popover__header {

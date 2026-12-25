@@ -25,7 +25,7 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "A shared document: autosave and other people's cursors",
       note:
-        "`autosave` POSTs the draft (`doc=…`) after 1.2 s of quiet and shows Saving… / Saved / Not saved — Retry; `cursors` names the live channel whose pushes (`{ id, name, offset, end? }`) draw other people's carets. Presence only: the server merges nothing.",
+        "`autosave` POSTs the draft (`doc=…`) after 1.2 s of quiet and shows Saving… / Saved / Not saved — Try again; `cursors` names the live channel whose pushes (`{ id, name, offset, end? }`) draw other people's carets. Presence only: the server merges nothing.",
       render: () =>
         Editor({
           id: "doc",

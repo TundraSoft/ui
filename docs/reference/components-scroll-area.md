@@ -47,26 +47,26 @@ Height steps: the kit's one `maxHeight` scale, 15 / 24 / 36rem
 
 The words a `ScrollArea` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `region` | `string` | yes | The area's name while it is a tab stop and has no `ariaLabel`. @default "Scrollable content" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `region` | `string` | yes | `"Scrollable content"` | The area's name while it is a tab stop and has no `ariaLabel`. |
 
 ### `ScrollAreaProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `Html` | yes |  |
-| `axis` | `ScrollAreaAxis` |  | Default: "y". |
-| `maxHeight` | `ScrollAreaSize` |  | Caps the height (a vertical or both-axis area); without it the area fills its box. |
-| `shadows` | `boolean` |  | Edge shadows that show there is more to scroll. @default true |
-| `thin` | `boolean` |  | A thinner scrollbar track. |
-| `ariaLabel` | `string` |  | Names the area as a region (`role="region"` + `aria-label`). Without it, an area that overflows is still a named tab stop: a group called `labels.region`. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link ScrollAreaLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `Html` | yes |  |  |
+| `axis` | `ScrollAreaAxis` |  | `"y"` |  |
+| `maxHeight` | `ScrollAreaSize` |  |  | Caps the height (a vertical or both-axis area); without it the area fills its box. |
+| `shadows` | `boolean` |  | `true` | Edge shadows that show there is more to scroll. |
+| `thin` | `boolean` |  |  | A thinner scrollbar track. |
+| `ariaLabel` | `string` |  |  | Names the area as a region (`role="region"` + `aria-label`). Without it, an area that overflows is still a named tab stop: a group called `labels.region`. |
+| `labels` | `Partial<ScrollAreaLabels>` |  |  | Built-in text, any subset replaced — see [`ScrollAreaLabels`](#scrollarealabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `SCROLL_AREA_LABELS`: `ScrollAreaLabels` — English defaults of {@link ScrollAreaLabels}.
+- `SCROLL_AREA_LABELS`: `ScrollAreaLabels` — English defaults of [`ScrollAreaLabels`](#scrollarealabels).
 
 ## Usage
 

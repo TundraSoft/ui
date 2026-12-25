@@ -84,6 +84,7 @@ export type LockScreenProps = {
   labels?: Partial<LockScreenLabels>;
   /** The unlock sequence's words (the pill), see `UnlockLabels`. */
   unlockLabels?: Partial<UnlockLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -95,7 +96,7 @@ export type LockScreenProps = {
  * an `UnlockSequence`. lock-screen.js locks it after `idle` minutes
  * without input, on a `[data-lock-now]` click, or on load with `locked`;
  * a 200 reply holding `UnlockOpen()` plays the sequence and closes it,
- * a 422 shows the error. `lock:locked` and `lock:unlocked` bubble from the
+ * a 422 shows the error. `lock-screen:lock` and `lock-screen:unlock` bubble from the
  * dialog. Without JS a `locked` one renders open over the page and its
  * form posts normally. The server decides what a locked session may do —
  * this is a cover, not the gate.

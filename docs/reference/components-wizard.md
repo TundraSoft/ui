@@ -29,11 +29,11 @@ that do not fit end in an ellipsis instead of widening the page.
 
 The text `Wizard` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `done` | `string` | yes | Read before a done step's label by screen readers (the visible mark is a check). @default "Done" |
-| `error` | `string` | yes | Read before a step with a problem (the visible mark is a "!"). @default "Needs attention" |
-| `progress` | `string` | yes | The "where am I" line; `{n}` is the current step's number, `{total}` how many there are. @default "Step {n} of {total}" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `done` | `string` | yes | `"Done"` | Read before a done step's label by screen readers (the visible mark is a check). |
+| `error` | `string` | yes | `"Needs attention"` | Read before a step with a problem (the visible mark is a "!"). |
+| `progress` | `string` | yes | `"Step {n} of {total}"` | The "where am I" line; `{n}` is the current step's number, `{total}` how many there are. |
 
 ### `WizardStepStatus`
 
@@ -53,25 +53,25 @@ A step's state: still to come, the current one, finished, or finished with a pro
 
 ### `WizardStep`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `status` | `WizardStepStatus` |  |  |
-| `href` | `string` |  | Makes the step a link back to its page — a done (or error) step a person may revisit. The current step and the steps still to come are never links, whatever this says. |
-| `description` | `string | Html` |  | A line under the label ("Name, email and password"). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `status` | `WizardStepStatus` |  |  |  |
+| `href` | `string` |  |  | Makes the step a link back to its page — a done (or error) step a person may revisit. The current step and the steps still to come are never links, whatever this says. |
+| `description` | `string \| Html` |  |  | A line under the label ("Name, email and password"). |
 
 ### `WizardProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `steps` | `WizardStep[]` | yes |  |
-| `content` | `Html` |  | The current step's body. Leave it out to draw the step strip alone — a multi-page flow whose pages carry their own content. |
-| `orientation` | `WizardOrientation` |  | Default: "horizontal". |
-| `ariaLabel` | `string` |  | The step list's accessible name ("Import steps"). |
-| `labels` | `Partial` |  | Built-in text; see `WizardLabels`. |
-| `listAttrs` | `Attrs` |  | Attributes on the `<ol>` itself (a class merges). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `steps` | `WizardStep[]` | yes |  |  |
+| `content` | `Html` |  |  | The current step's body. Leave it out to draw the step strip alone — a multi-page flow whose pages carry their own content. |
+| `orientation` | `WizardOrientation` |  | `"horizontal"` |  |
+| `ariaLabel` | `string` |  |  | The step list's accessible name ("Import steps"). |
+| `labels` | `Partial<WizardLabels>` |  |  | Built-in text; see `WizardLabels`. |
+| `listAttrs` | `Attrs` |  |  | Attributes on the `<ol>` itself (a class merges). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -99,7 +99,7 @@ Wizard({
   <ol class="wizard__steps">
     <li class="wizard__step wizard__step--done">
       <span class="wizard__step-index" aria-hidden="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
       <span class="wizard__step-text">
         <span class="wizard__step-label">

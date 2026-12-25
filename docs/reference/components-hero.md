@@ -60,32 +60,32 @@ type HeroGround = SectionGround
 
 The title's heading level. A hero further down a page (a second one) takes 2.
 
-- `"1"`
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `1`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `HeroProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `eyebrow` | `string | Html` |  | A short line above the title — a product name, a launch tag. |
-| `title` | `string | Html` | yes |  |
-| `text` | `string | Html` |  |  |
-| `actions` | `Html` |  | Buttons, usually a primary and an outline one. |
-| `media` | `Html` |  | An `<img>`, a `<video>`, an illustration — anything that fills a box. |
-| `mediaFrame` | `boolean` |  | Draw the media in a frame: rounded, shadowed and clipped. `false` places it as it is — a transparent product render, an illustration, a device mockup that brings its own edge. @default true |
-| `align` | `HeroAlign` |  | Default: "start". |
-| `layout` | `HeroLayout` |  | Default: "stacked". |
-| `size` | `HeroSize` |  | Default: "lg". |
-| `ground` | `HeroGround` |  | Default: "default". |
-| `headingLevel` | `HeroHeadingLevel` |  | The title's heading level. @default 1 |
-| `parallax` | `boolean` |  | The media drifts against the scroll (see `Parallax`); still under reduced motion and on touch screens. It never covers the actions: a split hero drifts only from 992px (where media and text sit side by side), a stacked one only downwards, away from the text above it. |
-| `fill` | `boolean` |  | Fill the first screen: at least the small viewport's height (`svh`, so a phone's collapsing toolbar never pushes the bottom off) minus `--hero-fill-offset` (default `--scroll-padding-top`, the sticky header's height), the text centred in the room. With a `footer`, hero and footer together are exactly that first screen. |
-| `footer` | `Html` |  | A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `eyebrow` | `string \| Html` |  |  | A short line above the title — a product name, a launch tag. |
+| `title` | `string \| Html` | yes |  |  |
+| `text` | `string \| Html` |  |  |  |
+| `actions` | `Html` |  |  | Buttons, usually a primary and an outline one. |
+| `media` | `Html` |  |  | An `<img>`, a `<video>`, an illustration — anything that fills a box. |
+| `mediaFrame` | `boolean` |  | `true` | Draw the media in a frame: rounded, shadowed and clipped. `false` places it as it is — a transparent product render, an illustration, a device mockup that brings its own edge. |
+| `align` | `HeroAlign` |  | `"start"` |  |
+| `layout` | `HeroLayout` |  | `"stacked"` |  |
+| `size` | `HeroSize` |  | `"lg"` |  |
+| `ground` | `HeroGround` |  | `"default"` |  |
+| `headingLevel` | `HeroHeadingLevel` |  | `1` | The title's heading level. |
+| `parallax` | `boolean` |  |  | The media drifts against the scroll (see `Parallax`); still under reduced motion and on touch screens. It never covers the actions: a split hero drifts only from 992px (where media and text sit side by side), a stacked one only downwards, away from the text above it. |
+| `fill` | `boolean` |  |  | Fill the first screen: at least the small viewport's height (`svh`, so a phone's collapsing toolbar never pushes the bottom off) minus `--hero-fill-offset` (default: the room the layout's header takes, `--layout-header-room`, sticky or not; outside a layout, `--scroll-padding-top`), the text centred in the room. With a `footer`, hero and footer together are exactly that first screen. |
+| `footer` | `Html` |  |  | A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 
@@ -160,7 +160,7 @@ Hero({
 
 ### The first screen, with a facts strip
 
-`fill` makes the band at least `100svh` minus `--hero-fill-offset` (the sticky header, `--scroll-padding-top` by default); the `footer` sits inside it, so hero and facts are exactly the first screen.
+`fill` makes the band at least `100svh` minus `--hero-fill-offset` (the room the layout's header takes, `--layout-header-room` by default); the `footer` sits inside it, so hero and facts are exactly the first screen.
 
 ```ts
 Hero({
@@ -200,6 +200,6 @@ Hero({
 
 ## CSS hooks
 
-Classes defined by `components/hero/hero.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/hero/hero.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
 `.hero`, `.hero--accent`, `.hero--center`, `.hero--fill`, `.hero--inverse`, `.hero--md`, `.hero--split`, `.hero--sunken`, `.hero__actions`, `.hero__body`, `.hero__eyebrow`, `.hero__footer`, `.hero__inner`, `.hero__media`, `.hero__media--plain`, `.hero__text`, `.hero__title`

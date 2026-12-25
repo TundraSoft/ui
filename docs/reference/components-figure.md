@@ -37,14 +37,14 @@ The figure's maximum inline size.
 
 ### `FigureProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `media` | `Html` | yes | An image, a video, a chart. |
-| `caption` | `string | Html` |  |  |
-| `align` | `FigureAlign` |  |  |
-| `size` | `FigureSize` |  |  |
-| `clip` | `boolean` |  | Clip the media to the figure's rounded box (and paint the sunken ground behind it). `false` leaves the media as it is drawn — for media that carries its own shape, radius, outline or shadow (a device mockup, a rounded card), which the clip would cut square. @default true |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `media` | `Html` | yes |  | An image, a video, a chart. |
+| `caption` | `string \| Html` |  |  |  |
+| `align` | `FigureAlign` |  |  |  |
+| `size` | `FigureSize` |  |  |  |
+| `clip` | `boolean` |  | `true` | Clip the media to the figure's rounded box (and paint the sunken ground behind it). `false` leaves the media as it is drawn — for media that carries its own shape, radius, outline or shadow (a device mockup, a rounded card), which the clip would cut square. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 

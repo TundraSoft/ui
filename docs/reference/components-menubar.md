@@ -30,32 +30,33 @@ its links still work.
 
 One top-level menu of the bar: a button and the panel it opens.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `items` | `MenuItem[]` | yes | The panel's entries, in the kit's shared item model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`. |
-| `disabled` | `boolean` |  |  |
-| `attrs` | `Attrs` |  | Attributes on the button. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `items` | `MenuItem[]` | yes |  | The panel's entries, in the kit's shared item model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`. |
+| `disabled` | `boolean` |  |  |  |
+| `attrs` | `Attrs` |  |  | Attributes on the button; its own win, `class` merges. An `id` here replaces `<id>-button-<index>`. |
 
 ### `MenubarLabels`
 
 The text `Menubar` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The bar's accessible name when `ariaLabel` is not given. Default "Application". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Application"` | The bar's accessible name when `ariaLabel` is not given. |
 
 ### `MenubarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: panel ids derive from it. |
-| `ariaLabel` | `string` |  | Accessible name of the bar. @default `labels.name` ("Application") |
-| `items` | `MenubarItem[]` | yes |  |
-| `csrfToken` | `string` |  | `view.csrfToken`, for items that `post`. |
-| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
-| `labels` | `Partial` |  | Built-in text; see `MenubarLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: panel ids derive from it. |
+| `ariaLabel` | `string` |  | `labels.name` ("Application") | Accessible name of the bar. |
+| `items` | `MenubarItem[]` | yes |  |  |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for items that `post`. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `menuLabels` | `Partial<MenuLabels>` |  |  | Built-in text of the panels' `Menu`s; see `MenuLabels`. |
+| `labels` | `Partial<MenubarLabels>` |  |  | Built-in text; see `MenubarLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -94,8 +95,8 @@ Menubar({
 ```html
 <div class="menubar" id="editor-menu" aria-label="Editor" role="menubar" data-menubar="">
   <div class="menubar__item">
-    <button type="button" class="menubar__button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-0" tabindex="0" data-menubar-button="">File</button>
-    <div class="menubar__panel" id="editor-menu-menu-0" role="menu" data-menubar-panel data-noscript-open hidden>
+    <button type="button" class="menubar__button" id="editor-menu-button-0" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-0" tabindex="0" data-menubar-button="">File</button>
+    <div class="menubar__panel" id="editor-menu-menu-0" role="menu" aria-labelledby="editor-menu-button-0" data-menubar-panel data-noscript-open hidden>
       <ul class="menu__list" role="none">
         <li role="none">
           <a class="menu__link" href="/docs/new" role="menuitem">
@@ -111,7 +112,7 @@ Menubar({
           <button class="menu__link" type="button" data-toggle="#editor-menu-menu-0-list-sub-2" aria-expanded="false" aria-controls="editor-menu-menu-0-list-sub-2" role="menuitem" aria-haspopup="menu">
             <span class="menu__link-label">Export</span>
             <span class="menu__caret" aria-hidden="true">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </span>
           </button>
           <ul class="menu__sublist" id="editor-menu-menu-0-list-sub-2" role="menu" hidden="" aria-label="Export">
@@ -131,8 +132,8 @@ Menubar({
     </div>
   </div>
   <div class="menubar__item">
-    <button type="button" class="menubar__button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-1" tabindex="-1" data-menubar-button="">Edit</button>
-    <div class="menubar__panel" id="editor-menu-menu-1" role="menu" data-menubar-panel data-noscript-open hidden>
+    <button type="button" class="menubar__button" id="editor-menu-button-1" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-1" tabindex="-1" data-menubar-button="">Edit</button>
+    <div class="menubar__panel" id="editor-menu-menu-1" role="menu" aria-labelledby="editor-menu-button-1" data-menubar-panel data-noscript-open hidden>
       <ul class="menu__list" role="none">
         <li role="none">
           <a class="menu__link" href="#" role="menuitem">
@@ -148,8 +149,8 @@ Menubar({
     </div>
   </div>
   <div class="menubar__item">
-    <button type="button" class="menubar__button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-2" tabindex="-1" data-menubar-button="">Help</button>
-    <div class="menubar__panel" id="editor-menu-menu-2" role="menu" data-menubar-panel data-noscript-open hidden>
+    <button type="button" class="menubar__button" id="editor-menu-button-2" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-2" tabindex="-1" data-menubar-button="">Help</button>
+    <div class="menubar__panel" id="editor-menu-menu-2" role="menu" aria-labelledby="editor-menu-button-2" data-menubar-panel data-noscript-open hidden>
       <ul class="menu__list" role="none">
         <li role="none">
           <a class="menu__link" href="/help" role="menuitem">
@@ -170,6 +171,6 @@ Classes defined by `components/menubar/menubar.css` — structural, token-driven
 
 ## Behaviour
 
-`components/menubar/menubar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/menubar/menubar.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-menubar`, `data-menubar-button`, `data-toggle`.

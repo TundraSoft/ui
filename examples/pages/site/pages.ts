@@ -22,7 +22,7 @@ import { ErrorTemplate } from "../../../templates/errors.ts";
 import type { LayoutName } from "../../shared/layout-samples.ts";
 import type { UsageExample } from "../../docs/usage.ts";
 import { prettyHtml } from "../../docs/pretty-html.ts";
-import { chips, section } from "./component-page.ts";
+import { chips, prose, section } from "./component-page.ts";
 import { COMPONENT_TREE, FOUNDATIONS, LAYOUT_INFO, type SitePage } from "./nav.ts";
 
 /* ---------------------------------------------------------- overview */
@@ -112,7 +112,7 @@ await Application.initialize({
           { term: "Foundations", description: FOUNDATIONS.map((p) => p.label).join(" · ") },
           ...COMPONENT_TREE.map((g) => ({
             term: g.label,
-            description: html`${g.blurb} <span class="text-muted">${count(g)}${
+            description: html`${prose(g.blurb)} <span class="text-muted">${count(g)}${
               g.sections.length > 1 ? ` in ${g.sections.length} sections` : ""
             }.</span>`,
           })),
@@ -216,7 +216,7 @@ export async function layoutPage(name: LayoutName, usage: UsageExample[], snippe
     .sort();
   const fn = `${name[0]!.toUpperCase()}${name.slice(1)}Layout`;
   const [phone, tablet, laptop, wide] = BANDS[name];
-  return html`${PageHeader({ title: `${info.label} layout`, subtitle: info.blurb })}
+  return html`${PageHeader({ title: `${info.label} layout`, subtitle: prose(info.blurb) })}
     ${
     CodeBlock({
       code: `import { ${fn} } from "@tundralibs/ui/layouts/${name}";`,
@@ -257,8 +257,8 @@ export async function layoutPage(name: LayoutName, usage: UsageExample[], snippe
         html`${
           usage.map((ex, i) =>
             html`
-              <h3 class="site-usage__title">${ex.title}</h3>${ex.note
-                ? html`<p class="text-muted">${ex.note}</p>`
+              <h3 class="site-usage__title">${prose(ex.title)}</h3>${ex.note
+                ? html`<p class="text-muted">${prose(ex.note)}</p>`
                 : ""}${CodeBlock({ code: snippets[i] ?? "", language: "ts", maxHeight: "md" })}
             `
           )
@@ -308,10 +308,11 @@ export function integrationPage(page: SitePage): Html {
   return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     Alert({
-      variant: "info",
+      tone: "info",
       title: "Static pages are inert",
-      body:
+      body: prose(
         "This site is plain files, so swaps point at nothing and fall back to what the markup shows. `deno task app` serves the same catalogue from a real rAPId app, where every swap, push and upload is live.",
+      ),
     })
   }
     ${

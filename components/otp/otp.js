@@ -3,7 +3,7 @@
  * .otp__value input that the markup submits:
  *
  *  - typing a character fills the cell and advances; Backspace on an
- *    empty cell walks back and clears; Arrow keys move; Delete clears
+ *    empty cell walks back and clears; Arrow keys, Home and End move; Delete clears
  *  - a paste, an SMS autofill or a password-manager fill that lands more
  *    than one character in a cell is spread across the cells from there
  *  - the carrier input is kept in sync (it is what the form submits) and
@@ -19,6 +19,11 @@
  * Result states (checking / ok / bad) are at the end of the file.
  *
  * Delegated from document; re-syncs after every rAPId swap.
+ *
+ * @event otp:complete { value }: on the root when every cell is filled, before
+ *   `autoSubmit` submits
+ * @listens otp:checking, otp:ok, otp:bad: shows that result state on the root
+ *   it is sent to
  */
 (() => {
   const cellsOf = (root) => Array.from(root.querySelectorAll(".otp__cell"));
@@ -128,12 +133,12 @@
       event.preventDefault();
       cell.value = "";
       sync(root);
-    } else if (event.key === "ArrowLeft" && i > 0) {
+    } else {
+      // The cells run left to right on every page, as a code is read.
+      const next = globalThis.uiKeys.move(event, cells, { within: root.querySelector(".otp__cells"), wrap: false });
+      if (!next) return;
       event.preventDefault();
-      cells[i - 1].focus();
-    } else if (event.key === "ArrowRight" && i < cells.length - 1) {
-      event.preventDefault();
-      cells[i + 1].focus();
+      next.focus();
     }
   });
 
@@ -143,14 +148,7 @@
   });
 
   // A form reset puts the carrier back; the cells follow, quietly.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      form.querySelectorAll("[data-otp]").forEach((root) => sync(root, { fromCarrier: true, quiet: true }));
-    }, 0);
-  });
+  globalThis.uiReset("[data-otp]", (root) => sync(root, { fromCarrier: true, quiet: true }));
 
   /* ---------------------------------------------------------- results
    * `data-otp-state` = checking | ok | bad, however it gets there: the
@@ -191,7 +189,8 @@
     const cells = cellsOf(root);
     cells.forEach((c) => (c.value = ""));
     const carrier = carrierOf(root);
-    if (carrier) carrier.value = "";
+    // The rendered value too: a form reset must not bring a refused code back.
+    if (carrier) carrier.value = carrier.defaultValue = "";
     root.removeAttribute("data-otp-completed");
     root.removeAttribute("data-otp-state");
     sync(root, { quiet: true });
@@ -212,12 +211,13 @@
     const cells = cellsOf(root);
     const busy = Object.hasOwn(ENGLISH, state ?? "");
     cells.forEach((c) => (c.readOnly = busy));
-    root.querySelector(".otp__cells")?.toggleAttribute("aria-busy", state === "checking");
+    const group = root.querySelector(".otp__cells");
+    if (state === "checking") group?.setAttribute("aria-busy", "true");
+    else group?.removeAttribute("aria-busy");
     if (state === "ok") measure(root);
     announce(root, busy ? state : null);
     if (state === "bad") {
       // One shake (motion.css's ui-shake on the cells), then a fresh start.
-      const group = root.querySelector(".otp__cells");
       const ms = globalThis.uiMotion.reduced() || !group ? 0 : Math.max(
         ...getComputedStyle(group).animationDuration.split(",").map((d) =>
           parseFloat(d) * (d.includes("ms") ? 1 : 1000)

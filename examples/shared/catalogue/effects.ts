@@ -64,7 +64,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         }${
           inert
             ? html`<template data-demo-fragment="${saveOk}" data-demo-delay="600">${
-              Toast({ variant: "success", body: "Saved.", meta: "just now", dismissible: true })
+              Toast({ tone: "success", body: "Saved.", meta: "just now", dismissible: true })
             }</template>`
             : ""
         }</div>`,
@@ -183,7 +183,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         `,
       ),
       caseOf(
-        "SwipeRow actions — drag a row sideways (finger or mouse) to uncover its buttons: Pin on the start side, Archive and Delete on the end; a long swipe past half the row runs the outer one (fullSwipe); ←/→ on a focused row, Tab into a button, Escape or a click elsewhere closes it (#cat-fx-actions)",
+        "SwipeRow actions — drag a row sideways (finger or mouse) to uncover its buttons: Pin and Details on the start side, Archive and Delete on the end; a long swipe past half the row runs the outer one (fullSwipe); ←/→ on a focused row, Tab into a button, Escape or a click elsewhere closes it (#cat-fx-actions)",
         html`<div data-demo-runtime><ul class="stack stack--sm" id="cat-fx-actions">${
           ["Invoice from Northwind", "Your export is ready", "Weekly digest"].map((title, i) =>
             SwipeRow({
@@ -191,14 +191,17 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
               content: Card({ title, body: "Swipe either way.", attrs: { class: "card--flat" } }),
               fullSwipe: true,
               actions: {
-                start: [{ label: "Pin", icon: Icon("star", { size: 16 }), tone: "accent" }],
+                start: [
+                  { label: "Pin", icon: "star", tone: "accent" },
+                  { label: "Details", icon: "info", tone: "info" },
+                ],
                 end: [
-                  { label: "Archive", icon: Icon("download", { size: 16 }), tone: "warning" },
+                  { label: "Archive", icon: "download", tone: "warning" },
                   {
                     label: "Delete",
-                    icon: Icon("trash", { size: 16 }),
+                    icon: "trash",
                     tone: "danger",
-                    action: inert ? "?fx-delete" : `${routes.toast}/missing`,
+                    post: inert ? "?fx-delete" : `${routes.toast}/missing`,
                     attrs: effectAttrs({ fold: true }),
                   },
                 ],

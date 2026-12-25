@@ -14,33 +14,40 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/textarea.
 Textarea(props: TextareaProps): Html
 ```
 
+A multi-line text field: a native `<textarea>` in the kit's field frame,
+with an optional live character counter and a height that follows its
+content.
+
 ## Types
 
 ### `TextareaProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `name` | `string` |  |  |
-| `value` | `string` |  |  |
-| `placeholder` | `string` |  |  |
-| `rows` | `number` |  |  |
-| `disabled` | `boolean` |  |  |
-| `readonly` | `boolean` |  |  |
-| `required` | `boolean` |  |  |
-| `invalid` | `boolean` |  |  |
-| `describedBy` | `string` |  | Ids for the control's `aria-describedby` (a FormField's help or error), joined with the counter's. |
-| `size` | `InputSize` |  | Text size and padding, matching `Input({ size })`. @default "md" |
-| `minLength` | `number` |  | Native constraints; `Form({ validate: true })` shows them inline. |
-| `maxLength` | `number` |  |  |
-| `messages` | `ValidationMessages` |  | Per-rule messages for the validator. |
-| `validateAction` | `string` |  | A route that checks the value on the server on blur — see `Input.validateAction`. |
-| `counter` | `boolean` |  | With `maxLength`: a live "12 / 280" counter under the control. Needs an `id` or `name`. |
-| `labels` | `Partial` |  | The counter's wording — `{n}` typed, `{max}` allowed — as in `InputLabels`. |
-| `autosize` | `boolean` |  | Grow with the content instead of scrolling (`field-sizing: content`, with a script fallback). |
-| `maxRows` | `number` |  | With `autosize`: grow up to this many lines, then scroll. Without it the box grows without limit (or up to `--textarea-autosize-max`). |
-| `extraClass` | `string` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The control's id, for a label's `for`. |
+| `name` | `string` |  |  | The form field it submits as. |
+| `value` | `string` |  |  | The text it is rendered with. |
+| `placeholder` | `string` |  |  | Hint text while it is empty; not a replacement for a label. |
+| `rows` | `number` |  |  | Visible lines of text (native `rows`). |
+| `disabled` | `boolean` |  |  | Cannot be used, and is left out of the submit. |
+| `readonly` | `boolean` |  |  | The text shows and posts but cannot be changed. |
+| `required` | `boolean` |  |  | Native constraint: the value cannot be empty. |
+| `requiredMessage` | `string` |  |  | Shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): the danger frame and `aria-invalid`. |
+| `describedBy` | `string` |  |  | Ids for the control's `aria-describedby` (a FormField's help or error), joined with the counter's. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it) → `aria-labelledby`. |
+| `ariaLabel` | `string` |  |  | Accessible name when no visible label names the field; wins over `labelledBy`. |
+| `size` | `InputSize` |  | `"md"` | Text size and padding, matching `Input({ size })`. |
+| `minLength` | `number` |  |  | Native constraints; `Form({ validate: true })` shows them inline. |
+| `maxLength` | `number` |  |  | Native constraint: the longest value, in characters. |
+| `messages` | `ValidationMessages` |  |  | Per-rule messages for the validator (`required` has its own prop, `requiredMessage`). |
+| `validateAction` | `string` |  |  | A route that checks the value on the server on blur — see `Input.validateAction`. |
+| `counter` | `boolean` |  |  | With `maxLength`: a live "12 / 280" counter under the control. Needs an `id` or `name`. |
+| `labels` | `Partial<Pick<InputLabels, "counter">>` |  |  | The counter's wording — `{n}` typed, `{max}` allowed — as in `InputLabels`. |
+| `autosize` | `boolean` |  |  | Grow with the content instead of scrolling (`field-sizing: content`, with a script fallback). |
+| `maxRows` | `number` |  |  | With `autosize`: grow up to this many lines, then scroll. Without it the box grows without limit (or up to `--textarea-autosize-max`). |
+| `extraClass` | `string` |  |  | Extra classes on the `<textarea>`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<textarea>`; a `class` merges. |
 
 ## Usage
 

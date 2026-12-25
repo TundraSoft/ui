@@ -20,7 +20,9 @@ visible control is a `<button role="combobox">`, so it never blocks a
 form's implicit submission (Enter in a search box beside it submits). Two
 controls, one value: a native `<select>` carries `name` and submits
 (and is what a no-JS page shows); the combobox UI is what an enhanced
-page shows, and select.js keeps the two in step both ways. Give it an
+page shows, and select.js keeps the two in step both ways. A pick fires
+`input` and `change` on the native select, then `select:change`
+(`detail.value`) on the root. Give it an
 `id` or `name` so the list and options get stable ids. The open list
 caps at `--dropdown-max-height` and scrolls, with a search box on top
 unless `searchable: false`.
@@ -39,50 +41,50 @@ The text `Select` prints: its search box, and the words of the list it
 shares with the Combobox (the note for no match and the keyboard-hint
 bar), which it passes on to the `ComboboxList` it renders.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `searchPlaceholder` | `string` | yes | Placeholder of the search box at the top of the list. Default "Search…". |
-| `search` | `string` | yes | Accessible name of the search box. Default "Search options". |
-| `empty` | `string` | yes | Shown in the list when the search matches nothing. Default "No matches.". |
-| `navigate` | `string` | yes | The hint bar under the list: what the arrow keys do. Default "navigate". |
-| `select` | `string` | yes | The hint bar: what Enter does. Default "select". |
-| `matchOne` | `string` | yes | The hint bar's count when one option matches; `{n}` is the number. Default "{n} match". |
-| `matchOther` | `string` | yes | The hint bar's count otherwise. Default "{n} matches". |
-| `clear` | `string` | yes | Accessible name of the × that empties the field (`clearable`). Default "Clear selection". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `searchPlaceholder` | `string` | yes | `"Search…"` | Placeholder of the search box at the top of the list. |
+| `search` | `string` | yes | `"Search options"` | Accessible name of the search box. |
+| `empty` | `string` | yes | `"No matches."` | Shown in the list when the search matches nothing. |
+| `navigate` | `string` | yes | `"navigate"` | The hint bar under the list: what the arrow keys do. |
+| `select` | `string` | yes | `"select"` | The hint bar: what Enter does. |
+| `matchOne` | `string` | yes | `"{n} match"` | The hint bar's count when one option matches; `{n}` is the number. |
+| `matchOther` | `string` | yes | `"{n} matches"` | The hint bar's count otherwise. |
+| `clear` | `string` | yes | `"Clear selection"` | Accessible name of the × that empties the field (`clearable`). |
 
 ### `SelectOption`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes |  |
-| `label` | `string` | yes |  |
-| `disabled` | `boolean` |  |  |
-| `lead` | `Html` |  | Rendered before the label in the list, and beside the value in the closed field — a flag, an avatar, a colour swatch, a brand mark. The library ships no flag artwork; pass your own (see `CountryCode.flag`). |
-| `tone` | `ComboboxTone` |  | A dot in this tone before the label, in the list and beside the closed value (see `ComboboxOption.tone`). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  |  |
+| `label` | `string` | yes |  |  |
+| `disabled` | `boolean` |  |  |  |
+| `lead` | `Html` |  |  | Rendered before the label in the list, and beside the value in the closed field — a flag, an avatar, a colour swatch, a brand mark. The library ships no flag artwork; pass your own (see `CountryCode.flag`). |
+| `tone` | `Tone` |  |  | A dot in this tone before the label, in the list and beside the closed value (see `ComboboxOption.tone`). |
 
 ### `SelectProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Goes on the visible control (so a label's `for` reaches it). |
-| `name` | `string` |  |  |
-| `value` | `string` |  |  |
-| `placeholder` | `string` |  |  |
-| `options` | `SelectOption[]` | yes |  |
-| `ariaLabel` | `string` |  | Accessible name when no `<label for>` points at the control — a toolbar filter. It names the visible button and the native select. |
-| `describedBy` | `string` |  | Id(s) of the help or error text that describes the field (FormField passes it): `aria-describedby` on the visible button and on the native select. |
-| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`). Its `<label for>` reaches the button; this names the native select a page without the script shows (`aria-labelledby`). |
-| `disabled` | `boolean` |  |  |
-| `required` | `boolean` |  |  |
-| `requiredMessage` | `string` |  | The message for a missing required value (`data-msg-required`). Shown on the visible field — by form.js in a `Form({ validate })`, and in a plain form too, where the browser cannot show its own bubble on a hidden native control. @default the browser's text |
-| `invalid` | `boolean` |  |  |
-| `size` | `InputSize` |  | Control height and type size, matching `Input({ size })`. @default "md" |
-| `fit` | `boolean` |  | Drop the 12rem minimum width (`--select-min-width`) so the Select takes whatever its container gives it: two Selects side by side in a narrow grid cell share the cell instead of overflowing it. Setting `--select-min-width` on any ancestor does the same for every Select inside. |
-| `searchable` | `boolean | number` |  | A search box at the top of the open list that filters the options as you type (and typing on the closed field starts a search). It is unnamed and belongs to no form, so it never submits and never stops Enter in a sibling field from submitting. A number is a threshold: the box is rendered only when the list holds at least that many options (`searchable: 12`), so a two-option select stays plain while a long one can be searched, from one call site or one wrapper. @default true |
-| `clearable` | `boolean` |  | A × in the field while it holds a value: it empties the field (back to the `placeholder`, which a clearable Select should have) and fires `change` on the native control. Not shown while `required` is unmet or the field is disabled. @default false |
-| `labels` | `Partial` |  | Built-in text; see `SelectLabels`. |
-| `extraClass` | `string` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | Goes on the visible control (so a label's `for` reaches it). |
+| `name` | `string` |  |  | The form field the native `<select>` submits as. |
+| `value` | `string` |  | the first enabled option, when there is no `placeholder` | The selected option's value. |
+| `placeholder` | `string` |  |  | Shown while nothing is selected; with it the field can start empty. |
+| `options` | `SelectOption[]` | yes |  | The choices, in order. |
+| `ariaLabel` | `string` |  |  | Accessible name when nothing visible names the control — a toolbar filter. It names the visible button and the native select, and wins over `labelledBy`. |
+| `describedBy` | `string` |  |  | Id(s) of the help or error text that describes the field (FormField passes it): `aria-describedby` on the visible button and on the native select. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it): `aria-labelledby` on the button and on the native select a page without the script shows. |
+| `disabled` | `boolean` |  |  | Cannot be opened, and is left out of the submit. |
+| `required` | `boolean` |  |  | Native constraint: something must be picked. |
+| `requiredMessage` | `string` |  | the browser's text | The message for a missing required value (`data-msg-required`). Shown on the visible field — by form.js in a `Form({ validate })`, and in a plain form too, where the browser cannot show its own bubble on a hidden native control. |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): the danger frame and `aria-invalid`. |
+| `size` | `InputSize` |  | `"md"` | Control height and type size, matching `Input({ size })`. |
+| `fit` | `boolean` |  |  | Drop the 12rem minimum width (`--select-min-width`) so the Select takes whatever its container gives it: two Selects side by side in a narrow grid cell share the cell instead of overflowing it. Setting `--select-min-width` on any ancestor does the same for every Select inside. |
+| `searchable` | `boolean \| number` |  | `true` | A search box at the top of the open list that filters the options as you type (and typing on the closed field starts a search). It is unnamed and belongs to no form, so it never submits and never stops Enter in a sibling field from submitting. A number is a threshold: the box is rendered only when the list holds at least that many options (`searchable: 12`), so a two-option select stays plain while a long one can be searched, from one call site or one wrapper. |
+| `clearable` | `boolean` |  | `false` | A × in the field while it holds a value: it empties the field (back to the `placeholder`, which a clearable Select should have) and fires `change` on the native control. Not shown while `required` is unmet or the field is disabled. |
+| `labels` | `Partial<SelectLabels>` |  |  | Built-in text; see `SelectLabels`. |
+| `extraClass` | `string` |  |  | Extra classes on the native `<select>`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the native `<select>` (the control that submits); a `class` merges. |
 
 ## Constants
 
@@ -101,7 +103,7 @@ html`
   <div class="cluster">${Input({ name: "q", type: "search", size: "sm", placeholder: "Filter" })}${Select({
     name: "status",
     size: "sm",
-    attrs: { "aria-label": "Status" },
+    ariaLabel: "Status",
     options: [{ value: "", label: "Any status" }, { value: "active", label: "Active" }],
   })}</div>
 `
@@ -112,11 +114,11 @@ html`
   <span class="input-clear" data-input-clear>
     <input type="search" class="input input--sm" id="q" name="q" placeholder="Filter">
     <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
   </span>
   <div class="select select--sm" data-select data-validate-group>
-    <select class="select__native" aria-label="Status" id="select-status-native" name="status" data-validate-proxy="#select-status">
+    <select class="select__native" id="select-status-native" name="status" data-validate-proxy="#select-status" aria-label="Status">
       <option value="">Any status</option>
       <option value="active">Active</option>
     </select>
@@ -128,12 +130,12 @@ html`
             <span class="select__text" data-select-text>Any status</span>
           </button>
           <span class="combobox__caret">
-            <svg width="15" height="15" width="2" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </span>
         </div>
         <div class="combobox__list combobox__list--popup" id="select-status-list" hidden>
           <div class="combobox__search">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
             <input type="search" class="combobox__search-input" id="select-status-search" form="select-status-search-scope" placeholder="Search…" aria-label="Search options" aria-controls="select-status-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
           </div>
           <div class="combobox__options" id="select-status-listbox" role="listbox">
@@ -198,12 +200,12 @@ Select({
           <span class="select__text" data-select-text>Europe/Berlin</span>
         </button>
         <span class="combobox__caret">
-          <svg width="15" height="15" width="2" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </span>
       </div>
       <div class="combobox__list combobox__list--popup" id="timezone-list" hidden>
         <div class="combobox__search">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
           <input type="search" class="combobox__search-input" id="timezone-search" form="timezone-search-scope" placeholder="Search time zones…" aria-label="Search options" aria-controls="timezone-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
         </div>
         <div class="combobox__options" id="timezone-listbox" role="listbox">
@@ -276,32 +278,32 @@ Select({
     <div class="combobox__anchor">
       <div class="combobox__field">
         <span class="select__lead" data-select-lead aria-hidden="true">
-          <svg width="20" height="14" width="24" height="16" width="24" width="24" width="24" …>…</svg>
+          <svg width="20" height="14" …>…</svg>
         </span>
         <input type="hidden" value="de" data-combobox-value>
         <button type="button" class="combobox__input select__button" id="market" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="market-listbox">
           <span class="select__text" data-select-text>Germany</span>
         </button>
         <span class="combobox__caret">
-          <svg width="15" height="15" width="2" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </span>
       </div>
       <div class="combobox__list combobox__list--popup" id="market-list" hidden>
         <div class="combobox__search">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
           <input type="search" class="combobox__search-input" id="market-search" form="market-search-scope" placeholder="Search…" aria-label="Search options" aria-controls="market-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
         </div>
         <div class="combobox__options" id="market-listbox" role="listbox">
           <div class="combobox__option" role="option" id="market-opt-0" aria-selected="false" data-value="fr">
             <span class="combobox__option-lead">
-              <svg width="20" height="14" width="24" height="16" width="8" height="16" width="8" height="16" …>…</svg>
+              <svg width="20" height="14" …>…</svg>
             </span>
             <span class="combobox__option-label">France</span>
             <span class="combobox__check" aria-hidden="true"></span>
           </div>
           <div class="combobox__option" role="option" id="market-opt-1" aria-selected="true" data-value="de">
             <span class="combobox__option-lead">
-              <svg width="20" height="14" width="24" height="16" width="24" width="24" width="24" …>…</svg>
+              <svg width="20" height="14" …>…</svg>
             </span>
             <span class="combobox__option-label">Germany</span>
             <span class="combobox__check" aria-hidden="true"></span>
@@ -355,12 +357,12 @@ Select({
           <span class="select__text" data-select-text>Team</span>
         </button>
         <span class="combobox__caret">
-          <svg width="15" height="15" width="2" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </span>
       </div>
       <div class="combobox__list combobox__list--popup" id="plan-list" hidden>
         <div class="combobox__search">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
           <input type="search" class="combobox__search-input" id="plan-search" form="plan-search-scope" placeholder="Search…" aria-label="Search options" aria-controls="plan-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
         </div>
         <div class="combobox__options" id="plan-listbox" role="listbox">
@@ -402,8 +404,18 @@ Classes defined by `components/select/select.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/select/select.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/select/select.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-combobox-empty`, `data-combobox-note`, `data-combobox-search`, `data-combobox-total`, `data-combobox-value`, `data-label-match-one`, `data-label-match-other`, `data-placeholder`, `data-select`, `data-select-clear`, `data-select-lead`, `data-select-option`, `data-select-text`, `data-select-tone`, `data-select-ui`, `data-tone`, `data-value`.
+Attributes it reads or writes: `data-combobox-note`, `data-combobox-search`, `data-combobox-total`, `data-combobox-value`, `data-label-empty`, `data-label-match-one`, `data-label-match-other`, `data-placeholder`, `data-select`, `data-select-clear`, `data-select-lead`, `data-select-option`, `data-select-text`, `data-select-tone`, `data-select-ui`, `data-tone`, `data-value`.
 
-Events: `combobox:pick`, `select:refresh`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `select:change` |  | `value` | on the root when a person picks an option |
+
+Events a page can send it:
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `select:refresh` |  |  | sent to the native `<select>` after a script changed its value, options or `disabled`; the button and list follow |

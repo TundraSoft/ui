@@ -77,7 +77,8 @@ function header(meta: PageMeta): Html {
         searchable: false,
         options: THEMES.map((t) => ({ value: t.id || "base", label: t.label })),
         value: "base",
-        attrs: { "aria-label": "Theme", "data-site-theme": "" },
+        ariaLabel: "Theme",
+        attrs: { "data-site-theme": "" },
       })
     }<span class="hide-sm">${
       Select({
@@ -86,7 +87,8 @@ function header(meta: PageMeta): Html {
         searchable: false,
         options: DENSITIES.map((d) => ({ value: d.id, label: d.label })),
         value: "default",
-        attrs: { "aria-label": "Density", "data-site-density": "" },
+        ariaLabel: "Density",
+        attrs: { "data-site-density": "" },
       })
     }</span>${
       Button({
@@ -94,7 +96,8 @@ function header(meta: PageMeta): Html {
           class="hide-sm">Dark</span></span><span class="site-mode site-mode--dark">${Icon("sun", { size: 16 })}<span
           class="hide-sm">Light</span></span>`,
         variant: "outline",
-        attrs: { "data-theme-toggle": "", "aria-label": "Toggle dark mode" },
+        ariaLabel: "Toggle dark mode",
+        attrs: { "data-theme-toggle": "" },
       })
     }`,
   });

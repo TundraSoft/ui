@@ -21,7 +21,7 @@
  * is swallowed (a link in the card stays put).
  *
  * The choice — a drag, a Skip/Keep button, or ←/→ on the focused deck —
- * first fires a cancelable `cardstack:choose` on the root
+ * first fires a cancelable `card-stack:choose` on the root
  * (`detail: { card, choice, element }`, card = the card's id); cancelled,
  * the card stays. Otherwise the card leaves and, when it holds a form
  * (CardStack({ action })), the matching submit button is clicked, so the
@@ -37,10 +37,14 @@
  * the keyboard is not animated (the next card is simply there). Under
  * reduced motion a card does not turn, and a decided card fades where it
  * is instead of flying.
+ *
+ * @event card-stack:choose (can be cancelled) { card, choice, element }: on the
+ *   root, before the card leaves and its form posts
  */
 (() => {
+  const { uiKeys, uiLive } = globalThis;
   /** +1 when the line runs left to right, -1 on an RTL page: the side a keep leaves by. */
-  const fwd = (root) => (getComputedStyle(root).direction === "rtl" ? -1 : 1);
+  const fwd = (root) => (uiKeys.rtl(root) ? -1 : 1);
   const LOCK = 5;
   const MAX_TURN = 15;
   const SKIP = "button, input, select, textarea, label, [contenteditable], [role=button]";
@@ -71,13 +75,6 @@
     const rest = live(root);
     if (!rest.length) return word(root, "data-label-done", "All done");
     return position(root, all.length - rest.length + 1, all.length);
-  }
-
-  function announce(root, text) {
-    const status = root.querySelector("[data-card-stack-status]");
-    if (!status) return;
-    status.textContent = "";
-    requestAnimationFrame(() => (status.textContent = text));
   }
 
   /** Depths, inertness, the place and the end state. */
@@ -143,7 +140,7 @@
 
   /** The one way a card is decided. Returns false when the page cancelled it. */
   function choose(root, card, choice, how, pressed) {
-    const event = new CustomEvent("cardstack:choose", {
+    const event = new CustomEvent("card-stack:choose", {
       bubbles: true,
       cancelable: true,
       detail: { card: card.getAttribute("data-card-stack-card"), choice, element: card },
@@ -167,9 +164,9 @@
       leave(root, card, choice === "keep" ? fwd(root) : -fwd(root), how);
       const next = topOf(root);
       const said = choice === "keep"
-        ? fill(word(root, "data-label-kept", "Kept {label}"), { label: name })
-        : fill(word(root, "data-label-skipped", "Skipped {label}"), { label: name });
-      announce(root, next ? `${said}. ${positionText(root)}: ${labelOf(next)}` : `${said}. ${positionText(root)}`);
+        ? fill(word(root, "data-label-kept", "Kept {label}."), { label: name })
+        : fill(word(root, "data-label-skipped", "Skipped {label}."), { label: name });
+      uiLive.announce([said, next ? `${positionText(root)}: ${labelOf(next)}` : positionText(root)]);
       if (hadFocus) deckOf(root)?.focus({ preventScroll: true });
     };
     // A button the person pressed submits by itself once its click is
@@ -266,13 +263,14 @@
     });
 
     deck.addEventListener("keydown", (event) => {
-      if (event.target !== deck || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      const card = topOf(root);
-      if (!card) return;
-      event.preventDefault();
+      if (event.target !== deck) return;
       // The arrow towards the line's end keeps (→ on an LTR page, ← on RTL).
-      choose(root, card, (event.key === "ArrowRight") === (fwd(root) > 0) ? "keep" : "skip", "key");
+      const by = uiKeys.step(event, { within: root });
+      const card = topOf(root);
+      if (!by || !card) return;
+      event.preventDefault();
+      // One press, one decision: a held key would answer the whole deck.
+      if (!event.repeat) choose(root, card, by > 0 ? "keep" : "skip", "key");
     });
 
     root.addEventListener("click", (event) => {
@@ -295,7 +293,7 @@
       }
       instant(deck);
       layout(root);
-      announce(root, `${positionText(root)}: ${labelOf(topOf(root))}`);
+      uiLive.announce(`${positionText(root)}: ${labelOf(topOf(root))}`);
       deck.focus({ preventScroll: true });
     });
   }

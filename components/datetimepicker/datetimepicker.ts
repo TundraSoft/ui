@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { DatePicker, type DatePickerLabels, type DatePickerWeekStart } from "../datepicker/datepicker.ts";
 import type { InputSize } from "../input/input.ts";
 import { TimePicker, type TimePickerLabels, type TimePickerMessages } from "../timepicker/timepicker.ts";
@@ -19,9 +19,9 @@ export type DateTimePickerLabels = {
   presets: string;
   /** The zone chip while the parts are UTC and `zone` names nothing else. @default "UTC" */
   utc: string;
-  /** Reported for a time without a date, or `required` and no date. @default "Pick a date." */
+  /** Reported for a time without a date, or `required` and no date, unless `requiredMessage` words it. @default "Pick a date." */
   dateRequired: string;
-  /** Reported for a date without a time, when the time picker has no `messages.required` of its own. @default "Enter a time." */
+  /** Reported for a date without a time, unless `timeLabels.required` words it. @default "Enter a time." */
   timeRequired: string;
 };
 
@@ -65,17 +65,23 @@ export type DateTimePickerProps = {
   /** Today's date for the calendar (ISO `yyyy-mm-dd`); defaults to the clock. */
   today?: string;
   required?: boolean;
+  /**
+   * This field's wording while it is empty, shown for a missing date. A
+   * date without a time keeps its own words, `labels.timeRequired`.
+   * @default `labels.dateRequired`
+   */
+  requiredMessage?: string;
   disabled?: boolean;
+  /** The value shows and posts but cannot be changed; no presets, no Clear button. */
+  readonly?: boolean;
   /** Paint the error state (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
   /** Id(s) of the text that describes the field (a `FormField`'s help or error): both halves take it as `aria-describedby`. */
   describedBy?: string;
-  /**
-   * Id of the visible label that names the field (FormField passes it as
-   * `labelId`): the no-script date and time fields take it as
-   * `aria-labelledby`.
-   */
-  labelId?: string;
+  /** Id of the visible label that names the field (a FormField passes it): both halves are named by it. */
+  labelledBy?: string;
+  /** Accessible name for both halves when nothing visible names the field; wins over `labelledBy`. */
+  ariaLabel?: string;
   /** Which edge the floating panels align to. */
   align?: "start" | "end";
   /** Both halves' height and type, as `Input({ size })`. @default "md" */
@@ -96,6 +102,7 @@ export type DateTimePickerProps = {
   dateLabels?: Partial<DatePickerLabels>;
   /** The time part's own text (segment names, the slot list, its validation wording): see `TimePickerLabels`. */
   timeLabels?: Partial<TimePickerLabels>;
+  /** Messages for the other rules (`incomplete`, `min`, `max`). */
   messages?: DateTimePickerMessages;
   /** Extra attributes for the root (a caller's `class` is merged). */
   attrs?: Attrs;
@@ -170,7 +177,7 @@ export function dateTimePresets(now: Date, options: DateTimePresetOptions = {}):
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59));
   const l = resolveLabels(DATE_TIME_PRESET_LABELS, options.labels);
   return [
-    { label: l.tomorrow.replace("{time}", () => time), value: toUtcIso(tomorrow) },
+    { label: fillLabel(l.tomorrow, { time }), value: toUtcIso(tomorrow) },
     { label: l.week, value: toUtcIso(week) },
     { label: l.monthEnd, value: toUtcIso(monthEnd) },
   ];
@@ -181,8 +188,9 @@ export function dateTimePresets(now: Date, options: DateTimePresetOptions = {}):
  * `DatePicker` (client mode) beside a `TimePicker`, a zone chip, and
  * optional one-click presets. datetimepicker.js joins the parts into the
  * `name` input on every change, moves the time bounds when the date is
- * the first or last allowed day, reports a missing half through the time
- * picker's validity, and — with `local` — shows and edits the value in
+ * the first or last allowed day, reports a missing date on the date and a
+ * missing time on the time, fires `datetimepicker:change`
+ * (`detail.value`) for a change a person made, and — with `local` — shows and edits the value in
  * the viewer's zone. The server must check the bounds too.
  */
 export function DateTimePicker(props: DateTimePickerProps): Html {
@@ -190,9 +198,8 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
   const lo = utcParts(props.min);
   const hi = utcParts(props.max);
   const date = parts?.date;
-  const msg = props.messages ?? {};
   const l = resolveLabels(DATE_TIME_PICKER_LABELS, props.labels);
-  const presets = (props.presets ?? []).flatMap((p) => {
+  const presets = (props.readonly ? [] : props.presets ?? []).flatMap((p) => {
     const value = normal(p.value);
     return value ? [{ label: p.label, value }] : [];
   });
@@ -206,7 +213,10 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
     "data-datetimepicker-min": normal(props.min),
     "data-datetimepicker-max": normal(props.max),
     "data-datetimepicker-required": props.required ? "" : undefined,
-    ...labelAttrs({ dateRequired: l.dateRequired, timeRequired: l.timeRequired }),
+    "data-msg-required": props.requiredMessage,
+    ...labelAttrs({ dateRequired: l.dateRequired }),
+    // Leaving the control, not one of its halves, is its blur.
+    "data-validate-group": "",
   });
 
   return html`
@@ -222,16 +232,19 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
       )}><div class="datetimepicker__fields">${DatePicker({
         id: `${props.id}-date`,
         name: `${props.name}-date`,
-        start: date,
+        value: date,
         min: lo?.date,
         max: hi?.date,
         today: props.today,
         align: props.align,
         disabled: props.disabled,
+        invalid: props.invalid,
         size: props.size,
         weekStart: props.weekStart,
         describedBy: props.describedBy,
-        labelId: props.labelId,
+        labelledBy: props.labelledBy,
+        ariaLabel: props.ariaLabel,
+        readonly: props.readonly,
         labels: props.dateLabels,
       })}${TimePicker({
         id: `${props.id}-time`,
@@ -244,15 +257,17 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         disabled: props.disabled,
         invalid: props.invalid,
         describedBy: props.describedBy,
-        labelId: props.labelId,
+        labelledBy: props.labelledBy,
+        ariaLabel: props.ariaLabel,
+        readonly: props.readonly,
         zone: props.zone ?? l.utc,
         align: props.align,
         size: props.size,
         hour12: props.hour12,
-        messages: msg,
+        messages: props.messages,
         // One wording for "no time": this picker's, unless the time part is given its own.
         labels: { required: l.timeRequired, ...props.timeLabels },
-      })}${props.clearable
+      })}${props.clearable && !props.readonly
         ? html`
           <button type="button" class="btn btn--ghost btn--sm datetimepicker__clear js-only" data-datetime-clear
             ${renderAttrs({
@@ -266,7 +281,7 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         ? html`<div class="datetimepicker__presets js-only" role="group" aria-label="${l.presets}">${
           presets.map((p) =>
             html`
-              <button type="button" class="datetimepicker__preset" ${renderAttrs({
+              <button type="button" class="datepicker__preset datetimepicker__preset" ${renderAttrs({
                 "data-datetime-preset": p.value,
                 disabled: props.disabled ? "" : undefined,
               })}>${p.label}</button>

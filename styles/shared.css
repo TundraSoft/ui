@@ -42,12 +42,12 @@
 .select__native:focus-visible,
 .otp__value:focus-visible,
 .timepicker--open .timepicker__field {
-  outline-offset: 1px;
+  outline-offset: var(--ring-offset-tight);
   border-color: var(--color-primary);
 }
 
 .timepicker--open .timepicker__field {
-  @mixin focus-ring 1px;
+  @mixin focus-ring var(--ring-offset-tight);
 }
 
 @supports not selector(:has(*)) {
@@ -56,7 +56,7 @@
   .timepicker__field:focus-within,
   .number-input:focus-within,
   .editor:focus-within {
-    @mixin focus-ring 1px;
+    @mixin focus-ring var(--ring-offset-tight);
     border-color: var(--color-primary);
   }
 }
@@ -73,11 +73,20 @@
 .number-input--disabled,
 .color-picker__trigger:disabled,
 .editor--disabled {
-  background: var(--color-surface-sunken);
-  border-color: var(--color-border);
-  color: var(--color-disabled-text);
-  box-shadow: none;
-  cursor: not-allowed;
+  @mixin field-disabled;
+}
+
+/* ---------------------------------------------- a field's help and error */
+.form-field__help,
+.chat__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.form-field__error,
+.chat__error {
+  font-size: var(--font-size-xs);
+  color: var(--color-danger);
 }
 
 /* ------------------------------------------------ floating panel surface */
@@ -167,38 +176,36 @@
 
 .select__clear,
 .datepicker__clear,
-.timepicker__clear {
+.timepicker__clear,
+.file-input__clear,
+.input-clear__button,
+.combobox__create-open {
   @mixin field-clear;
 }
 
-/* On a touch screen the small icon buttons keep their look and get a
-   44px target (the large control height): an empty ::before centred on
-   the button takes the taps around it. `:where()` for the position, so a
-   button its component places absolutely stays where it is. */
+/* On a touch screen a small control keeps its look and gets a 44px target
+   (the large control height): an empty ::before centred on it takes the
+   taps around it. `:where()` for the position, so a control its component
+   places absolutely stays where it is. */
 @media (pointer: coarse) {
-  :where(.alert__close, .banner__close, .toast__close, .modal__close, .sheet__close, .command__esc, .editor__upload-remove, .swipe-row__close, .swipe-row__toggle, .chip__remove, .code__copy > .btn) {
+  :where(.alert__close, .banner__close, .toast__close, .modal__close, .sheet__close, .command__esc, .editor__upload-remove, .swipe-row__close, .swipe-row__toggle, .chip__remove, .code__copy > .btn, .datepicker__clear, .file-input__clear, .input-clear__button, .password__reveal, .dropzone__remove, .info-tip__button, .breadcrumb__more-button, .banner__action, .action-strip__more, .carousel__rotate, .logo-cloud__pause, .testimonial__source, .wizard__step-link, .select__clear, .combobox__create-open, .timepicker__clear, .timepicker__toggle, .explorer__view, .datepicker__nav, .data-table__sort, .toast__action, .compare-table__action > .btn) {
     position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      /* Physical on purpose: centred either way, no right-to-left rule. */
+      top: 50%;
+      left: 50%;
+      width: max(100%, var(--control-height-lg-base));
+      height: max(100%, var(--control-height-lg-base));
+      translate: -50% -50%;
+    }
   }
 
-  .alert__close::before,
-  .banner__close::before,
-  .toast__close::before,
-  .modal__close::before,
-  .sheet__close::before,
-  .command__esc::before,
-  .editor__upload-remove::before,
-  .swipe-row__close::before,
-  .swipe-row__toggle::before,
-  .chip__remove::before,
-  .code__copy > .btn::before {
-    content: "";
-    position: absolute;
-    /* Physical on purpose: centred either way, no right-to-left rule. */
-    top: 50%;
-    left: 50%;
-    width: max(100%, var(--control-height-lg-base));
-    height: max(100%, var(--control-height-lg-base));
-    translate: -50% -50%;
+  /* These have a neighbour beside them: taller, never wider. */
+  :where(.select__clear, .combobox__create-open, .timepicker__clear, .timepicker__toggle, .explorer__view, .datepicker__nav, .data-table__sort, .toast__action, .compare-table__action > .btn)::before {
+    width: 100%;
   }
 }
 
@@ -255,4 +262,26 @@
       color: var(--color-text-inverse);
     }
   }
+}
+
+/* --------------------------------------------------------------- eyebrow */
+.hero__eyebrow,
+.section__eyebrow {
+  margin: 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+/* ------------------------------------------------------------- code text */
+/* Code reads left to right on a right-to-left page too. */
+.code__pre,
+.diff__scroll,
+.prose pre {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
 }

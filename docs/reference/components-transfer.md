@@ -21,8 +21,8 @@ transfer.js keeps its options' `selected` in step with the chosen list
 and fires `change` on it, so `filter.js`, `autosubmit` and a form's
 validation see an ordinary multi select. Lists are `role="listbox"`
 (`aria-multiselectable`): click or Space marks an item, double-click or
-Enter moves it, arrows walk, Home/End jump, Ctrl+A marks every visible
-item; the search box above each list filters it. Below 768px the lists
+Enter moves it, arrows walk, Home/End jump, a letter finds an item,
+Ctrl+A marks every visible one; the search box above each list filters it. Below 768px the lists
 stack and the buttons turn into a row between them.
 
 ## Types
@@ -31,23 +31,25 @@ stack and the buttons turn into a row between them.
 
 The text `Transfer` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `sourceTitle` | `string` | yes | Heading of the available list when `sourceTitle` is not given. Default "Available". |
-| `targetTitle` | `string` | yes | Heading of the chosen list, and the native select's name, when `targetTitle` is not given. Default "Chosen". |
-| `searchPlaceholder` | `string` | yes | Placeholder of each list's search box. Default "Search". |
-| `search` | `string` | yes | Accessible name of a list's search box: `{title}` is that list's heading as given, `{titleLower}` the same in lower case. Default "Search {titleLower}". |
-| `empty` | `string` | yes | Shown in a list with nothing in it (transfer.js reads `data-empty-text`). Default "Nothing here". |
-| `noMatch` | `string` | yes | Shown when a search matches nothing (`data-no-match-text`). Default "No matches". |
-| `controls` | `string` | yes | Accessible name of the group of move buttons. Default "Move items". |
-| `allToTarget` | `string` | yes | Name and tooltip of the » button. Default "Move all to chosen". |
-| `toTarget` | `string` | yes | Name and tooltip of the › button. Default "Move selected to chosen". |
-| `toSource` | `string` | yes | Name and tooltip of the ‹ button. Default "Move selected to available". |
-| `allToSource` | `string` | yes | Name and tooltip of the « button. Default "Move all to available". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `sourceTitle` | `string` | yes | `"Available"` | Heading of the available list when `sourceTitle` is not given. |
+| `targetTitle` | `string` | yes | `"Chosen"` | Heading of the chosen list, and the native select's name, when `targetTitle` is not given. |
+| `searchPlaceholder` | `string` | yes | `"Search"` | Placeholder of each list's search box. |
+| `search` | `string` | yes | `"Search {titleLower}"` | Accessible name of a list's search box: `{title}` is that list's heading as given, `{titleLower}` the same in lower case. |
+| `empty` | `string` | yes |  | Shown in a list with nothing in it. Default "Nothing to show." |
+| `noMatch` | `string` | yes |  | Shown when a search matches nothing. Default "No matches." |
+| `controls` | `string` | yes | `"Move items"` | Accessible name of the group of move buttons. |
+| `allToTarget` | `string` | yes | `"Move all to chosen"` | Name and tooltip of the » button. |
+| `toTarget` | `string` | yes | `"Move selected to chosen"` | Name and tooltip of the › button. |
+| `toSource` | `string` | yes | `"Move selected to available"` | Name and tooltip of the ‹ button. |
+| `allToSource` | `string` | yes | `"Move all to available"` | Name and tooltip of the « button. |
+| `movedOne` | `string` | yes |  | Announced when one item moves; `{name}` is the item, `{title}` the list it went to. Default "{name} moved to {title}." |
+| `moved` | `string` | yes |  | Announced when several move; `{n}` and `{title}` are filled. Default "{n} items moved to {title}." |
 
-### `TransferSize`
+### `TransferMaxHeight`
 
-Height of each list: sm 12rem, md 16rem, lg 24rem.
+The height of each list, from the kit's `maxHeight` scale: 15 / 24 / 36rem.
 
 - `"sm"`
 - `"md"`
@@ -55,29 +57,33 @@ Height of each list: sm 12rem, md 16rem, lg 24rem.
 
 ### `TransferOption`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes | What the form posts for this item. |
-| `label` | `string | Html` | yes |  |
-| `selected` | `boolean` |  | Starts in the chosen list (`selected` on the native option). |
-| `disabled` | `boolean` |  | Cannot be moved; still posted when it starts chosen. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  | What the form posts for this item. |
+| `label` | `string \| Html` | yes |  |  |
+| `selected` | `boolean` |  |  | Starts in the chosen list (`selected` on the native option). |
+| `disabled` | `boolean` |  |  | Cannot be moved; still posted when it starts chosen. |
 
 ### `TransferProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the native select is `<id>-native`, the lists `<id>-source` / `<id>-target`. |
-| `name` | `string` | yes | Posted once per chosen item (`<select multiple>`). |
-| `options` | `TransferOption[]` | yes |  |
-| `sourceTitle` | `string` |  | Heading of the available list. @default `labels.sourceTitle` ("Available") |
-| `targetTitle` | `string` |  | Heading of the chosen list. @default `labels.targetTitle` ("Chosen") |
-| `searchable` | `boolean` |  | A search box above each list that filters its items. @default true |
-| `size` | `TransferSize` |  | Default: "md". |
-| `required` | `boolean` |  | At least one item must be chosen. |
-| `requiredMessage` | `string` |  | Text for `required` (→ `data-msg-required` on the native select). |
-| `disabled` | `boolean` |  |  |
-| `labels` | `Partial` |  | Built-in text; see `TransferLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the native select is `<id>-native`, the lists `<id>-source` / `<id>-target`. |
+| `name` | `string` | yes |  | Posted once per chosen item (`<select multiple>`). |
+| `options` | `TransferOption[]` | yes |  |  |
+| `sourceTitle` | `string` |  | `labels.sourceTitle` ("Available") | Heading of the available list. |
+| `targetTitle` | `string` |  | `labels.targetTitle` ("Chosen") | Heading of the chosen list. |
+| `searchable` | `boolean` |  | `true` | A search box above each list that filters its items. |
+| `maxHeight` | `TransferMaxHeight` |  | `"sm"` | How tall each list is; it scrolls inside itself. |
+| `required` | `boolean` |  |  | At least one item must be chosen. |
+| `requiredMessage` | `string` |  |  | Text for `required` (→ `data-msg-required` on the native select). |
+| `disabled` | `boolean` |  |  | Nothing can be moved, searched or focused, and nothing is posted. |
+| `ariaLabel` | `string` |  |  | Accessible name of the pair of lists when no visible label names it; wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names it (a FormField passes it): on the group and the native select, and before each list's own title ("Reviewers Chosen"). |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge on the chosen list. |
+| `describedBy` | `string` |  |  | Id(s) of the text that describes it (a FormField's help or error) → `aria-describedby` on the chosen list. |
+| `labels` | `Partial<TransferLabels>` |  |  | Built-in text; see `TransferLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -107,7 +113,7 @@ Transfer({
 ```
 
 ```html
-<div class="transfer transfer--md" id="team-members" data-transfer="" data-validate-group="">
+<div class="transfer transfer--sm" id="team-members" data-transfer="" data-validate-group="" data-label-moved="{n} items moved to {title}." data-label-moved-one="{name} moved to {title}.">
   <select class="transfer__native" id="team-members-native" name="members" multiple="" data-validate-proxy="#team-members-target" aria-label="On the team">
     <option value="ada" selected="">Ada Lovelace</option>
     <option value="grace">Grace Hopper</option>
@@ -124,37 +130,37 @@ Transfer({
       <ul class="transfer__items" id="team-members-source" role="listbox" aria-multiselectable="true" aria-labelledby="team-members-source-title" tabindex="0">
         <li class="transfer__item" role="option" aria-selected="false" data-value="grace" data-index="1" tabindex="-1">
           <span class="transfer__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="transfer__label">Grace Hopper</span>
         </li>
         <li class="transfer__item" role="option" aria-selected="false" data-value="margaret" data-index="2" tabindex="-1">
           <span class="transfer__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="transfer__label">Margaret Hamilton</span>
         </li>
         <li class="transfer__item" role="option" aria-selected="false" aria-disabled="true" data-value="ken" data-index="3" tabindex="-1">
           <span class="transfer__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="transfer__label">Ken Thompson</span>
         </li>
       </ul>
-      <p class="transfer__empty" data-transfer-empty data-empty-text="Nothing here" data-no-match-text="No matches" hidden>Nothing here</p>
+      <p class="transfer__empty" data-transfer-empty data-label-empty="Nothing to show." data-label-no-match="No matches." hidden="">Nothing to show.</p>
     </div>
     <div class="transfer__controls" role="group" aria-label="Move items">
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="all-to-target" aria-label="Move all to chosen" title="Move all to chosen">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="to-target" aria-label="Move selected to chosen" title="Move selected to chosen">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="to-source" aria-label="Move selected to available" title="Move selected to available">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="all-to-source" aria-label="Move all to available" title="Move all to available">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
     </div>
     <div class="transfer__list" data-transfer-list="target">
@@ -166,12 +172,12 @@ Transfer({
       <ul class="transfer__items" id="team-members-target" role="listbox" aria-multiselectable="true" aria-labelledby="team-members-target-title" tabindex="0">
         <li class="transfer__item" role="option" aria-selected="false" data-value="ada" data-index="0" tabindex="-1">
           <span class="transfer__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="transfer__label">Ada Lovelace</span>
         </li>
       </ul>
-      <p class="transfer__empty" data-transfer-empty data-empty-text="Nothing here" data-no-match-text="No matches" hidden>Nothing here</p>
+      <p class="transfer__empty" data-transfer-empty data-label-empty="Nothing to show." data-label-no-match="No matches." hidden="">Nothing to show.</p>
     </div>
   </div>
 </div>
@@ -185,7 +191,6 @@ Transfer({
 Transfer({
   id: "regions",
   name: "regions",
-  size: "sm",
   searchable: false,
   required: true,
   requiredMessage: "Pick at least one region.",
@@ -198,7 +203,7 @@ Transfer({
 ```
 
 ```html
-<div class="transfer transfer--sm" id="regions" data-transfer="" data-validate-group="">
+<div class="transfer transfer--sm" id="regions" data-transfer="" data-validate-group="" data-label-moved="{n} items moved to {title}." data-label-moved-one="{name} moved to {title}.">
   <select class="transfer__native" id="regions-native" name="regions" multiple="" required="" data-msg-required="Pick at least one region." data-validate-proxy="#regions-target" aria-label="Chosen">
     <option value="eu">Europe</option>
     <option value="us">North America</option>
@@ -213,37 +218,37 @@ Transfer({
       <ul class="transfer__items" id="regions-source" role="listbox" aria-multiselectable="true" aria-labelledby="regions-source-title" tabindex="0">
         <li class="transfer__item" role="option" aria-selected="false" data-value="eu" data-index="0" tabindex="-1">
           <span class="transfer__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="transfer__label">Europe</span>
         </li>
         <li class="transfer__item" role="option" aria-selected="false" data-value="us" data-index="1" tabindex="-1">
           <span class="transfer__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="transfer__label">North America</span>
         </li>
         <li class="transfer__item" role="option" aria-selected="false" data-value="apac" data-index="2" tabindex="-1">
           <span class="transfer__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
           <span class="transfer__label">Asia-Pacific</span>
         </li>
       </ul>
-      <p class="transfer__empty" data-transfer-empty data-empty-text="Nothing here" data-no-match-text="No matches" hidden>Nothing here</p>
+      <p class="transfer__empty" data-transfer-empty data-label-empty="Nothing to show." data-label-no-match="No matches." hidden="">Nothing to show.</p>
     </div>
     <div class="transfer__controls" role="group" aria-label="Move items">
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="all-to-target" aria-label="Move all to chosen" title="Move all to chosen">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="to-target" aria-label="Move selected to chosen" title="Move selected to chosen">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="to-source" aria-label="Move selected to available" title="Move selected to available">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <button type="button" class="btn btn--outline btn--sm btn--icon transfer__move" data-transfer-move="all-to-source" aria-label="Move all to available" title="Move all to available">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
     </div>
     <div class="transfer__list" data-transfer-list="target">
@@ -251,8 +256,8 @@ Transfer({
         <span class="transfer__title" id="regions-target-title">Chosen</span>
         <span class="transfer__count" data-transfer-count>0</span>
       </div>
-      <ul class="transfer__items" id="regions-target" role="listbox" aria-multiselectable="true" aria-labelledby="regions-target-title" tabindex="0"></ul>
-      <p class="transfer__empty" data-transfer-empty data-empty-text="Nothing here" data-no-match-text="No matches">Nothing here</p>
+      <ul class="transfer__items" id="regions-target" role="listbox" aria-multiselectable="true" aria-labelledby="regions-target-title" aria-required="true" tabindex="0"></ul>
+      <p class="transfer__empty" data-transfer-empty data-label-empty="Nothing to show." data-label-no-match="No matches.">Nothing to show.</p>
     </div>
   </div>
 </div>
@@ -262,12 +267,16 @@ Transfer({
 
 Classes defined by `components/transfer/transfer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.transfer`, `.transfer--lg`, `.transfer--sm`, `.transfer__check`, `.transfer__controls`, `.transfer__count`, `.transfer__empty`, `.transfer__head`, `.transfer__item`, `.transfer__items`, `.transfer__label`, `.transfer__list`, `.transfer__move`, `.transfer__native`, `.transfer__search`, `.transfer__title`, `.transfer__ui`
+`.js`, `.transfer`, `.transfer--lg`, `.transfer--md`, `.transfer__check`, `.transfer__controls`, `.transfer__count`, `.transfer__empty`, `.transfer__head`, `.transfer__item`, `.transfer__items`, `.transfer__label`, `.transfer__list`, `.transfer__move`, `.transfer__native`, `.transfer__search`, `.transfer__title`, `.transfer__ui`
 
 ## Behaviour
 
-`components/transfer/transfer.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/transfer/transfer.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-empty-text`, `data-index`, `data-no-match-text`, `data-transfer`, `data-transfer-count`, `data-transfer-disabled`, `data-transfer-empty`, `data-transfer-list`, `data-transfer-move`, `data-transfer-ready`, `data-transfer-search`, `data-value`.
+Attributes it reads or writes: `data-index`, `data-label-empty`, `data-label-moved`, `data-label-moved-one`, `data-label-no-match`, `data-transfer`, `data-transfer-count`, `data-transfer-disabled`, `data-transfer-empty`, `data-transfer-list`, `data-transfer-move`, `data-transfer-ready`, `data-transfer-search`, `data-value`.
 
-Events: `transfer:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `transfer:change` |  | `values` | on the root when options have moved |

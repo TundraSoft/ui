@@ -61,7 +61,7 @@
 }
 
 /* A phone: one column at a time, snapping, the next one peeking in. */
-@media (max-width: 767.98px) {
+@media screen and (max-width: 767.98px) {
   .kanban__columns {
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--space-1);
@@ -286,7 +286,7 @@ html.is-kanban-dragging {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 24px;
+  min-height: var(--space-5);
   padding-inline: var(--space-1);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
@@ -310,7 +310,7 @@ html.is-kanban-dragging {
 }
 
 .kanban__move-to {
-  min-height: 24px;
+  min-height: var(--space-5);
   padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-sm);

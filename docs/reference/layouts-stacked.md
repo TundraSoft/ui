@@ -28,17 +28,17 @@ Header → content → footer. The simplest frame.
 
 ### `StackedLayoutProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `header` | `Html` |  | Usually a `Navbar`. |
-| `subheader` | `Html` |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
-| `content` | `Html` | yes |  |
-| `footer` | `Html` |  |  |
-| `width` | `StackedLayoutWidth` |  | `fluid` (default) fills the frame, its content column padded by the gutter (and, from 1400px, capped at `--layout-max-width`); `boxed` caps and centres the column; `bleed` drops the column's padding and gap so each section spans the viewport and sets its own inner width — a marketing page of full-width bands. The footer loses its padding and top rule the same way, so a footer band spans the viewport too. |
-| `headerWidth` | `LayoutHeaderWidth` |  | Default: "full". |
-| `stickyHeader` | `boolean` |  | Header is sticky by default. |
-| `contentId` | `string` |  | Stable id for the swap/push region (§4). Default `main-content`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `header` | `Html` |  |  | Usually a `Navbar`. |
+| `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
+| `content` | `Html` | yes |  |  |
+| `footer` | `Html` |  |  |  |
+| `width` | `StackedLayoutWidth` |  |  | `fluid` (default) fills the frame, its content column padded by the gutter (and, from 1400px, capped at `--layout-max-width`); `boxed` caps and centres the column; `bleed` drops the column's padding and gap so each section spans the viewport and sets its own inner width — a marketing page of full-width bands. The footer loses its padding and top rule the same way, so a footer band spans the viewport too. |
+| `headerWidth` | `LayoutHeaderWidth` |  | `"full"` |  |
+| `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
+| `contentId` | `string` |  |  | Stable id for the swap/push region (§4). Default `main-content`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 
@@ -65,12 +65,12 @@ StackedLayout({
 ```html
 <div class="layout layout--stacked layout--boxed">
   <header class="layout__header">
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Site">
       <div class="navbar__brand">Acme</div>
-      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">
+      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu">
         <span class="navbar__toggle-icon" aria-hidden="true">
-          <svg width="20" height="20" width="2" …>…</svg>
-          <svg width="20" height="20" width="2" …>…</svg>
+          <svg width="20" height="20" …>…</svg>
+          <svg width="20" height="20" …>…</svg>
         </span>
       </button>
       <div class="navbar__nav" id="navbar-nav">
@@ -113,12 +113,12 @@ StackedLayout({
 ```html
 <div class="layout layout--stacked layout--bleed">
   <header class="layout__header layout__header--sub">
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Site">
       <div class="navbar__brand">Acme</div>
-      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">
+      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu">
         <span class="navbar__toggle-icon" aria-hidden="true">
-          <svg width="20" height="20" width="2" …>…</svg>
-          <svg width="20" height="20" width="2" …>…</svg>
+          <svg width="20" height="20" …>…</svg>
+          <svg width="20" height="20" …>…</svg>
         </span>
       </button>
       <div class="navbar__nav" id="navbar-nav">

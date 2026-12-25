@@ -2,7 +2,8 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 
 export type DropzoneFile = {
@@ -36,7 +37,7 @@ export type DropzoneLabels = {
   prompt: string;
   /** The underlined word in the prompt. @default "browse" */
   browse: string;
-  /** Accessible name of a row's Remove button; `{name}` is the file's name. @default "Remove {name}" */
+  /** Accessible name of a row's Remove button, a picked file's too (dropzone.js); `{name}` is the file's name. @default "Remove {name}" */
   remove: string;
   /** Accessible name of a server-rendered row's progress bar. @default "Upload progress" */
   progress: string;
@@ -54,7 +55,7 @@ export type DropzoneLabels = {
   tooLarge: string;
   /** Validation: a file `accept` does not list (a drop gets past the picker's filter). `{name}`. @default "{name} is not an accepted file type." */
   wrongType: string;
-  /** Validation: more files than `maxFiles`. `{max}`. @default "Choose at most {max} files." */
+  /** Validation: more files than `maxFiles`. `{max}`. @default "Too many files. The limit is {max}." */
   tooMany: string;
 };
 
@@ -71,7 +72,7 @@ export const DROPZONE_LABELS: DropzoneLabels = {
   sizeMb: "{n} MB",
   tooLarge: "{name} is larger than {max}.",
   wrongType: "{name} is not an accepted file type.",
-  tooMany: "Choose at most {max} files.",
+  tooMany: "Too many files. The limit is {max}.",
 };
 
 export type DropzoneProps = {
@@ -98,6 +99,10 @@ export type DropzoneProps = {
   invalid?: boolean;
   /** Ids for the file input's `aria-describedby` (a FormField's help or error), after the hint. */
   describedBy?: string;
+  /** Accessible name of the file input, instead of the prompt; wins over `labelledBy`. */
+  ariaLabel?: string;
+  /** Id of the visible label that names it (a FormField passes it): the input is that label, then the prompt. */
+  labelledBy?: string;
   /** The area's prompt. @default `labels.prompt` with `labels.browse` underlined */
   label?: Html | string;
   hint?: string;
@@ -114,14 +119,15 @@ export type DropzoneProps = {
 };
 
 /**
- * One upload row. `pending` is the row of a file on its way up: no value
- * on the bar (indeterminate), no outcome icon, no Remove — the shape
- * dropzone.js clones from the dropzone's `<template>` and fills in.
+ * One upload row. `pending` is the row dropzone.js clones from the
+ * dropzone's `<template>` for a picked file and fills in: Remove while the
+ * file waits in the input, a bar without a value (indeterminate) once it
+ * is on its way up.
  */
 function fileRow(file: DropzoneFile, rootId: string, l: DropzoneLabels, pending = false): Html {
   const done = !pending && !file.error && file.progress === undefined;
-  const removeLabel = l.remove.replace("{name}", () => file.name);
-  const remove = pending ? "" : file.removeHref
+  const removeLabel = fillLabel(l.remove, { name: file.name });
+  const remove = file.removeHref
     ? html`
       <button type="submit" class="dropzone__remove" aria-label="${removeLabel}" ${renderAttrs({
         "data-action": file.removeHref,
@@ -166,12 +172,13 @@ function fileRow(file: DropzoneFile, rootId: string, l: DropzoneLabels, pending 
  * plain form post work with no script), with the server's upload rows
  * under it. The markup also carries one empty pending row in a
  * `<template data-dropzone-row>`: dropzone.js clones it for each picked
- * file while an upload is in flight, so the row is drawn in one place.
+ * file, listed at once with a Remove that takes it out of the input, and
+ * shows the upload's progress on it.
  */
 export function Dropzone(props: DropzoneProps): Html {
   const l = resolveLabels(DROPZONE_LABELS, props.labels);
   const inputId = `${props.id}-input`;
-  const labelId = `${props.id}-label`;
+  const promptId = `${props.id}-prompt`;
   const [before, after] = l.prompt.split("{browse}");
   const prompt = after === undefined
     ? l.prompt
@@ -185,13 +192,20 @@ export function Dropzone(props: DropzoneProps): Html {
       props.disabled && "dropzone--disabled",
     )}
       data-dropzone${renderAttrs(labelAttrs({
+        remove: l.remove,
         uploading: l.uploading,
         failed: l.failed,
         sizeBytes: l.sizeBytes,
         sizeKb: l.sizeKb,
         sizeMb: l.sizeMb,
       }))}><div class="dropzone__area"><input class="dropzone__input" id="${inputId}" type="file" name="${props
-        .name}" aria-labelledby="${labelId}"${renderAttrs({
+        .name}"${renderAttrs({
+          ...(props.ariaLabel ? { "aria-label": props.ariaLabel } : nameAttrs({
+            labelledBy: props.labelledBy ? `${props.labelledBy} ${promptId}` : promptId,
+          })),
+          // A click on a FormField's label focuses the input (label-control.js).
+          "data-field-control": "",
+          "data-field-named": props.ariaLabel ? "" : undefined,
           accept: props.accept,
           multiple: props.multiple ? "" : undefined,
           required: props.required ? "" : undefined,
@@ -206,7 +220,7 @@ export function Dropzone(props: DropzoneProps): Html {
           "data-msg-max-files": props.maxFiles === undefined ? undefined : l.tooMany,
         })}><span class="dropzone__icon">${Icon("upload", {
           size: 19,
-        })}</span><span class="dropzone__label" id="${labelId}">${props.label ?? prompt}</span>${props.hint
+        })}</span><span class="dropzone__label" id="${promptId}">${props.label ?? prompt}</span>${props.hint
         ? html`<span class="dropzone__hint" id="${props.id}-hint">${props.hint}</span>`
         : ""}</div>${props.files?.length
         ? html`<div class="dropzone__files">${props.files.map((f) => fileRow(f, props.id, l))}</div>`

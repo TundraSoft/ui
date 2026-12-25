@@ -1,17 +1,19 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { iconOf } from "../../shared/icons.ts";
+import type { ControlSize, IconSlot } from "../../shared/vocabulary.ts";
 
 /** Which bottom corner (or the centre) the button sits in. */
 export type FabPosition = "end" | "start" | "center";
 export type FabVariant = "primary" | "accent";
 /** `sm` 40px, `md` 56px, `lg` 64px (`--fab-size`). */
-export type FabSize = "sm" | "md" | "lg";
+export type FabSize = ControlSize;
 
 /** One action of a speed dial (`Fab({ actions })`). */
 export type FabAction = {
   /** Shown beside the action's round button, and its accessible name. */
   label: string;
-  icon: Html;
+  icon: IconSlot;
   /** A link; otherwise a button (hook it up through `attrs`). */
   href?: string;
   /** Off: announced as unavailable, dimmed, a press does nothing. */
@@ -22,7 +24,7 @@ export type FabAction = {
 
 export type FabProps = {
   id?: string;
-  icon: Html;
+  icon: IconSlot;
   /** The accessible name; shown beside the icon when `extended`. */
   label: string;
   /** A pill with the label visible. */
@@ -37,7 +39,7 @@ export type FabProps = {
   hideOnScroll?: boolean;
   /**
    * A speed dial: two to five secondary actions the button opens, stacked
-   * above it, each a labelled round button (`items[0]` nearest the FAB).
+   * above it, each a labelled round button (`actions[0]` nearest the FAB).
    * The FAB is then a menu button (`aria-haspopup="menu"`,
    * `aria-expanded`): a click, Enter, Space or ↑/↓ opens the menu with
    * focus on the first action; ↑/↓ walk it (wrapping), Home/End jump,
@@ -46,9 +48,11 @@ export type FabProps = {
    * a ×; `--fab-dial-turn` retunes it). Without the script the actions are
    * shown as a plain list of links and buttons. `attrs` (and `fab--static`)
    * then go on the `.fab-dial` wrapper, which is what sits in the corner.
-   * Needs `id`.
+   * Give it an `id`; without one it is made from the label, so two dials
+   * with the same label need their own.
    */
   actions?: FabAction[];
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -89,12 +93,12 @@ const look = (props: FabProps) => [
   props.extended && "fab--extended",
 ];
 const fabInner = (props: FabProps) =>
-  html`<span class="fab__icon" aria-hidden="true">${props.icon}</span>${
+  html`<span class="fab__icon" aria-hidden="true">${iconOf(props.icon, 24)}</span>${
     props.extended && html`<span class="fab__label">${props.label}</span>`
   }`;
 
 function fabDial(props: FabProps): Html {
-  const id = props.id ?? "fab";
+  const id = props.id ?? `fab-${props.label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")}`;
   const menuId = `${id}-menu`;
   const root = classAttrs(
     "fab-dial",
@@ -119,8 +123,9 @@ function fabDial(props: FabProps): Html {
     ...look(props),
   );
   const item = (a: FabAction) => {
-    const body =
-      html`<span class="fab-dial__label">${a.label}</span><span class="fab-dial__icon" aria-hidden="true">${a.icon}</span>`;
+    const body = html`<span class="fab-dial__label">${a.label}</span><span class="fab-dial__icon" aria-hidden="true">${
+      iconOf(a.icon, 18)
+    }</span>`;
     const own = mergeAttrs(a.attrs, { role: "menuitem", "aria-disabled": a.disabled ? "true" : undefined });
     return a.href && !a.disabled
       ? html`<li role="none"><a href="${a.href}" ${classAttrs("fab-dial__item", own)}>${body}</a></li>`

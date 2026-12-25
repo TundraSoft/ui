@@ -26,8 +26,9 @@ TabLinks(props: TabLinksProps): Html
 ```
 
 Tabs that are pages: a `<nav>` of links in the tab strip's look, the
-current one `aria-current="page"`. Needs no script; with it the
-indicator glides and a long strip scrolls to the current link.
+current one `aria-current="page"`, the content whatever each page renders
+below. Use `Tabs` when the panels are all on this page. Needs no script;
+with it the indicator glides and a long strip scrolls to the current link.
 
 ## Types
 
@@ -61,7 +62,7 @@ indicator's edge (tabs.js; without the script both look the same).
 
 ### `TabsSize`
 
-The strip's size: `sm` for tabs inside a card or a panel, `lg` for a page's top-level sections. @default "md"
+The strip's size: `sm` for tabs inside a card or a panel, `lg` for a page's top-level sections. Default: `"md"`.
 
 - `"sm"`
 - `"md"`
@@ -71,65 +72,65 @@ The strip's size: `sm` for tabs inside a card or a panel, `lg` for a page's top-
 
 Extends `TabExtras`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Page-unique: becomes `tab-<id>` / `panel-<id>`, and the `#tab-<id>` deep link tabs.js honours. Two Tabs on one page must not share ids. |
-| `label` | `string | Html` | yes | The tab's text (or markup: an icon and a word). |
-| `content` | `Html` | yes | The panel this tab shows. |
-| `disabled` | `boolean` |  | Shown, but not selectable: `aria-disabled`, skipped by the arrow keys, and neither a click nor a `#tab-<id>` deep link activates it. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Page-unique: becomes `tab-<id>` / `panel-<id>`, and the `#tab-<id>` deep link tabs.js honours. Two Tabs on one page must not share ids. |
+| `label` | `string \| Html` | yes |  | The tab's text (or markup: an icon and a word). |
+| `content` | `Html` | yes |  | The panel this tab shows. |
+| `disabled` | `boolean` |  |  | Shown, but not selectable: `aria-disabled`, skipped by the arrow keys, and neither a click nor a `#tab-<id>` deep link activates it. |
 
 ### `TabsProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The root's id. |
-| `items` | `TabItem[]` | yes | The tabs, in order, each with its panel. |
-| `active` | `string` |  | The selected tab's id. @default the first tab that is not disabled |
-| `orientation` | `TabsOrientation` |  | Default: "horizontal". |
-| `variant` | `TabsVariant` |  | Default: "underline". |
-| `indicator` | `TabsIndicator` |  | Default: "glide". |
-| `size` | `TabsSize` |  | Default: "md". |
-| `ariaLabel` | `string` |  | The tab list's accessible name, when no heading beside it names it. |
-| `listAttrs` | `Attrs` |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The root's id. |
+| `items` | `TabItem[]` | yes |  | The tabs, in order, each with its panel. |
+| `active` | `string` |  | the first tab that is not disabled | The selected tab's id. |
+| `orientation` | `TabsOrientation` |  | `"horizontal"` |  |
+| `variant` | `TabsVariant` |  | `"underline"` |  |
+| `indicator` | `TabsIndicator` |  | `"glide"` |  |
+| `size` | `TabsSize` |  | `"md"` |  |
+| `ariaLabel` | `string` |  |  | The tab list's accessible name, when no heading beside it names it. |
+| `listAttrs` | `Attrs` |  |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `TabLink`
 
 Extends `TabExtras`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes | The link's text. |
-| `href` | `string` | yes | The page this tab is. |
-| `current` | `boolean` |  | The page being shown. |
-| `attrs` | `Attrs` |  | Extra attributes on the link (`data-action` + `data-target` + `data-push` for a swap). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  | The link's text. |
+| `href` | `string` | yes |  | The page this tab is. |
+| `active` | `boolean` |  |  | The page being shown. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the link (`data-action` + `data-target` + `data-push` for a swap). |
 
 ### `TabLinksLabels`
 
 The words a `TabLinks` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `nav` | `string` | yes | The `<nav>`'s accessible name when `ariaLabel` gives none. @default "Sections" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `nav` | `string` | yes | `"Sections"` | The `<nav>`'s accessible name when `ariaLabel` gives none. |
 
 ### `TabLinksProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `items` | `TabLink[]` | yes | The links, in order. |
-| `ariaLabel` | `string` |  | The nav's accessible name ("Project sections"). @default `labels.nav` |
-| `id` | `string` |  | The nav's id. |
-| `orientation` | `TabsOrientation` |  | `"vertical"` stacks the links from 768px (a section nav beside the page); below that they are the horizontal strip. @default "horizontal" |
-| `variant` | `TabsVariant` |  | Default: "underline". |
-| `indicator` | `TabsIndicator` |  | Default: "glide". |
-| `size` | `TabsSize` |  | Default: "md". |
-| `listAttrs` | `Attrs` |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link TabLinksLabels}. |
-| `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `TabLink[]` | yes |  | The links, in order. |
+| `ariaLabel` | `string` |  | `labels.nav` | The nav's accessible name ("Project sections"). |
+| `id` | `string` |  |  | The nav's id. |
+| `orientation` | `TabsOrientation` |  | `"horizontal"` | `"vertical"` stacks the links from 768px (a section nav beside the page); below that they are the horizontal strip. |
+| `variant` | `TabsVariant` |  | `"underline"` |  |
+| `indicator` | `TabsIndicator` |  | `"glide"` |  |
+| `size` | `TabsSize` |  | `"md"` |  |
+| `listAttrs` | `Attrs` |  |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
+| `labels` | `Partial<TabLinksLabels>` |  |  | Built-in text, any subset replaced — see [`TabLinksLabels`](#tablinkslabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<nav>`; a `class` merges. |
 
 ## Constants
 
-- `TAB_LINKS_LABELS`: `TabLinksLabels` — English defaults of {@link TabLinksLabels}.
+- `TAB_LINKS_LABELS`: `TabLinksLabels` — English defaults of [`TabLinksLabels`](#tablinkslabels).
 
 ## Usage
 
@@ -187,7 +188,7 @@ Each tab is a link to its own URL; the page below is that URL's. The current one
 TabLinks({
   ariaLabel: "Analytics",
   items: [
-    { label: "Clicks", href: "/analytics", current: true },
+    { label: "Clicks", href: "/analytics", active: true },
     { label: "Conversions", href: "/conversions", count: 12 },
   ],
 })
@@ -310,7 +311,7 @@ Tabs({
 TabLinks({
   ariaLabel: "Account",
   orientation: "vertical",
-  items: [{ label: "Profile", href: "/account", current: true }, {
+  items: [{ label: "Profile", href: "/account", active: true }, {
     label: "Security",
     href: "/account/security",
   }],
@@ -334,8 +335,18 @@ Classes defined by `components/tabs/tabs.css` — structural, token-driven; over
 
 ## Behaviour
 
-`components/tabs/tabs.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/tabs/tabs.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-more-end`, `data-more-start`, `data-tabs-clip`, `data-tabs-ready`.
 
-Events: `rapid:swapped`, `tabs:change`, `tabs:refresh`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `tabs:change` |  | `tab`, `panel` | on the tab when another panel is shown |
+
+Events a page can send it:
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `tabs:refresh` |  |  | measures the indicator again after a tab's text changed |

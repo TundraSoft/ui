@@ -2,7 +2,9 @@ import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { inline } from "../../shared/inline.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { Tone } from "../../shared/vocabulary.ts";
 import { Badge } from "../badge/badge.ts";
 import type { ActionStripCollapse } from "../action-strip/action-strip.ts";
 import { type RowAction, RowActions } from "../data-table/data-table.ts";
@@ -18,7 +20,7 @@ export type CardOrientation = "vertical" | "horizontal";
  */
 export type CardTag = "div" | "a" | "button" | "form";
 /** The tone of `Card({ status })` — the edge's colour and the badge's. */
-export type CardStatusTone = "neutral" | "success" | "warning" | "danger" | "info";
+export type CardStatusTone = Tone;
 /** How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon buttons ({@link RowActions} `icons`). */
 export type CardMenuDisplay = "menu" | "icons";
 
@@ -35,9 +37,12 @@ export type CardMediaProps = {
   loading?: "lazy" | "eager";
   /** Content pinned over the media, e.g. a title on a feature image. */
   overlay?: string | Html;
+  /** Extra attributes on the media's box; a `class` merges. */
+  attrs?: Attrs;
 };
 
 export type CardHeaderProps = {
+  /** Before the title: an `Avatar` or an icon. */
   avatar?: string | Html;
   /**
    * The card's title, rendered as a heading (`<h3 class="card__title">`
@@ -46,6 +51,7 @@ export type CardHeaderProps = {
    * (`html\`<h2>…</h2>\``) is kept as it is, in a plain wrapper.
    */
   title?: string | Html;
+  /** A quieter line under the title. */
   subtitle?: string | Html;
   /** e.g. a kebab menu button. Sits above the stretched link (see `href`
    * on `CardProps`) so it stays independently clickable. */
@@ -53,15 +59,21 @@ export type CardHeaderProps = {
   /**
    * The level of the title's heading: match the page's outline (a grid of
    * cards under an `<h2>` section is `3`). It keeps the card's own type
-   * size whatever the level. A card that is a `<button>` (`as: "button"`)
+   * size whatever the level. A card that is a `<button>` (`tag: "button"`)
    * cannot hold a heading, so its title stays a plain line. @default 3
    */
   headingLevel?: CardHeadingLevel;
+  /** Extra attributes on the header; a `class` merges. */
+  attrs?: Attrs;
 };
 
 export type CardFooterProps = {
+  /** What the footer holds, usually buttons. */
   content: string | Html;
+  /** Push the first and last items to opposite ends. @default false */
   split?: boolean;
+  /** Extra attributes on the footer; a `class` merges. */
+  attrs?: Attrs;
 };
 
 /** The words a `Card` prints of its own. */
@@ -161,11 +173,12 @@ export type CardEditTrigger = {
   label?: string;
 };
 
-export type CardProps = CardHeaderProps & {
+export type CardProps = Omit<CardHeaderProps, "attrs"> & {
+  /** The card's id. `edit` needs it to swap the card, `menu` to name its parts. */
   id?: string;
   /** Forces the root element's tag; overrides the `href` stretched-link
    * behavior below (falls back to wrapping the whole root in `<a>`). */
-  as?: CardTag;
+  tag?: CardTag;
   /**
    * Makes the card link to `href` without wrapping the whole thing in an
    * `<a>` — the title becomes a "stretched link" covering the full card
@@ -174,12 +187,17 @@ export type CardProps = CardHeaderProps & {
    * clicks.
    */
   href?: string;
+  /** Its look. @default "outlined" */
   variant?: CardVariant;
+  /** The media above the content, or beside it. @default "vertical" */
   orientation?: CardOrientation;
   /** Hover/focus affordance; also makes a non-link root focusable. */
   interactive?: boolean;
+  /** Draw it as the picked one. @default false */
   selected?: boolean;
+  /** A picture at the top (or the side): the props of `CardMedia`. */
   media?: CardMediaProps;
+  /** The card's content. */
   body?: string | Html;
   /**
    * The body takes no padding: for a `DataTable`, a list or a chart that
@@ -187,7 +205,9 @@ export type CardProps = CardHeaderProps & {
    * header and footer keep theirs. @default false
    */
   flush?: boolean;
+  /** Under the body, usually buttons. */
   footer?: string | Html;
+  /** Push the footer's first and last items to opposite ends. @default false */
   footerSplit?: boolean;
   /** Built-in text, any subset replaced (see {@link CardLabels}). */
   labels?: Partial<CardLabels>;
@@ -216,25 +236,18 @@ const VARIANT_CLASS: Record<CardVariant, string> = {
   danger: "card--danger",
 };
 
-const STATUS_BADGE: Record<CardStatusTone, "neutral" | "success" | "warning" | "danger" | "info"> = {
-  neutral: "neutral",
-  success: "success",
-  warning: "warning",
-  danger: "danger",
-  info: "info",
-};
-
 /** A label with `{title}` filled from a plain-text title (markup fills nothing). */
 const withTitle = (label: string, title: CardProps["title"]) =>
-  label.replace("{title}", () => (typeof title === "string" ? title : "")).trim();
+  fillLabel(label, { title: typeof title === "string" ? title : "" }).trim();
 
+/** A card's picture, in a box of a fixed ratio, so nothing moves when it loads. */
 export function CardMedia(props: CardMediaProps): Html {
   const ratio = props.ratio ?? "16x9";
-  const className = cx("card__media", ratio !== "16x9" && `card__media--${ratio}`);
+  const attrs = classAttrs("card__media", props.attrs, ratio !== "16x9" && `card__media--${ratio}`);
 
   return html`
     <div
-      class="${className}"
+      ${inline(attrs)}
     >
       <img src="${props.src}" alt="${props.alt}" loading="${props.loading ??
         "lazy"}" decoding="async">${props.overlay &&
@@ -265,6 +278,7 @@ function headingTag(level: CardHeadingLevel | undefined, className: string, cont
 const isHeadingMarkup = (title: CardHeaderProps["title"]): boolean =>
   typeof title === "object" && title !== null && /^\s*<h[1-6][\s>]/i.test(String(render(title)));
 
+/** A card's header: avatar, title, subtitle and actions. Empty markup when it is given none of them. */
 export function CardHeader(
   props: CardHeaderProps,
   opts: {
@@ -306,7 +320,7 @@ export function CardHeader(
   // markup is what it always was.
   const end = opts.trail ? html`${props.actions}${opts.trail}` : props.actions;
   return html`
-    <div class="card__header">${opts.lead}${props.avatar && html`
+    <div${classAttrs("card__header", props.attrs)}>${opts.lead}${props.avatar && html`
       <div class="card__avatar">${props.avatar}</div>
     `}${heading}${end && html`
       <div class="card__actions">${end}</div>
@@ -314,16 +328,17 @@ export function CardHeader(
   `;
 }
 
+/** A card's body: its content with the card's padding, or none with `flush`. */
 export function CardBody(body: string | Html, flush = false): Html {
   return html`
     <div class="${cx("card__body", flush && "card__body--flush")}">${body}</div>
   `;
 }
 
+/** A card's footer, usually its buttons. */
 export function CardFooter(props: CardFooterProps): Html {
-  const className = cx("card__footer", props.split && "card__footer--split");
   return html`
-    <div class="${className}">${props.content}</div>
+    <div${classAttrs("card__footer", props.attrs, props.split && "card__footer--split")}>${props.content}</div>
   `;
 }
 
@@ -365,9 +380,14 @@ function renderRoot(
   }
 }
 
+/**
+ * A bounded block of related content: optional media, header, body and footer.
+ * It can be a link as a whole (`href`), be selected, carry a menu of actions,
+ * a status edge, or an Edit button that swaps it for its form.
+ */
 export function Card(props: CardProps): Html {
   const l = resolveLabels(CARD_LABELS, props.labels);
-  const tag: CardTag = props.as ?? "div";
+  const tag: CardTag = props.tag ?? "div";
   const useStretchLink = Boolean(props.href) && tag !== "a";
   const isInteractive = Boolean(props.href) || Boolean(props.interactive);
   const needsFocusHandling = props.interactive && tag === "div" &&
@@ -425,7 +445,7 @@ export function Card(props: CardProps): Html {
   const statusMark = status &&
     (status.badge === false ? html`<span class="sr-only card__status-text">${status.label}</span>` : Badge({
       label: status.label,
-      tone: STATUS_BADGE[status.tone],
+      tone: status.tone,
       dot: true,
       attrs: { class: "card__status" },
     }));
@@ -448,7 +468,8 @@ export function Card(props: CardProps): Html {
     });
   const trail = statusMark || editButton || menu ? html`${statusMark}${editButton}${menu}` : undefined;
 
-  const header = CardHeader(props, {
+  // `attrs` are the card's own, not its header's.
+  const header = CardHeader({ ...props, attrs: undefined }, {
     plainTitle: tag === "button" || needsFocusHandling,
     titleHref: useStretchLink && props.title ? props.href : undefined,
     lead,
@@ -493,7 +514,9 @@ export type CardEditProps = {
   cancelHref: string;
   /** The form's fields (`FormField`s, a `FormGrid`). */
   fields: Html;
+  /** The heading of the form. */
   title?: string | Html;
+  /** A quieter line under it. */
   subtitle?: string | Html;
   /** An error banner above the fields (`FormErrorAlert`). */
   error?: Html;
@@ -501,9 +524,11 @@ export type CardEditProps = {
   csrfToken?: string;
   /** @default "_csrf" */
   csrfField?: string;
+  /** The card's look, as `CardProps.variant`. */
   variant?: CardVariant;
   /** Built-in text, any subset replaced — see {@link CardEditLabels}. */
   labels?: Partial<CardEditLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -532,7 +557,7 @@ export function CardEdit(props: CardEditProps): Html {
       class="btn btn--primary btn--sm">${l.save}</button>
   `;
   return Card({
-    as: "form",
+    tag: "form",
     id: props.id,
     title: props.title,
     subtitle: props.subtitle,

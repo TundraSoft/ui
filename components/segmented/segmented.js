@@ -2,7 +2,7 @@
  * still plain radios + labels (submits, works without JS); this only
  * measures the checked label and writes --segmented-x / --segmented-w
  * onto the root, which segmented.css turns into the moving surface.
- * Re-measured on change, on resize, after a rapid swap, and whenever the
+ * Re-measured on change, after a form reset, on resize, after a rapid swap, and whenever the
  * control's own box changes size (a ResizeObserver) — so one inside a
  * <dialog>, <details> or tab panel that was hidden at load (measured 0
  * wide) is placed when it is shown.
@@ -106,6 +106,12 @@
   addEventListener("load", placeAll);
   addEventListener("resize", placeAll);
   document.addEventListener("rapid:swapped", placeAll);
+  // A form reset checks another radio without a `change`: thumb and clip follow, in one step.
+  globalThis.uiReset("[data-segmented]", (root) => {
+    globalThis.uiClip.instant(root);
+    reveal(root);
+    place(root);
+  });
   document.addEventListener("change", (event) => {
     const root = event.target.closest?.("[data-segmented]");
     if (!root) return;

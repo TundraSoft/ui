@@ -16,7 +16,7 @@ LikeButton(props: LikeButtonProps): Html
 
 A toggle button for "like", "favourite" or "save" (`aria-pressed`).
 A press flips it at once, plays its effect, nudges the count and fires
-`like:change` (`detail: { pressed }`). Without the script it is a plain
+`like-button:change` (`detail: { pressed }`). Without the script it is a plain
 button — give it a `name` inside a form and it still works, by a post.
 
 ## Types
@@ -50,25 +50,25 @@ The button's height and the shape's size (`--control-height-*`).
 
 The text a `LikeButton` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `like` | `string` | yes | Its name, read with the pressed state ("Like, toggle button, pressed"). @default "Like" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `like` | `string` | yes | `"Like"` | Its name, read with the pressed state ("Like, toggle button, pressed"). |
 
 ### `LikeButtonProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Needed for the liquid's clip path to be unique, and for the count to roll across a swap. |
-| `pressed` | `boolean` |  |  |
-| `count` | `number` |  | A count beside the shape; it rolls up or down with a press. |
-| `showLabel` | `boolean` |  | Show `labels.like` as visible text too (otherwise it is the hidden name). |
-| `effect` | `LikeButtonEffect` |  | Default: "liquid". |
-| `shape` | `LikeButtonShape` |  | Default: "heart". |
-| `size` | `LikeButtonSize` |  | Default: "md". |
-| `disabled` | `boolean` |  | Off: dimmed, no hover, a press does nothing (it is a disabled `<button>`). |
-| `name` | `string` |  | Make it a submit button of the form around it: it posts `name` with "1" to like and "0" to unlike (the value is the change it asks for). Inside a `form[data-action]` rAPId posts it without a reload; the button flips at once and the server's reply has the last word. |
-| `labels` | `Partial` |  | Built-in text; see `LikeButtonLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Needed for the liquid's clip path to be unique, and for the count to roll across a swap. |
+| `pressed` | `boolean` |  |  |  |
+| `count` | `number` |  |  | A count beside the shape; it rolls up or down with a press. |
+| `showLabel` | `boolean` |  |  | Show `labels.like` as visible text too (otherwise it is the hidden name). |
+| `effect` | `LikeButtonEffect` |  | `"liquid"` |  |
+| `shape` | `LikeButtonShape` |  | `"heart"` |  |
+| `size` | `LikeButtonSize` |  | `"md"` |  |
+| `disabled` | `boolean` |  |  | Off: dimmed, no hover, a press does nothing (it is a disabled `<button>`). |
+| `name` | `string` |  |  | Make it a submit button of the form around it: it posts `name` with "1" to like and "0" to unlike (the value is the change it asks for). Inside a `form[data-action]` rAPId posts it without a reload; the button flips at once and the server's reply has the last word. |
+| `labels` | `Partial<LikeButtonLabels>` |  |  | Built-in text; see `LikeButtonLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -91,11 +91,11 @@ html`
 <form method="post" action="/posts/42/like" data-action="/posts/42/like" data-target="#like-42" data-swap="outer">
   <button class="like like--liquid like--heart" id="like-42" type="submit" name="like" value="1" aria-pressed="false" data-like="">
     <span class="like__mark" aria-hidden="true">
-      <svg height="28" width="96" …>…</svg>
+      <svg …>…</svg>
     </span>
     <span class="sr-only">Like</span>
     <span class="like__count">
-      <span class="rolling-number" id="like-42-count" data-rolling-number="" data-value="128">128</span>
+      <span class="rolling-number" id="like-42-count" data-rolling-number="" data-value="128" data-locale="en">128</span>
     </span>
   </button>
 </form>
@@ -110,7 +110,7 @@ LikeButton({ id: "save-7", effect: "burst", shape: "star", showLabel: true, labe
 ```html
 <button class="like like--burst like--star" id="save-7" type="button" aria-pressed="false" data-like="">
   <span class="like__mark" aria-hidden="true">
-    <svg width="20" height="20" width="2" …>…</svg>
+    <svg width="20" height="20" …>…</svg>
   </span>
   <span class="like__label">Save</span>
 </button>
@@ -124,8 +124,12 @@ Classes defined by `components/like-button/like-button.css` — structural, toke
 
 ## Behaviour
 
-`components/like-button/like-button.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/like-button/like-button.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-like`, `data-like-live`, `data-rolling-number`.
+Attributes it reads or writes: `data-action`, `data-like`, `data-like-live`, `data-rolling-number`.
 
-Events: `like:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `like-button:change` |  | `pressed` | on the button at each press, and again if its request fails and the press is undone |

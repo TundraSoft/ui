@@ -26,7 +26,7 @@ UndoToast(props: UndoToastProps): Html
 
 The toast a deleted row offers Undo in: a `<template>` (render it once
 per page, or once per list) that toast.js clones into the toast region
-when a form carrying {@link undoAttrs} is submitted. Its text is that
+when a form carrying [`undoAttrs`](#undoattrs) is submitted. Its text is that
 form's `message`; its countdown (a ring by default) runs for `ms`.
 
 ### `undoAttrs`
@@ -67,7 +67,7 @@ The text goes into `[data-toast-text]`, a second line into
 ### `ToastRegion`
 
 ```ts
-ToastRegion(props = …: ToastRegionProps): Html
+ToastRegion(props?: ToastRegionProps): Html
 ```
 
 The fixed-position container a page renders once; toasts get appended
@@ -92,18 +92,25 @@ a `StatusIsland` follows background work that runs a while.
 
 The text `Toast` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `dismiss` | `string` | yes | Accessible name of the × button. Default "Dismiss". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `dismiss` | `string` | yes | `"Dismiss"` | Accessible name of the × button. |
+
+### `ToastTone`
+
+The status a toast speaks in: its icon and the icon's colour. No `accent`: a toast reports an outcome.
+
+```ts
+type ToastTone = Exclude<Tone, "accent">
+```
 
 ### `ToastVariant`
 
-- `"neutral"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
-- `"ink"`
+A toast's look: `"ink"` is the inverse surface, for undo-able bulk actions.
+
+```ts
+type ToastVariant = "ink"
+```
 
 ### `ToastCountdown`
 
@@ -114,47 +121,50 @@ How a timed toast shows the time left (`countdown`).
 
 ### `ToastProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `variant` | `ToastVariant` |  |  |
-| `body` | `string | Html` | yes |  |
-| `meta` | `string | Html` |  | Second line, e.g. the record the action touched. |
-| `icon` | `Html | "false"` |  | Leading icon; status variants get a check/x by default. Pass `false` to suppress. |
-| `action` | `{ label: string; attrs?: Attrs }` |  | Inline action such as "Undo" — give it `data-action`/`data-target` to swap. |
-| `dismissible` | `boolean` |  | A × that removes it. @default true (an `Alert` and a `Banner` default to false) |
-| `autoDismissMs` | `number` |  | Auto-remove after this many ms (see toast.js). A toast with an action (Undo) stays at least 10 s, and the clock stops while the pointer or focus is in the region — `Alt+T` (ToastRegion's `hotkey`) takes focus to the newest toast. |
-| `countdown` | `boolean | ToastCountdown` |  | With `autoDismissMs`: the time left runs down where you can see it — an Undo you can see expiring. `true` / `"bar"`: a bar along the bottom edge. `"ring"`: a ring in place of the icon, emptying round the seconds left. Either stops while the pointer or focus is in the region, as the clock does. |
-| `labels` | `Partial` |  | Built-in text; see `ToastLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `tone` | `ToastTone` |  | `"neutral"` | The status it reports: the default icon and its colour. |
+| `variant` | `ToastVariant` |  |  | `"ink"`: the inverse surface, for undo-able bulk actions. |
+| `body` | `string \| Html` | yes |  |  |
+| `meta` | `string \| Html` |  |  | Second line, e.g. the record the action touched. |
+| `icon` | `IconSlot \| false` |  |  | Leading icon, by name or markup; a status tone brings its own. Pass `false` to suppress. |
+| `action` | `{ label: string; attrs?: Attrs }` |  |  | Inline action such as "Undo" — give it `data-action`/`data-target` to swap. |
+| `dismissible` | `boolean` |  | `true` (an `Alert` and a `Banner` default to false) | A × that removes it. |
+| `autoDismissMs` | `number` |  |  | Auto-remove after this many ms (see toast.js). A toast with an action (Undo) stays at least 10 s, and the clock stops while the pointer or focus is in the region — `Alt+T` (ToastRegion's `hotkey`) takes focus to the newest toast. |
+| `countdown` | `boolean \| ToastCountdown` |  |  | With `autoDismissMs`: the time left runs down where you can see it — an Undo you can see expiring. `true` / `"bar"`: a bar along the bottom edge. `"ring"`: a ring in place of the icon, emptying round the seconds left. Either stops while the pointer or focus is in the region, as the clock does. |
+| `labels` | `Partial<ToastLabels>` |  |  | Built-in text; see `ToastLabels`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `UndoToastLabels`
 
 The words an `UndoToast` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `undo` | `string` | yes | The action that puts the row back. @default "Undo" |
-| `dismiss` | `string` | yes | The × button's accessible name. @default "Dismiss" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `undo` | `string` | yes | `"Undo"` | The action that puts the row back. |
+| `dismiss` | `string` | yes | `"Dismiss"` | The × button's accessible name. |
 
 ### `UndoToastProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The `<template>`'s id — what `undoAttrs({ toast: "#<id>" })` names. |
-| `ms` | `number` |  | How long Undo is offered, in ms; the delete is sent when it runs out. Never under 10 000 (a toast with an action stays long enough to reach from the keyboard). @default 10000 |
-| `variant` | `ToastVariant` |  | Default: "ink". |
-| `countdown` | `ToastCountdown` |  | Default: "ring". |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link UndoToastLabels}). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The `<template>`'s id — what `undoAttrs({ toast: "#<id>" })` names. |
+| `ms` | `number` |  | `10000` | How long Undo is offered, in ms; the delete is sent when it runs out. Never under 10 000 (a toast with an action stays long enough to reach from the keyboard). |
+| `tone` | `ToastTone` |  |  | A status tone, on the plain surface unless `variant` says otherwise. Left out, the toast is ink. |
+| `variant` | `ToastVariant` |  | `"ink"`, unless `tone` is given |  |
+| `countdown` | `ToastCountdown` |  | `"ring"` |  |
+| `labels` | `Partial<UndoToastLabels>` |  |  | Built-in text, any subset replaced (see [`UndoToastLabels`](#undotoastlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the toast it shows; a `class` merges. |
 
 ### `UndoOptions`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `toast` | `string` | yes | The {@link UndoToast} template to show, as a selector (`"#undo-toast"`). |
-| `message` | `string` | yes | The toast's text, e.g. `“brand-guide.pdf” deleted`. |
-| `row` | `string` |  | The row that folds away. @default the form's closest `[data-undo-row]`, `<tr>` or `<li>` |
-| `region` | `string` |  | The toast region to show it in. @default "#toast-region" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `toast` | `string` | yes |  | The [`UndoToast`](#undotoast) template to show, as a selector (`"#undo-toast"`). |
+| `message` | `string` | yes |  | The toast's text, e.g. `“brand-guide.pdf” deleted`. |
+| `row` | `string` |  | the form's closest `[data-undo-row]`, `<tr>` or `<li>` | The row that folds away. |
+| `region` | `string` |  | `"#toast-region"` | The toast region to show it in. |
 
 ### `ToastPosition`
 
@@ -171,41 +181,46 @@ Which viewport corner (or edge middle) the toast stack grows from.
 
 The text a `ToastRegion` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The region's name (the hotkey follows it in brackets). @default "Notifications" |
-| `shortcut` | `string` | yes | What the hotkey does, as the page's keyboard-shortcut list shows it. @default "Go to the newest notification" |
-| `reach` | `string` | yes | Said after a toast that holds an action; `{key}` is the hotkey. @default "Press {key} to reach it." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Notifications"` | The region's name (the hotkey follows it in brackets). |
+| `shortcut` | `string` | yes | `"Go to the newest notification"` | What the hotkey does, as the page's keyboard-shortcut list shows it. |
+| `reach` | `string` | yes | `"Press {key} to reach it."` | Said after a toast that holds an action; `{key}` is the hotkey. |
+| `dismiss` | `string` | yes | `"Dismiss"` | The × of a notice's toast (`notices`). |
 
 ### `ToastRegionProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "toast-region". |
-| `hotkey` | `string | "false"` |  | The key that moves focus to the newest toast's first control (its Undo), stopping every clock in the region; Escape there goes back to where focus was. Listed in the page's `ShortcutsDialog`. `false` for none. @default "Alt+T" |
-| `labels` | `Partial` |  | Built-in text; see `ToastRegionLabels`. |
-| `toasts` | `Html[]` |  | Toasts rendered with the page. |
-| `max` | `number` |  | Most toasts shown at once; the oldest leave first. @default 4 |
-| `position` | `ToastPosition` |  | Default: "bottom-end". |
-| `stack` | `boolean` |  | Stacked: toasts sit on top of one another, the newest in front and the older ones peeking out behind; hovering or focusing the stack fans it out into a list. Without the script they list as usual. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"toast-region"` |  |
+| `hotkey` | `string \| false` |  | `"Alt+T"` | The key that moves focus to the newest toast's first control (its Undo), stopping every clock in the region; Escape there goes back to where focus was. Listed in the page's `ShortcutsDialog`. `false` for none. |
+| `labels` | `Partial<ToastRegionLabels>` |  |  | Built-in text; see `ToastRegionLabels`. |
+| `toasts` | `Html[]` |  |  | Toasts rendered with the page. |
+| `max` | `number` |  | `4` | Most toasts shown at once; the oldest leave first. |
+| `position` | `ToastPosition` |  | `"bottom-end"` |  |
+| `stack` | `boolean` |  |  | Stacked: toasts sit on top of one another, the newest in front and the older ones peeking out behind; hovering or focusing the stack fans it out into a list. Without the script they list as usual. |
+| `notices` | `boolean` |  | `true` | Show a reply's notice as a toast: rAPId's `rapid:notice` (`{ text, kind }`, from a reply's notice header) is answered with a toast in the tone of its kind (`error` is `danger`), with nothing to write in the page. The region renders one `<template>` per kind for it; warnings and errors stay twice as long. `false` for none. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the region; a `class` merges. |
 
 ### `ToastTemplateProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | For `[data-toast-open="#<id>"]`. |
-| `variant` | `ToastVariant` |  | Default: "neutral". |
-| `body` | `string` |  | The text, unless the trigger (`data-toast-body`) or the event (`detail.message`) gives its own. |
-| `meta` | `string` |  | A second line, replaced the same way (`data-toast-meta`). |
-| `on` | `string` |  | Show it, with no script of the page's own, whenever one of these events (space-separated) reaches the document: a kit component's — `copy:done`, `editor:saved`, `otp:complete`, `theme:change` — or one the app dispatches. |
-| `from` | `string` |  | With `on`: only events from inside elements matching this selector. |
-| `ms` | `number` |  | How long it stays, in ms. @default 5000 |
-| `labels` | `Partial` |  | Built-in text; see `ToastLabels`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | For `[data-toast-open="#<id>"]`. |
+| `tone` | `ToastTone` |  | `"neutral"` |  |
+| `variant` | `ToastVariant` |  |  | `"ink"`: the inverse surface. |
+| `body` | `string` |  |  | The text, unless the trigger (`data-toast-body`) or the event (`detail.message`) gives its own. |
+| `meta` | `string` |  |  | A second line, replaced the same way (`data-toast-meta`). |
+| `on` | `string` |  |  | Show it, with no script of the page's own, whenever one of these events (space-separated) reaches the document: a kit component's — `copy:done`, `editor:saved`, `otp:complete`, `theme:change` — or one the app dispatches. |
+| `from` | `string` |  |  | With `on`: only events from inside elements matching this selector. |
+| `ms` | `number` |  | `5000` | How long it stays, in ms. |
+| `labels` | `Partial<ToastLabels>` |  |  | Built-in text; see `ToastLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the toast it shows; a `class` merges. |
 
 ## Constants
 
 - `TOAST_LABELS`: `ToastLabels` — English defaults of `ToastLabels`.
-- `UNDO_TOAST_LABELS`: `UndoToastLabels` — English defaults of {@link UndoToastLabels}.
+- `UNDO_TOAST_LABELS`: `UndoToastLabels` — English defaults of [`UndoToastLabels`](#undotoastlabels).
 - `TOAST_REGION_LABELS`: `ToastRegionLabels` — English defaults of `ToastRegionLabels`.
 
 ## Usage
@@ -242,7 +257,7 @@ html`
     </div>
     <button type="button" class="toast__action" data-undo-restore="">Undo</button>
     <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </button>
   </div>
 </template>
@@ -275,6 +290,58 @@ ToastRegion({
 
 ```html
 <div class="toast-region toast-region--stack" id="toast-region" role="status" aria-live="polite" aria-atomic="false" aria-label="Notifications (Alt+T)" data-toast-position="bottom-end" data-toast-stack="" data-toast-hotkey="Alt+T" data-shortcut="Alt+T" data-shortcut-label="Go to the newest notification" aria-keyshortcuts="Alt+T" data-label-reach="Press {key} to reach it.">
+  <template data-toast-notice="success">
+    <div class="toast toast--success" data-dismissible="" data-toast-autodismiss="5000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="info">
+    <div class="toast toast--info" data-dismissible="" data-toast-autodismiss="5000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="warning">
+    <div class="toast toast--warning" data-dismissible="" data-toast-autodismiss="10000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="error">
+    <div class="toast toast--danger" data-dismissible="" data-toast-autodismiss="10000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
   <div class="toast toast--ink toast--ring" data-dismissible="" data-toast-autodismiss="8000">
     <span class="toast__ring" aria-hidden="true">
       <svg …>…</svg>
@@ -283,7 +350,7 @@ ToastRegion({
     <div class="toast__body">Project archived</div>
     <button type="button" class="toast__action">Undo</button>
     <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </button>
   </div>
 </div>
@@ -295,7 +362,7 @@ Return this from a route the trigger appends into `#toast-region` (`data-target=
 
 ```ts
 Toast({
-  variant: "success",
+  tone: "success",
   body: "Reminder sent to Contoso Ltd",
   action: {
     label: "Undo",
@@ -314,12 +381,12 @@ Toast({
 ```html
 <div class="toast toast--success" data-dismissible="" data-toast-autodismiss="6000">
   <span class="toast__icon">
-    <svg width="13" height="13" width="2" …>…</svg>
+    <svg width="13" height="13" …>…</svg>
   </span>
   <div class="toast__body">Reminder sent to Contoso Ltd</div>
   <button type="button" class="toast__action" data-action="/invoices/INV-2047/remind/undo" data-method="post" data-target="#toast-region" data-swap="append">Undo</button>
   <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
-    <svg width="16" height="16" width="2" …>…</svg>
+    <svg width="16" height="16" …>…</svg>
   </button>
 </div>
 ```
@@ -331,7 +398,60 @@ ToastRegion()
 ```
 
 ```html
-<div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="false" aria-label="Notifications (Alt+T)" data-toast-position="bottom-end" data-toast-hotkey="Alt+T" data-shortcut="Alt+T" data-shortcut-label="Go to the newest notification" aria-keyshortcuts="Alt+T" data-label-reach="Press {key} to reach it."></div>
+<div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="false" aria-label="Notifications (Alt+T)" data-toast-position="bottom-end" data-toast-hotkey="Alt+T" data-shortcut="Alt+T" data-shortcut-label="Go to the newest notification" aria-keyshortcuts="Alt+T" data-label-reach="Press {key} to reach it.">
+  <template data-toast-notice="success">
+    <div class="toast toast--success" data-dismissible="" data-toast-autodismiss="5000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="info">
+    <div class="toast toast--info" data-dismissible="" data-toast-autodismiss="5000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="warning">
+    <div class="toast toast--warning" data-dismissible="" data-toast-autodismiss="10000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="error">
+    <div class="toast toast--danger" data-dismissible="" data-toast-autodismiss="10000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+</div>
 ```
 
 ### Toasts at the top, centred
@@ -343,7 +463,60 @@ ToastRegion({ position: "top-center", max: 3 })
 ```
 
 ```html
-<div class="toast-region toast-region--top-center" id="toast-region" role="status" aria-live="polite" aria-atomic="false" aria-label="Notifications (Alt+T)" data-toast-max="3" data-toast-position="top-center" data-toast-hotkey="Alt+T" data-shortcut="Alt+T" data-shortcut-label="Go to the newest notification" aria-keyshortcuts="Alt+T" data-label-reach="Press {key} to reach it."></div>
+<div class="toast-region toast-region--top-center" id="toast-region" role="status" aria-live="polite" aria-atomic="false" aria-label="Notifications (Alt+T)" data-toast-max="3" data-toast-position="top-center" data-toast-hotkey="Alt+T" data-shortcut="Alt+T" data-shortcut-label="Go to the newest notification" aria-keyshortcuts="Alt+T" data-label-reach="Press {key} to reach it.">
+  <template data-toast-notice="success">
+    <div class="toast toast--success" data-dismissible="" data-toast-autodismiss="5000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="info">
+    <div class="toast toast--info" data-dismissible="" data-toast-autodismiss="5000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="warning">
+    <div class="toast toast--warning" data-dismissible="" data-toast-autodismiss="10000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+  <template data-toast-notice="error">
+    <div class="toast toast--danger" data-dismissible="" data-toast-autodismiss="10000">
+      <span class="toast__icon">
+        <svg width="13" height="13" …>…</svg>
+      </span>
+      <div class="toast__body">
+        <span data-toast-text></span>
+      </div>
+      <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+    </div>
+  </template>
+</div>
 ```
 
 ## CSS hooks
@@ -354,8 +527,14 @@ Classes defined by `components/toast/toast.css` — structural, token-driven; ov
 
 ## Behaviour
 
-`components/toast/toast.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/toast/toast.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-label-reach`, `data-swap`, `data-target`, `data-toast-autodismiss`, `data-toast-body`, `data-toast-from`, `data-toast-hotkey`, `data-toast-max`, `data-toast-meta`, `data-toast-on`, `data-toast-open`, `data-toast-region`, `data-toast-secs`, `data-toast-stack`, `data-toast-text`, `data-undo`, `data-undo-message`, `data-undo-region`, `data-undo-restore`, `data-undo-row`, `data-undo-text`.
+Attributes it reads or writes: `data-action`, `data-label-reach`, `data-swap`, `data-target`, `data-toast-autodismiss`, `data-toast-body`, `data-toast-from`, `data-toast-hotkey`, `data-toast-max`, `data-toast-meta`, `data-toast-notice`, `data-toast-on`, `data-toast-open`, `data-toast-region`, `data-toast-secs`, `data-toast-stack`, `data-toast-text`, `data-undo`, `data-undo-message`, `data-undo-region`, `data-undo-restore`, `data-undo-row`, `data-undo-text`.
 
-Events: `copy:done`, `undo:commit`, `undo:delete`, `undo:restore`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `undo:commit` |  |  | on the form when the delete is sent |
+| `undo:delete` |  |  | on an undoable form when its row is folded away |
+| `undo:restore` |  |  | on the form when Undo brings the row back |

@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/explorer.
 ### `ExplorerIcon`
 
 ```ts
-ExplorerIcon(icon: IconName | Html, tone = …: ExplorerTone): Html
+ExplorerIcon(icon: IconSlot, tone?: ExplorerTone): Html
 ```
 
 The icon square, tinted. Exported for a tile or a sheet that shows the same icon.
@@ -19,7 +19,7 @@ The icon square, tinted. Exported for a tile or a sheet that shows the same icon
 ### `Explorer`
 
 ```ts
-Explorer<T>(props: ExplorerProps): Html
+Explorer<T>(props: ExplorerProps<T>): Html
 ```
 
 A browser for folders of things — files, links, media, documents. The
@@ -42,19 +42,19 @@ right-click menu.
 
 The words an `Explorer` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | Heading of the name column. @default "Name" |
-| `view` | `string` | yes | Accessible name of the list / grid switch. @default "View" |
-| `list` | `string` | yes | The list option of the switch. @default "List" |
-| `grid` | `string` | yes | The grid option of the switch. @default "Grid" |
-| `search` | `string` | yes | Accessible name of the search box. @default "Search" |
-| `searchPlaceholder` | `string` | yes | Placeholder of the search box. @default "Search…" |
-| `folders` | `string` | yes | Accessible name of the folder panel's tree. @default "Folders" |
-| `resize` | `string` | yes | Accessible name of the folder panel's divider. @default "Resize the folder panel" |
-| `actions` | `string` | yes | Accessible name of a row's ⋮ menu; `{name}` is the row's label. @default "Actions for {name}" |
-| `noMatches` | `string` | yes | Shown when a client-side search matches nothing. @default "Nothing matches your search." |
-| `folder` | `string` | yes | The phone folder picker's caption, before the current folder. @default "Folder" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Name"` | Heading of the name column. |
+| `view` | `string` | yes | `"View"` | Accessible name of the list / grid switch. |
+| `list` | `string` | yes | `"List"` | The list option of the switch. |
+| `grid` | `string` | yes | `"Grid"` | The grid option of the switch. |
+| `search` | `string` | yes | `"Search"` | Accessible name of the search box. |
+| `searchPlaceholder` | `string` | yes | `"Search…"` | Placeholder of the search box. |
+| `folders` | `string` | yes | `"Folders"` | Accessible name of the folder panel's tree. |
+| `resize` | `string` | yes | `"Resize the folder panel"` | Accessible name of the folder panel's divider. |
+| `actions` | `string` | yes | `"Actions for {name}"` | Accessible name of a row's ⋮ menu; `{name}` is the row's label. |
+| `noMatches` | `string` | yes | `"No matches."` | Shown when a client-side search matches nothing. |
+| `folder` | `string` | yes | `"Folder"` | The phone folder picker's caption, before the current folder. |
 
 ### `ExplorerKind`
 
@@ -103,44 +103,41 @@ and a phone card keep the menu in both, since a strip spans a table row.
 
 The tint of a row's icon square.
 
-- `"neutral"`
-- `"accent"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
+```ts
+type ExplorerTone = Tone
+```
 
 ### `ExplorerItem`
 
 One row. Extend it with whatever your columns read
 (`type Link = ExplorerItem & { clicks: number }`).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `kind` | `ExplorerKind` | yes |  |
-| `id` | `string` | yes | Unique within the listing: the row key, the checkbox value, part of ids. |
-| `label` | `string` | yes | The name, the first column, as plain text. It also names the row's ⋮ menu, its checkbox and the folder picker, so it stays text even when `labelHtml` draws the name. |
-| `labelHtml` | `Html` |  | The name as drawn, in place of `label`: trusted markup with the same text, such as a short link with a `<wbr>` after the host (`go.example.com/<wbr>q3-launch`) so a narrow column breaks there. Accessible names keep using `label`. |
-| `href` | `string` |  | Where the name goes: a folder's listing, an item's own page. |
-| `sheet` | `string` |  | An item opens this `Sheet` (its id) instead of a page: the name becomes a `[data-sheet-open]` button. The caller renders the sheet. |
-| `icon` | `Html` |  | The leading icon: any `Html` (an `Icon`, a favicon `<img>`). Default: a folder or a file. |
-| `tone` | `ExplorerTone` |  | The icon square's tint. Default: `accent` for a folder, `neutral` for an item. |
-| `sub` | `string | Html` |  | A second line under the name in list view (a short link above its destination). |
-| `marks` | `Html` |  | Small marks after the name: starred, shared, locked, a status. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `ExplorerKind` | yes |  |  |
+| `id` | `string` | yes |  | Unique within the listing: the row key, the checkbox value, part of ids. |
+| `label` | `string` | yes |  | The name, the first column, as plain text. It also names the row's ⋮ menu, its checkbox and the folder picker, so it stays text even when `labelHtml` draws the name. |
+| `labelHtml` | `Html` |  |  | The name as drawn, in place of `label`: trusted markup with the same text, such as a short link with a `<wbr>` after the host (`go.example.com/<wbr>q3-launch`) so a narrow column breaks there. Accessible names keep using `label`. |
+| `href` | `string` |  |  | Where the name goes: a folder's listing, an item's own page. |
+| `sheet` | `string` |  |  | An item opens this `Sheet` (its id) instead of a page: the name becomes a `[data-sheet-open]` button. The caller renders the sheet. |
+| `icon` | `IconSlot` |  |  | The leading icon: a kit icon's name, or any `Html` (a favicon `<img>`). Default: a folder or a file. |
+| `tone` | `ExplorerTone` |  |  | The icon square's tint. Default: `accent` for a folder, `neutral` for an item. |
+| `sub` | `string \| Html` |  |  | A second line under the name in list view (a short link above its destination). |
+| `marks` | `Html` |  |  | Small marks after the name: starred, shared, locked, a status. |
 
 ### `ExplorerColumn`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `key` | `string` | yes |  |
-| `label` | `string` | yes |  |
-| `sortable` | `boolean` |  |  |
-| `numeric` | `boolean` |  | Right-aligned, tabular figures. |
-| `mono` | `boolean` |  | Monospace. |
-| `cell` | `(row: T) => Html | string` |  | The cell. It gets the whole row, so a column can show different things for a folder and an item (a folder's link count, a link's clicks). Default: the row's `key` property as text. |
-| `tile` | `boolean` |  | Also shown on a grid tile, under the name (a size, a click count). |
-| `headAttrs` | `Attrs` |  | Attributes on the column heading; a `class` merges. |
-| `cellAttrs` | `Attrs | ((row: T) => Attrs)` |  | Attributes on every cell of the column; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `key` | `string` | yes |  |  |
+| `label` | `string` | yes |  |  |
+| `sortable` | `boolean` |  |  |  |
+| `numeric` | `boolean` |  |  | Right-aligned, tabular figures. |
+| `mono` | `boolean` |  |  | Monospace. |
+| `render` | `(row: T) => Html \| string` |  |  | The cell. It gets the whole row, so a column can show different things for a folder and an item (a folder's link count, a link's clicks). Default: the row's `key` property as text. |
+| `tile` | `boolean` |  |  | Also shown on a grid tile, under the name (a size, a click count). |
+| `headAttrs` | `Attrs` |  |  | Attributes on the column heading; a `class` merges. |
+| `cellAttrs` | `Attrs \| ((row: T) => Attrs)` |  |  | Attributes on every cell of the column; a `class` merges. |
 
 ### `ExplorerQuickAction`
 
@@ -149,33 +146,33 @@ do most (copy a short link, show its QR code, open it). It is also put
 at the top of the row's ⋮ menu unless `menu: false`, so the grid view,
 a phone and the right-click menu still have it.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | The button's accessible name and tooltip, and the menu item's text. |
-| `icon` | `IconName | Html` | yes |  |
-| `href` | `string` |  | A link (Open). |
-| `copy` | `string` |  | Copy this value to the clipboard (shared/js/copy.js). |
-| `attrs` | `Attrs` |  | Any other button: its behaviour comes from attributes (`data-sheet-open`, `data-modal-open`). |
-| `menu` | `boolean` |  | Also in the ⋮ menu. @default true |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  | The button's accessible name and tooltip, and the menu item's text. |
+| `icon` | `IconSlot` | yes |  |  |
+| `href` | `string` |  |  | A link (Open). |
+| `copy` | `string` |  |  | Copy this value to the clipboard (shared/js/copy.js). |
+| `attrs` | `Attrs` |  |  | Any other button: its behaviour comes from attributes (`data-sheet-open`, `data-modal-open`). |
+| `menu` | `boolean` |  | `true` | Also in the ⋮ menu. |
 
 ### `ExplorerActions`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `quick` | `ExplorerQuickAction[]` |  | Icon buttons on the row (list view, from 768px). |
-| `menu` | `RowAction[]` |  | The ⋮ menu, after the quick actions; the right-click menu is this same menu. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `quick` | `ExplorerQuickAction[]` |  |  | Icon buttons on the row (list view, from 768px). |
+| `menu` | `RowAction[]` |  |  | The ⋮ menu, after the quick actions; the right-click menu is this same menu. |
 
 ### `ExplorerTree`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `nodes` | `TreeNode[]` | yes | The folders. Mark the open one `selected`; give a node a `badge` for a count or a lock. |
-| `footer` | `Html` |  | Under the tree: a "New folder" link, a usage meter, a plan limit, Trash. |
-| `initial` | `number` |  | The panel's share of the width, in percent. @default 24 |
-| `min` | `number` |  | Default: 16. |
-| `max` | `number` |  | Default: 40. |
-| `storageKey` | `string` |  | Remember a dragged width under this `localStorage` key. |
-| `phone` | `ExplorerTreePhone` |  | Below 768px. @default "picker" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `nodes` | `TreeNode[]` | yes |  | The folders. Mark the open one `selected`; give a node a `badge` for a count or a lock. |
+| `footer` | `Html` |  |  | Under the tree: a "New folder" link, a usage meter, a plan limit, Trash. |
+| `initial` | `number` |  | `24` | The panel's share of the width, in percent. |
+| `min` | `number` |  | `16` |  |
+| `max` | `number` |  | `40` |  |
+| `storageKey` | `string` |  |  | Remember a dragged width under this `localStorage` key. |
+| `phone` | `ExplorerTreePhone` |  | `"picker"` | Below 768px. |
 
 ### `ExplorerSearch`
 
@@ -183,58 +180,58 @@ A search the server runs: a GET form (`<action>?<name>=…`) that works
 without script and, with rAPId's runtime, swaps the explorer in place
 and pushes the URL.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `action` | `string` | yes |  |
-| `name` | `string` |  | The query parameter. @default "q" |
-| `value` | `string` |  | The current search, so a reload shows it. |
-| `fields` | `Readonly` |  | Other parameters to keep (the view, a status filter), as hidden fields. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `action` | `string` | yes |  |  |
+| `name` | `string` |  | `"q"` | The query parameter. |
+| `value` | `string` |  |  | The current search, so a reload shows it. |
+| `fields` | `Readonly<Record<string, string>>` |  |  | Other parameters to keep (the view, a status filter), as hidden fields. |
 
 ### `ExplorerSelection`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `action` | `string` | yes | The POST target of the bulk bar's buttons (each a submit with `name="op"`). |
-| `actions` | `Html` | yes | The bulk bar's buttons. |
-| `name` | `string` |  | The checkboxes' name. @default "selected" |
-| `selected` | `string[]` |  | Row ids rendered checked (a reply after a failed bulk action). |
-| `selectAll` | `DataTableSelectAll` |  | "Select all N matching": the filters it applies to travel as `fields`. |
-| `rowSelectable` | `(row: T) => boolean` |  | Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `action` | `string` | yes |  | The POST target of the bulk bar's buttons (each a submit with `name="op"`). |
+| `actions` | `Html` | yes |  | The bulk bar's buttons. |
+| `name` | `string` |  | `"selected"` | The checkboxes' name. |
+| `selected` | `string[]` |  |  | Row ids rendered checked (a reply after a failed bulk action). |
+| `selectAll` | `DataTableSelectAll` |  |  | "Select all N matching": the filters it applies to travel as `fields`. |
+| `rowSelectable` | `(row: T) => boolean` |  |  | Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. |
 
 ### `ExplorerProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required and stable: every id inside derives from it, and a swap targets `#<id>`. |
-| `ariaLabel` | `string` | yes | The listing's accessible name ("Links in Campaigns"). |
-| `items` | `T[]` | yes |  |
-| `columns` | `ExplorerColumn[]` |  | The columns after the name. Leave out any the viewer may not see: a column is never shown empty. |
-| `name` | `{ label?: string; sortable?: boolean }` |  | The name column: its heading and whether it sorts. |
-| `sort` | `{ key: string; dir: "asc" | "desc" }` |  | The current sort, and the URL of each sort (a server sort, like `DataTable`). |
-| `buildSortHref` | `(key: string, dir: "asc" | "desc") => string` |  |  |
-| `tree` | `ExplorerTree` |  | A folder panel beside the listing (hidden below 768px). Leave it out for none. |
-| `path` | `BreadcrumbItem[]` |  | Where the listing is, as a breadcrumb at the start of its top row. Leave it out for none. |
-| `search` | `boolean | ExplorerSearch` |  | `true` filters the rows on the page as you type; an object is a server search. Leave it out for none. |
-| `view` | `ExplorerView` |  | The view it renders in. @default "list" |
-| `viewHref` | `(view: ExplorerView) => string` |  | The URL of each view, which makes the switch two links (`?show=grid`): the choice survives a reload, and works without script. Without it the switch flips the view on the page and is hidden without script. |
-| `switcher` | `boolean` |  | The list / grid switch. @default true |
-| `toolbar` | `Html` |  | More controls in the top row, before the switch: status segments, filter pickers. |
-| `above` | `Html` |  | A full-width strip under the top row, above the rows (the open folder's settings). |
-| `selection` | `ExplorerSelection` |  | Row checkboxes and a bulk bar. |
-| `actions` | `(row: T) => ExplorerActions` |  | Each row's quick actions and ⋮ menu. |
-| `contextMenu` | `boolean` |  | Right-clicking a row (or Shift+F10 in it) opens its ⋮ menu. @default true when there are actions |
-| `tile` | `(row: T) => Html` |  | Extra content on a grid tile, under the name (a badge, a preview). |
-| `footer` | `string | Html` |  | Text at the end of the listing ("2 folders · 7 links"). |
-| `pagination` | `Html` |  | A `Pagination` (or `LoadMore`) at the end of the listing. |
-| `empty` | `Html` |  | What an empty folder shows (an `Empty`). |
-| `wrap` | `ExplorerWrap` |  | Where a long name may break. `"anywhere"` breaks between any two letters when it must, so the column can always narrow; `"word"` breaks only at spaces, hyphens and `<wbr>`s, and a longer word widens the column (the table scrolls sideways if it has to). @default "anywhere" |
-| `actionsDisplay` | `ExplorerActionsDisplay` |  | How a row's ⋮ actions open. @default "menu" |
-| `actionsCollapse` | `boolean | ActionStripCollapse` |  | `actionsDisplay: "icons"`: fold each row's icons behind one ⋮ that slides them out over the row — see `ActionStripCollapse`. A right-click or Shift+F10 on the row expands the folded strip, focus on its first icon. |
-| `csrfToken` | `string` |  | `view.csrfToken`: the hidden CSRF field of the bulk form and of every row menu item that `post`s, for a submit without the runtime (which sends the header instead). |
-| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
-| `labels` | `Partial` |  |  |
-| `tableLabels` | `Partial` |  | Words of the underlying `DataTable` (the bulk bar's count, "Select all"). |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required and stable: every id inside derives from it, and a swap targets `#<id>`. |
+| `ariaLabel` | `string` | yes |  | The listing's accessible name ("Links in Campaigns"). |
+| `items` | `T[]` | yes |  |  |
+| `columns` | `ExplorerColumn<T>[]` |  |  | The columns after the name. Leave out any the viewer may not see: a column is never shown empty. |
+| `name` | `{ label?: string; sortable?: boolean }` |  |  | The name column: its heading and whether it sorts. |
+| `sort` | `{ key: string; dir: "asc" \| "desc" }` |  |  | The current sort, and the URL of each sort (a server sort, like `DataTable`). |
+| `buildSortHref` | `(key: string, dir: "asc" \| "desc") => string` |  |  |  |
+| `tree` | `ExplorerTree` |  |  | A folder panel beside the listing (hidden below 768px). Leave it out for none. |
+| `path` | `BreadcrumbItem[]` |  |  | Where the listing is, as a breadcrumb at the start of its top row. Leave it out for none. |
+| `search` | `boolean \| ExplorerSearch` |  |  | `true` filters the rows on the page as you type; an object is a server search. Leave it out for none. |
+| `view` | `ExplorerView` |  | `"list"` | The view it renders in. |
+| `viewHref` | `(view: ExplorerView) => string` |  |  | The URL of each view, which makes the switch two links (`?show=grid`): the choice survives a reload, and works without script. Without it the switch flips the view on the page and is hidden without script. |
+| `switcher` | `boolean` |  | `true` | The list / grid switch. |
+| `toolbar` | `Html` |  |  | More controls in the top row, before the switch: status segments, filter pickers. |
+| `above` | `Html` |  |  | A full-width strip under the top row, above the rows (the open folder's settings). |
+| `selection` | `ExplorerSelection<T>` |  |  | Row checkboxes and a bulk bar. |
+| `actions` | `(row: T) => ExplorerActions` |  |  | Each row's quick actions and ⋮ menu. |
+| `contextMenu` | `boolean` |  | `true` when there are actions | Right-clicking a row (or Shift+F10 in it) opens its ⋮ menu. |
+| `tile` | `(row: T) => Html` |  |  | Extra content on a grid tile, under the name (a badge, a preview). |
+| `footer` | `string \| Html` |  |  | Text at the end of the listing ("2 folders · 7 links"). |
+| `pagination` | `Html` |  |  | A `Pagination` (or `LoadMore`) at the end of the listing. |
+| `empty` | `Html` |  |  | What an empty folder shows (an `Empty`). |
+| `wrap` | `ExplorerWrap` |  | `"anywhere"` | Where a long name may break. `"anywhere"` breaks between any two letters when it must, so the column can always narrow; `"word"` breaks only at spaces, hyphens and `<wbr>`s, and a longer word widens the column (the table scrolls sideways if it has to). |
+| `actionsDisplay` | `ExplorerActionsDisplay` |  | `"menu"` | How a row's ⋮ actions open. |
+| `actionsCollapse` | `boolean \| ActionStripCollapse` |  |  | `actionsDisplay: "icons"`: fold each row's icons behind one ⋮ that slides them out over the row — see `ActionStripCollapse`. A right-click or Shift+F10 on the row expands the folded strip, focus on its first icon. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`: the hidden CSRF field of the bulk form and of every row menu item that `post`s, for a submit without the runtime (which sends the header instead). |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `labels` | `Partial<ExplorerLabels>` |  |  |  |
+| `tableLabels` | `Partial<DataTableLabels>` |  |  | Words of the underlying `DataTable` (the bulk bar's count, "Select all"). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -299,9 +296,9 @@ Explorer<File>({
         </div>
       </div>
     </div>
-    <div class="split-pane__separator" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize the folder panel" aria-controls="files-split-start" aria-valuenow="24" aria-valuemin="16" aria-valuemax="40" data-split-separator="">
+    <div class="split-pane__separator js-only" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize the folder panel" aria-controls="files-split-start" aria-valuenow="24" aria-valuemin="16" aria-valuemax="40" data-split-separator="">
       <span class="split-pane__grip">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </div>
     <div class="split-pane__pane split-pane__pane--end" id="files-split-end">
@@ -312,7 +309,7 @@ Explorer<File>({
               <summary class="explorer__picker-trigger">
                 <span class="explorer__picker-caption">Folder</span>
                 <span class="explorer__picker-current">Marketing</span>
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </summary>
               <ul class="explorer__picker-list" aria-label="Folders">
                 <li class="explorer__pick explorer__pick--l0">
@@ -336,24 +333,24 @@ Explorer<File>({
             <div class="explorer__search">
               <span class="input-icon">
                 <span class="input-icon__glyph" aria-hidden="true">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                 </span>
                 <span class="input-clear" data-input-clear>
                   <input type="search" class="input" aria-label="Search" data-table-search="" placeholder="Search…">
                   <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
-                    <svg width="14" height="14" width="2" …>…</svg>
+                    <svg width="14" height="14" …>…</svg>
                   </button>
                 </span>
               </span>
             </div>
             <div class="explorer__end">
               <div class="explorer__views js-only" role="group" aria-label="View">
-                <button type="button" class="explorer__view" title="List" aria-pressed="true" data-explorer-view="list">
-                  <svg width="15" height="15" width="2" …>…</svg>
+                <button type="button" class="explorer__view" data-tip="List" aria-pressed="true" data-explorer-view="list">
+                  <svg width="15" height="15" …>…</svg>
                   <span class="sr-only">List</span>
                 </button>
-                <button type="button" class="explorer__view" title="Grid" aria-pressed="false" data-explorer-view="grid">
-                  <svg width="15" height="15" width="2" width="7" height="7" width="7" height="7" width="7" height="7" width="7" height="7" …>…</svg>
+                <button type="button" class="explorer__view" data-tip="Grid" aria-pressed="false" data-explorer-view="grid">
+                  <svg width="15" height="15" …>…</svg>
                   <span class="sr-only">Grid</span>
                 </button>
               </div>
@@ -361,7 +358,7 @@ Explorer<File>({
           </div>
           <template data-table-error-template>
             <div class="data-table__error" role="alert" data-table-error>
-              <span class="data-table__error-text">The table could not be updated.</span>
+              <span class="data-table__error-text">Could not update the table. Try again.</span>
               <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
             </div>
           </template>
@@ -369,10 +366,10 @@ Explorer<File>({
             <table class="data-table__table" aria-label="Files in Marketing">
               <thead>
                 <tr>
-                  <th class="">Name</th>
-                  <th class="">Modified</th>
-                  <th class="data-table__num">Size</th>
-                  <th class="data-table__actions">
+                  <th class="" scope="col">Name</th>
+                  <th class="" scope="col">Modified</th>
+                  <th class="data-table__num" scope="col">Size</th>
+                  <th class="data-table__actions" scope="col">
                     <span class="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -382,7 +379,7 @@ Explorer<File>({
                   <td class="explorer__name-cell" data-label="Name">
                     <span class="explorer__name">
                       <span class="explorer__icon explorer__icon--accent" aria-hidden="true">
-                        <svg width="18" height="18" width="2" …>…</svg>
+                        <svg width="18" height="18" …>…</svg>
                       </span>
                       <span class="explorer__text">
                         <span class="explorer__title">
@@ -399,7 +396,7 @@ Explorer<File>({
                     <div class="explorer__actions">
                       <div class="dropdown data-table__row-menu-root" id="files-act-brand-menu">
                         <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#files-act-brand-menu-panel" aria-expanded="false" aria-controls="files-act-brand-menu-panel" data-row-actions="#files-act-brand-menu-panel">
-                          <svg width="16" height="16" width="2" …>…</svg>
+                          <svg width="16" height="16" …>…</svg>
                           <span class="sr-only">Actions for Brand assets</span>
                         </button>
                         <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="files-act-brand-menu-panel" role="group" aria-label="Actions for Brand assets" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
@@ -425,7 +422,7 @@ Explorer<File>({
                   <td class="explorer__name-cell" data-label="Name">
                     <span class="explorer__name">
                       <span class="explorer__icon explorer__icon--danger" aria-hidden="true">
-                        <svg width="18" height="18" width="2" …>…</svg>
+                        <svg width="18" height="18" …>…</svg>
                       </span>
                       <span class="explorer__text">
                         <span class="explorer__title">
@@ -441,14 +438,14 @@ Explorer<File>({
                   <td class="data-table__actions">
                     <div class="explorer__actions">
                       <span class="explorer__quick">
-                        <a class="btn btn--ghost btn--sm btn--icon" title="Download" href="/files/brief/download">
-                          <svg width="15" height="15" width="2" …>…</svg>
+                        <a class="btn btn--ghost btn--sm btn--icon" data-tip="Download" href="/files/brief/download">
+                          <svg width="15" height="15" …>…</svg>
                           <span class="sr-only">Download</span>
                         </a>
                       </span>
                       <div class="dropdown data-table__row-menu-root" id="files-act-brief-menu">
                         <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#files-act-brief-menu-panel" aria-expanded="false" aria-controls="files-act-brief-menu-panel" data-row-actions="#files-act-brief-menu-panel">
-                          <svg width="16" height="16" width="2" …>…</svg>
+                          <svg width="16" height="16" …>…</svg>
                           <span class="sr-only">Actions for Brief.pdf</span>
                         </button>
                         <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="files-act-brief-menu-panel" role="group" aria-label="Actions for Brief.pdf" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
@@ -480,10 +477,10 @@ Explorer<File>({
         <div class="explorer__no-match" data-filter-empty hidden>
           <div class="empty empty--inline">
             <span class="empty__icon">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
             </span>
             <span class="empty__body">
-              <span class="empty__title">Nothing matches your search.</span>
+              <span class="empty__title">No matches.</span>
             </span>
           </div>
         </div>
@@ -504,7 +501,7 @@ Explorer<Link>({
   items: links,
   name: { label: "Link", sortable: true },
   columns: [
-    { key: "status", label: "Status", cell: (row) => Badge({ label: row.status, tone: "success" }) },
+    { key: "status", label: "Status", render: (row) => Badge({ label: row.status, tone: "success" }) },
     { key: "clicks", label: "Clicks", numeric: true, sortable: true, tile: true },
   ],
   sort: { key: "clicks", dir: "desc" },
@@ -541,24 +538,24 @@ Explorer<Link>({
           <input type="hidden" name="show" value="list">
           <span class="input-icon">
             <span class="input-icon__glyph" aria-hidden="true">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
             </span>
             <span class="input-clear" data-input-clear>
               <input type="search" class="input" aria-label="Search" id="q" name="q" value="" placeholder="Search…">
               <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </span>
           </span>
         </form>
         <div class="explorer__end">
           <div class="explorer__views" role="group" aria-label="View">
-            <a class="explorer__view" id="links-view-list" href="/links?show=list" title="List" aria-current="true" data-action="/links?show=list" data-target="#links" data-swap="outer" data-push="">
-              <svg width="15" height="15" width="2" …>…</svg>
+            <a class="explorer__view" id="links-view-list" href="/links?show=list" data-tip="List" aria-current="true" data-action="/links?show=list" data-target="#links" data-swap="outer" data-push="">
+              <svg width="15" height="15" …>…</svg>
               <span class="sr-only">List</span>
             </a>
-            <a class="explorer__view" id="links-view-grid" href="/links?show=grid" title="Grid" data-action="/links?show=grid" data-target="#links" data-swap="outer" data-push="">
-              <svg width="15" height="15" width="2" width="7" height="7" width="7" height="7" width="7" height="7" width="7" height="7" …>…</svg>
+            <a class="explorer__view" id="links-view-grid" href="/links?show=grid" data-tip="Grid" data-action="/links?show=grid" data-target="#links" data-swap="outer" data-push="">
+              <svg width="15" height="15" …>…</svg>
               <span class="sr-only">Grid</span>
             </a>
           </div>
@@ -566,7 +563,7 @@ Explorer<Link>({
       </div>
       <template data-table-error-template>
         <div class="data-table__error" role="alert" data-table-error>
-          <span class="data-table__error-text">The table could not be updated.</span>
+          <span class="data-table__error-text">Could not update the table. Try again.</span>
           <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
         </div>
       </template>
@@ -577,7 +574,7 @@ Explorer<Link>({
             <span class="data-table__bulk-count" data-bulk-count>0 rows selected</span>
             <span class="data-table__bulk-all">
               <input type="hidden" name="all" value="" data-bulk-all>
-              <button type="button" class="data-table__bulk-all-button" data-bulk-select-all data-total="128" data-label="Select all 128" data-selected="All 128 selected" data-clear="Clear selection" hidden>Select all 128</button>
+              <button type="button" class="data-table__bulk-all-button" data-bulk-select-all data-total="128" data-label-select-all="Select all 128 matching" data-label-all-selected="All 128 selected" data-label-clear-selection="Clear selection" hidden>Select all 128 matching</button>
             </span>
             <span class="data-table__bulk-sep"></span>
             <button type="submit" class="btn btn--sm" name="op" value="disable">Disable</button>
@@ -586,26 +583,26 @@ Explorer<Link>({
         <table class="data-table__table" aria-label="Links">
           <thead>
             <tr>
-              <th class="data-table__select">
+              <th class="data-table__select" scope="col">
                 <label class="data-table__select-hit">
                   <input type="checkbox" id="links-table-select-all" aria-label="Select all rows" data-select-all>
                   <span class="data-table__select-all-text" aria-hidden="true">Select all rows</span>
                 </label>
               </th>
-              <th class="">
+              <th class="" scope="col">
                 <a class="data-table__sort" id="links-table-sort-name" href="/links?sort=name:asc" data-action="/links?sort=name:asc" data-target="#links" data-swap="outer" data-push>
                   Link
                   <svg width="11" height="11" …>…</svg>
                 </a>
               </th>
-              <th class="">Status</th>
-              <th class="data-table__num" aria-sort="descending">
+              <th class="" scope="col">Status</th>
+              <th class="data-table__num" scope="col" aria-sort="descending">
                 <a class="data-table__sort" id="links-table-sort-clicks" href="/links?sort=clicks:asc" data-action="/links?sort=clicks:asc" data-target="#links" data-swap="outer" data-push>
                   Clicks
-                  <svg width="11" height="11" width="2" …>…</svg>
+                  <svg width="11" height="11" …>…</svg>
                 </a>
               </th>
-              <th class="data-table__actions">
+              <th class="data-table__actions" scope="col">
                 <span class="sr-only">Actions</span>
               </th>
             </tr>
@@ -614,13 +611,13 @@ Explorer<Link>({
             <tr class="data-table__row" data-explorer-kind="item" data-row-key="pricing">
               <td class="data-table__select">
                 <label class="data-table__select-hit">
-                  <input type="checkbox" name="selected" aria-label="Select row pricing" form="links-table-bulk" data-select-row value="pricing">
+                  <input type="checkbox" name="selected" aria-label="Select row Pricing page" form="links-table-bulk" data-select-row value="pricing">
                 </label>
               </td>
               <td class="explorer__name-cell" data-label="Link">
                 <span class="explorer__name">
                   <span class="explorer__icon explorer__icon--neutral" aria-hidden="true">
-                    <svg width="16" height="16" width="2" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                   </span>
                   <span class="explorer__text">
                     <span class="explorer__title">
@@ -639,23 +636,26 @@ Explorer<Link>({
               <td class="data-table__actions">
                 <div class="explorer__actions">
                   <span class="explorer__quick">
-                    <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" title="Copy short link" data-copy="https://brv.ly/pricing" data-copy-announce="Copied">
+                    <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-tip="Copy short link" data-copy="https://brv.ly/pricing" data-copy-announce="Copied" data-label-failed="Could not copy.">
                       <span class="btn__copy-icon" aria-hidden="true">
                         <span class="btn__copy-glyph">
-                          <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+                          <svg width="15" height="15" …>…</svg>
                         </span>
                         <svg width="15" height="15" …>…</svg>
+                        <span class="btn__copy-cross">
+                          <svg width="15" height="15" …>…</svg>
+                        </span>
                       </span>
                       <span class="sr-only">Copy short link</span>
                     </button>
-                    <a class="btn btn--ghost btn--sm btn--icon" title="Open" href="/links/pricing">
-                      <svg width="15" height="15" width="2" …>…</svg>
+                    <a class="btn btn--ghost btn--sm btn--icon" data-tip="Open" href="/links/pricing">
+                      <svg width="15" height="15" …>…</svg>
                       <span class="sr-only">Open</span>
                     </a>
                   </span>
                   <div class="dropdown data-table__row-menu-root" id="links-act-pricing-menu">
                     <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#links-act-pricing-menu-panel" aria-expanded="false" aria-controls="links-act-pricing-menu-panel" data-row-actions="#links-act-pricing-menu-panel">
-                      <svg width="16" height="16" width="2" …>…</svg>
+                      <svg width="16" height="16" …>…</svg>
                       <span class="sr-only">Actions for Pricing page</span>
                     </button>
                     <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="links-act-pricing-menu-panel" role="group" aria-label="Actions for Pricing page" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
@@ -686,7 +686,7 @@ Explorer<Link>({
             <ul class="pagination">
               <li class="pagination__item pagination__item--nav">
                 <span class="pagination__link pagination__link--disabled" role="link" aria-disabled="true">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                   <span class="sr-only">Previous page</span>
                 </span>
               </li>
@@ -705,7 +705,7 @@ Explorer<Link>({
               <li class="pagination__status">Page 1 of 4</li>
               <li class="pagination__item pagination__item--nav">
                 <a href="/links?page=2" class="pagination__link" rel="next">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                   <span class="sr-only">Next page</span>
                 </a>
               </li>
@@ -722,10 +722,10 @@ Explorer<Link>({
 
 Classes defined by `components/explorer/explorer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table`, `.data-table--cards`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--icons`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
+`.data-table`, `.data-table--cards`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__sort`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--icons`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
 
 ## Behaviour
 
-`components/explorer/explorer.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/explorer/explorer.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action-strip-item`, `data-action-strip-more`, `data-explorer`, `data-explorer-context`, `data-explorer-view`, `data-row-actions`, `data-row-key`, `data-view`.

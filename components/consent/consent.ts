@@ -55,6 +55,7 @@ export type ConsentBannerProps = {
    * Clarity's: `_ga*`, `_gid`, `_gat*`, `_clck`, `_clsk`
    */
   cookies?: readonly string[];
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

@@ -16,8 +16,8 @@ error pages that plug straight into `Application.initialize`.
   link and a toast region. See [rAPId integration](./UI-Rapid.md).
 - **Themes are one stylesheet** loaded after the bundle that overrides tokens. Dark mode is built in. See
   [Theming](./UI-Theming.md).
-- **No inline styles or scripts, ever** — a strict CSP (`style-src 'self';
-  script-src 'self'`) works out of the box.
+- **No inline styles or scripts, ever** — a strict CSP needs no `'unsafe-inline'`. What it has to list depends on where
+  the files come from: see [CSP](#csp).
 - **Chrome/Edge 105, Firefox 108, Safari 16 and later** (late 2022); tested in Chrome, with a smoke suite in current
   WebKit and Firefox. High contrast, right to left and print are supported. See [Browsers](#browsers).
 
@@ -76,15 +76,33 @@ Every component is its own export (`@tundralibs/ui/card`, `@tundralibs/ui/data-t
   <body>
     <div class="layout layout--stacked layout--boxed">
       <header class="layout__header">
-        <nav class="navbar">
+        <nav class="navbar" aria-label="Site">
           <a class="navbar__brand" href="/">Acme</a>
-          <div class="navbar__nav">
-            <a class="navbar__link navbar__link--active" href="/">Home</a>
+          <button
+            type="button"
+            class="navbar__toggle js-only"
+            data-toggle="#site-links"
+            data-toggle-class
+            aria-expanded="false"
+            aria-controls="site-links"
+            aria-label="Open menu"
+            data-label-open="Open menu"
+            data-label-close="Close menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16"></path>
+            </svg>
+          </button>
+          <div class="navbar__nav" id="site-links">
+            <a class="navbar__link navbar__link--active" href="/" aria-current="page">Home</a>
             <a class="navbar__link" href="/docs">Docs</a>
           </div>
           <div class="navbar__spacer"></div>
           <div class="navbar__actions">
-            <button type="button" class="btn btn--outline btn--sm" data-theme-toggle>Dark</button>
+            <button type="button" class="theme-toggle btn btn--ghost js-only" data-theme-toggle="next">
+              <span data-theme-when="light">Dark mode</span><span data-theme-when="dark">Light mode</span>
+            </button>
           </div>
         </nav>
       </header>
@@ -105,6 +123,9 @@ Every component is its own export (`@tundralibs/ui/card`, `@tundralibs/ui/data-t
 ```
 
 <!-- x-release-please-end -->
+
+Below 768px the links fold behind the menu button, which needs the `id` it names in `data-toggle`; the theme button
+shows the words for the mode a click goes to. Both are `js-only`: hidden when there is no script to answer them.
 
 The markup for every component is exactly what its template renders; the [catalogue](#see-everything) shows all of it,
 and [Recipes](./UI-Recipes.md) walks through complete pages in both flavours.
@@ -140,10 +161,10 @@ Anything you write _outside_ a layer wins over all of it regardless of specifici
 `ui.js` is the concatenation of one small IIFE per component that needs behaviour, plus the shared ones under
 `shared/js/` (`init` registers every script's setup, `enhance` adds `html.js` for progressive enhancement, `toggle`,
 `dismiss`, `theme-toggle`, `collapse-sidebar`, `filter`, `view-switch`, `busy`, and the helpers the components call:
-`motion`, `float`, `pointer`, `keys`, `layer`, `listbox`, `dialog`, `label-control`, `live`). Events are delegated on
-`document` and keyed off `data-*` attributes or ARIA roles, and per-element setup goes through `uiInit`, which watches
-the document: markup that arrives later — a rAPId swap, a Repeater row, a cloned `<template>`, your own code — is set up
-as it arrives, with no re-wiring.
+`motion`, `float`, `pointer`, `keys`, `focus`, `scroll-lock`, `layer`, `listbox`, `dialog`, `label-control`, `live`; the
+full list is under [Custom builds](#custom-builds)). Events are delegated on `document` and keyed off `data-*`
+attributes or ARIA roles, and per-element setup goes through `uiInit`, which watches the document: markup that arrives
+later — a rAPId swap, a Repeater row, a cloned `<template>`, your own code — is set up as it arrives, with no re-wiring.
 
 ### The grid and the utilities
 
@@ -231,31 +252,47 @@ and close button the stylesheets expand with `@mixin`), `tokens`, `reset`, `base
 `layouts/layout.css` and `styles/shared.css` (first in the components layer: the looks several components share — the
 field frame and its focus and disabled states, the floating panel surface, the dialog shell, the close and clear buttons
 — are defined there once, with every member in one selector list; members you did not import never match); everything
-else is optional. Some components style their neighbours' hooks — `skeleton.css` paints the `[data-busy]` veil every
-swap wears, `form-field` holds the error slot `input`, `select` and the pickers report into, `combobox` is what `select`
-and `datepicker` render their lists with, `datepicker` is the trigger and panel `monthpicker` builds on — so take a
-component's dependencies with it (its stylesheet's class names say which). The `@supports` blocks around `color-mix()`
-and the `@layer` statement survive minification with esbuild; other minifiers may not keep either, so check the output
-for both.
+else is optional. A page with a `Chart` also imports `styles/chart-skin.css`, without a layer: it puts the engine's
+tooltip and menus on the kit's tokens. Some components style their neighbours' hooks — `skeleton.css` paints the
+`[data-busy]` veil every swap wears, `form-field` holds the error slot `input`, `select` and the pickers report into,
+`combobox` is what `select` and `datepicker` render their lists with, `datepicker` is the trigger and panel
+`monthpicker` builds on — so take a component's dependencies with it (its stylesheet's class names say which). The
+`@supports` blocks around `color-mix()` and the `@layer` statement survive minification with esbuild; other minifiers
+may not keep either, so check the output for both.
 
 **JS.** Concatenate `shared/js/init.js` first — every component script registers its setup through `uiInit` and looks
 markup selectors up with `uiFind` — then the helpers the components call: `motion` (`uiMotion`, every script that hides
 something), `float` (`uiFloat`, positioned panels), `pointer` (`uiPointer`, "did a finger do this"), `keys` (`uiKeys`:
-Combobox, Menubar), `layer` (`uiLayer`, outside click and Escape for Dropdown, Popover, the date, time and colour
-pickers and the context menu), `listbox` (`uiListbox`: Combobox, Select, the command palette, the time picker), `picker`
-(`uiPicker`: the one open/close/placement shell of Select, Combobox and the date, month, time and colour pickers),
-`dialog` (`uiDialog`: Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or MonthPicker),
-`live` (`uiLive`: `live-feed`, `presence`, `load-more`), `net` (`uiNet`: the CSRF and swap headers of a script's own
-request — Editor, Combobox, Form, LockScreen), `drag` (`uiDrag`: Kanban, Sortable), `form-reset` (`uiReset`: the date,
-month, time, date-time pickers and Slider), `swipe` (`uiSwipe`: Sheet, Toast, swipe rows, the sidebar drawer), `files`
-(`uiFiles`: Dropzone, FileInput) and `format` (`uiFormat`: number formats and `{key}` label filling). The simplest
-correct build takes all of `shared/js/` with `init.js` first (about 8 KB gzipped once minified). Then add each chosen
-component's `.js`, after every helper: some components take a helper when they load (Lightbox and Sheet `uiDialog`,
-Combobox `uiListbox`), so a component placed before its helper fails to start. Among the components order does not
-matter, and setup runs in the order the scripts registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
+arrow keys that follow the reading direction, type-ahead), `focus` (`uiFocus`: what can take focus, and where it goes
+when its place disappears), `scroll-lock` (`uiScrollLock`: the page held still behind a dialog or the drawer), `layer`
+(`uiLayer`, outside click and Escape for Dropdown, Popover, the date, time and colour pickers and the context menu),
+`listbox` (`uiListbox`: Combobox, Select, the command palette, the time picker), `picker` (`uiPicker`: the one
+open/close/placement shell of Select, Combobox and the date, month, time and colour pickers), `dialog` (`uiDialog`:
+Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or MonthPicker), `live` (`uiLive`:
+`live-feed`, `presence`, `load-more`), `net` (`uiNet`: the CSRF and swap headers of a script's own request — Editor,
+Combobox, Form, LockScreen), `drag` (`uiDrag`: Kanban, Sortable), `form-reset` (`uiReset`: the date, month, time,
+date-time pickers and Slider), `swipe` (`uiSwipe`: Sheet, Toast, swipe rows, the sidebar drawer), `files` (`uiFiles`:
+Dropzone, FileInput) `requests` (`uiRequests`, following the request a click starts: Button, Form, Otp, Dropzone, Toast,
+LikeButton, Inbox, the effects), `scroll` (`uiScroll`, "more this way" fades and scroll boxes: Tabs, Segmented,
+DataTable, Editor, the command palette, `dialog`, `toggle`), `clip` (`uiClip`: Tabs and Segmented with
+`indicator: "clip"`), `suggest` (`uiSuggest`: the Editor's `/`, `@` and `:` lists), `card-number` (`uiCard`: Input and
+CardFields), `liquid` (`uiLiquid`: LiquidGauge) and `format` (`uiFormat`: number formats, `{key}` filling of labels and
+URLs).
+
+The rest of `shared/js/` is behaviour that markup asks for, with no component script behind it: `header-offset` (every
+layout with a sticky header: it writes the header's real height to `--scroll-padding-top`), `toggle` and `dismiss`,
+`theme-toggle`, `collapse-sidebar` (Sidebar), `busy` (the veil over a region being swapped), `filter`, `view-switch`,
+`copy` (CopyButton, CodeBlock), `autosubmit` (`Form({ autosubmit })`), `show-when`, `print-page`, `details` (the
+Breadcrumb's folded menu) and `swipe-actions` (`SwipeRow({ actions })`).
+
+The simplest correct build takes all of `shared/js/` with `init.js` first (about 28 KB gzipped once minified). Then add
+each chosen component's `.js`, after every helper: some components take a helper when they load (Lightbox and Sheet
+`uiDialog`, Combobox `uiListbox`), so a component placed before its helper fails to start. Among the components order
+does not matter, and setup runs in the order the scripts registered — the rules `scripts/build-js.ts` follows. Serve it
+`defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
-build only trims the shipped CSS and JS, so do it when the ~83 KB gzipped of styles and ~160 KB of scripts the full
+build only trims the shipped CSS and JS, so do it when the ~85 KB gzipped of styles and ~165 KB of scripts the full
 bundle costs matters for the page.
 
 ---
@@ -345,8 +382,17 @@ fill, a segmented control's thumb, a fixed-position dropdown) are written by the
 CSSOM style sets, never as inline attributes in markup. The example app runs every page through an
 inline-style/inline-script grep in its test.
 
-The one thing to allow if you use it: the chart engine (ApexCharts) is loaded from jsDelivr, so `script-src` needs
-`https://cdn.jsdelivr.net` (with the integrity hash the library carries). See [Charts](./UI-Charts.md).
+The policy depends on where the bundle comes from:
+
+| Setup                                                 | `script-src`                      | `style-src`                                    |
+| ----------------------------------------------------- | --------------------------------- | ---------------------------------------------- |
+| Self-hosted (`createCoreTemplate({ assets: "/ui" })`) | `'self'`                          | `'self'`                                       |
+| CDN (the default of `createCoreTemplate()`)           | `'self' https://cdn.jsdelivr.net` | `'self' https://cdn.jsdelivr.net`              |
+| Either, on a page with a chart                        | add `https://cdn.jsdelivr.net`    | add the two hashes in `APEXCHARTS.styleHashes` |
+
+`'self'` stays in the CDN row for rAPId's runtime, which the app serves. The integrity hashes on the CDN files are
+checked as well as the host, not instead of it. The chart engine is on jsDelivr whichever way the bundle is served, and
+it adds `<style>` elements of its own: see [Charts](./UI-Charts.md#loading-the-engine).
 
 ---
 
@@ -369,7 +415,7 @@ import { Pagination } from "@tundralibs/ui/pagination";
 import { withLabels } from "@tundralibs/ui/shared/labels";
 
 // At one call site:
-DataTable({ id: "invoices", labels: { clearSelection: "Auswahl aufheben" } /* … */ });
+DataTable({ id: "invoices", columns, rows, rowKey: (r) => r.id, labels: { clearSelection: "Auswahl aufheben" } });
 
 // Once per language: the same component with different defaults.
 export const PaginationDe = withLabels(Pagination, { next: "Weiter", previous: "Zurück" });
@@ -381,8 +427,23 @@ placeholders in braces (`{n}`, `{name}`); a plural is two keys (`countOne`, `cou
 parameter (`DataTable<T>`) loses it when wrapped, so pass `labels` at its call sites or wrap it in a function of your
 own.
 
-The older one-off props (`closeLabel`, `searchLabel`, `emptyText`, a `label` that only named an element, …) are gone:
-built-in words are `labels`, an element's accessible name is `ariaLabel`, and `label` is always visible text.
+---
+
+## Shared vocabulary
+
+The same idea has the same name and the same values on every component. The types are in
+`@tundralibs/ui/shared/vocabulary`, for an app's own components to use as well:
+
+| Type           | Prop            | Values                                                                                          |
+| -------------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| `Tone`         | `tone`          | `neutral`, `accent`, `success`, `warning`, `danger`, `info`: what something means, as a colour. |
+| `ControlSize`  | `size`          | `sm`, `md` (default), `lg`: the three `--control-height-*` tokens.                              |
+| `HeadingLevel` | `headingLevel`  | `2` to `6`, to fit the page's outline. `<h1>` is the page's own.                                |
+| `IconSlot`     | `icon`, `lead`… | The name of a kit icon or a registered one, or any `Html`.                                      |
+
+A `variant` is a look (outline, ghost), never a meaning. A component whose set is smaller says why on the prop.
+
+---
 
 ## Icons
 
@@ -457,7 +518,8 @@ widths, `demo/rapid/` the integration and the error pages, and `demo/admin/` is 
 header switches the theme, the density and light/dark for the whole site. `deno task app` serves the same components
 from a real rAPId application with the server-driven pieces wired to routes.
 
-The same tooling runs on Node (`npm run …`) and Bun (`bun run bun:…`).
+The same tooling runs on Node (`npm run …`) and Bun (`bun run bun:…`), except formatting, linting, type-checking and the
+reference generator, which need Deno.
 
 ---
 
@@ -470,4 +532,5 @@ The same tooling runs on Node (`npm run …`) and Bun (`bun run bun:…`).
 - [rAPId integration](./UI-Rapid.md) — the shell, swaps, forms, history.
 - [Theming](./UI-Theming.md) — tokens, dark mode, custom partials.
 - [Charts](./UI-Charts.md).
+- [Upgrading](./UI-Upgrading.md) — what changed between versions, old name to new.
 - [Reference](./Reference.md) — every export.

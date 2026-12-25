@@ -300,7 +300,7 @@
   color: var(--color-text);
 }
 
-/* The InfoTip's own ring sits flush (offset 0); this one keeps its gap. */
+/* The InfoTip's own ring sits close; this one keeps the full gap. */
 .compare-table__hint:focus-visible {
   outline-offset: var(--ring-offset);
 }
@@ -436,7 +436,7 @@
 }
 
 .compare-table__pick:focus-visible + .compare-table__tab > .compare-table__tab-label {
-  @mixin focus-ring calc(-1 * var(--ring-width));
+  @mixin focus-ring var(--ring-offset-inset);
 }
 
 @media screen and (max-width: 767.98px) {

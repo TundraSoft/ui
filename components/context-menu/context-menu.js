@@ -14,6 +14,7 @@
   const MOVE_PX = 10;
   let openPanel = null;
   let opener = null;
+  let cameFrom = null; // what had focus when it opened
   let press = null;
   let pressedAt = 0;
 
@@ -34,20 +35,22 @@
   function close(restoreFocus) {
     const panel = openPanel;
     if (!panel) return;
-    const from = opener;
+    const from = [cameFrom, opener];
     openPanel = null;
-    opener = null;
+    opener = cameFrom = null;
     globalThis.uiLayer.closed(panel);
     globalThis.uiMotion.exit(panel, () => {
       panel.hidden = true;
       globalThis.uiFloat.clear(panel);
     });
-    if (restoreFocus && from?.isConnected) from.focus({ preventScroll: true });
+    if (restoreFocus) globalThis.uiFocus.to(...from);
   }
 
   /** Open `panel` for `el` at a point, or at the element's box. */
   function open(el, panel, x, y) {
     if (openPanel && openPanel !== panel) close(false);
+    // The element itself may take no focus (a card opened from a link in it).
+    if (openPanel !== panel) cameFrom = document.activeElement === document.body ? null : document.activeElement;
     globalThis.uiMotion.cancelExit(panel);
     openPanel = panel;
     opener = el;
@@ -142,6 +145,6 @@
     if (item && !item.hasAttribute("data-toggle")) close(true);
   });
 
-  addEventListener("scroll", () => openPanel && close(false), { capture: true, passive: true });
-  addEventListener("resize", () => openPanel && close(false), { passive: true });
+  addEventListener("scroll", () => openPanel && close(true), { capture: true, passive: true });
+  addEventListener("resize", () => openPanel && close(true), { passive: true });
 })();

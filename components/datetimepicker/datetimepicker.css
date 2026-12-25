@@ -1,7 +1,8 @@
 /*
  * Date-time picker: the date trigger and the time field side by side
  * (wrapping on a narrow screen), presets underneath. Both halves keep
- * their own look; this only lays them out.
+ * their own look, and a preset is the date picker's `.datepicker__preset`;
+ * this only lays them out.
  */
 .datetimepicker {
   display: flex;
@@ -25,33 +26,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-}
-
-.datetimepicker__preset {
-  min-height: var(--control-height-sm);
-  padding-inline: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  font: inherit;
-  font-size: var(--font-size-2xs);
-  color: var(--color-text-muted);
-  cursor: pointer;
-
-  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    border-color: var(--color-primary);
-    color: var(--color-text);
-  }
-
-  &:focus-visible {
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    color: var(--color-disabled-text);
-    border-color: var(--color-border);
-    cursor: not-allowed;
-  }
 }
 
 .datetimepicker__clear {

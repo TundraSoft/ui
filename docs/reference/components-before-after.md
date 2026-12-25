@@ -34,12 +34,12 @@ the right, where the range starts.
 
 The text `BeforeAfter` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `before` | `string` | yes | The visible tag on the before picture, when there is no `beforeLabel`. @default "Before" |
-| `after` | `string` | yes | The visible tag on the after picture, when there is no `afterLabel`. @default "After" |
-| `slider` | `string` | yes | The slider's accessible name, when there is no `ariaLabel`. @default "Comparison" |
-| `value` | `string` | yes | What a screen reader hears as the slider's value: `{after}` is the share of the after picture showing, `{before}` the before's. Default: "{after}% after". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `before` | `string` | yes | `"Before"` | The visible tag on the before picture, when there is no `beforeLabel`. |
+| `after` | `string` | yes | `"After"` | The visible tag on the after picture, when there is no `afterLabel`. |
+| `slider` | `string` | yes | `"Comparison"` | The slider's accessible name, when there is no `ariaLabel`. |
+| `value` | `string` | yes | `"{after}% after"` | What a screen reader hears as the slider's value: `{after}` is the share of the after picture showing, `{before}` the before's. |
 
 ### `BeforeAfterOrientation`
 
@@ -50,19 +50,19 @@ Which way the divider runs: `horizontal` moves it sideways (before at the start)
 
 ### `BeforeAfterProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Gives the range `<id>-range`, so a `<label for>` elsewhere can name it. |
-| `before` | `Html` | yes | The before picture: an `<img>` (with `loading="lazy"` below the fold), a `<picture>`, any markup. |
-| `after` | `Html` | yes | The after picture, drawn over the before and uncovered by the divider. |
-| `beforeLabel` | `string` |  | The before tag's text. @default `labels.before` |
-| `afterLabel` | `string` |  | The after tag's text. @default `labels.after` |
-| `value` | `number` |  | Where the divider starts, as a percentage of the width (or height) from the start edge: the share of the before picture showing. Rounded to a whole number and kept within 0–100. @default 50 |
-| `ratio` | `RatioValue` |  | A fixed shape, both pictures covering it. Without one the before picture's own size sets the box and the after picture covers it. |
-| `orientation` | `BeforeAfterOrientation` |  | Default: "horizontal". |
-| `ariaLabel` | `string` |  | The slider's accessible name. @default `labels.slider` |
-| `labels` | `Partial` |  | Built-in text; see `BeforeAfterLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | Gives the range `<id>-range`, so a `<label for>` elsewhere can name it. |
+| `before` | `Html` | yes |  | The before picture: an `<img>` (with `loading="lazy"` below the fold), a `<picture>`, any markup. |
+| `after` | `Html` | yes |  | The after picture, drawn over the before and uncovered by the divider. |
+| `beforeLabel` | `string` |  | `labels.before` | The before tag's text. |
+| `afterLabel` | `string` |  | `labels.after` | The after tag's text. |
+| `value` | `number` |  | `50` | Where the divider starts, as a percentage of the width (or height) from the start edge: the share of the before picture showing. Rounded to a whole number and kept within 0–100. |
+| `ratio` | `RatioValue` |  |  | A fixed shape, both pictures covering it. Without one the before picture's own size sets the box and the after picture covers it. |
+| `orientation` | `BeforeAfterOrientation` |  | `"horizontal"` |  |
+| `ariaLabel` | `string` |  | `labels.slider` | The slider's accessible name. |
+| `labels` | `Partial<BeforeAfterLabels>` |  |  | Built-in text; see `BeforeAfterLabels`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Constants
 
@@ -102,8 +102,8 @@ BeforeAfter({
   </div>
   <span class="before-after__handle" aria-hidden="true">
     <span class="before-after__grip">
-      <svg width="14" height="14" width="2" …>…</svg>
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
   </span>
   <input class="before-after__range" type="range" id="retouch-range" min="0" max="100" step="1" value="50" aria-label="Comparison" aria-valuetext="50% after" data-label-value="{after}% after">
@@ -140,8 +140,8 @@ BeforeAfter({
   </div>
   <span class="before-after__handle" aria-hidden="true">
     <span class="before-after__grip">
-      <svg width="14" height="14" width="2" …>…</svg>
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
   </span>
   <input class="before-after__range" type="range" min="0" max="100" step="1" value="33" aria-label="Comparison" aria-valuetext="67% after" aria-orientation="vertical" data-label-value="{after}% after">
@@ -156,6 +156,6 @@ Classes defined by `components/before-after/before-after.css` — structural, to
 
 ## Behaviour
 
-`components/before-after/before-after.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/before-after/before-after.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-before-after`, `data-label-value`.

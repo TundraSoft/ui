@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 import { InfoTip } from "../tooltip/tooltip.ts";
 
 /**
@@ -179,7 +179,7 @@ export function CompareTable(props: CompareTableProps): Html {
     const pickId = `${props.id}-plan-${i + 1}`;
     return html`
       <input class="compare-table__pick" type="radio" name="${props.id}-plan" id="${pickId}" value="${String(i + 1)}"
-        aria-label="${labels.show.replace("{plan}", () => p.name)}" ${renderAttrs({
+        aria-label="${fillLabel(labels.show, { plan: p.name })}" ${renderAttrs({
           checked: i === selected ? "" : undefined,
         })}><label class="compare-table__tab"
         for="${pickId}"><span class="compare-table__tab-label">${p.name}</span></label>
@@ -209,7 +209,7 @@ export function CompareTable(props: CompareTableProps): Html {
     const hint = f.hint && InfoTip({
       id: tipId,
       icon: Icon("help", { size: 15 }),
-      ariaLabel: labels.hint.replace("{feature}", () => f.label),
+      ariaLabel: fillLabel(labels.hint, { feature: f.label }),
       buttonAttrs: { class: "compare-table__hint" },
       delay: 150,
       content: f.hint,

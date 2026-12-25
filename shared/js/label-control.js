@@ -15,9 +15,18 @@
  * submits) gives the stand-in `data-field-control="<that control's id>"`:
  * the label is found by that id, names the stand-in, and a click on it
  * focuses the stand-in instead of the hidden control.
+ *
+ * A group whose parts name themselves (Otp, Segmented, Rating, Transfer,
+ * ToggleGroup) takes the click too: focus goes to the marked control, else
+ * to the picked radio, else to the first control that can take it.
  */
 (() => {
   const labelable = (el) => "labels" in el;
+  const PART = ":is(input, select, textarea, button, [tabindex='0']):not(:disabled)";
+  const firstIn = (root) => {
+    const parts = [...root.querySelectorAll(PART)].filter((el) => el.getClientRects().length);
+    return parts.find((el) => el.type === "radio" && el.checked) ?? parts[0];
+  };
 
   function labelFor(control) {
     const named = control.getAttribute("data-field-control");
@@ -34,6 +43,8 @@
   }
 
   function link(control) {
+    // Named by its own `ariaLabel`, which wins over a label around it.
+    if (control.hasAttribute("data-field-named")) return;
     const label = labelFor(control);
     if (!label || !control.id) return;
     if (!label.id) label.id = `${label.htmlFor}-label`;
@@ -61,7 +72,6 @@
       standIn.focus();
       return;
     }
-    const control = root.querySelector("[data-field-control]:not(:disabled)");
-    control?.focus();
+    (root.querySelector("[data-field-control]:not(:disabled)") ?? firstIn(root))?.focus();
   });
 })();

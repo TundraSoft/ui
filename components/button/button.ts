@@ -3,7 +3,8 @@ import { inline } from "../../shared/inline.ts";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName, iconOf } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 
 export type ButtonVariant =
   | "primary"
@@ -67,8 +68,8 @@ export type ButtonProps = {
    * and shows `labels.done` with a tick that draws itself for a moment,
    * then its own label again; a failed request (`rapid:error`, a 4xx/5xx)
    * shows `labels.failed` instead. The three faces share one grid cell, so
-   * the button never changes width, and the outcome is announced through
-   * the toast region. Without the runtime nothing fills: it is a plain
+   * the button never changes width, and the outcome is announced to screen
+   * readers. Without the runtime nothing fills: it is a plain
    * button. Scripts doing their own work call `uiButton.progress()` and
    * `uiButton.state(button, "done" | "failed")`.
    */
@@ -85,7 +86,7 @@ export type ButtonLabels = {
    * hidden; not part of its name). @default "Press and hold to confirm"
    */
   hold: string;
-  /** Read after the name of a `loading` button (visually hidden). @default "loading" */
+  /** Read after the name of a `loading` button (visually hidden). @default "Loading…" */
   loading: string;
   /** What a `progress` button says, with a tick, once its request succeeded. @default "Done" */
   done: string;
@@ -96,7 +97,7 @@ export type ButtonLabels = {
 /** English defaults of `ButtonLabels`. */
 export const BUTTON_LABELS: ButtonLabels = {
   hold: "Press and hold to confirm",
-  loading: "loading",
+  loading: "Loading…",
   done: "Done",
   failed: "Failed",
 };
@@ -126,6 +127,11 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
   lg: "btn--lg",
 };
 
+/**
+ * A button, or with `href` a link that looks like one. Variants, three sizes,
+ * icons on either side or alone, a loading state, press-and-hold to confirm
+ * and the progress of its own request.
+ */
 export function Button(props: ButtonProps): Html {
   const className = cx(
     "btn",
@@ -184,7 +190,8 @@ export function Button(props: ButtonProps): Html {
     return inline(html`<a${classAttrs(className, attrs)}>${inner}</a>`);
   }
 
-  const attrs: Attrs = mergeAttrs(props.attrs, {
+  const { type, ...given } = props.attrs ?? {};
+  const attrs: Attrs = mergeAttrs(given, {
     id: props.id,
     disabled: props.disabled ? "" : undefined,
     "aria-label": props.ariaLabel,
@@ -197,7 +204,7 @@ export function Button(props: ButtonProps): Html {
   });
 
   return inline(html`
-    <button type="${props.type ?? "button"}" ${classAttrs(className, attrs)}>${inner}</button>
+    <button type="${props.type ?? type ?? "button"}" ${classAttrs(className, attrs)}>${inner}</button>
   `);
 }
 
@@ -241,10 +248,16 @@ export type CopyButtonLabels = {
   copy: string;
   /** Shown for two seconds after a copy, and announced. @default "Copied" */
   copied: string;
+  /** Shown for two seconds, and announced at once, when the browser refused the copy. @default "Could not copy." */
+  failed: string;
 };
 
 /** English defaults of {@link CopyButtonLabels}. */
-export const COPY_BUTTON_LABELS: CopyButtonLabels = { copy: "Copy", copied: "Copied" };
+export const COPY_BUTTON_LABELS: CopyButtonLabels = {
+  copy: "Copy",
+  copied: "Copied",
+  failed: "Could not copy.",
+};
 
 export type CopyButtonProps = {
   id?: string;
@@ -259,13 +272,14 @@ export type CopyButtonProps = {
   iconOnly?: boolean;
   /** Built-in text, any subset replaced (see {@link CopyButtonLabels}). */
   labels?: Partial<CopyButtonLabels>;
-  /** Leading icon; `false` for none (not with `iconOnly`). @default the copy icon */
-  icon?: Html | false;
+  /** Leading icon, by name or markup; `false` for none (not with `iconOnly`). @default the copy icon */
+  icon?: IconSlot | false;
   variant?: ButtonVariant;
   /** @default "sm" */
   size?: ButtonSize;
   /** Accessible name when the label alone is not enough ("Copy short link"). */
   ariaLabel?: string;
+  /** Extra attributes on the button; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -274,8 +288,10 @@ export type CopyButtonProps = {
  * says so: for two seconds its copy icon shrinks away while a tick draws
  * itself in its place and its label turns into `labels.copied`; then both
  * ease back. The two labels share one grid cell, so the button keeps one
- * width. The change is announced through the toast region. Under reduced
- * motion the icon and the label simply swap. Without script it is an
+ * width. The change is announced to screen readers. When the browser
+ * refuses the copy, the button shows a cross and `labels.failed` in the
+ * danger colour instead (and `copy:error` fires). Under reduced motion the
+ * icon and the label simply swap. Without script it is an
  * inert button — pair it with the visible text it copies.
  */
 export function CopyButton(props: CopyButtonProps): Html {
@@ -283,16 +299,19 @@ export function CopyButton(props: CopyButtonProps): Html {
   const done = l.copied;
   const iconOnly = Boolean(props.iconOnly);
   const size = iconOnly ? 15 : 14;
-  const glyph = props.icon === false ? undefined : props.icon || Icon("copy", { size });
-  // The icon and the tick that replaces it share one cell.
+  const glyph = props.icon === false ? undefined : iconOf(props.icon ?? "copy", size);
+  const cross = html`<span class="btn__copy-cross">${Icon("x", { size })}</span>`;
+  // The icon, the tick and the cross that replace it share one cell.
   const icon = glyph &&
-    html`<span class="btn__copy-icon" aria-hidden="true"><span class="btn__copy-glyph">${glyph}</span>${
-      drawnTick(size)
-    }</span>`;
+    html`
+      <span class="btn__copy-icon"
+        aria-hidden="true"><span class="btn__copy-glyph">${glyph}</span>${drawnTick(size)}${cross}</span>
+    `;
   const attrs = mergeAttrs(props.attrs, {
     class: cx("btn--copy", props.attrs?.class),
     "data-copy": props.value,
     "data-copy-announce": done,
+    ...labelAttrs({ failed: l.failed }),
   });
   if (iconOnly) {
     return Button({
@@ -310,7 +329,10 @@ export function CopyButton(props: CopyButtonProps): Html {
   const label = html`
     ${icon}<span
       class="btn__copy-text"><span class="btn__copy-label" data-copy-label>${props.label ??
-        l.copy}</span><span class="btn__copy-done" data-copy-done>${glyph ? "" : drawnTick(size)}${done}</span></span>
+        l.copy}</span><span class="btn__copy-done" data-copy-done>${glyph
+        ? ""
+        : drawnTick(size)}${done}</span><span class="btn__copy-failed" data-copy-error>${glyph ? "" : cross}${l
+        .failed}</span></span>
   `;
   return Button({
     id: props.id,

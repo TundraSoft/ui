@@ -14,15 +14,15 @@
  * - A pointer resting on the trigger shows it after `data-tooltip-delay` /
  *   `data-tip-delay` ms (default 150); keyboard focus shows it at once (a
  *   `[data-tip]` only for :focus-visible — a click on an icon button is its
- *   action, not a request for its name). A tap toggles a `[data-tooltip]`
- *   (touch has no hover), never a `[data-tip]`.
+ *   action, not a request for its name). A tap (touch has no hover)
+ *   toggles a `[data-tooltip]`, and a `[data-tip]` on something a tap does
+ *   not activate (a chart's point, an uptime day, an avatar); on a link, a
+ *   button or a field the tap is its action.
  * - Hoverable (WCAG 1.4.13): the pointer can move from the trigger onto the
  *   bubble — a short grace, and a transparent bridge over the gap
  *   (`::before`, CSS) — and the bubble stays while it is there.
- * - Dismissable: Escape hides it. For a `[data-tooltip]` the key is then
- *   consumed, so a dialog or popover around it stays open; a `[data-tip]`
- *   lets it through (it repeats a name, and the strip or menu holding it
- *   still closes on the same key).
+ * - Dismissable: Escape hides it and nothing else (uiLayer.transient): a
+ *   dialog, popover or strip around it closes on the next one.
  * - Persistent: it stays until the pointer leaves both trigger and
  *   bubble, focus leaves, or Escape.
  *
@@ -47,6 +47,9 @@
   const WARM_MS = 400;
   const GRACE_MS = 120; // the pointer crossing from the trigger to the bubble
   const ZONE = "[data-tip], [data-tooltip]";
+  // What a tap activates: there a [data-tip] stays out of the way.
+  const CONTROL = "a[href], button, input, select, textarea, summary, label, [data-action], [contenteditable], " +
+    "[role='button'], [role='link'], [role='option'], [role='tab'], [role='switch'], [role^='menuitem']";
   let cooledAt = -Infinity;
   let session = null; // { kind, root, anchor, bubble, stop }
   let showTimer = 0;
@@ -116,6 +119,7 @@
     raise(s.bubble);
     s.stop = globalThis.uiFloat.follow(s.anchor, s.bubble, { side: s.side, align: "center", offset: 6 });
     session = s;
+    globalThis.uiLayer.transient(s.root, () => close());
   }
 
   function close(now = false) {
@@ -125,6 +129,7 @@
     const s = session;
     if (!s) return;
     session = null;
+    globalThis.uiLayer.closed(s.root);
     cooledAt = performance.now(); // the warm window runs from the moment it starts to go
     s.stop();
     const done = () => {
@@ -190,14 +195,19 @@
   // found. A press anywhere hides a [data-tip] bubble at once.
   const openAtPress = new WeakMap();
   document.addEventListener("pointerdown", (event) => {
-    if (session?.kind === "tip") close(true);
-    const root = event.target.closest?.("[data-tooltip]");
+    const root = zoneOf(event.target);
     if (root) openAtPress.set(root, session?.root === root);
+    if (session?.kind === "tip") close(true);
   }, true);
 
-  // Touch: no hover, so a tap on a [data-tooltip] trigger toggles it.
+  // Touch: no hover, so a tap toggles it.
   document.addEventListener("click", (event) => {
     const root = event.target.closest?.("[data-tooltip]");
+    const tipped = root ? null : zoneOf(event.target);
+    if (tipped && !event.target.closest(CONTROL) && globalThis.uiPointer.touch(event)) {
+      if (!openAtPress.get(tipped)) open(tipped);
+      return;
+    }
     if (!root) {
       if (session?.kind === "tooltip" && !inSession(event.target)) close();
       return;
@@ -211,15 +221,6 @@
     openAtPress.delete(root);
     if (wasOpen) close();
     else open(root);
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !session || event.defaultPrevented) return;
-    const kind = session.kind;
-    close();
-    if (kind !== "tooltip") return;
-    event.preventDefault();
-    event.stopPropagation();
   });
 
   // [data-tip-adopt]: the browser's own titles become data-tips.

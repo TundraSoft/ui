@@ -5,6 +5,8 @@
  * screen reader reads the reply. A `rapid:push` on `data-live-channel`
  * with `{ text }` appends, `{ replace }` sets the whole text, and
  * `{ done: true }` ends it. Text only: pushed data never becomes markup.
+ *
+ * @event streaming-text:done: on the root when the last words are in
  */
 (() => {
   const bodyOf = (el) => el.querySelector(":scope > .streaming-text__body") ?? el;
@@ -39,7 +41,7 @@
       const text = body.textContent;
       body.textContent = text;
     }
-    el.dispatchEvent(new CustomEvent("stream:done", { bubbles: true }));
+    el.dispatchEvent(new CustomEvent("streaming-text:done", { bubbles: true }));
   }
 
   globalThis.uiInit("[data-streaming-text]", (el) => {

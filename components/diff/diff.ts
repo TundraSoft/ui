@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 
 /** A line's part in the change: added, removed, unchanged context, or a hunk header. */
 export type DiffLineType = "add" | "remove" | "context" | "meta";
@@ -48,16 +48,12 @@ export type DiffLinesOptions = {
 };
 
 /**
- * One column of changes (`unified`), old beside new (`split`), or one
- * column where a changed line and its replacement are drawn once with the
- * removed words struck and the added words underlined in place
- * (`inline`, for prose: two versions of a note or a post). `inline` needs
- * {@link DiffLine.words}; a line without them is drawn as in `unified`.
- */
-/**
  * `unified`: one column of changes. `split`: old beside new, always (a
- * narrow box scrolls sideways). `inline`: a changed line once, its words
- * marked. `auto`: split while the view is at least 40rem wide, and below
+ * narrow box scrolls sideways). `inline`: a changed line and its
+ * replacement drawn once, the removed words struck and the added ones
+ * underlined in place (for prose: two versions of a note); it needs
+ * {@link DiffLine.words}, and a line without them is drawn as in
+ * `unified`. `auto`: split while the view is at least 40rem wide, and below
  * that the same rows stacked into one column (each old line above its
  * new one) — the choice for a page a phone also opens.
  */
@@ -69,10 +65,18 @@ export type DiffViewSize = "sm" | "md" | "lg";
 export type DiffViewLabels = {
   /** The scroll box's name while it is a tab stop: the view's `title` wins. @default "Changes" */
   region: string;
+  /** The header's `+N` for a screen reader. @default "{n} added" */
+  added: string;
+  /** The header's `−N` for a screen reader. @default "{n} removed" */
+  removed: string;
 };
 
 /** English defaults of {@link DiffViewLabels}. */
-export const DIFF_VIEW_LABELS: DiffViewLabels = { region: "Changes" };
+export const DIFF_VIEW_LABELS: DiffViewLabels = {
+  region: "Changes",
+  added: "{n} added",
+  removed: "{n} removed",
+};
 
 export type DiffViewProps = {
   id?: string;
@@ -90,6 +94,7 @@ export type DiffViewProps = {
   maxHeight?: DiffViewSize;
   /** Built-in text, any subset replaced — see {@link DiffViewLabels}. */
   labels?: Partial<DiffViewLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -99,7 +104,8 @@ export type DiffViewProps = {
  * longest-common-subsequence over lines, deterministic, no heuristics;
  * it is O(n·m) in memory, so keep it to texts of a few hundred lines and
  * use a real diff engine beyond that. Unchanged lines come back as
- * `context` with both numbers.
+ * `context` with both numbers; in a run of changes the removed lines come
+ * before the ones that replaced them.
  */
 export function diffLines(before: string, after: string, options: DiffLinesOptions = {}): DiffLine[] {
   const a = before.replace(/\n$/, "").split("\n");
@@ -121,7 +127,7 @@ export function diffLines(before: string, after: string, options: DiffLinesOptio
       out.push({ type: "context", text: a[i], oldNo: i + 1, newNo: j + 1 });
       i++;
       j++;
-    } else if (j < m && (i >= n || lcs[i][j + 1] >= lcs[i + 1][j])) {
+    } else if (j < m && (i >= n || lcs[i][j + 1] > lcs[i + 1][j])) {
       out.push({ type: "add", text: b[j], newNo: j + 1 });
       j++;
     } else {
@@ -389,12 +395,16 @@ export function DiffView(props: DiffViewProps): Html {
   const view = props.view ?? "unified";
   const adds = props.lines.filter((l) => l.type === "add").length;
   const removes = props.lines.filter((l) => l.type === "remove").length;
+  const stat = (sign: string, n: number, words: string) =>
+    html`<span aria-hidden="true">${sign}${String(n)}</span><span class="sr-only">${fillLabel(words, { n })}</span>`;
   const header = props.title || props.stats !== false
     ? html`
       <div class="diff__header">${props.title ? html`<span class="diff__title">${props.title}</span>` : ""}${props
           .stats !== false
-        ? html`<span class="diff__stats"><span class="diff__stat diff__stat--add">+${String(adds)}</span><span
-            class="diff__stat diff__stat--remove">&minus;${String(removes)}</span></span>`
+        ? html`<span class="diff__stats"><span class="diff__stat diff__stat--add">${
+          stat("+", adds, l.added)
+        }</span><span
+            class="diff__stat diff__stat--remove">${stat("−", removes, l.removed)}</span></span>`
         : ""}</div>
     `
     : "";

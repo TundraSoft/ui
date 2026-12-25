@@ -28,7 +28,7 @@ Input({ type: "week", name: "timesheet" }); // renders the DatePicker in week mo
 Input({ type: "number", name: "qty", min: 1 }); // renders the NumberInput (stepper: false keeps the bare field)
 Input({ type: "file", name: "doc" }); // the FileInput; "color" the ColorPicker, "range" the Slider
 Input({ id: "ref", value: "INV-2041", readonly: true, describedBy: "ref-help" });
-Input({ size: "sm" | "md" | "lg" });
+Input({ name: "code", size: "sm" }); // "sm" | "md" | "lg"
 ```
 
 `number`, `file`, `color` and `range` render the kit control in place of the browser's (it needs an `id` or a `name` for
@@ -81,10 +81,12 @@ untouched (the same module reads a tag field with `tagsFrom` and a creatable `Co
 `validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the field's
 error, pinned until the value changes.
 
-`expand` makes a search field rest as a search button that grows into the field when pressed and folds back when it
-loses focus empty (or on Escape). `expand: { key: "/" }` adds the page shortcut: the key, pressed while focus is not in
-a field (or a modal dialog the search is outside of), opens it and puts focus in it; the key shows as a hint in the
-open, empty field and is named in `aria-keyshortcuts`.
+`expand` makes a search field rest as a search button that grows into the field when pressed. It folds back when it
+loses focus empty, or on Escape, and starts open when it renders with a value. The button's name is `labels.expand`
+("Search") and the open width is `--input-expand-width` (16rem). `expand: { key: "/" }` adds the page shortcut: the key,
+pressed while focus is not in a field (or a modal dialog the search is outside of), opens it and puts focus in it; the
+key shows as a hint in the open, empty field and is named in `aria-keyshortcuts`. Without the script it is a plain
+search field; under reduced motion it opens and folds without the slide.
 
 `FloatingInput({ id, name, label })` is the floating-label variant. `InputIcon({ icon, control, end? })` puts an icon in
 the field; `InputGroup({ start, end, control })` adds prefix/suffix addons — text, or a `Select` (give the inner control
@@ -97,11 +99,6 @@ Input({ id: "find", type: "search", name: "q", expand: true, placeholder: "Searc
 
 A floating label moves by `transform` (lifted and scaled, never a change of `top` or font size, so nothing re-lays out
 while it moves) and takes the danger colour while its field is invalid, focused or not.
-
-`expand: true` on a search field rests it as a search button that grows into the field when pressed; it folds back when
-it loses focus empty, or on Escape, and starts open when it renders with a value. The button's name is `labels.expand`
-("Search"), and the open width is `--input-expand-width` (16rem). Without the script it is a plain search field; under
-reduced motion it opens and folds without the slide.
 
 ### Masked inputs (`Input({ mask })`)
 
@@ -116,9 +113,11 @@ Input({ id: "sku", name: "sku", mask: "custom", maskPattern: "AA-####" });
 either, the rest literal). input.js formats as you type from the significant characters, so typing, pasting and dropping
 all land the same way; the caret stays after the same count of typed characters and steps over a separator the person
 typed; Backspace over a literal skips it. A date's slot order and a currency's separators follow `maskLocale` through
-`Intl`; an impossible date or time (month 13, Feb 30) is a custom validity form.js reports. `currency` submits the raw
-number (`1234.50`) through a hidden input (`maskRaw`, default on for currency only). Without the script the plain text
-field submits whatever was typed, so the server parses leniently either way.
+`Intl`; an impossible date or time (month 13, Feb 30) is a custom validity form.js reports, and so is a value that stops
+short of a fixed mask (`labels.maskIncomplete`, or `messages.incomplete` per field). A currency has the decimals it has:
+none for JPY, three for BHD. `currency` submits the raw number (`1234.50`) through a hidden input (`maskRaw`, default on
+for currency only). Without the script the plain text field submits whatever was typed, so the server parses leniently
+either way.
 
 ### [Textarea](./reference/components-textarea.md)
 
@@ -150,8 +149,8 @@ Select({
 Looks and behaves like the combobox (field, caret, list, arrow keys) minus free typing. A native `<select>` carries the
 name and is what submits — and what a no-JS page shows. Give it an `id` or `name`. Inside a `FormField`, spread the
 field's props (`control: (a) => Select({ ...a, name, options })`): `describedBy` goes on the button and the native
-select as `aria-describedby`, and `labelId` names the native select (`aria-labelledby`) for a page without the script,
-where the label's `for` reaches only the hidden button.
+select as `aria-describedby`, and `labelledBy` names both (`aria-labelledby`): a page without the script shows the
+native select, which the label's `for` does not reach.
 
 A page script that changes the native control itself — sets its `value` or `disabled`, or **refills its `<option>`s** (a
 list that depends on another field) — dispatches `select:refresh` on it afterwards. The closed field shows the label for
@@ -184,9 +183,10 @@ Select({
 });
 ```
 
-An option's `tone` (`neutral | accent | success | warning | danger | info`, the `ComboboxTone` union) puts a dot before
-its label in the list and beside the closed value, and the option carries `data-tone`. `clearable` adds a × that empties
-the value (shown only while there is one; `labels.clear` names it). `size` is `sm | md | lg`, the field's height from
+An option's `tone` (`neutral | accent | success | warning | danger | info`, the kit's `Tone`) puts a dot before its
+label in the list and beside the closed value, and the option carries `data-tone`. `clearable` adds a × that empties the
+value (shown only while there is one; `labels.clear` names it). A pick fires `input` and `change` on the native control,
+then `select:change` (`detail.value`) on the root. `size` is `sm | md | lg`, the field's height from
 `--control-height-<size>`, matching an `Input` of that size. The list opens below the field, or above it when there is
 no room, and shifts sideways to stay on screen; inside a scrolling table or a `[data-dropdown-clip]` box it floats free
 of the clip. **Select or Combobox?** A Select is one value out of options the page already holds and works without the
@@ -204,21 +204,22 @@ Combobox({
     label: "Ada Grant",
     meta: "Contractor",
   }],
-  selected: "gh",
+  value: "gh",
   action: "/reviewers",
   hint: "Type to filter",
 });
-Combobox({ id: "tags", name: "tags", multi: true, selected: ["a", "b"], options });
+Combobox({ id: "tags", name: "tags", multi: true, value: ["a", "b"], options });
 ```
 
 Free text + a listbox. With `action`, every keystroke asks the server for a new list (`?q=`) and your route returns
 `ComboboxList({ id, options,
 query, selected })`; without it the rendered options filter client-side. The value travels
 in a hidden input (single) or one hidden input per token (multi; Backspace on an empty field pops the last). Keyboard:
-open on focus, arrows, Enter, Escape (only claimed while open). Typing highlights the option whose label is the text,
-else the first match, so Enter takes it (arrows move the highlight); a creatable list showing its "Create …" row beside
-matches highlights nothing, so Enter creates. `required` asks for a pick — one option, or at least one token with
-`multi`; typed text that picks nothing does not count — reported by the browser in a plain form and inline by
+opens when Tab or a press brings the focus (not when a script does, so a dialog or a form's first error is not covered),
+arrows, Enter, Escape (only claimed while open). Typing highlights the option whose label is the text, else the first
+match, so Enter takes it (arrows move the highlight); a creatable list showing its "Create …" row beside matches
+highlights nothing, so Enter creates. `required` asks for a pick — one option, or at least one token with `multi`; typed
+text that picks nothing does not count — reported by the browser in a plain form and inline by
 `Form({ validate: true })`, worded by `requiredMessage`.
 
 Typed text that picks nothing does not stay behind once focus leaves the field (Tab, a click elsewhere) or the create
@@ -242,7 +243,8 @@ the id of a caption already on the page; either names the input and its list. Wi
 `Form({ validate })` reports into (`invalid` alone only marks the field), and `attrs` reach the root. With `multi`, the
 arrow keys walk from the start of the text box onto the tokens, Backspace or Delete on a token removes it, the input is
 described by what is picked and every change is announced politely (`labels` rewords it) and fires `combobox:change`
-(`detail.values`). A form reset puts back the picks the page was rendered with.
+(`detail.values`; a single field sends `detail.value`). A server search that fails says "Could not search. Try again."
+(`labels.error`). A form reset puts back the picks the page was rendered with.
 
 **Creating a value** — `creatable: true`:
 
@@ -254,7 +256,7 @@ Combobox({
   multi: true,
   creatable: true,
   options: cities,
-  selected: ["accra", "Zanzibar"],
+  value: ["accra", "Zanzibar"],
 });
 ```
 
@@ -287,21 +289,22 @@ Combobox({
   creatable: true,
   tags: { max: 5, maxLength: 24, pattern: "[a-z0-9-]+" },
   options: ["bug", "feature", "docs"].map((tag) => ({ value: tag, label: tag })),
-  selected: ["bug"],
+  value: ["bug"],
   required: true,
 });
 ```
 
-A free-text token field is the creatable multi Combobox with `tags` (the separate `TagInput` export is gone). A token is
-made by Enter, by a separator as it is typed (`tags.separators`, default `[","]`), by a pasted list (split on the
-separators, line breaks and tabs, trimmed, de-duplicated), when focus leaves the field (`tags.addOnBlur: false` turns
-that off) and when the form is submitted — never while an IME is composing. Backspace in the empty box selects the last
-token (focus moves to its button) and a second one removes it; the arrow keys walk the tokens; every token has a remove
-button. A duplicate, however it is cased, is dropped and its token outlined. `options` are suggestions: the list opens
-as you type (`openOn` defaults to `"type"`) and ends with an "Add …" row.
+A free-text token field is the creatable multi Combobox with `tags`. A token is made by Enter, by a separator as it is
+typed (`tags.separators`, default `[","]`), by a pasted list (split on the separators, line breaks and tabs, trimmed,
+de-duplicated), when focus leaves the field (`tags.addOnBlur: false` turns that off) and when the form is submitted —
+never while an IME is composing. Backspace in the empty box selects the last token (focus moves to its button) and a
+second one removes it; the arrow keys walk the tokens; every token has a remove button. A duplicate, however it is
+cased, is dropped and its token outlined. `options` are suggestions: the list opens as you type (`openOn` defaults to
+`"type"`) and ends with an "Add …" row.
 
 Unlike a plain creatable multi field, every token posts under `<name>` alone (no `<name>-new`), and the markup is one
-text box holding the separated list — what a page without the script posts. `tagsFrom(body, name)` reads either.
+text box holding the separated list — what a page without the script posts. `tagsFrom(body, name)` from
+`@tundralibs/ui/shared/compose` reads either (pass the same `separators` if you changed them).
 
 `tags.max` tokens, `tags.maxLength` per token and `tags.pattern` per token (written like the `pattern` attribute) are
 enforced as you go: a token that breaks one is **refused, not dropped** — it stays in the box and its message becomes
@@ -310,15 +313,9 @@ not submit until it is fixed. `required` asks for at least one token. `labels` r
 included (`labels.pattern`, `labels.maxLength`, `labels.max`, with `{value}` and `{max}`). The server must apply the
 same rules.
 
-Progressive: the markup is **one text box named `name` holding the separated list** (`value` joined), which is exactly
-what a page without the script posts; the script turns the list into tokens, each a hidden input of the same name.
-`tagsFrom(body, "tags")` from `@tundralibs/ui/shared/compose` returns the tags from either shape (pass the same
-`separators` if you changed them).
-
-`suggestions` makes it a creatable multi Combobox: a list that opens as you type (`openOn`, `minChars`), leaves out what
-is already added and ends with a row that adds the text as typed (`labels.create`). `action` has the server search
-instead, answering with `ComboboxList({ id, options, query, create })` where an option's value and label are both the
-tag. Events are the Combobox's: `combobox:create` for a tag typed in, `combobox:change` for any change.
+With `action` the server searches instead, answering with `ComboboxList({ id, options, query, create })` where an
+option's value and label are both the tag. Events are the Combobox's: `combobox:create` for a tag typed in,
+`combobox:change` for any change.
 
 **Creating with more than a name.** A tag with a category needs a small form, not just the typed text. `createForm`
 (your own fields, any kit controls; one marked `data-combobox-create-text` is prefilled with what was typed) renders a
@@ -337,13 +334,13 @@ rendered with. The fields stay `disabled` while the panel is shut, so a page wit
 ### [DatePicker](./reference/components-datepicker.md)
 
 ```ts
-DatePicker({ id: "due", name: "due", start: "2026-09-14", min: "2026-09-01" }); // client mode
+DatePicker({ id: "due", name: "due", value: "2026-09-14", min: "2026-09-01" }); // client mode
 DatePicker({
   id: "period",
   name: "period",
   range: true,
-  start,
-  end,
+  value,
+  valueEnd,
   inline: true, // server mode
   buildMonthHref: (y, m) => `/report?month=${y}-${m + 1}`,
   buildDayHref: (iso) => `/report?day=${iso}`,
@@ -358,7 +355,7 @@ swaps that re-render the whole control; the route returns `DatePicker(...)` agai
 carry ISO dates.
 
 ```ts
-DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", min: "2026-W40" });
+DatePicker({ id: "timesheet", name: "timesheet", week: true, value: "2026-W49", min: "2026-W40" });
 Input({ type: "week", name: "timesheet" }); // the same picker
 
 // in the handler
@@ -369,7 +366,7 @@ const days = weekDates(body.timesheet); // { start: "2026-11-30", end: "2026-12-
 pointer or holding focus lights up its row, and a pick takes the week (the arrow keys walk days and weeks). The value
 posts as `YYYY-Www` and the trigger reads "Week 49, 2026" (`labels` rewords it). The year is the week-numbering year,
 which is not always the calendar year: 28 December 2026 to 3 January 2027 is `2026-W53`, and 30 December 2024 is already
-`2025-W01` — `isoWeek(date)` and `weekDates(week)` do that arithmetic for a handler. `start` takes a week or any date in
+`2025-W01` — `isoWeek(date)` and `weekDates(week)` do that arithmetic for a handler. `value` takes a week or any date in
 it, `min` / `max` are weeks. Without JS the control is a native `<input type="week">`; Firefox and desktop Safari have
 none and show a text box, so the field carries a `pattern` and a `YYYY-Www` placeholder.
 
@@ -389,18 +386,20 @@ DatePicker({
 `weekStart` turns the week header and the grid; `disabledDates` (ISO days) and `disabledWeekdays` disable days the way
 `min`/`max` do, and the client script skips them on a pick (the server must refuse them too). `clearable` adds a × that
 empties the value; `size` matches an `Input` of that size; `ariaLabel` / `labelledBy` name a picker with no visible
-label; `attrs` land on the root. The trigger text is the page's base size (15px). The calendar is an APG date grid from
-the keyboard: Enter, Space or ↓ on the trigger opens it with focus on the picked day (else today), the arrows move by
-day and week, Home / End go to the week's ends, PageUp / PageDown by month (with Shift, by year), Enter or Space picks,
-and Escape closes and returns focus to the trigger. A floating panel opens below the trigger or above it when there is
-no room, shifts sideways to stay on screen, and escapes a scrolling table's clip. Hovering the picked day keeps its
-fill.
+label; `attrs` land on the root. The previous and next buttons stop at `min` and `max`, and a `required` picker asks
+"Pick a date." (`requiredMessage`, `labels.required`). Every change a person makes fires `datepicker:change`
+(`detail: { value, valueEnd }`, the end for a range) on the root. The trigger text is the page's base size (15px). The
+calendar is an APG date grid from the keyboard: Enter, Space or ↓ on the trigger opens it with focus on the picked day
+(else today), the arrows move by day and week, Home / End go to the week's ends, PageUp / PageDown by month (with Shift,
+by year), Enter or Space picks, and Escape closes and returns focus to the trigger. A floating panel opens below the
+trigger or above it when there is no room, shifts sideways to stay on screen, and escapes a scrolling table's clip.
+Hovering the picked day keeps its fill.
 
 ### [MonthPicker · YearPicker](./reference/components-monthpicker.md)
 
 ```ts
 MonthPicker({ id: "billing", name: "billing", value: "2026-09", min: "2026-01", required: true });
-MonthPicker({ id: "period", name: "period", range: true, value: "2026-04", end: "2026-06" }); // period + period_end
+MonthPicker({ id: "period", name: "period", range: true, value: "2026-04", valueEnd: "2026-06" }); // period + period_end
 YearPicker({ id: "tax-year", name: "tax_year", value: 2025, min: 2015, max: 2026 });
 Input({ type: "month", name: "billing" }); // renders the MonthPicker
 ```
@@ -418,8 +417,8 @@ Month names follow the page's language (`<html lang>`, through `Intl` in the scr
 are what a page without a declared language shows, and `labels.months` / `labels.monthsShort` fix them yourself. Without
 JS the control is the native field in the markup — `<input type="month">` (a text box with a `pattern` and a `YYYY-MM`
 placeholder where the browser has no month input) or `<input type="number">` with `min` / `max` / `step="1"`. A required
-picker reports through its trigger, like the DatePicker. Both fire `monthpicker:change` (`detail: { value, end }`) on
-the root and `change` on the field. Pass `today` wherever the markup must not change with the clock (a cached page, a
+picker reports through its trigger, like the DatePicker. Both fire `monthpicker:change` (`detail: { value, valueEnd }`)
+on the root and `change` on the field. Pass `today` wherever the markup must not change with the clock (a cached page, a
 snapshot test). The CSS builds on the DatePicker's: a custom build that takes `monthpicker.css` takes `datepicker.css`
 too.
 
@@ -433,17 +432,18 @@ Input({ type: "time", name: "t" }); // renders the TimePicker
 ```
 
 A 24-hour time as two typeable segments. Keyboard first: digits fill a segment and jump on (`14` → minutes), `:` jumps
-too, ↑/↓ step a segment, PageUp/PageDown move by `step`, a pasted `9:30` fills both; Alt+↓ (or the chevron) opens a list
-of slots every `step` minutes (default 15) inside `min`–`max`, where typed digits jump (`9` → 09:00) and Enter picks.
-Posts ISO `HH:MM` under `name`. `zone` is a label chip, nothing more. Without JS the markup's native
-`<input type="time">` is the control; with it, `required`/`min`/`max` are reported on the hours segment, so
-`Form({ validate: true })` shows them in the field's error slot (`messages` for the wording). The server checks them
-too.
+too, ↑/↓ step a segment, PageUp/PageDown move by `step` (stopping at `min`, `max` and midnight), a pasted `9:30` fills
+both; Alt+↓ (or the chevron) opens a list of slots every `step` minutes (default 15) inside `min`–`max`, where typed
+digits jump (`9` → 09:00) and Enter picks. Posts ISO `HH:MM` under `name`. `zone` is a label chip, nothing more. Without
+JS the markup's native `<input type="time">` is the control; with it, `required`/`min`/`max` are reported on the hours
+segment, so `Form({ validate: true })` shows them in the field's error slot (`messages` for the wording). The server
+checks them too.
 
 `hour12` shows hours 1–12 and a third AM/PM segment (A or P sets it, ↑/↓ flip it; `labels.am` / `labels.pm` word it),
 and the list reads "7:30 PM"; the posted value is still 24-hour `HH:MM`. `clearable` adds a × (`labels.clear`), `size`
 matches an `Input` of that size. The slot list opens below or above the field, caps at `--dropdown-max-height`, and
-PageUp / PageDown, Home / End move through it. `formatTime12(value, am, pm)` is the same formatting for a server.
+PageUp / PageDown, Home / End move through it. `timepicker:change` (`detail.value`) fires on the root for every change a
+person makes. `formatTime12(value, am, pm)` is the same formatting for a server.
 
 ### [DateTimePicker](./reference/components-datetimepicker.md)
 
@@ -458,29 +458,31 @@ DateTimePicker({
 DateTimePicker({ id: "from", name: "from", local: true }); // the viewer's zone, posted as UTC
 
 // in the handler
-const goLive = dateTimeFrom(await ctx.payload, "go_live"); // "2026-10-01T09:00:00Z" | undefined
+const body = ((await ctx.payload) ?? {}) as Record<string, unknown>;
+const goLive = dateTimeFrom(body, "go_live"); // "2026-10-01T09:00:00Z" | undefined
 ```
 
 A `DatePicker` beside a `TimePicker`, posting **one ISO UTC instant** under `name`. On the first and last allowed days
-the time's bounds follow `min`/`max`; a missing half is reported through the time's validity ("Pick a date."). By
-default the parts are UTC wall time and the chip says so; `local: true` converts the value and bounds into the viewer's
-zone, names it in the chip, and still posts UTC. The parts also post as `<name>-date` / `<name>-time` — all a no-JS page
-can send — and `dateTimeFrom()` (`@tundralibs/ui/shared/compose`) reads whichever arrived. Presets are instants the
-server computes (pass the request's clock) and show only with JS. `size`, `hour12` and `weekStart` pass through to both
-halves.
+the time's bounds follow `min`/`max`; a missing date is reported on the date ("Pick a date."), a missing time on the
+time ("Enter a time."). `datetimepicker:change` (`detail.value`, the instant or `""`) fires once per change a person
+makes. By default the parts are UTC wall time and the chip says so; `local: true` converts the value and bounds into the
+viewer's zone, names it in the chip, and still posts UTC. The parts also post as `<name>-date` / `<name>-time` — all a
+no-JS page can send — and `dateTimeFrom()` (`@tundralibs/ui/shared/compose`) reads whichever arrived. Presets are
+instants the server computes (pass the request's clock) and show only with JS. `size`, `hour12` and `weekStart` pass
+through to both halves.
 
 ### [Otp](./reference/components-otp.md)
 
 ```ts
-Otp({ id: "code", name: "code", length: 6, groups: 2, label: "SMS code", autoSubmit: true });
+Otp({ id: "code", name: "code", length: 6, groups: 2, label: "SMS code", autosubmit: true });
 Otp({ id: "code", name: "code", value: "48213", length: 5, error: "That code has expired." });
 ```
 
-Cells auto-advance, a paste or SMS autofill spreads across them, Backspace walks back, `otp:complete` fires when full
-(`autoSubmit` calls `form.requestSubmit()`). One `autocomplete="one-time-code"` input submits; without JS it is the
-control. `resend` puts a [Resend](./reference/components-resend.md) under the cells. `help` is the text under the cells
-(`<id>-help`, FormField's name for it). `required` (+ `requiredMessage`) is reported on the first cell, `invalid` draws
-the danger frame for a message rendered elsewhere, and `describedBy` adds its id to the cells.
+Cells auto-advance, a paste or SMS autofill spreads across them, Backspace walks back, Home and End go to the ends,
+`otp:complete` fires when full (`autosubmit` calls `form.requestSubmit()`). One `autocomplete="one-time-code"` input
+submits; without JS it is the control. `resend` puts a [Resend](./reference/components-resend.md) under the cells.
+`hint` is the text under the cells (`<id>-hint`). `required` (+ `requiredMessage`) is reported on the first cell,
+`invalid` draws the danger frame for a message rendered elsewhere, and `describedBy` adds its id to the cells.
 
 Checking a code has three result states (`data-otp-state`, the `OtpState` union). `checking`: the cells tint and bob in
 turn. `ok`: they close in on the centre and a tick takes their place. `bad`: they shake in the danger colour, then the
@@ -511,7 +513,12 @@ Switch({ id: "deploy", name: "deploy", label: "Deploy on merge", hint: "Pushes t
 Switch({ name: "analytics", checked, labels: { on: "On", off: "Off" } }); // the word follows the state, no script
 Checkbox({ name: "opt", label: "Option A", checked: true });
 Radio({ name: "size", value: "m", label: "Medium" });
-ChoiceGroup({ inline: true, items: [Checkbox({ label: "A" }), Checkbox({ label: "B" })] });
+ChoiceGroup({
+  label: "Channels",
+  id: "channels",
+  inline: true,
+  items: [Checkbox({ label: "A" }), Checkbox({ label: "B" })],
+});
 Segmented({
   id: "view",
   name: "view",
@@ -614,7 +621,7 @@ ChoiceCardGroup({
   type: "radio", // or "checkbox"
   name: "plan",
   label: "Plan",
-  columns: 3,
+  columns: "3",
   required: true,
   value: values.plan,
   error: fields.plan,
@@ -658,10 +665,11 @@ input's custom validity (`labels.wrongType` / `tooLarge` / `tooMany`), so the va
 The server checks again.
 
 A native `<input type=file>` covers the area. Upload rows are server state (`progress` is a native `<progress>`;
-`removeHref` renders a POST form that swaps the row out). Put the dropzone in a `Form` with `data-action` /
-`data-target="#<dropzone id>"` / `data-swap="outer"` and the upload is a swap: dropzone.js renders a pending row per
-picked file on submit, fills its bar from rAPId's `rapid:progress`, and the reply (the `Dropzone` again, with your rows)
-replaces them. See the [upload recipe](./UI-Recipes.md#5-attachments-with-upload-progress).
+`removeHref` renders a button that posts and swaps the row out). A picked file is listed at once, by dropzone.js, with a
+Remove that takes it out of the input again. Put the dropzone in a `Form` with `data-action` /
+`data-target="#<dropzone id>"` / `data-swap="outer"` and the upload is a swap: once the request leaves, the picked rows
+turn pending; dropzone.js fills their bars from rAPId's `rapid:progress`, and the reply (the `Dropzone` again, with your
+rows) replaces them. See the [upload recipe](./UI-Recipes.md#5-attachments-with-upload-progress).
 
 ### [FileInput](./reference/components-file-input.md)
 
@@ -800,24 +808,26 @@ Editor({
 ```
 
 Markdown: a textarea with a grouped icon toolbar — a block-style picker (paragraph, H1–H3), bold/italic/strikethrough,
-quote, code, link and image through a small popover form (URL + text, Ctrl/Cmd+K; never `prompt()`), bullet, numbered
-and task lists, a 3×3 table (Tab hops its cells), a fenced code block with a language, a rule, clear, undo/redo (its own
-history, since programmatic edits break the browser's) and fullscreen (Escape leaves). Enter continues a list and an
-empty item ends it; Tab/Shift+Tab indent list lines. The Preview view is what the **server** renders: `previewAction`
-receives `text` and answers an HTML fragment. HTML: a WYSIWYG surface with the same tools plus underline, align,
-indent/outdent, tables with contextual row/column tools and task lists whose checkboxes mirror into the submitted
-markup; a paste keeps its formatting through a whitelist that drops scripts, `style` and `on*` (Ctrl/Cmd+Shift+V pastes
-plain text, as in other editors), and the HTML that submits carries no inline styles. Both modes show a status bar with
-word and character counts (`maxLength` counts down) and drop or paste an image to `uploadAction` (a multipart `file`,
-answered with the URL as text) with a placeholder while it uploads. Sanitise on the server; the initial HTML value is
-trusted.
+quote, code, link and image through a small popover form (URL + text, Ctrl/Cmd+K; never `prompt()`; a script address is
+refused under the field, `example.com` becomes `https://example.com`, Escape returns to where it was opened from),
+bullet, numbered and task lists, a 3×3 table (Tab hops its cells), a fenced code block with a language, a rule, clear,
+undo/redo (its own history, since programmatic edits break the browser's) and fullscreen (Escape leaves). Enter
+continues a list and an empty item ends it; Tab/Shift+Tab indent list lines without holding the keyboard: Shift+Tab with
+nothing left to outdent leaves the text, and so does Tab after Escape (`labels.keyboardHelp` says so to a screen
+reader). The Preview view is what the **server** renders: `previewAction` receives `text` and answers an HTML fragment.
+HTML: a WYSIWYG surface with the same tools plus underline, align, indent/outdent, tables with contextual row/column
+tools and task lists whose checkboxes mirror into the submitted markup; a paste keeps its formatting through a whitelist
+that drops scripts, `style` and `on*` (Ctrl/Cmd+Shift+V pastes plain text, as in other editors), and the HTML that
+submits carries no inline styles. Both modes show a status bar with word and character counts (text past `maxLength`
+makes the field invalid, `labels.tooLong`) and drop or paste an image to `uploadAction` (a multipart `file`, answered
+with the URL as text) with a placeholder while it uploads. Sanitise on the server; the initial HTML value is trusted.
 
 In a `FormField`, the html editor is a field like the others: the label names the surface and a click on it focuses the
 surface (label-control.js, through `data-field-control`), `describedBy` lands on the surface, and `required` is reported
 on it — its hidden textarea is a `data-validate-proxy` for the surface, so both `Form({ validate })` and a plain form
 show the message instead of refusing silently; empty paragraphs count as empty. The main toolbar is one tab stop: ← / →
 (mirrored in RTL), Home and End move between the tools and disabled ones are skipped. Below 576px it is one row that
-scrolls sideways instead of wrapping over the text.
+scrolls sideways instead of wrapping over the text, fading the edge that has more.
 
 `sourceView: true` (html mode) adds a **Visual / HTML** switch. The HTML view is the editor's own textarea — the field
 that submits — shown as source to read and edit by hand, with the formatting tools disabled. Going back to Visual, the
@@ -887,15 +897,17 @@ submitted value.
 
 **Autosave.** `autosave: { action, delay? }` posts the draft after `delay` ms without a keystroke (default 1500) —
 urlencoded, the field named like the editor, CSRF and swap headers from `<body data-*>`. The status bar says Unsaved
-changes, Saving…, Saved or Not saved with a **Retry** button (a status bar is drawn for it even with
+changes, Saving…, Saved or Not saved with a **Try again** button (a status bar is drawn for it even with
 `statusBar: false`); only the outcome is announced, politely. A save never runs while an image is still uploading, a
 second one waits for the first, and `editor:saved` / `editor:save-error` fire on the root. The route answers any 2xx;
-the editor does not read the body.
+the editor does not read the body. Leaving the page sends a draft still waiting for its pause (a `keepalive` request, up
+to 64 KB, an image marker included), and the browser asks before leaving only while the last save failed.
 
 ```ts
 Editor({ id: "doc", name: "doc", mode: "html", value, autosave: { action: "/docs/42/draft" }, cursors: "doc-42" });
 
-app.post("/docs/42/draft", { template: Empty }, async (ctx) => {
+const Saved = template(() => html``, "Saved"); // nothing to show: the editor reads the status alone
+app.post("/docs/42/draft", { template: Saved }, async (ctx) => {
   const { doc } = (await ctx.payload) as { doc: string };
   await drafts.save(42, sanitize(doc)); // still the server's job
   return { content: {} };
@@ -985,12 +997,22 @@ a plain form the browser checks (form.js takes the `invalid` event), on the fiel
 `InputGroup`). Nothing shakes under reduced motion; the inline message and the focus move are the signal that does not
 depend on it. A script with its own check calls `uiMotion.shake(control)` for the same beat.
 
-**The one field contract.** Every field control takes the same four things, the same way: `invalid` (the danger frame),
-`describedBy` (ids for `aria-describedby`), `required` (+ `requiredMessage`) and `messages` (per-rule text for the
-validator) — Input, Textarea, NumberInput, Select, Combobox, Otp, Dropzone, Editor and the pickers. `FormField`'s
-`control` callback receives `{ id, describedBy, invalid, required, labelId }`; spread it. `labelId` is the id of the
-field's `<label>` (`<id>-label`): a Select, a TimePicker and the date, month, date-time and colour pickers put it on the
-native field a page without the script shows, which the label's `for` does not reach.
+**The one field contract.** Every control that can sit in a `FormField` takes the same props, by the same names, and
+honours them:
+
+- `value` (and `valueEnd` for a range) where it holds one, `disabled`, `readonly` where the control has such a state,
+  `size`.
+- `invalid` (`aria-invalid` and the danger frame) and `describedBy` (ids for `aria-describedby`).
+- `required` + `requiredMessage`, the text shown when nothing was entered (`data-msg-required`). `messages` holds the
+  wording of the other rules (`pattern`, `min`, `incomplete`…) and never `required`.
+- `labelledBy` (the id of a visible label) and `ariaLabel` (the name when there is none, which wins). A control in parts
+  puts the label before each part's own name: "Start time Minutes", "Price From", "Code Digit 1 of 6".
+
+That covers Input (every `type`), Textarea, NumberInput, Select, Combobox, Slider, Segmented, Rating, ToggleGroup,
+Transfer, Otp, Dropzone, FileInput, InlineEdit, Editor, Switch, Choice, ChoiceCard, ChoiceCardGroup and the date, month,
+time, date-time and colour pickers. `FormField`'s `control` callback receives
+`{ id, describedBy, invalid, required, labelledBy }`; spread it. A click on the field's label focuses the control, also
+when the control is a group.
 
 ```ts
 FormField({
@@ -999,7 +1021,7 @@ FormField({
   required: true,
   help: "We never share it.",
   error: fields.email,
-  control: (a) => Input({ id: a.id, name: "email", type: "email", ...a }),
+  control: (a) => Input({ ...a, name: "email", type: "email" }),
 });
 ```
 
@@ -1045,7 +1067,7 @@ the panel appears beside the control that was changed. Without the script every 
 ignores the fields that do not apply.
 
 `Form` lays its children out as a column of fields (`.form`). A form that is not a column turns that off with
-`layout: false` and brings its own class in `attrs`: a filter bar (`attrs: { class: "d-flex gap-2" }`, or your toolbar's
+`layout: false` and brings its own class in `attrs`: a filter bar (`attrs: { class: "cluster" }`, or your toolbar's
 class), or a one-button POST in a table row, a menu or a sentence, whose button would otherwise stretch to the form's
 width. Everything else stays: the CSRF field, the error banner, `validate`, `guard` and `autosubmit`.
 
@@ -1103,15 +1125,18 @@ not parsed), and `formState()` hands back only top-level strings in `values`. So
 ```ts
 import { applyRowOp, rowOpFrom, rowsFrom } from "@tundralibs/ui/shared/compose";
 
-const body = await ctx.payload;
-const op = rowOpFrom(body, "lines"); // a Repeater button submitted (no script): add, remove:2, up:1, down:0
-if (op) {
-  return {
-    content: { state: "editing", rows: applyRowOp(rowsFrom(body, "lines"), op, { blank: {}, min: 1, max: 20 }) },
-  };
-}
-const form = await formState(InvoiceBody, body);
-if (!form.ok) return { content: { ...form.error, rows: rowsFrom(form.error.values, "lines") } };
+app.post("/invoices/new", { template: InvoiceLines }, async (ctx) => {
+  const body = ((await ctx.payload) ?? {}) as Record<string, unknown>;
+  const op = rowOpFrom(body, "lines"); // a Repeater button submitted (no script): add, remove:2, up:1, down:0
+  if (op) {
+    return {
+      content: { state: "editing", rows: applyRowOp(rowsFrom(body, "lines"), op, { blank: {}, min: 1, max: 20 }) },
+    };
+  }
+  const form = await formState(InvoiceBody, body);
+  if (!form.ok) return { content: { ...form.error, rows: rowsFrom(form.error.values, "lines") } };
+  return { content: { state: "saved" }, redirect: "/invoices" };
+});
 ```
 
 **Without script** Add, Remove and the move buttons are real submit buttons (`<name>-op`, with `formnovalidate`): the
@@ -1119,9 +1144,8 @@ handler applies the op and renders the form again. **With repeater.js** nothing 
 Remove fades the row out and renumbers the rest so the indices stay dense, focus moves to the new row's first control
 (after a removal to the next row's, else to Add), removals and moves are announced, and `repeater:change` fires. At
 `min` and `max` the buttons are `aria-disabled` and described by the reason. A hidden submit button ahead of the rows
-keeps Enter in a field from pressing the first Remove (`defaultSubmit`). A cloned row is not initialised by other
-components' scripts: fields that work by delegation (a plain Input, Textarea, Select, Checkbox, Switch) are fine in a
-row; one that sets itself up on load (DatePicker and so `Input({ type: "date" })`, TimePicker, Slider) is not.
+keeps Enter in a field from pressing the first Remove (`defaultSubmit`). A cloned row's fields are set up as they
+arrive, pickers and sliders included.
 
 ---
 
@@ -1145,25 +1169,26 @@ ColorPicker({
 ColorPicker({ id: "overlay", name: "overlay", ariaLabel: "Overlay", alpha: true, format: "rgb", size: "sm" });
 Rating({ id: "stars", name: "stars", ariaLabel: "Your rating", value: 4, clearable: true });
 Rating({ id: "stay", name: "stay", ariaLabel: "Rate your stay", required: true, requiredMessage: "Pick a rating." });
-Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readOnly: true, size: "sm" });
+Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readonly: true, size: "sm" });
 ```
 
 A transfer list is a native `<select multiple name>` (what a page without the script shows and posts) enhanced into two
 listboxes with search, move buttons, Space to mark, Enter or a double-click to move, Ctrl+A, and a `required` that
-reports like a Select's; it stacks below 768px. The colour picker is a native `<input type="color">` enhanced with a
-saturation square (drag or arrow keys), hue and alpha ranges, a text field in the format you choose and a contrast
-readout against the surface; `alpha` or a non-hex `format` submits the formatted value through a hidden input. A rating
-is a radio group of stars that works without a script (the DOM order is reversed so CSS can fill "every star up to the
-checked one"); `readOnly` renders a half-star display with one accessible label, `clearable` lets a second click on the
-chosen star clear it. A rating's `required` makes one star a must (every radio carries `required`), `invalid` and
-`describedBy` take a server error; an `sm` rating keeps small stars but each is a 24px target. The colour picker takes
-`size` like an `Input`, and its panel opens through the same picker shell as the date and time pickers (flips above when
-there is no room, Escape closes and returns focus).
+reports like a Select's; `maxHeight` (`sm | md | lg`, 15 / 24 / 36rem) caps each list, a move is announced, and it
+stacks below 768px. The colour picker is a native `<input type="color">` enhanced with a saturation square (drag or
+arrow keys), hue and alpha ranges, a text field in the format you choose and a contrast readout against the surface;
+`alpha` or a non-hex `format` submits the formatted value through a hidden input. A rating is a radio group of stars
+that works without a script (the DOM order is reversed so CSS can fill "every star up to the checked one"); `readonly`
+renders a half-star display with one accessible label, `clearable` lets a second click on the chosen star, Delete or
+Backspace clear it. The arrow keys follow the stars and stop at the first and the last. A rating's `required` makes one
+star a must (every radio carries `required`), `invalid` and `describedBy` take a server error; an `sm` rating keeps
+small stars but each is a 24px target. The colour picker takes `size` like an `Input`, and its panel opens through the
+same picker shell as the date and time pickers (flips above when there is no room, Escape closes and returns focus).
 
 ```ts
 Rating({ id: "score", name: "score", ariaLabel: "Your rating", effect: "pop" }); // pop | sweep | spark | liquid
 Rating({ id: "love", name: "love", ariaLabel: "How much did you love it?", effect: "liquid", shape: "heart" });
-Rating({ id: "avg-liquid", ariaLabel: "Average rating", value: 4.3, readOnly: true, effect: "liquid" });
+Rating({ id: "avg-liquid", ariaLabel: "Average rating", value: 4.3, readonly: true, effect: "liquid" });
 ```
 
 `effect` decides how a pick fills the stars: `pop` pops each newly filled star in turn, `sweep` wipes the fill across
@@ -1206,8 +1231,14 @@ DataTable<Invoice>({
       ariaLabel: `Actions for ${r.id}`,
       items: [
         { label: "View", href: `/invoices/${r.id}` },
-        { label: "Duplicate", attrs: { "data-action": `/invoices/${r.id}/duplicate`, "data-method": "post" } },
-        { label: "Delete", danger: true, attrs: { "data-action": `/invoices/${r.id}/delete`, "data-method": "post" } },
+        { label: "Duplicate", post: `/invoices/${r.id}/duplicate`, target: "#invoices" },
+        {
+          label: "Delete",
+          danger: true,
+          post: `/invoices/${r.id}/delete`,
+          target: "#invoices",
+          confirm: `Delete ${r.id}?`,
+        },
       ],
     }),
   toolbar: Input({ type: "search", size: "sm", placeholder: "Filter" }),
@@ -1220,11 +1251,14 @@ The one table: sticky header, pinned/mono/numeric columns, selection with a bulk
 row actions, height caps, `empty` (any `Html`, e.g. an `Empty`) or `labels.empty`. Sort links are swaps that replace the
 table and push history — make them point at the page route
 ([why](./UI-Rapid.md#a-pushable-regions-url-is-the-page-route)). Add `data-filter-scope` around it and
-`[data-table-search]` / `[data-table-filter]` controls for client-side filtering with no backend.
+`[data-table-search]` / `[data-table-filter]` controls for client-side filtering with no backend. A destructive row
+action is a `post` with a `confirm`, never a link, and a destructive bulk button carries `data-confirm`. `rowLabel` says
+what a row is called: its checkbox, its detail toggle and its editable cells are named by it (the row key without it).
 
-The same scope filters anything that is not a table: mark each entry `data-filter-item`. Wrap a set of entries and their
-heading (an FAQ section) in `data-filter-group`: the group is hidden while none of its entries matches and comes back as
-soon as one does. The announced count is still the number of entries.
+The same scope filters anything that is not a table: mark each entry `data-filter-item` (a `CardGrid`'s cards carry it
+already, and a card that is filtered out is unticked). Wrap a set of entries and their heading (an FAQ section) in
+`data-filter-group`: the group is hidden while none of its entries matches and comes back as soon as one does. The
+announced count is still the number of entries.
 
 **Long text.** Cells do not wrap, so one long value (a URL, a description) widens the whole table. Mark that column
 `fill: true`: from 768px it takes the row's spare width and cuts its text short with an ellipsis, and a plain string
@@ -1352,6 +1386,8 @@ with `data-table:columns` (`detail: { hidden, visible }`) on the table, for an a
 The menu is also a small GET form (`<id>-columns-form`), which is what a page without the script uses: its panel sits
 open in the toolbar with an Apply button. Hand the request's entries back and the server renders the choice:
 
+<!-- snippet: props -->
+
 ```ts
 columnToggle: {
   action: "/invoices",
@@ -1364,6 +1400,8 @@ columnToggle: {
 **Column filters.** `filter` on a column draws a control under its heading, in a second header row that is sticky with
 the first: `type: "text"` (matches anywhere in the column) or `type: "select"` (one of `options`; an empty "all" choice
 is added for you).
+
+<!-- snippet: props -->
 
 ```ts
 columns: [
@@ -1485,7 +1523,7 @@ Explorer<Link>({
     rowSelectable: (row) => row.kind === "item", // folders get no checkbox
   },
   actions: (row) => ({
-    quick: [{ label: "Copy short link", icon: "copy", copy: row.short }, {
+    quick: [{ label: "Copy short link", icon: "copy", copy: row.href }, {
       label: "Open",
       icon: "externalLink",
       href: row.href,
@@ -1579,7 +1617,7 @@ DataTable<Step>({
 });
 
 // In the handler: the posted order, a no-script Move up / Move down press applied.
-const ids = sortableOrder(ctx.payload); // ["review", "brief"]
+const ids = sortableOrder(((await ctx.payload) ?? {}) as Record<string, unknown>); // ["review", "brief"]
 ```
 
 Drag to reorder, by pointer events rather than HTML5 drag and drop, so it works by touch. The handle is a real
@@ -1611,7 +1649,7 @@ Kanban({
   id: "sprint",
   label: "Sprint 42",
   action: "/sprint/move", // the board's form posts card, from, column, index here
-  csrfToken: ctx.csrf,
+  csrfToken: view.csrfToken,
   columns: [
     { id: "todo", title: "To do", cards: [{ id: "t1", title: "Write the guide", meta: Badge({ label: "Docs" }) }] },
     { id: "doing", title: "In progress", limit: 3, cards: [] },
@@ -1620,7 +1658,7 @@ Kanban({
 });
 
 // In the handler: the move, applied; a swap gets the board back, a plain post a redirect.
-const move = kanbanMove(ctx.payload); // { card, from, column, index? }
+const move = kanbanMove(((await ctx.payload) ?? {}) as Record<string, unknown>); // { card, from, column, index? }
 
 // One column alone, for a swap of `#sprint-col-doing` (a live update, more cards).
 KanbanColumn(boardProps, "doing");
@@ -1714,7 +1752,8 @@ Count({ value: "99+", title: "143 unread", alert: true });
 Chip({ label: "Design", removable: true });
 Chip({ label: "Read-only" });
 Avatar({ initials: "GH", size: "sm" });
-Avatar({ src, alt: "Grace" });
+Avatar({ src, alt: "Grace Hopper", initials: "GH" }); // the initials take over when the picture does not load
+Avatar({ initials: "GH", alt: "Grace Hopper" }); // a screen reader hears the name, not the letters
 Avatar({ initials: "JS", status: "online" }); // presence dot: online | away | busy | offline
 AvatarGroup({ avatars: [a, b, c] });
 AvatarGroup({ avatars: [a, b, c], fanout: true, names: ["Ada", "Grace", ""] }); // spreads and names on hover / focus / tap
@@ -1773,7 +1812,7 @@ LiquidGauge({ id: "goal", value: 30, label: "Monthly goal", shape: "jug", size: 
 
 A `RollingNumber` is a number whose changed digits roll to the new value in their own columns, up when it grows and down
 when it shrinks, instead of snapping. The server prints it formatted (`format` is `Intl.NumberFormat` options; the
-script formats new values with the same options in `<html lang>`). It changes when its `data-value` does, through
+script formats new values with the same options and `locale`). It changes when its `data-value` does, through
 `uiRolling.set(el, n)`, on a `rapid:push` on its `channel` (the number is `data[key]`, `value` by default), or when a
 swap brings in one with the same `id`, which rolls from the value the old one showed. Screen readers read the plain
 number; the columns are hidden decoration. Without the script, or under reduced motion, the number just changes.
@@ -1785,8 +1824,9 @@ to four laps (still landing on the right digit), the longer wheels take longer, 
 
 A `LiquidGauge` is a `role="meter"` drawn as a vessel of liquid: storage used, a goal, a battery. Its surface rolls
 gently, a new value pours in with a small overshoot or drains away, and the percentage rolls with it. It moves on a
-`data-value` change, `uiGauge.set(el, value)`, a push on `channel` (`{ value, detail? }`) or a swap that keeps its `id`;
-`aria-valuenow` and `aria-valuetext` follow (your own `valueText` is kept). `shape` is `circle`, `jug` or `drop`. The
+`data-value` change, `uiGauge.set(el, value, valueText?)`, a push on `channel` (`{ value, detail?, valueText? }`) or a
+swap that keeps its `id`; `aria-valuenow` and `aria-valuetext` follow (your own `valueText` describes the value it was
+rendered with: send new words with a new value, or the percentage is spoken). `shape` is `circle`, `jug` or `drop`. The
 same liquid drawing fills `Rating({ effect: "liquid" })` and `LikeButton`, in a star or a heart: one SVG per vessel, its
 level a server-rendered `transform` attribute, so without the script every vessel is drawn at its level, and under
 reduced motion it stands still at it.
@@ -1806,10 +1846,10 @@ UptimeBar({
 });
 ```
 
-One bar per day for a status page. `tone` is `ok` / `warning` / `danger` / `none` (no data). Each bar's `label` is what
-a screen reader reads for it. Hovering or focusing a bar dims the others and shows its `text` in the detail line under
-the bars (`detail: "tip"` uses the kit's tooltip instead). The bars are one Tab stop: ←/→ step and Home/End jump. Bars
-that start below the fold rise left to right the first time they come into view, and incident days ring twice. Bars
+One bar per day for a status page. `tone` is `success` / `warning` / `danger` / `neutral` (no data). Each bar's `label`
+is what a screen reader reads for it. Hovering or focusing a bar dims the others and shows its `text` in the detail line
+under the bars (`detail: "tip"` uses the kit's tooltip instead). The bars are one Tab stop: ←/→ step and Home/End jump.
+Bars that start below the fold rise left to right the first time they come into view, and incident days ring twice. Bars
 already on screen at load stay put, and nothing moves under reduced motion. On a phone only the newest half shows, so
 give `phoneStart` as that caption. `entrance: false` keeps the bars still everywhere. Bars printed before they were
 scrolled to print whole either way.
@@ -1819,24 +1859,25 @@ scrolled to print whole either way.
 ```ts
 ActivityHeatmap({
   id: "contributions",
-  label: "Contributions in the last year",
+  title: "Contributions in the last year",
   end: "2026-12-18", // from the request, never the template's clock
   days, // { date: "2026-12-15", count: 9 }, any order; missing days are zero
   idle: "Hover or focus a day for its count",
 });
 ```
 
-A year of daily counts as a grid of squares, one column per week (`weeks`, default 53; `weekStart: 1` starts them on
-Monday), rendered by the server with no chart engine. Five levels are painted from `--color-accent` (`--heatmap-color`
-retunes them); `levels` gives the lowest count of each coloured level, otherwise they are 1 and a quarter, half and
-three quarters of the highest count. Month captions sit over the columns, every other weekday down the side, the total
-above and a "Less … More" legend below. Each day is a list item named in words ("12 contributions on 4 March 2026",
-through `labels`, month names from the shared list). The grid is one Tab stop: ←/→ move a week, ↑/↓ a day, Home/End jump
-to the first and last day, and the hovered or focused day's words show in the detail line. On a narrow screen the grid
-scrolls sideways and starts at the newest week, with or without script, and the weekday labels stay at the start edge
-while the weeks pass under them (on `--heatmap-ground`, the card colour by default). In forced colours the levels become
-a square of the highlight colour growing from the middle of each box. A grid that starts below the fold grows in, week
-by week, when it comes into view; `entrance: false` keeps it still.
+A year of daily counts as a grid of squares, one column per week (`weeks`, default 53; `weekStart: "sunday"` starts them
+on Sunday instead of Monday), rendered by the server with no chart engine. Five levels are painted from `--color-accent`
+(`--heatmap-color` retunes them); `levels` gives the lowest count of each coloured level, otherwise they are 1 and a
+quarter, half and three quarters of the highest count. Month captions sit over the columns, every other weekday down the
+side, the title and the `summary` (the sum, unless you give your own) above and a "Less … More" legend below. Each day
+is a list item named in words ("12 contributions on 4 March 2026", through `labels`, month names from the shared list).
+The grid is one Tab stop: ←/→ move a week, ↑/↓ a day, Home/End jump to the first and last day, and the hovered or
+focused day's words show in the detail line. On a narrow screen the grid scrolls sideways and starts at the newest week,
+with or without script, and the weekday labels stay at the start edge while the weeks pass under them (on
+`--heatmap-ground`, the card colour by default). In forced colours the levels become a square of the highlight colour
+growing from the middle of each box. A grid that starts below the fold grows in, week by week, when it comes into view;
+`entrance: false` keeps it still.
 
 ### [Timeline](./reference/components-timeline.md), [Empty](./reference/components-empty.md), [Skeleton](./reference/components-skeleton.md), [Progress](./reference/components-progress.md)
 
@@ -1844,6 +1885,7 @@ by week, when it comes into view; `entrance: false` keeps it still.
 Timeline({
   items: [{ title: "Created", meta: "09:12", status: "done" }, { title: "Awaiting payment", status: "current" }, {
     title: "Reconciled",
+    status: "pending",
   }],
 });
 Empty({
@@ -1852,7 +1894,7 @@ Empty({
   text: "Import a CSV to start.",
   actions: Button({ label: "Import", size: "sm" }),
 });
-Empty({ variant: "inline", tone: "danger", icon: "warning", title: "Couldn't load", code: `502 · ${requestId}` });
+Empty({ variant: "inline", tone: "danger", icon: "warning", title: "Could not load", code: `502 · ${requestId}` });
 Skeleton({ variant: "title", width: "half" });
 SkeletonTable({ rows: 3 });
 SkeletonCard();
@@ -1863,7 +1905,7 @@ Progress({ indeterminate: true, label: "Connecting" }); // no value: the fill tr
 ProgressRing({ value: 62, size: "lg", tone: "success", showValue: true, label: "Storage" });
 ProgressRing({ indeterminate: true, size: "sm", ariaLabel: "Syncing" });
 Meter({ value: 91, low: 60, high: 85, optimum: 0, label: "Disk", showValue: true });
-Spinner({ ariaLabel: "Loading rows" });
+Spinner({ size: "sm", ariaLabel: "Loading rows" }); // sm | md | lg
 ```
 
 A `status` on a timeline item is said as well as drawn ("Done:", "Current step:", "Upcoming:" before the title, `labels`
@@ -2021,7 +2063,7 @@ PullRefreshButton({ for: "feed" });
 PullRefresh({ id: "feed", scroll: "page", button: false, content: Feed(posts) });
 
 // No runtime, no action: the page refreshes the content itself.
-document.addEventListener("pullrefresh:refresh", (event) => {
+document.addEventListener("pull-refresh:refresh", (event) => {
   event.preventDefault();
   reload(event.detail.target).then(() => event.detail.done(), () => event.detail.done(false));
 });
@@ -2041,13 +2083,14 @@ Letting go past the line, or Refresh, refreshes the target — the root's `data-
 region `#<id>-content`. With rAPId's runtime that is `rapid.swap(action, target, { swap })` when there is an `action`,
 else `rapid.refresh(target)`, which re-fetches only a region the runtime swapped in itself (a `data-load` region); the
 cue holds a spinner until the request settles, then the content settles back on `--ease-drawer`. Without the runtime a
-cancelable `pullrefresh:refresh` event (`detail: { target, done(ok?) }`) lets the page do it. When nobody answers, a
+cancelable `pull-refresh:refresh` event (`detail: { target, done(ok?) }`) lets the page do it. When nobody answers, a
 region with an `action` goes to it — what its Refresh link does without JS — and one without settles back with a console
 note: it never reloads the page on its own, which would lose scroll position and form state nobody asked to lose.
 
 The gesture is a shortcut. The Refresh button (or a `PullRefreshButton` elsewhere) is the keyboard and screen-reader
-path, "Refreshing…" and "Updated" (or "Couldn't refresh") are announced politely, and every word is in `labels`. Under
-reduced motion the content does not travel: the cue fades in over its top edge and out again.
+path, "Refreshing…" and "Updated" (or "Could not refresh. Try again.", which stays up for two seconds) are announced,
+the button shows it is busy meanwhile, and every word is in `labels`. Under reduced motion the content does not travel:
+the cue fades in over its top edge and out again.
 
 ### [CardStack](./reference/components-card-stack.md)
 
@@ -2075,7 +2118,7 @@ Plain HTML first: without JS the deck is a list, and each card carries its own s
 submit buttons (`name="choice" value="skip|keep"`) beside a hidden `card` and the CSRF field. With JS a swipe clicks the
 matching button, so the post is identical however the choice was made: with rAPId's runtime the forms' `data-action`
 posts in place and the reply replaces `target` (by default a polite line under the deck, `#<id>-result`). A cancelable
-`cardstack:choose` (`detail: { card, choice, element }`) fires first; cancelling it keeps the card. Without an `action`
+`card-stack:choose` (`detail: { card, choice, element }`) fires first; cancelling it keeps the card. Without an `action`
 the buttons are plain buttons and the page answers that event. A `CardStack` holds forms, so it must not sit inside
 another form. The gesture follows the writing direction: towards the line's end keeps and towards its start skips (right
 keeps on an LTR page, left on an RTL one), and the arrow keys and the stamps mirror with it. Under reduced motion a card
@@ -2136,7 +2179,7 @@ Card({
 });
 Card({ href: "/projects/1", media: { src, alt: "", ratio: "16x9" }, title: "Linked", body });
 Card({
-  as: "button",
+  tag: "button",
   interactive: true,
   selected: true,
   avatar: Avatar({ initials: "GH" }),
@@ -2150,7 +2193,7 @@ Card({ variant: "danger", title: "Delete workspace", body, footer: Button({ labe
 Variants outlined / elevated / flat / danger, vertical or horizontal, as a `div`, `a` or `button`, with media (the Ratio
 names — `16x9`, the default, `4x3`, `1x1`, `21x9`, `3x4`, `9x16`; lazy by default, an overlay caption), header
 avatar/actions, split footer. The title is a real heading, an `<h3>` unless `headingLevel` (2–6) fits the page's outline
-better, so a screen-reader user can move card to card; a card that is itself a button (`as: "button"`, or `interactive`
+better, so a screen-reader user can move card to card; a card that is itself a button (`tag: "button"`, or `interactive`
 without a link) keeps a plain title, and a title passed as heading markup is used as it is. An `interactive` card that
 is not a link answers Enter and Space like a button (card.js). On a narrow card the header's actions drop to a line of
 their own instead of squeezing the title (the heading keeps at least `--card-heading-min-width`, 10rem, beside them),
@@ -2193,7 +2236,7 @@ CardEdit({ id: "org-acme", action: "/orgs/acme", cancelHref: "/orgs/acme/card", 
   `#<id>`); both carry `data-morph`, so the View Transition every rAPId swap runs grows the card into the form and back.
   Server-first: without the runtime Edit opens the form's page, Save posts (answer with a redirect, or the form again
   with its errors) and Cancel is a link. card.js moves focus into the first field and back to Edit, and Escape cancels.
-  `CardEdit` is a `<form class="card">` (`as: "form"`), so nothing inside it may post a form of its own.
+  `CardEdit` is a `<form class="card">` (`tag: "form"`), so nothing inside it may post a form of its own.
 - **`handle`** is a slot before everything in the header — a `SortableHandle`, which `CardGrid({ sortable })` renders.
 - A tilting hover preview is `attrs: effectAttrs({ tilt: true })` on a linked card with `media`; the hover lift is a
   `translate`, so it composes with the tilt.
@@ -2215,11 +2258,11 @@ CardGrid({
 
 Cards that behave like rows. Selection is the DataTable's idiom: each card's checkbox joins `<id>-bulk` by its `form`
 attribute (the cards are in no form, so a card's own posting menu item keeps one of its own), and the bar above the grid
-— which keeps its room at rest, offering "Select all N" — turns to ink with the count, the operations and Clear once a
-card is ticked. `selected` renders a selection (a reply that keeps one); `selectable: false` on an item leaves it out.
-`sortable` makes every card a Sortable item (grid orientation): drag by the grip, or Space + the arrow keys, across and
-between rows. Shift+click, or Shift+Space on a card's box, ticks (or clears) every card between it and the one toggled
-last, as a DataTable row range does. Without the script the bar shows its operations and the boxes still post.
+— which keeps its room at rest, offering "Select N on this page" — turns to ink with the count, the operations and Clear
+once a card is ticked. `selected` renders a selection (a reply that keeps one); `selectable: false` on an item leaves it
+out. `sortable` makes every card a Sortable item (grid orientation): drag by the grip, or Space + the arrow keys, across
+and between rows. Shift+click, or Shift+Space on a card's box, ticks (or clears) every card between it and the one
+toggled last, as a DataTable row range does. Without the script the bar shows its operations and the boxes still post.
 `--card-grid-min` and `gap` (`sm`, `md`, `lg` — Grid's scale) size the grid.
 
 **Grid or CardGrid?** A `Grid` composes a page: a main column and an aside, a dashboard's tiles, spans you choose per
@@ -2261,7 +2304,7 @@ Tabs({
   active: "billing",
   items: [{ id: "general", label: "General", content }, { id: "billing", label: "Billing", content }],
 });
-Collapsible({ id: "faq-1", title: "What is this?", content, defaultOpen: true });
+Collapsible({ id: "faq-1", title: "What is this?", content, open: true });
 Collapsible({ id: "filters", title: "Filters", meta: Badge({ label: "3" }), headingLevel: 4, content });
 Accordion({ id: "faq", items: [{ title: "One", content }, { title: "Two", content }] });
 Accordion({ id: "settings", multiple: true, items }); // rows open independently
@@ -2310,7 +2353,7 @@ Tabs({
 TabLinks({
   ariaLabel: "Account",
   orientation: "vertical",
-  items: [{ label: "Profile", href: "/account", current: true }],
+  items: [{ label: "Profile", href: "/account", active: true }],
 });
 Tabs({
   id: "inbox",
@@ -2442,7 +2485,10 @@ Breadcrumb({ items: [{ label: "Home", href: "/" }, { label: "Settings", href: "/
 The phone-menu button sits right after the brand. `toggle: "end"` moves it to the bar's trailing edge (it stays right
 before its menu in the Tab order), and `toggle: false` renders no button: the links and `menuActions` are then not shown
 below 768px at all, for a page that offers its navigation another way there (a DocsLayout drawer, a tab bar). A
-DocsLayout's drawer button takes `drawerIcon` so the two buttons do not look alike (`Icon("columns", { size: 20 })`).
+DocsLayout's drawer button takes `drawerIcon` so the two buttons do not look alike (`"columns"`). The button is "Open
+menu", and "Close menu" while its menu is open (`labels.toggle`, `labels.close`); a `SidebarToggle` is "Open navigation"
+and "Close navigation" (`labels.name`, `labels.close`), so a page that shows both buttons names them apart. `ariaLabel`
+names the `<nav>` itself: "Site" by default, "Main" for a Sidebar.
 
 On a touch screen (`pointer: coarse`) the kit's navigation controls are 44px targets: the Navbar and SidebarToggle
 buttons (with a negative margin, so the bar keeps its height), the sidebar's close and collapse buttons, menu rows,
@@ -2478,25 +2524,28 @@ Dropdown({
 });
 ```
 
-An item without `href` is a `<button>` (it used to be a dead `href="#"` link); `attrs` go on the link or button; `post`
-renders a one-button POST form with the CSRF field and `fields` (`target` makes it a rAPId swap) and takes the same
-`confirm` family as a `RowAction`; `danger` colours it; `disabled` keeps it in the list but inert (`aria-disabled`, no
-`href`, skipped by the arrow keys); `separator` (or `MENU_SEPARATOR`) draws a rule. `shortcut` draws the keys with
-`ShortcutKeys` at the row's end and binds them through `shortcutAttrs`: typing them presses the item even while its
-panel is shut, and the page's `?` dialog lists it under `shortcutGroup`. `type: "checkbox" | "radio"` is a choice:
-`menuitemcheckbox` / `menuitemradio` with `aria-checked` inside a menu (`aria-pressed` in a plain navigation list);
-menu.js flips it (a radio clears the others of its `name`) and fires `menu:check` (`detail: { checked, name, value }`)
-for the app to act on. `Menu({ menu: true })` gives the list menu roles (`role="menu"`, `menuitem`, `none` on the
-`<li>`s) — Dropdown, ContextMenu and Menubar pass it; a navigation `Menu` (the sidebar) keeps plain links. In a menu ↑ ↓
-walk the items (wrapping), Home / End jump, a letter jumps to the next item starting with it, → opens a submenu and
-focuses its first item, ← closes it and goes back to its parent (`uiMenu.key`). `size` (`sm` / `md` / `lg`) sets the row
-height on `--control-height-*`, so `data-density` retunes it.
+An item without `href` is a `<button>`; `attrs` go on the link or button; `post` renders a one-button POST form with the
+CSRF field and `fields` (`target` makes it a rAPId swap) and takes the same `confirm` family as a `RowAction`; `danger`
+colours it; `disabled` keeps it in the list but inert (`aria-disabled`, no `href`, skipped by the arrow keys);
+`separator` (or `MENU_SEPARATOR`) draws a rule. `shortcut` draws the keys with `ShortcutKeys` at the row's end and binds
+them through `shortcutAttrs`: typing them presses the item even while its panel is shut, and the page's `?` dialog lists
+it under `shortcutGroup`. `type: "checkbox" | "radio"` is a choice: `menuitemcheckbox` / `menuitemradio` with
+`aria-checked` inside a menu (`aria-pressed` in a plain navigation list); menu.js flips it (a radio clears the others of
+its `name`) and fires `menu:check` (`detail: { checked, name, value }`) for the app to act on. `Menu({ menu: true })`
+gives the list menu roles (`role="menu"`, `menuitem`, `none` on the `<li>`s) — Dropdown, ContextMenu and Menubar pass
+it; a navigation `Menu` (the sidebar) keeps plain links. In a menu ↑ ↓ walk the items (wrapping), Home / End jump, a
+letter jumps to the next item starting with it, → opens a submenu and focuses its first item, ← closes it and goes back
+to its parent (`uiMenu.key`); right to left, → and ← swap. `size` (`sm` / `md` / `lg`) sets the row height on
+`--control-height-*`, so `data-density` retunes it.
 
 A parent can be a page of its own as well: give it `href` **and** `children` and it renders a link followed by a small
-disclosure button for its sublist (`labels.submenu`, "{label} submenu"). The current item reads differently from a
-hovered one in every theme: a tint, the text colour and an accent bar at the start edge (`--nav-current-bg`,
-`--nav-current-color`, `--nav-current-indicator`, shared by Menu, Sidebar, Tree and ListGroup), with `Highlight` in
-forced colours. After a rAPId push (`data-push`), back and forward, menu.js re-marks the link for the new URL.
+disclosure button for its sublist (`labels.submenu`, "{label} submenu"). In a menu (Dropdown, ContextMenu, Menubar),
+where one item cannot do both, it opens its submenu and its own page is the submenu's first item. An item that posts
+needs the token wherever it sits: `Sidebar`, `Menubar` and the rest take `csrfToken` (and `csrfField`), and `menuLabels`
+words the menus inside them. The current item reads differently from a hovered one in every theme: a tint, the text
+colour and an accent bar at the start edge (`--nav-current-bg`, `--nav-current-color`, `--nav-current-indicator`, shared
+by Menu, Sidebar, Tree and ListGroup), with `Highlight` in forced colours. After a rAPId push (`data-push`), back and
+forward, menu.js re-marks the link for the new URL.
 
 ```ts
 Navbar({
@@ -2548,11 +2597,12 @@ button, and makes the nav scroll between a fixed head and foot; `true` keeps it 
 (below 992px) a sidebar with an `id` shows a close (×) button at the top (`closeButton: false` drops it, `labels.close`
 names it), which hands focus back to the toggle; the drawer slides only when it opens or closes, never when a window is
 resized across the breakpoint. **The open drawer is modal** (toggle.js, for a class-only target that is a `.sidebar` or
-carries `data-toggle-modal`, while it is `position: fixed`): it becomes `role="dialog"` with `aria-modal`, named by its
-toggle; focus moves to its close button (else its first link); the rest of the page is `inert` (the backdrop stays live,
-so a press there closes it); the page stops scrolling (`html.has-drawer`); Escape, the backdrop, the × or a picked link
-close it, and focus goes back to the toggle. The DocsLayout nav drawer is the same `Sidebar`, so it behaves the same.
-Menus nest to any depth; the script marks the link matching the full URL (path + hash) current and opens its parents.
+carries `data-toggle-modal`, while it is `position: fixed`): it becomes `role="dialog"` with `aria-modal`, named
+"Navigation" (`labels.drawer`; another target by its toggle); focus moves to its close button (else its first link); the
+rest of the page is `inert` (the backdrop stays live, so a press there closes it); the page stops scrolling
+(`html.has-drawer` says a drawer is open); Escape, the backdrop, the × or a picked link close it, and focus goes back to
+the toggle. The DocsLayout nav drawer is the same `Sidebar`, so it behaves the same. Menus nest to any depth; the script
+marks the link matching the full URL (path + hash) current and opens its parents.
 
 ```ts
 Navbar({
@@ -2602,7 +2652,7 @@ the same pattern as a server-set `data-theme`:
 
 ```ts
 // client: document.addEventListener("sidebar:collapse", (e) => document.cookie = `sidebar=${e.detail.collapsed ? 1 : 0}; path=/`);
-Sidebar({ id: "nav", items, collapsible: true, collapsed: ctx.cookies.get("sidebar") === "1" });
+Sidebar({ id: "nav", items, collapsible: true, collapsed: ctx.cookies.sidebar === "1" });
 ```
 
 On the rail the labels are hidden from sight only, so every link keeps its name, and each link or folded head control
@@ -2611,11 +2661,11 @@ right-to-left page a flyout opens on the rail's left. `collapsible: { shortcut: 
 it (not while typing in a field or with a modifier held): it is bound through `shortcutAttrs` on the toggle, so the `?`
 dialog lists it (under `labels.collapse`) and the toggle carries `aria-keyshortcuts`. `resizable: true` (desktop, not on
 the rail, needs `id`) adds a `role="separator"` handle on the end edge: a drag, ← → (Shift: further), Home and End set
-`--layout-sidebar-width` on the sidebar between `--sidebar-min-width` and `--sidebar-max-width`, a double-click goes
-back to the theme's width, the width is stored per id and `sidebar:resize` (`detail.width`) fires. A pointer can only
-drag the handle; the keys and collapsing to the rail are the single-press alternatives, so keep it an enhancement over a
-width that already works. The drawer opens and closes on `--ease-drawer`, follows a finger or a mouse dragged towards
-its edge and closes past a third of its width or on a flick (else springs back), and closes when a link or
+`--layout-sidebar-width` on the sidebar between `--sidebar-min-width` and `--sidebar-max-width`, a double-click or Enter
+goes back to the theme's width, the width is stored per id and `sidebar:resize` (`detail.width`) fires. A pointer can
+only drag the handle; the keys and collapsing to the rail are the single-press alternatives, so keep it an enhancement
+over a width that already works. The drawer opens and closes on `--ease-drawer`, follows a finger or a mouse dragged
+towards its edge and closes past a third of its width or on a flick (else springs back), and closes when a link or
 `[data-action]` inside it is picked.
 
 ### [Tree](./reference/components-tree.md)
@@ -2637,13 +2687,15 @@ Tree({
 ```
 
 A WAI-ARIA tree: roving tabindex, arrow keys open, close and walk the levels, Home/End, Enter follows the link,
-type-ahead. Groups render open and the script folds the ones not `expanded`, so a page without it shows everything.
-`ariaLabel` names the tree; the chevron is pointer-only and hidden from assistive technology (the item's `aria-expanded`
-says it). `size` (`sm` default, `md`, `lg`) sets the row height on `--control-height-*`. A long badge gives way before
-the name does. **Lazy branches**: a node with `action` and no `children` is a closed parent whose children the server
-sends on first expand — tree.js calls `rapid.swap(action, "#<item id>-group")` and the route answers
-`TreeBranch({ parentId, level, items })`; `labels.loading` shows meanwhile and `labels.failed` if it fails. Without the
-runtime the branch cannot open, so give such a node an `href` to a page that lists it too.
+type-ahead (→ and ← swap right to left). Picking a link row moves `aria-current="page"` to it. Two events bubble from
+the item: `tree:select` (`detail: { id, href }`) and `tree:toggle` (`detail: { id, expanded }`). Groups render open and
+the script folds the ones not `expanded`, so a page without it shows everything. `ariaLabel` names the tree; the chevron
+is pointer-only and hidden from assistive technology (the item's `aria-expanded` says it). `size` (`sm` default, `md`,
+`lg`) sets the row height on `--control-height-*`. A long badge gives way before the name does. **Lazy branches**: a
+node with `action` and no `children` is a closed parent whose children the server sends on first expand — tree.js calls
+`rapid.swap(action, "#<item id>-group")` and the route answers `TreeBranch({ parentId, level, items })`;
+`labels.loading` shows meanwhile and `labels.failed` if it fails. Without the runtime the branch cannot open, so give
+such a node an `href` to a page that lists it too.
 
 ### [Command](./reference/components-command.md)
 
@@ -2672,17 +2724,19 @@ document.addEventListener(
 ```
 
 A floating palette (⌘K or any `[data-command-open]` opens it; overlay click, Escape or its close button closes; focus
-returns) or `inline: true` for an in-page one. With `action` the server answers `?q=` with
-`CommandList({ id, items, query })`. A result is a link (`href`) or a button whose `attrs` make it act — any kit opener
-works (`data-modal-open`, `data-theme-toggle`, `data-action` + `data-target`, `data-confirm`) — and every pick first
-dispatches a cancelable `command:run` (`detail: { label, value, href }`, `value` defaulting to the label), so an app can
-run the command itself. `keywords` are extra words the client-side filter matches ("theme" finds "Toggle dark mode");
-`icon` takes a kit icon name or your own `Html`. `shortcut` draws the keys with `ShortcutKeys` and binds them, so typing
-them runs the command with the palette closed and the `?` dialog lists them (under `group`); a floating palette also
-lists its own ⌘K there (`labels.open`). The first result is active as the palette opens, so Enter runs it; the count is
-a polite live region, so a screen reader hears "3 results" as the list narrows; the active result keeps a ring in forced
-colours. The dismiss button is named "Close" (`labels.close`): an `esc` keycap where there is a keyboard, an × of at
-least 24px on a touch screen, where the key hints in the footer hide.
+returns) or `inline: true` for an in-page one. While a floating one is open the page behind it is inert and does not
+scroll. The results are not Tab stops: ↑ ↓ move through them from the field, and Home and End go to the first and last
+while it is empty. With `action` the server answers `?q=` with `CommandList({ id, items, query })`. A result is a link
+(`href`) or a button whose `attrs` make it act — any kit opener works (`data-modal-open`, `data-theme-toggle`,
+`data-action` + `data-target`, `data-confirm`) — and every pick first dispatches a cancelable `command:run`
+(`detail: { label, value, href }`, `value` defaulting to the label), so an app can run the command itself. `keywords`
+are extra words the client-side filter matches ("theme" finds "Toggle dark mode"); `icon` takes a kit icon name or your
+own `Html`. `shortcut` draws the keys with `ShortcutKeys` and binds them, so typing them runs the command with the
+palette closed and the `?` dialog lists them (under `group`); a floating palette also lists its own ⌘K there
+(`labels.open`). The first result is active as the palette opens, so Enter runs it; the count is a polite live region,
+so a screen reader hears "3 results" as the list narrows; the active result keeps a ring in forced colours. The dismiss
+button is named "Close" (`labels.close`): an `esc` keycap where there is a keyboard, an × of at least 24px on a touch
+screen, where the key hints in the footer hide.
 
 ---
 
@@ -2705,7 +2759,7 @@ order the page declares them, with a filter box (`filter: false` drops it). A ke
 sequences (`g b`, "g then b") of chords (`⌘+K`); a lone `/` is the slash key. The keys are drawn by `ShortcutKeys`, the
 kit's one key renderer (`size: "sm"` for a compact cap in a menu row or a palette result); use it for any keycap on a
 page. With `activate: true` typing the keys presses the element (a link follows, a button runs) after a cancelable
-`shortcut:activate` event (`detail.keys`); never while typing, never with a modifier the spec does not name, and a
+`shortcuts:activate` event (`detail.keys`); never while typing, never with a modifier the spec does not name, and a
 sequence's next key must come within a second. A single-step activating shortcut also gets `aria-keyshortcuts`. The
 dialog is a kit `Modal` that opens and closes without animation, like the command palette; Escape closes it and focus
 goes back. Keys another script already handled (the palette's ⌘K) are left alone.
@@ -2764,19 +2818,19 @@ Up/Down/Home/End and type-ahead in a panel, Right on a submenu parent to open it
 const Comments = template<{ comments: Comment[]; page: number; more: boolean; swap: boolean }>((d, view) => {
   const rows = html`${d.comments.map(CommentRow)}${
     d.more
-      ? LoadMore({ id: "comments-more", as: "li", href: withQuery(view.path, view.query, { page: d.page + 1 }) })
+      ? LoadMore({ id: "comments-more", tag: "li", href: withQuery(view.path, view.query, { page: d.page + 1 }) })
       : ""
   }`;
   return d.swap ? rows : html`<ul>${rows}</ul>`;
 });
-LoadMore({ id: "orders-more", as: "tr", colspan: 4, href: next, auto: true, autoLimit: 3 }); // infinite scroll
+LoadMore({ id: "orders-more", tag: "tr", colspan: 4, href: next, auto: true, autoLimit: 3 }); // infinite scroll
 ```
 
 "Load more" and infinite scroll on rAPId's swap contract. It is a real link to the next page — a full navigation with no
 script — that also carries `data-action`, `data-target="#<id>"` and `data-swap="outer"`: the route answers a swap
 (`ctx.isSwap`) with the next items followed by the next `LoadMore`, and that reply takes the place of the one that asked
 for it. rAPId's outer swap sets the target's `outerHTML`, so a reply of several elements is fine; at the end of the list
-the route leaves the `LoadMore` out. `as` makes it a `div`, the last `li` of a list or the last `tr` of a table body
+the route leaves the `LoadMore` out. `tag` makes it a `div`, the last `li` of a list or the last `tr` of a table body
 (`colspan`). `auto` loads as it nears the viewport and stops after `autoLimit` loads in a row, so a footer stays
 reachable; a click starts the count again. While a load is in flight the element is `aria-busy` and shows a spinner;
 afterwards focus moves from the link (which is gone) to the first new item, and "N more loaded" is announced politely. A
@@ -2843,26 +2897,25 @@ with a click and no key or pointer down first; that click goes straight through,
 its description (`aria-describedby`, an id derived from the button's). Without the script it is a plain button. Under
 reduced motion the fill is drawn at once instead of sweeping, but the hold still has to last its full time.
 
-`progress` draws the request the button starts — the submit of its `form[data-action]`, or its own `data-action` — as a
-bar along its bottom edge. Nothing shows until the runtime's `rapid:request` says the request really left (a click the
-app cancelled, or a page without the runtime, never fills); `rapid:progress` then fills it (an upload; indeterminate
-while the total is unknown), and success pops it once. The button is `aria-busy` while it runs. A script doing its own
-work calls `uiButton.progress(button, fraction)`, with `null` for indeterminate and `false` to finish.
+`progress: true` follows the request the button starts (its own `data-action`, or the submit of its `form[data-action]`)
+as a bar along its bottom edge. Nothing shows until the runtime's `rapid:request` says the request really left, so a
+click the app cancelled, or a page without the runtime, never fills; `rapid:progress` then fills the bar (an upload;
+indeterminate while the size is unknown). When the reply lands the button reads "Done" with a tick that draws itself for
+a moment, or "Failed" in the danger colour if the request failed, then its own label again. Label and outcomes share one
+grid cell, so the button never changes width; it is `aria-busy` while the request runs, and the outcome is announced and
+worded by `labels.done` / `labels.failed`. A script doing its own work calls `uiButton.progress(button, fraction)`, with
+`null` for indeterminate and `false` to finish.
 
-`CopyButton` copies `value` and says so: the label turns into "Copied" with a tick for two seconds, announced through
-the toast region. The two labels share one grid cell, so the button keeps its width and nothing beside it moves.
-`iconOnly: true` is icon-only, its copy icon turning into the tick; `label` (default "Copy") is then read, not shown.
+`CopyButton` copies `value` and says so: its copy icon shrinks away while a tick draws itself in the same place, the
+label turns into "Copied" (`labels.copied`) for two seconds, screen readers hear it, and `copy:done` fires. Without the
+Clipboard API (a plain-http page), or when the browser refuses, the older copy command is tried; when that fails too,
+`copy:error` fires (`detail.text`), the button reads "Could not copy." (`labels.failed`) with a cross for two seconds
+(`data-copy-failed`) and the failure is announced, so the app can offer another way. The words share one grid cell, so
+the button keeps its width and nothing beside it moves. `iconOnly: true` is icon-only; `label` (default "Copy") is then
+read, not shown. Under reduced motion the icon and the words simply swap.
 
-`progress: true` follows the request the button starts (its own `data-action`, or the submit of its
-`form[data-action]`): a bar fills along its bottom edge from rAPId's `rapid:progress` (indeterminate while the size is
-unknown), and when the reply lands the button reads "Done" with a tick that draws itself for a moment — "Failed" in the
-danger colour if the request failed — then its own label again. Label and outcomes share one grid cell, so the button
-never changes width; the outcome is announced through the toast region and worded by `labels.done` / `labels.failed`.
-Without the runtime nothing fills. `hold` asks for a press and hold before the click goes through.
-
-`CopyButton({ value })` copies on click: its copy icon shrinks away while a tick draws itself in the same place, the
-label turns into "Copied" (`labels.copied`) at the same width, and after two seconds both ease back. Under reduced
-motion the icon and the words simply swap.
+A host whose ground is already the ghost button's hover ground sets `--btn-ghost-hover-ground` to the one its ghost
+buttons should take (a table row and a list group do).
 
 ### [Dropdown](./reference/components-dropdown.md), [Popover](./reference/components-popover.md), [InfoTip, tipAttrs](./reference/components-tooltip.md)
 
@@ -2888,7 +2941,7 @@ Button({ label: "Archive", attrs: tipAttrs("Archive this invoice", "bottom") });
 A dropdown with `items` (the shared `MenuItem` model, see Navigation) renders them as a `role="menu"` and follows the
 APG menu button: ↓ / ↑ on the trigger open it on the first / last item, ↑ ↓ walk (wrapping), Home / End, a letter jumps
 (or, in a searchable panel, starts the search), → / ← open and leave a submenu, and Tab moving focus out closes it.
-`menuLabel` names the menu (the trigger's text by default); `size` sizes a text trigger; `csrfToken` reaches POST items.
+`ariaLabel` names the menu (the trigger's text by default); `size` sizes a text trigger; `csrfToken` reaches POST items.
 Dropdowns close on pick, Escape and outside click, and switch to fixed positioning inside a scrolling table. A panel
 with no room below its trigger opens above it instead (in a table too), and it grows out of the trigger: from the middle
 of the trigger, along the panel's edge nearest it (`--dropdown-origin`, measured after any shift, alignment or flip),
@@ -2896,17 +2949,21 @@ rather than from the panel's own middle. They are **searchable by default**: a s
 `Menu`'s items (a parent stays, its sublist opened, while a child matches) or any `[data-dropdown-item]`s; ↓ moves into
 the items, Enter takes the first match, and closing clears it. Its words are `labels` (`search`, `searchPlaceholder`,
 `empty`). A panel with nothing to filter (a notifications feed) hides the box — or pass `searchable: false`. The panel
-caps at `--dropdown-max-height` and scrolls under the box. Popovers restore focus and only claim Escape when open;
-`loadFrom` fetches content lazily; a popover that would run off the viewport is shifted back in (it keeps `--space-4`
-clear of the edge) and flips above its trigger when there is no room below. `PopoverTrigger` is a kit `Button`
-(`variant`, `size`, `attrs`).
+caps at `--dropdown-max-height` and scrolls under the box. Opened from the keyboard, a dropdown with `items` and no
+search box puts focus on its first item (`focusFirst`). Popovers restore focus, close when focus moves on to something
+else, and only claim Escape when open; `loadFrom` fetches content lazily; a popover that would run off the viewport is
+shifted back in (it keeps `--space-4` clear of the edge) and flips above its trigger when there is no room below.
+`PopoverTrigger` is a kit `Button` (`variant`, `size`, `attrs`). A popover without an `ariaLabel` is named by the
+trigger that opened it.
 
 There is **one tooltip mechanism with two forms**: `tipAttrs(text, side?)` on any element (one shared bubble, the
 element's own name shown on hover and keyboard focus) and `InfoTip` (an (i) button with a bubble of its own, rich
 content, describing the button). Both show after a short delay on hover and at once on focus, wrap at a readable
 measure, flip when there is no room on their `side`, and keep `--space-4` clear of the viewport edge. Both follow WCAG
-1.4.13: the pointer can move from the trigger onto the bubble and it stays, and Escape hides it (an InfoTip's Escape is
-consumed, so a dialog around it stays open). An InfoTip still shows from CSS alone without the script.
+1.4.13: the pointer can move from the trigger onto the bubble and it stays, and Escape hides it and nothing else, so a
+dialog around it stays open. On a touch screen a tap shows an `InfoTip`, and a tip on something a tap does not activate
+(an uptime day, an avatar); on a link or a button the tap is its action. An InfoTip still shows from CSS alone without
+the script.
 
 ```ts
 // One panel, opened from triggers anywhere on the page: it moves to whichever asked.
@@ -3013,20 +3070,20 @@ ContextMenu({ id: "row-menu", ariaLabel: "Row actions", items: [{ label: "Rename
 html`<tr data-context-menu="#row-menu">…</tr>`;
 ```
 
-A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed, and
-every press fires `toggle:change`. In a group each toggle is pressed on its own (the arrow keys move between them). One
-choice out of several, such as grid or list view, is a `Segmented`: the group's `exclusive` mode was removed in favour
-of it. `size` (`sm | md | lg`) matches a `Button` of that size; a subtle group's tray is exactly one control of its size
-tall, and its pressed toggle is a raised tile with a control-strength edge. The FAB is a fixed round action in a corner
-(`position`, `extended` for a pill with its label, `hideOnScroll` tucks it away while scrolling down and brings it back
-the moment it takes focus). It sits above a RailLayout's phone tab bar (`--layout-tabbar-height`) and the device's safe
-area, and `position: "center"` is centred in either direction. With two to five `actions` it is a speed dial: the button
-opens a menu of labelled actions above it (`aria-haspopup="menu"`, focus on the first; ↑/↓ walk them, Home/End, Escape
-or a click outside closes and focus returns to the button). Without the script the actions are listed open. A context
-menu opens on right-click, Shift+F10 or a long press on any element pointing at it, placed at the pointer and flipped to
-stay on screen, with arrow keys, Home / End and type-ahead over its items, Tab closing it, and focus returned on close.
-`items` takes the shared `MenuItem` model (buttons, POSTs with `csrfToken`, choices, separators, shortcut hints);
-`content` is still there for anything else.
+A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed
+(never while disabled), and every press fires `toggle:change`. In a group each toggle is pressed on its own (the group
+is one Tab stop; the arrow keys, Home and End move between them). One choice out of several, such as grid or list view,
+is a `Segmented`. `size` (`sm | md | lg`) matches a `Button` of that size; a subtle group's tray is exactly one control
+of its size tall, and its pressed toggle is a raised tile with a control-strength edge. The FAB is a fixed round action
+in a corner (`position`, `extended` for a pill with its label, `hideOnScroll` tucks it away while scrolling down and
+brings it back the moment it takes focus). It sits above a RailLayout's phone tab bar (`--layout-tabbar-height`) and the
+device's safe area, and `position: "center"` is centred in either direction. With two to five `actions` it is a speed
+dial: the button opens a menu of labelled actions above it (`aria-haspopup="menu"`, focus on the first; ↑/↓ walk them,
+Home/End, Escape or a click outside closes and focus returns to the button). Without the script the actions are listed
+open. A context menu opens on right-click, Shift+F10 or a long press on any element pointing at it, placed at the
+pointer and flipped to stay on screen, with arrow keys, Home / End and type-ahead over its items, Tab closing it, and
+focus returned on close. `items` takes the shared `MenuItem` model (buttons, POSTs with `csrfToken`, choices,
+separators, shortcut hints); `content` is still there for anything else.
 
 ### [LikeButton](./reference/components-like-button.md)
 
@@ -3040,10 +3097,10 @@ LikeButton({ id: "save-7", effect: "burst", shape: "star", showLabel: true, labe
 
 A toggle button (`aria-pressed`) for a like, a favourite or a save. A press flips it at once, plays its `effect` —
 `liquid` (the default: the shape fills with liquid poured from the top), `pop`, or `burst` (a pop and confetti) — rolls
-the `count` by one, and fires `like:change` (`detail: { pressed }`). With a `name` it is a submit button posting `1` to
-like and `0` to unlike (the change it asks for), so inside a `form[data-action]` rAPId posts it without a reload and the
-server's reply has the last word; without the script the same form posts by a reload. `labels.like` is its name, hidden
-unless `showLabel`; under reduced motion the shape fills without the pour. `size` is `sm | md | lg` (the control
+the `count` by one, and fires `like-button:change` (`detail: { pressed }`). With a `name` it is a submit button posting
+`1` to like and `0` to unlike (the change it asks for), so inside a `form[data-action]` rAPId posts it without a reload
+and the server's reply has the last word; without the script the same form posts by a reload. `labels.like` is its name,
+hidden unless `showLabel`; under reduced motion the shape fills without the pour. `size` is `sm | md | lg` (the control
 heights), and `disabled` renders a disabled button that ignores presses and hover.
 
 ### [Effects](./reference/components-effects.md)
@@ -3072,10 +3129,11 @@ SwipeRow({
   fullSwipe: true,
   actions: {
     start: [{ label: "Pin", tone: "accent" }],
-    end: [{ label: "Archive", tone: "warning", action: "/mail/12/archive" }, {
+    end: [{ label: "Archive", tone: "warning", post: "/mail/12/archive" }, {
       label: "Delete",
       tone: "danger",
-      action: "/mail/12/delete",
+      post: "/mail/12/delete",
+      confirm: "The message goes for good.", // asks first, like a RowAction
     }],
   },
 });
@@ -3137,13 +3195,13 @@ Scripts reach three of them directly: `uiEffects.ripple(el, x?, y?)`, `uiEffects
 `SwipeRow({ actions })` is swipe actions, the mail-app row: dragging the row sideways (by finger or mouse) uncovers its
 `start` or `end` buttons, which stay open past a third of their width or after a flick. With `fullSwipe`, dragging past
 half the row stretches the outer button across it and lets go into it. Each action is a link (`href`), a POST form that
-swaps the row (`action`, `fields`, the row's `csrfToken`), or a button that fires `swipe:action`
-(`detail: { row, action }`). Nothing needs the gesture: a ⋮ on the row (`[data-swipe-toggle]`, shown on a touch screen
-and on hover with a mouse, not a Tab stop, named "Actions for <item>", `labels.actions` / `labels.actionsItem`) opens
-the end side (else the start) and closes it again, ←/→ on the focused row open and close its sides, Tab into a button
-opens its side, Escape or a click elsewhere closes it, and one row is open at a time. Tones are
-`neutral | accent | success | warning | danger`; the width is `--swipe-action-width`. Without the script the buttons sit
-beside the row.
+swaps the row (`post`, `fields`, the row's `csrfToken`), or a button that fires `swipe:action`
+(`detail: { row, action }`); any may ask first (`confirm`, `confirmTitle`, `confirmLabel`). Nothing needs the gesture: a
+⋮ on the row (`[data-swipe-toggle]`, shown on a touch screen and on hover with a mouse, not a Tab stop, named "Actions
+for <item>", `labels.actions` / `labels.actionsItem`) opens the end side (else the start) and closes it again, ←/→ on
+the focused row open and close its sides, Tab into a button opens its side, Escape or a click elsewhere closes it, and
+one row is open at a time. Tones are `neutral | accent | success | warning | danger | info`; the width is
+`--swipe-action-width`. Without the script the buttons sit beside the row.
 
 `data-theme-transition="wipe"`, on a `[data-theme-toggle]` or on `<html>` for every toggle, is the dark mode wipe: the
 new palette grows as a circle from the toggle over `--theme-wipe-duration` (450ms), through a View Transition. A browser
@@ -3170,9 +3228,9 @@ the bell, LiveFeed and LoadMore all go through it, and they are heard from insid
 ### [Alert](./reference/components-alert.md), [Toast](./reference/components-toast.md), [Modal](./reference/components-modal.md)
 
 ```ts
-Alert({ variant: "info", title: "Scheduled maintenance", body: "Saturday 02:00–04:00 UTC.", dismissible: true });
-Alert({ variant: "danger", title: "Validation failed", fields: { email: "Enter a valid email" } }); // what FormErrorAlert renders
-Toast({ variant: "success", body: "Invoice sent", meta: "INV-2048", autoDismissMs: 4000 });
+Alert({ tone: "info", title: "Scheduled maintenance", body: "Saturday 02:00–04:00 UTC.", dismissible: true });
+Alert({ tone: "danger", title: "Validation failed", fields: { email: "Enter a valid email" } }); // what FormErrorAlert renders
+Toast({ tone: "success", body: "Invoice sent", meta: "INV-2048", autoDismissMs: 4000 });
 Toast({
   variant: "ink",
   body: "3 rows deleted",
@@ -3186,14 +3244,21 @@ Modal({
   body,
   footer: html`${Button({ label: "Cancel", variant: "ghost" })}${Button({ label: "Delete", variant: "danger" })}`,
 });
-Alert({ variant: "info", body: "Exports now include tags.", dismissible: true, storageKey: "exports-tags" });
+Alert({ tone: "info", body: "Exports now include tags.", dismissible: true, storageKey: "exports-tags" });
 ```
+
+Dismissed from the keyboard, focus moves on to the next dismissible notice's close button, else the previous one's, else
+the next control on the page; `data-dismiss-return="<selector>"` on the alert (or its button) names another place.
 
 A dismissible alert with `storageKey` stays dismissed in that browser: shared/js/dismiss.js records it in localStorage
 and in a `ui-alert-<key>=1` cookie, and removes the alert when it arrives again. Read the cookie on the server with
 `alertDismissed(cookieHeader, key)` and leave the alert out, so the page never jumps. `Banner({ storageKey })` works the
-same way (`bannerDismissed`). The alert's role follows its variant: `alert` (interrupts) for warning and danger,
-`status` for the rest.
+same way (`bannerDismissed`). An alert's `tone` is the kit's set (`accent` for news that is not a status, with no icon
+of its own). Its role follows the tone: `alert` (interrupts) for warning and danger, `status` for the rest.
+
+**Notices from a rAPId route need no toast markup.** A reply that carries a notice (the runtime's `rapid:notice`, `kind`
+`success`, `info`, `warning` or `error`) shows as a toast in the page's region, in that kind's tone (`error` is
+`danger`); its text is set as text. `ToastRegion({ notices: false })` leaves the event to the app.
 
 A timed toast can show its time running out: `countdown: "bar"` (or `true`) runs a bar down its bottom edge,
 `countdown: "ring"` empties a ring round the seconds left in place of the icon; both pause while the pointer or focus is
@@ -3261,7 +3326,8 @@ document.addEventListener("modal:open", (event) => loadOptions(event.target)); /
 `guard: true` marks the dialog dirty on any input; closing it then (backdrop, Escape, ×, Cancel) asks "Discard changes?"
 in the page's `ConfirmModal` (`labels.guardTitle|guardText|guardConfirm`). A valid submit or a reset clears the mark,
 and a guarded `Form` inside counts too. `modal:open` (`detail.opener`) and `modal:close` bubble from the dialog; a Sheet
-sends `sheet:open` / `sheet:close`. `headingLevel` (2–6) sets the title's heading level.
+sends `sheet:open` / `sheet:close`. `headingLevel` (2–6) sets the title's heading level. `closable: false` is a flow
+that must finish: no ×, and only the dialog's own buttons close it.
 
 ```ts
 Toast({
@@ -3286,6 +3352,9 @@ off, then its own `[data-dismiss]` button is clicked, so whatever dismissing doe
 after 4px of sideways movement, so a click still clicks, and a mostly vertical drag is left to the page.
 `[data-swipe-dismiss]` gives any element the same gesture (`="off"` opts a toast out). The close button stays, so the
 gesture is never the only way; under reduced motion it works without the fly-off.
+
+While a dialog is open the page behind it does not scroll and does not shift. When it closes, focus goes back to what
+opened it; if that was an item of a menu that has closed since, to the menu's trigger.
 
 `Modal({ resetOnClose: true })` puts the forms inside back to how they rendered each time the dialog closes, however it
 closed: values, and with them the validator's touched marks, inline errors and `aria-invalid`. Every kit control follows
@@ -3326,9 +3395,9 @@ Sheet({
     Button({ label: "Save", type: "submit" })
   }`,
 });
-Banner({ variant: "info", body: "Markets close early on Friday.", action: { label: "Details", href: "/notices/1" } });
+Banner({ tone: "info", body: "Markets close early on Friday.", action: { label: "Details", href: "/notices/1" } });
 Banner({
-  variant: "warning",
+  tone: "warning",
   body: "Billing fails over to the backup provider tonight.",
   dismissible: true,
   storageKey: "failover-2026-10",
@@ -3347,8 +3416,8 @@ its footer for the home indicator and caps a bottom sheet at 85% of the small vi
 A banner is the page-level strip an alert is not: full width, centred text, one action, an optional close that
 `storageKey` remembers across visits; `sticky` keeps it at the top. It renders visible, so a page without the script
 shows it; shared/js/dismiss.js removes it when the browser dismissed it before, and the `ui-banner-<key>=1` cookie lets
-the server leave it out instead (`bannerDismissed(cookieHeader, key)`), which spares the jump. Its role follows its
-variant like an alert's.
+the server leave it out instead (`bannerDismissed(cookieHeader, key)`), which spares the jump. Its role follows its tone
+like an alert's.
 
 ### [Tour](./reference/components-tour.md)
 
@@ -3365,11 +3434,13 @@ Button({ label: "Take the tour", attrs: { "data-tour-start": "#welcome" } });
 ```
 
 A spotlight walkthrough: a scrim with a cut-out sized to each step's target and a card placed beside it (`placement`
-flips when there is no room; a step without a target centres its card), Back/Next/Done/Skip, arrow keys, Escape, focus
-trapped in the card and returned to the starter, `tour:step` and `tour:done` events. `storageKey` remembers completion
-and `startOn: "load"` runs it once for a new visitor. The arrow that points along the line is Next (← in a right-to-left
-page), and the card is described by the step's text, so a screen reader reads it with the title. `ariaLabel` names the
-tour; `labels.progress` words "Step {n} of {total}".
+flips when there is no room; a step without a target centres its card; one whose target is not on the page is passed
+over and not counted), Back/Next/Done/Skip, arrow keys, Escape, focus trapped in the card and returned to the starter,
+`tour:step` and `tour:done` events. `storageKey` remembers completion and `startOn: "load"` runs it once for a new
+visitor. The arrow that points along the line is Next (← in a right-to-left page), and the card is described by the
+step's text, so a screen reader reads it with the title. `ariaLabel` names the tour (read before each title),
+`headingLevel` sets the titles' level (3), and `labels.progress` words "Step {n} of {total}". While it runs the page
+behind does not scroll, and the keys work wherever the last press landed.
 
 ### [ConsentBanner](./reference/components-consent.md)
 
@@ -3453,10 +3524,10 @@ html`<button data-lock-now>Lock</button>`; // anywhere
 a close request never dismiss. It locks after `idle` minutes with no input (wall time, so a hidden tab locks when it is
 shown again), on a `[data-lock-now]` click, or at once when the server renders it `locked`. Each lock starts a fresh
 copy of the unlock form (kept in a `<template>`) and plays the frame's arrival; an unlock reply without `next` closes it
-and focus goes back where it was. Sign out is a POST with the CSRF field. `lock:locked` and `lock:unlocked` bubble from
-the dialog with `detail.reason` (`idle`, `demand`, `server`, `tab`); `uiLockScreen.lock()` / `.unlock()` for scripts.
-The server must refuse every request while the session is locked: the lock screen is the face of that rule, not the
-rule.
+and focus goes back where it was. Sign out is a POST with the CSRF field. `lock-screen:lock` and `lock-screen:unlock`
+bubble from the dialog with `detail.reason` (`idle`, `demand`, `server`, `tab`); `uiLockScreen.lock()` / `.unlock()` for
+scripts. The server must refuse every request while the session is locked: the lock screen is the face of that rule, not
+the rule.
 
 ### [LiveStatus](./reference/components-live-status.md), [LoadingBar](./reference/components-loading-bar.md)
 
@@ -3469,10 +3540,10 @@ createCoreTemplate({ live: true, loadingBar: true }); // or LoadingBar() once pe
 Live status says when the page has lost its realtime connection and when it is back. It follows rAPId's `rapid:live`
 event (`detail.connected`, from the live bridge) and the browser's own `offline` / `online`, so it works on a plain page
 too, and it never opens a socket. Nothing shows until the connection has been down for `delay` ms (1500 by default: a
-page load or a blip never flashes it); then "Connection lost. Reconnecting…", and on reconnect "Back online" for
+page load or a blip never flashes it); then "Connection lost. Reconnecting…", and on reconnect "Back online." for
 `linger` ms before it leaves. `variant: "bar"` is a full-width strip that sticks to the top; `"inline"` is a dot and a
 few words for a navbar, taking no room while idle. Each message is said through `uiLive.announce`: a lost connection
-interrupts, "Back online" waits its turn, and both are heard inside an open modal. `labels` replaces every message.
+interrupts, "Back online." waits its turn, and both are heard inside an open modal. `labels` replaces every message.
 
 The loading bar is the thin line across the top of the page while a swap is in flight. It starts on the runtime's
 `rapid:request` once 120 ms have passed (a quick swap shows nothing), creeps towards 90%, and completes and fades when
@@ -3511,11 +3582,11 @@ Without the script it is a bell with a number on it; under reduced motion the nu
 A `StatusIsland` is a small pill floating at the top (or `position: "bottom"`) middle of the screen that says what the
 app is doing in the background, and it morphs from one state to the next instead of popping: `idle` (hidden), `busy` (a
 spinner), `done` (a tick), `error`. It widens or narrows for the new line, the icon cross-fades, and with `detail` a
-button opens it into a card. A page renders one; the server sets it by swapping the whole island, by a push on `channel`
-(`{ state, text, detail?, progress? }`, detail as plain lines and progress a fraction drawn along the bottom), or a
-script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as text, never markup. Each new line or
-state is said through `uiLive.announce` — the first one too, which a live region hidden while idle would lose — and an
-`error` interrupts. An island the server swaps in says its line as well.
+button opens it into a card, which Escape or a press outside closes. A page renders one; the server sets it by swapping
+the whole island, by a push on `channel` (`{ state, text, detail?, progress? }`, detail as plain lines and progress a
+fraction drawn along the bottom), or a script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as
+text, never markup. Each new line or state is said through `uiLive.announce` — the first one too, which a live region
+hidden while idle would lose — and an `error` interrupts. An island the server swaps in says its line as well.
 
 ### [Inbox](./reference/components-inbox.md)
 
@@ -3546,7 +3617,7 @@ An `Inbox` puts the notification pieces together: a `NotificationBell` that open
 (`panel: "inline"` puts the panel in the page instead), Unread / All tabs, the rows and an optional `footer`. Each row
 (`InboxItem`) is one link the width of the row. An unread row is bold, has a dot at the start edge and the visually
 hidden word "Unread", and a mark-as-read button that sits beside the link, not inside it. On desktop the button shows
-when the row is hovered or focused, on touch screens it is always there. "Mark all read" sits in the head. The counts
+when the row is hovered or focused, on touch screens it is always there. "Mark all as read" sits in the head. The counts
 stay in step: the bell's badge and its accessible name ("Notifications, 3 unread"; word it with
 `bellLabels: { unread }`), the Unread tab's count, and `data-unread` on the root.
 
@@ -3648,8 +3719,8 @@ links and fields need no variant. Its title is an `h1` (`headingLevel` for a her
 stay above a Section's at every width. `mediaFrame: false` drops the media's radius, clip and shadow for a picture with
 its own shape; a framed picture's shadow is no longer clipped by the hero. `parallax` lets the media drift on scroll —
 only beside the text in a split layout from 992px, and only downwards (away from the actions) when stacked; the text
-always paints above it. `fill` makes it the first screen (`100svh` minus `--hero-fill-offset`, the sticky header by
-default), with a `footer` strip (facts, logos) inside it.
+always paints above it. `fill` makes it the first screen (`100svh` minus `--hero-fill-offset`: by default the room the
+layout's header takes, sticky or not), with a `footer` strip (facts, logos) inside it.
 
 A FeatureGrid has no heading of its own: put it in a Section, which titles it, and its items' titles are `h3`s
 (`headingLevel` otherwise). A linked item is clickable as a whole; its title carries an arrow, underlines on hover and
@@ -3708,8 +3779,9 @@ with `seats` (kept current as the count changes), in the table's currency and lo
 the two prices.
 
 Side by side, the plans share their rows (CSS subgrid): every price starts at the same height and every action sits on
-the same line, however the names and descriptions wrap. A browser without subgrid stacks each plan as a column; set
-`--pricing-head-min-height` there to give every head one height.
+the same line, however the names and descriptions wrap. Picking a period is announced politely ("Yearly prices shown",
+`labels.periodShown`). A plan needs a price: `price`, or the numeric `amount`. A browser without subgrid stacks each
+plan as a column; set `--pricing-head-min-height` there to give every head one height.
 
 ### [Section](./reference/components-section.md)
 
@@ -3776,6 +3848,7 @@ CompareTable({
 LogoCloud({
   id: "customers",
   title: "Trusted by finance teams at",
+  headingLevel: 2,
   logos: [{ alt: "Northwind", src: "/img/logos/northwind.svg", width: 168, height: 40, href: "/customers/northwind" }, …],
   columns: "5",
 });
@@ -3869,26 +3942,29 @@ photos.map((p, i) =>
 );
 ```
 
-The carousel is a scroll-snap track: it scrolls by hand with nothing loaded, and the script adds prev/next, dots, arrow
-keys, the active slide and autoplay that pauses on hover, focus and off-screen. With `autoplay` a stop / start button
-leads the bar (`labels.stop`, `labels.start`; WCAG 2.2.2): a stop holds whatever the pointer does next. A slide change a
-person makes is announced politely ("2 of 5", `labels.position`); one the autoplay makes is not. Dots are drawn in the
-control colour (`--color-border-control`), at least 3:1 against the page. `controls: "sides"` puts 44px arrows at the
-slides' middle edges (outside them where the viewport has room). `stack: "sm" | "md" | "lg"`, `stackReducedMotion` and
-`stackNoScript` turn the track into a plain grid of the slides below that breakpoint, under reduced motion, or without
-the script. `scroll: "page"` drives the track from the page: pinned under the header with the slides filling the frame,
-in a band of that screen plus one per later slide; each slide holds for `hold` (default 0.8) of its screen and the
-outgoing one fades through the brief move; buttons, dots and keys scroll the page. A slide taller than the frame stacks
-the carousel instead of being clipped. `effect: "depth"` is the carousel depth: the slide in the middle faces you and
-its neighbours turn away, and shrink as they leave it (`--carousel-depth-width`, `-turn`, `-shrink`; `-dim` fades them
-too, off by default because faded text falls below 4.5:1); slides snap to the middle and the buttons centre the next
-one. Reduced motion keeps a flat row. `effect: "coverflow"` snaps the same way but tucks the neighbours in behind the
-middle slide, overlapping it, turned away, smaller and blurred the further they are; `coverflow` picks the look,
-`"tilt"` (that one, the default), `"overlap"` (overlapping, flat) or `"side"` (side by side, no overlap). The knobs are
-`--carousel-coverflow-pull`, `-turn`, `-shrink`, `-blur` and `-darken`. Blur rather than fading shows the distance, so
-the middle slide keeps full contrast; under reduced motion the slides sit flat and side by side, still blurred. The
-lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to the full image without the script): keys, swipe,
-counter, caption, backdrop click, and focus back on the thumbnail. Each step is announced ("Image 2 of 6: …",
+The carousel is a scroll-snap track: it scrolls by hand with nothing loaded, and the script adds prev/next, dots, keys
+(arrows, Home and End, from the track or its own buttons), the active slide and autoplay that pauses on hover, focus and
+off-screen. With `autoplay` a stop / start button leads the bar (`labels.stop`, `labels.start`; WCAG 2.2.2): a stop
+holds whatever the pointer does next, and a start runs until the pointer or focus enters the slides. When every slide
+fits, the bar and the arrows are hidden. A slide change a person makes is announced politely ("2 of 5",
+`labels.position`); one the autoplay makes is not. Dots are drawn in the control colour (`--color-border-control`), at
+least 3:1 against the page. `controls: "sides"` puts 44px arrows at the slides' middle edges (outside them where the
+viewport has room). `stack: "sm" | "md" | "lg"`, `stackReducedMotion` and `stackNoScript` turn the track into a plain
+grid of the slides below that breakpoint, under reduced motion, or without the script. `scroll: "page"` drives the track
+from the page: pinned under the header with the slides filling the frame, in a band of that screen plus one per later
+slide; each slide holds for `hold` (default 0.8) of its screen and the outgoing one fades through the brief move;
+buttons, dots and keys scroll the page. A slide taller than the frame stacks the carousel instead of being clipped.
+`effect: "depth"` is the carousel depth: the slide in the middle faces you and its neighbours turn away, and shrink as
+they leave it (`--carousel-depth-width`, `-turn`, `-shrink`; `-dim` fades them too, off by default because faded text
+falls below 4.5:1); slides snap to the middle and the buttons centre the next one. Reduced motion keeps a flat row.
+`effect: "coverflow"` snaps the same way but tucks the neighbours in behind the middle slide, overlapping it, turned
+away, smaller and blurred the further they are; `coverflow` picks the look, `"tilt"` (that one, the default),
+`"overlap"` (overlapping, flat) or `"side"` (side by side, no overlap). The knobs are `--carousel-coverflow-pull`,
+`-turn`, `-shrink`, `-blur` and `-darken`. Blur rather than fading shows the distance, so the middle slide keeps full
+contrast; under reduced motion the slides sit flat and side by side, still blurred. The lightbox is a `<dialog>` opened
+by any `LightboxLink` (a plain link to the full image without the script): keys, swipe, counter, caption, backdrop
+click, and focus back on the thumbnail. Arrows, Home and End move between images; a single image shows neither arrows
+nor counter. It fires `lightbox:open` and `lightbox:close`. Each step is announced ("Image 2 of 6: …",
 `labels.announce`); an image still loading is veiled with a turning ring, one that fails says so (`labels.error`); an
 item's `srcset` / `sizes` let the browser pick the file for the screen. The backdrop is denser than the page's media
 scrim (`--lightbox-scrim`, 0.9 black) and the counter sits on a ground of its own.
@@ -3952,8 +4028,9 @@ paper and a no-script page get — and with the script shows `from` at once (so 
 back), keeps the final value's width reserved (the digits never shift the line) and counts up once when it first enters
 the viewport, ending on the exact server text. `format` takes the Chart's names — `number`, `integer`, `compact`,
 `percent`, `currency:XXX`, `unit:<intl unit>` or `{ intl, prefix, suffix }` — so one vocabulary formats a chart axis and
-the figure above it. Use CountUp for a figure that arrives once; `RollingNumber` for a value that changes while the page
-is open (a price per period, a live count). Scroll steps pin a stage while the page scrolls through the steps' text,
+the figure above it. The decimals follow the value (4.8 stays 4.8, 0.42 as `percent` is 42%) unless `decimals` says
+otherwise. Use CountUp for a figure that arrives once; `RollingNumber` for a value that changes while the page is open
+(a price per period, a live count). Scroll steps pin a stage while the page scrolls through the steps' text,
 cross-fading each step's media and marking the current one `aria-current` — the step whose text is nearest the
 viewport's middle, so picture and text never disagree; a step's opening heading is drawn at `--scroll-steps-title-size`
 (default `--font-size-3xl`, a `clamp()` works), and `dim: false` keeps every step at full text colour.

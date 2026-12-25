@@ -4,10 +4,16 @@
  * localStorage key). One step shows at a time: its target is scrolled
  * into view, the spotlight is sized to it (CSSOM), the card is placed
  * beside it with shared/js/float.js (flipped when there is no room) and
- * follows scroll and resize. Tab is trapped in the card; → / Next and
- * ← / Back move; Done, Skip and Escape end it and focus goes back to
- * the starter. Fires `tour:step` ({ index, total, target }) and
+ * follows scroll and resize. The page behind does not scroll while it runs,
+ * Tab is trapped in the card, and a press on the scrim changes nothing; → /
+ * Next and ← / Back move (mirrored right to left) wherever focus is; Done,
+ * Skip and Escape end it and focus goes back to the starter. A step whose
+ * target is not on the page is passed over and not counted. Fires `tour:step` ({ index, total, target }) and
  * `tour:done` ({ completed }) on the root.
+ *
+ * @event tour:step { index, total, target }: on the tour for each step shown
+ * @event tour:done { completed }: on the tour when it ends; `completed` is
+ *   false when it was left early
  */
 (() => {
   const SPOT_PAD = 6;
@@ -17,7 +23,9 @@
   const steps = (root) => [...root.querySelectorAll("[data-tour-step]")];
   const card = (root) => root.querySelector(".tour__card");
   const spot = (root) => root.querySelector(".tour__spot");
-  const targetOf = (step) => globalThis.uiFind(step.getAttribute("data-target"));
+  const targetOf = (step) => globalThis.uiFind(step.getAttribute("data-tour-target"));
+  /** The steps this page can show: a centred one, or one whose target is here. */
+  const live = (root) => steps(root).filter((step) => !step.getAttribute("data-tour-target") || targetOf(step));
 
   /** Reads (or, with `save`, writes) whether the tour was done; no storage → never done. */
   function stored(root, save) {
@@ -41,8 +49,7 @@
   function place(root) {
     const run = running.get(root);
     if (!run) return;
-    const step = steps(root)[run.index];
-    const target = step ? targetOf(step) : null;
+    const target = run.step ? targetOf(run.step) : null;
     const c = card(root);
     const s = spot(root);
     if (!c || !s) return;
@@ -61,7 +68,7 @@
       height: px(r.height + 2 * SPOT_PAD),
     });
     const offset = SPOT_PAD + 10;
-    const side = sideFor(step.getAttribute("data-placement"), c);
+    const side = sideFor(run.step.getAttribute("data-placement"), c);
     float.place(target, c, { side, offset });
     // Beside a wide target (a full-width field) there is room on neither
     // side: float.js flips but cannot shift sideways, so fall through
@@ -74,39 +81,41 @@
     }
   }
 
-  function show(root, index) {
+  /** Shows the step `by` places from the current one (0: the first); past the last, the tour is done. */
+  function show(root, by) {
     const run = running.get(root);
-    const all = steps(root);
-    if (!run || !all.length) return;
-    // Skip a step whose target is not on this page.
-    let i = index;
-    const dir = index >= run.index ? 1 : -1;
-    while (i >= 0 && i < all.length && all[i].getAttribute("data-target") && !targetOf(all[i])) i += dir;
-    if (i < 0 || i >= all.length) {
-      if (dir > 0) end(root, true);
+    if (!run) return;
+    const all = live(root);
+    const i = run.step ? all.indexOf(run.step) + by : 0;
+    if (i < 0) return;
+    if (i >= all.length) {
+      end(root, true);
       return;
     }
-    run.index = i;
-    all.forEach((step, n) => (step.hidden = n !== i));
+    const step = run.step = all[i];
+    steps(root).forEach((s) => (s.hidden = s !== step));
     const progress = root.querySelector("[data-tour-progress]");
     if (progress) {
-      const t = progress.getAttribute("data-template") || "{n} of {total}";
-      progress.textContent = t.replace("{n}", String(i + 1)).replace("{total}", String(all.length));
+      progress.textContent = globalThis.uiFormat.fill(
+        progress.getAttribute("data-label-progress") || "{n} of {total}",
+        { n: i + 1, total: all.length },
+      );
     }
     const back = root.querySelector("[data-tour-back]");
     if (back) back.disabled = i === 0;
     const next = root.querySelector("[data-tour-next]");
     if (next) {
       next.textContent = i === all.length - 1
-        ? next.getAttribute("data-done-label") || "Done"
-        : next.getAttribute("data-next-label") || "Next";
+        ? next.getAttribute("data-label-done") || "Done"
+        : next.getAttribute("data-label-next") || "Next";
     }
     const c = card(root);
-    c?.setAttribute("aria-labelledby", `${all[i].id}-title`);
+    // The card's own aria-label ("Tour") is part of the name: it names itself first.
+    c?.setAttribute("aria-labelledby", `${c.id} ${step.id}-title`);
     // The step's text is read with its title when focus lands on the card.
-    if (all[i].querySelector(".tour__body[id]")) c?.setAttribute("aria-describedby", `${all[i].id}-body`);
+    if (step.querySelector(".tour__body[id]")) c?.setAttribute("aria-describedby", `${step.id}-body`);
     else c?.removeAttribute("aria-describedby");
-    const target = targetOf(all[i]);
+    const target = targetOf(step);
     if (target) {
       target.scrollIntoView({ block: "center", inline: "nearest", behavior: reduced() ? "instant" : "smooth" });
     }
@@ -118,11 +127,13 @@
   }
 
   function start(root, starter) {
-    if (running.has(root) || !steps(root).length) return;
+    if (running.has(root) || !live(root).length) return;
     globalThis.uiMotion.cancelExit(root);
-    const run = { index: 0, starter };
+    const run = { step: null, starter: starter ?? document.activeElement };
     running.set(root, run);
     root.hidden = false;
+    globalThis.uiScrollLock.hold(root);
+    globalThis.uiLayer.transient(root, () => end(root, false)); // Escape
     // A tour swapped out mid-run lets go of its listeners.
     const update = () => {
       if (root.isConnected) place(root);
@@ -140,6 +151,8 @@
   function drop(root) {
     running.get(root)?.stop?.();
     running.delete(root);
+    globalThis.uiScrollLock.release(root);
+    globalThis.uiLayer.closed(root);
   }
   document.addEventListener("rapid:swapped", () => {
     for (const root of running.keys()) if (!root.isConnected) drop(root);
@@ -148,24 +161,17 @@
   function end(root, completed) {
     const run = running.get(root);
     if (!run) return;
-    run.stop?.();
-    running.delete(root);
+    drop(root);
     stored(root, true);
     globalThis.uiMotion.exit(root, () => {
+      // Back to the starter; started by the page itself, to the next control.
+      if (!globalThis.uiFocus.to(run.starter)) globalThis.uiFocus.leave(root);
       root.hidden = true;
       steps(root).forEach((step) => (step.hidden = true));
       const c = card(root);
       if (c) globalThis.uiFloat.clear(c);
-      if (run.starter?.isConnected) run.starter.focus();
     });
     root.dispatchEvent(new CustomEvent("tour:done", { bubbles: true, detail: { completed } }));
-  }
-
-  /** Next, or the end after the last step. */
-  function forward(root) {
-    const run = running.get(root);
-    if (run.index >= steps(root).length - 1) end(root, true);
-    else show(root, run.index + 1);
   }
 
   document.addEventListener("click", (event) => {
@@ -180,53 +186,45 @@
     }
     const root = event.target.closest?.("[data-tour]");
     if (!root || !running.has(root)) return;
-    if (event.target.closest("[data-tour-next]")) forward(root);
-    else if (event.target.closest("[data-tour-back]")) {
-      show(root, running.get(root).index - 1);
-    } else if (event.target.closest("[data-tour-skip]")) {
+    if (event.target.closest("[data-tour-next]")) show(root, 1);
+    else if (event.target.closest("[data-tour-back]")) show(root, -1);
+    else if (event.target.closest("[data-tour-skip]")) {
       end(root, false);
     }
   });
 
+  // A press on the scrim leaves focus where it is, in the card.
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target.closest?.("[data-tour-scrim]")) event.preventDefault();
+  });
+  document.addEventListener("mousedown", (event) => {
+    if (event.target.closest?.("[data-tour-scrim]")) event.preventDefault();
+  });
+
+  // The keys work wherever focus is while a tour runs (but in a dialog opened over it).
   document.addEventListener("keydown", (event) => {
-    const root = event.target.closest?.("[data-tour]");
-    if (!root || !running.has(root)) return;
-    const run = running.get(root);
-    const typing = event.target.matches?.("input, textarea, select, [contenteditable]");
-    // Next is the arrow that points along the line: → left to right, ← in RTL.
-    const rtl = getComputedStyle(card(root) ?? root).direction === "rtl";
-    if (event.key === "Escape") {
+    const root = [...running.keys()].at(-1);
+    const c = root && card(root);
+    if (!c || (!root.contains(event.target) && event.target.closest?.("dialog"))) return;
+    const { uiFocus, uiKeys } = globalThis;
+    if (event.key === "Tab") {
+      const list = uiFocus.list(c);
+      const at = list.indexOf(document.activeElement);
+      const last = list.length - 1;
+      if (event.shiftKey ? at > 0 : at >= 0 && at < last) return;
+      if (!event.shiftKey && document.activeElement === c) return;
       event.preventDefault();
-      event.stopPropagation();
-      end(root, false);
-    } else if (event.key === (rtl ? "ArrowLeft" : "ArrowRight") && !typing) {
-      event.preventDefault();
-      forward(root);
-    } else if (event.key === (rtl ? "ArrowRight" : "ArrowLeft") && !typing) {
-      event.preventDefault();
-      if (run.index > 0) show(root, run.index - 1);
-    } else if (event.key === "Tab") {
-      const c = card(root);
-      const focusable = [
-        ...c.querySelectorAll(
-          "button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
-        ),
-      ]
-        .filter((el) => el.offsetParent !== null);
-      if (!focusable.length) {
-        event.preventDefault();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === c)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      uiFocus.to(list[event.shiftKey ? last : 0]);
+      return;
     }
+    if (event.target.matches?.("input, textarea, select, [contenteditable]")) return;
+    // Next is the arrow that points along the line: → left to right, ← in RTL.
+    const by = uiKeys.step(event, { within: c });
+    if (!by) return;
+    event.preventDefault();
+    // A held key walks the steps but does not end the tour.
+    if (event.repeat && by > 0 && running.get(root).step === live(root).at(-1)) return;
+    show(root, by);
   });
 
   // Focus that escapes the card (a click on the scrim) comes back to it.

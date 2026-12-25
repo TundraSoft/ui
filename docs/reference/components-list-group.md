@@ -37,36 +37,37 @@ the site's navigation belongs in `Menu` / `Sidebar`.
 
 ### `ListGroupItem`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `text` | `string | Html` |  | A second, muted line under the label. |
-| `href` | `string` |  | Makes the row a link. |
-| `action` | `boolean` |  | Makes the row a `<button type="button">` (give it `attrs`); ignored with `href`. |
-| `active` | `boolean` |  | The selected row: accent bar and tint (the navigation components' current look), `aria-current="true"`. A ListGroup is a list of rows where one may be selected; for the site's navigation use `Menu` (or a `Sidebar`), which marks the page with `aria-current="page"`. |
-| `disabled` | `boolean` |  | Muted and inert (`aria-disabled`; a link loses its href). |
-| `icon` | `Html | IconName` |  | Leading icon: markup, or an icon by name (built in or registered, drawn at 16px). |
-| `badge` | `Html` |  | Trailing badge (a `Badge`, a count). |
-| `meta` | `string | Html` |  | Small muted text at the end of the row — a time, a size. |
-| `actions` | `Html` |  | Controls at the row's end, beside a whole-row link or button (`href` or `action`): a `Button`, a `Dropdown`, a `CopyButton`. The row then renders as a stretched link: the label is the `<a>` (or `<button>`) and its hit area covers the whole row, hover included, while the actions sit above it and take their own clicks. Nothing interactive is nested inside the link. |
-| `attrs` | `Attrs` |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. |
-| `dismissible` | `boolean` |  | This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. |
-| `dismissAction` | `string` |  | Where this row's dismissal is posted (a dismissible row): its × is a real submit, and the reply replaces the row (`#<rowId>`). |
-| `rowId` | `string` |  | The `<li>`'s id — needed with `dismissAction`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `text` | `string \| Html` |  |  | A second, muted line under the label. |
+| `href` | `string` |  |  | Makes the row a link. |
+| `action` | `boolean` |  |  | Makes the row a `<button type="button">` (give it `attrs`); ignored with `href`. |
+| `active` | `boolean` |  |  | The selected row: accent bar and tint (the navigation components' current look), `aria-current="true"`. A ListGroup is a list of rows where one may be selected; for the site's navigation use `Menu` (or a `Sidebar`), which marks the page with `aria-current="page"`. |
+| `disabled` | `boolean` |  |  | Muted and inert (`aria-disabled`; a link loses its href). |
+| `icon` | `IconSlot` |  |  | Leading icon: markup, or an icon by name (built in or registered, drawn at 16px). |
+| `badge` | `Html` |  |  | Trailing badge (a `Badge`, a count). |
+| `meta` | `string \| Html` |  |  | Small muted text at the end of the row — a time, a size. |
+| `actions` | `Html` |  |  | Controls at the row's end, beside a whole-row link or button (`href` or `action`): a `Button`, a `Dropdown`, a `CopyButton`. The row then renders as a stretched link: the label is the `<a>` (or `<button>`) and its hit area covers the whole row, hover included, while the actions sit above it and take their own clicks. Nothing interactive is nested inside the link. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. |
+| `dismissible` | `boolean` |  |  | This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. |
+| `dismissAction` | `string` |  |  | Where this row's dismissal is posted (a dismissible row): its × is a real submit, and the reply replaces the row (`#<rowId>`). |
+| `rowId` | `string` |  |  | The `<li>`'s id — needed with `dismissAction`. |
 
 ### `ListGroupProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `items` | `ListGroupItem[]` | yes |  |
-| `variant` | `ListGroupVariant` |  |  |
-| `numbered` | `boolean` |  | Renders an `<ol>` with a counter in front of each row. |
-| `size` | `ListGroupSize` |  |  |
-| `dismissible` | `boolean` |  | Every row can be dismissed (shared/js/swipe.js, see `SwipeRow`): drag or flick it sideways past a third of its width — the layer behind it fills in and turns the danger colour — hover it for a × with a mouse, or press Delete on it; it flies off and folds away, and `swipe:dismiss` bubbles from it. With `dismissAction` on a row the dismissal is posted. Without the script the rows are plain rows. |
-| `csrfToken` | `string` |  | The CSRF token for the rows' `dismissAction` forms. |
-| `labels` | `Partial` |  | Built-in text of dismissible rows (see `SwipeLabels`). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `items` | `ListGroupItem[]` | yes |  |  |
+| `variant` | `ListGroupVariant` |  |  |  |
+| `numbered` | `boolean` |  |  | Renders an `<ol>` with a counter in front of each row. |
+| `size` | `ListGroupSize` |  |  |  |
+| `dismissible` | `boolean` |  |  | Every row can be dismissed (shared/js/swipe.js, see `SwipeRow`): drag or flick it sideways past a third of its width — the layer behind it fills in and turns the danger colour — hover it for a × with a mouse, or press Delete on it; it flies off and folds away, and `swipe:dismiss` bubbles from it. With `dismissAction` on a row the dismissal is posted. Without the script the rows are plain rows. |
+| `csrfToken` | `string` |  |  | The CSRF token for the rows' `dismissAction` forms. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `labels` | `Partial<SwipeLabels>` |  |  | Built-in text of dismissible rows (see `SwipeLabels`). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -98,7 +99,7 @@ ListGroup({
   <li class="swipe-row" data-swipe-row="">
     <div class="swipe-row__under" aria-hidden="true">
       <span class="swipe-row__hint">
-        <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span data-swipe-hint>Dismiss</span>
       </span>
     </div>
@@ -106,7 +107,7 @@ ListGroup({
       <div class="swipe-row__content">
         <div class="list-group__item">
           <span class="list-group__icon" aria-hidden="true">
-            <svg width="16" height="16" width="2" width="18" height="14" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
           </span>
           <span class="list-group__body">
             <span class="list-group__label">Ava commented</span>
@@ -115,14 +116,14 @@ ListGroup({
         </div>
       </div>
       <button type="button" class="swipe-row__close js-only" data-swipe-close aria-label="Dismiss Ava commented" title="Dismiss Ava commented">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
     </div>
   </li>
   <li class="swipe-row" id="note-7" data-swipe-row="">
     <div class="swipe-row__under" aria-hidden="true">
       <span class="swipe-row__hint">
-        <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span data-swipe-hint>Dismiss</span>
       </span>
     </div>
@@ -137,7 +138,7 @@ ListGroup({
       </div>
       <form method="post" class="swipe-row__form" action="/notifications/7/dismiss" data-action="/notifications/7/dismiss" data-target="#note-7" data-swap="outer">
         <button type="submit" class="swipe-row__close" data-swipe-close aria-label="Dismiss Invoice paid" title="Dismiss Invoice paid">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </form>
     </div>
@@ -171,7 +172,7 @@ ListGroup({
   <li>
     <a class="list-group__item list-group__item--active" aria-current="true" href="/mail/inbox">
       <span class="list-group__icon" aria-hidden="true">
-        <svg width="16" height="16" width="2" width="18" height="14" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </span>
       <span class="list-group__body">
         <span class="list-group__label">Inbox</span>
@@ -184,7 +185,7 @@ ListGroup({
   <li>
     <a class="list-group__item" href="/mail/sent">
       <span class="list-group__icon" aria-hidden="true">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </span>
       <span class="list-group__body">
         <span class="list-group__label">Sent</span>
@@ -194,7 +195,7 @@ ListGroup({
   <li>
     <a class="list-group__item" href="/mail/archive">
       <span class="list-group__icon" aria-hidden="true">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </span>
       <span class="list-group__body">
         <span class="list-group__label">Archive</span>

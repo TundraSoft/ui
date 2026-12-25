@@ -93,8 +93,8 @@ export const usage: Record<string, UsageExample[]> = {
             actions: {
               start: [{ label: "Pin", tone: "accent" }],
               end: [
-                { label: "Archive", tone: "warning", action: "/mail/12/archive" },
-                { label: "Delete", tone: "danger", action: "/mail/12/delete", attrs: effectAttrs({ fold: true }) },
+                { label: "Archive", tone: "warning", post: "/mail/12/archive" },
+                { label: "Delete", tone: "danger", post: "/mail/12/delete", attrs: effectAttrs({ fold: true }) },
               ],
             },
           })

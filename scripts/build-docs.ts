@@ -4,44 +4,39 @@
  * by the `docs` task) plus the module's own CSS and JS: every exported
  * function with its signature and JSDoc, every exported type with its
  * properties (JSDoc per prop) or union members, constants, the CSS class
- * hooks a theme can target, and the data-* attributes / events the
- * behaviour script uses. Committed, and checked for drift in CI, so the
+ * hooks a theme can target, the data-* attributes the behaviour script
+ * uses, and the events it fires (whether each can be cancelled and what its
+ * `detail` holds: the `@event` lines, see examples/docs/js-hooks.ts). It
+ * also prints the HTML blocks of docs/UI-Recipes.md. Committed, and checked for drift in CI, so the
  * reference can never lag the code.
  *
  * Runtime-agnostic via @tundralibs/compat (the `deno doc` step itself is
  * Deno-only — it is the one dev tool that needs Deno; the generated files
  * are what ship).
  */
-import { ensureDir, pathExists, readTextFile, writeTextFile } from "@tundralibs/compat/file";
+import { ensureDir, readTextFile, writeTextFile } from "@tundralibs/compat/file";
 import { render } from "@tundralibs/rapid/ui";
 import { usage } from "../examples/docs/usage.ts";
 import { prettyHtml } from "../examples/docs/pretty-html.ts";
 import { usageSnippets } from "../examples/docs/snippets.ts";
 import { cssHooks, SHARED_CSS, sharedHooks } from "../examples/docs/css-hooks.ts";
+import { type EventDoc, jsHooks, sharedEvents } from "../examples/docs/js-hooks.ts";
+import { withRecipeHtml } from "../examples/docs/recipe-html.ts";
+import {
+  checkTables,
+  code,
+  docText,
+  type JsDoc,
+  type LinkTo,
+  mdTable,
+  type Param,
+  paramName,
+  propsOf,
+  propsTable,
+  type TsType,
+  typeRepr,
+} from "./reference-markdown.ts";
 
-type TsType = { repr?: string; kind?: string; value?: unknown };
-type JsDocTag = { kind: string; doc?: string; value?: string };
-type JsDoc = { doc?: string; tags?: JsDocTag[] };
-
-/**
- * A declaration's JSDoc as one line of prose: its text, then what the tags
- * say. `deno doc` moves `@deprecated` and a `@default` on a line of its own
- * out of the text, and a reference that drops them hides exactly what a
- * reader needs ("use `labels.close` instead", "defaults to 15").
- */
-function docText(jsDoc?: JsDoc): string {
-  const parts = [jsDoc?.doc?.trim() ?? ""];
-  for (const tag of jsDoc?.tags ?? []) {
-    if (tag.kind === "deprecated") parts.push(`**Deprecated.** ${tag.doc?.trim() ?? ""}`.trim());
-    else if (tag.kind === "default" && tag.value) parts.push(`Default: ${tag.value.trim()}.`);
-    else if (tag.kind === "unsupported" && tag.value?.startsWith("@default")) {
-      parts.push(`Default: ${tag.value.slice("@default".length).trim()}.`);
-    }
-  }
-  return parts.filter(Boolean).join(" ");
-}
-type Prop = { name: string; optional?: boolean; tsType?: TsType; jsDoc?: JsDoc };
-type Param = { kind: string; name?: string; optional?: boolean; tsType?: TsType; left?: Param };
 type Decl = {
   kind: string;
   declarationKind?: string;
@@ -64,87 +59,18 @@ const rootUrl = (() => {
   return f.slice(0, f.indexOf("/components/"));
 })();
 const rel = (fileUrl: string) => fileUrl.replace(rootUrl + "/", "");
-const esc = (s: string) => s.replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ").trim();
-const code = (s: string) => `\`${s.replace(/`/g, "'")}\``;
-
-// deno-lint-ignore no-control-regex
-const ANSI = /\u001b\[[0-9;]*m/g;
-
-function typeRepr(t?: TsType): string {
-  if (!t) return "unknown";
-  if (t.repr && ANSI.test(t.repr)) return t.repr.replace(ANSI, "");
-  if (t.kind === "union" && Array.isArray(t.value)) return (t.value as TsType[]).map(typeRepr).join(" | ");
-  if (t.kind === "intersection" && Array.isArray(t.value)) return (t.value as TsType[]).map(typeRepr).join(" & ");
-  if (t.kind === "typeLiteral") {
-    const props = (t.value as { properties?: Prop[] })?.properties ?? [];
-    return `{ ${props.map((p) => `${p.name}${p.optional ? "?" : ""}: ${typeRepr(p.tsType)}`).join("; ")} }`;
-  }
-  if (t.kind === "array") return `${typeRepr(t.value as TsType)}[]`;
-  if (t.kind === "fnOrConstructor") {
-    const f = t.value as { params?: Param[]; tsType?: TsType };
-    return `(${(f.params ?? []).map((p) => `${paramName(p)}: ${typeRepr(p.tsType)}`).join(", ")}) => ${
-      typeRepr(f.tsType)
-    }`;
-  }
-  if (t.kind === "parenthesized") return `(${typeRepr(t.value as TsType)})`;
-  if (t.kind === "literal" && t.repr !== undefined) return JSON.stringify(t.repr);
-  if (t.repr) return t.repr;
-  return t.kind ?? "unknown";
-}
-
-/** Properties of a type literal, or of every literal member of an intersection. */
-function propsOf(t?: TsType): { props: Prop[]; extends: string[] } {
-  if (!t) return { props: [], extends: [] };
-  if (t.kind === "typeLiteral") return { props: (t.value as { properties?: Prop[] })?.properties ?? [], extends: [] };
-  if (t.kind === "intersection" && Array.isArray(t.value)) {
-    const out = { props: [] as Prop[], extends: [] as string[] };
-    for (const m of t.value as TsType[]) {
-      if (m.kind === "typeLiteral") out.props.push(...propsOf(m).props);
-      else out.extends.push(typeRepr(m));
-    }
-    return out;
-  }
-  return { props: [], extends: [] };
-}
-
-function paramName(p: Param): string {
-  if (p.kind === "identifier") return p.name ?? "arg";
-  if (p.kind === "assign" && p.left) return `${paramName(p.left)} = …`;
-  if (p.kind === "object") return "{ … }";
-  if (p.kind === "array") return "[ … ]";
-  return p.name ?? "arg";
-}
-
 function signature(name: string, d: Decl): string {
   const f = d.def ?? {};
   const tp = f.typeParams?.length ? `<${f.typeParams.map((t) => t.name).join(", ")}>` : "";
   const params = (f.params ?? []).map((p) => {
     const t = p.kind === "assign" && p.left ? p.left.tsType : p.tsType;
-    return `${paramName(p)}${p.optional ? "?" : ""}: ${typeRepr(t)}`;
+    const name = p.kind === "assign" && p.left ? `${paramName(p.left)}?` : `${paramName(p)}${p.optional ? "?" : ""}`;
+    return `${name}: ${typeRepr(t)}`;
   }).join(", ");
   return `${name}${tp}(${params}): ${typeRepr(f.returnType)}`;
 }
 
-function propsTable(props: Prop[]): string {
-  const rows = props.map((p) =>
-    `| ${code(p.name)} | ${code(typeRepr(p.tsType))} | ${p.optional ? "" : "yes"} | ${esc(docText(p.jsDoc))} |`
-  );
-  return ["| Prop | Type | Required | Description |", "| --- | --- | --- | --- |", ...rows].join("\n");
-}
-
 const snippets = await usageSnippets();
-
-/** Behaviour hooks: data-* attributes and custom events the script reads or fires. */
-async function jsHooks(path: string): Promise<{ attrs: string[]; events: string[] }> {
-  if (!(await pathExists(path))) return { attrs: [], events: [] };
-  const js = await readTextFile(path);
-  const attrs = new Set<string>();
-  for (const m of js.matchAll(/data-[a-z][a-z0-9-]*/g)) attrs.add(m[0]);
-  const events = new Set<string>();
-  // `file-input:change`, `data-table:columns`: the component's name may hold a hyphen.
-  for (const m of js.matchAll(/["'`]([a-z][a-z-]*:[a-z-]+)["'`]/g)) events.add(m[1]);
-  return { attrs: [...attrs].sort(), events: [...events].sort() };
-}
 
 type Entry = { name: string; decl: Decl };
 type Module = {
@@ -196,8 +122,35 @@ const exportPath = (m: Module): string => {
   return `@tundralibs/ui/${m.id.replace("-", "/")}`;
 };
 
+const pageOf = (m: Module) => `${m.group}-${m.id}.md`;
+/** The page that documents each exported name, for `{@link Name}`. */
+const homes = new Map<string, Module>();
+for (const m of modules) for (const e of m.entries) if (!homes.has(e.name)) homes.set(e.name, m);
+
+/** The events of a script as a table: what it fires, or what a page can send it. */
+const eventTable = (events: EventDoc[], extra?: (e: EventDoc) => string) =>
+  mdTable(
+    ["Event", "Can be cancelled", "`detail`", "When", ...(extra ? ["Script"] : [])],
+    events.map((e) => [
+      code(e.name),
+      e.cancelable ? "yes" : "",
+      e.detail.map(code).join(", "),
+      e.text,
+      ...(extra ? [extra(e)] : []),
+    ]),
+  );
+
+const allEvents: EventDoc[] = [];
 await ensureDir("docs/reference");
 for (const m of modules) {
+  const linkTo: LinkTo = (name) => {
+    const own = m.entries.some((e) => e.name === name);
+    const home = own ? m : homes.get(name);
+    // A constant is a list item, not a heading: the page is as close as a link gets.
+    const isHeading = home?.entries.some((e) => e.name === name && e.decl.kind !== "variable");
+    if (!home) return undefined;
+    return `${own ? "" : pageOf(home)}${isHeading ? `#${name.toLowerCase()}` : own ? "#constants" : ""}`;
+  };
   const L: string[] = [];
   L.push(`# ${m.group}/${m.id}`, "");
   L.push(`<!-- GENERATED by scripts/build-docs.ts from ${m.file} — edit the source, then \`deno task docs\`. -->`, "");
@@ -226,7 +179,7 @@ for (const m of modules) {
     L.push("## Functions", "");
     for (const f of fns) {
       L.push(`### \`${f.name}\``, "", "```ts", signature(f.name, f.decl), "```", "");
-      if (docText(f.decl.jsDoc)) L.push(docText(f.decl.jsDoc), "");
+      if (docText(f.decl.jsDoc, linkTo)) L.push(docText(f.decl.jsDoc, linkTo), "");
     }
   }
   if (types.length) {
@@ -234,10 +187,10 @@ for (const m of modules) {
     for (const t of types) {
       const tt = t.decl.def?.tsType;
       L.push(`### \`${t.name}\``, "");
-      if (docText(t.decl.jsDoc)) L.push(docText(t.decl.jsDoc), "");
+      if (docText(t.decl.jsDoc, linkTo)) L.push(docText(t.decl.jsDoc, linkTo), "");
       const { props, extends: ext } = propsOf(tt);
       if (ext.length) L.push(`Extends ${ext.map(code).join(", ")}.`, "");
-      if (props.length) L.push(propsTable(props), "");
+      if (props.length) L.push(propsTable(props, linkTo), "");
       else if (tt?.kind === "union") L.push((tt.value as TsType[]).map((u) => `- ${code(typeRepr(u))}`).join("\n"), "");
       else if (!ext.length) L.push("```ts", `type ${t.name} = ${typeRepr(tt)}`, "```", "");
     }
@@ -247,7 +200,7 @@ for (const m of modules) {
     for (const v of vars) {
       L.push(
         `- ${code(v.name)}: ${code(typeRepr(v.decl.def?.tsType))}${
-          docText(v.decl.jsDoc) ? ` — ${esc(docText(v.decl.jsDoc))}` : ""
+          docText(v.decl.jsDoc, linkTo) ? ` — ${docText(v.decl.jsDoc, linkTo).replace(/\s*\n\s*/g, " ")}` : ""
         }`,
       );
     }
@@ -299,20 +252,61 @@ for (const m of modules) {
     }
   }
   if (m.js) {
-    const { attrs, events } = await jsHooks(m.js);
+    const { attrs, events, listens } = await jsHooks(m.js, m.group === "components" ? m.id : undefined);
+    allEvents.push(...events, ...listens);
     if (attrs.length || events.length) {
+      const shared = [...new Set([...events, ...listens].map((e) => e.file))].filter((file) => file !== m.js);
+      const files = [...(attrs.length ? [m.js] : []), ...shared].map((file) => `\`${file}\``);
       L.push(
         "## Behaviour",
         "",
-        `\`${m.js}\` ships in \`ui.js\` (delegated on \`document\`, re-initialised after a rAPId swap).`,
+        `${files.join(" and ")} ${
+          files.length > 1 ? "ship" : "ships"
+        } in \`ui.js\` (delegated on \`document\`, set up again for markup a swap brings).`,
         "",
       );
       if (attrs.length) L.push(`Attributes it reads or writes: ${attrs.map(code).join(", ")}.`, "");
-      if (events.length) L.push(`Events: ${events.map(code).join(", ")}.`, "");
+      if (events.length) {
+        L.push(
+          "Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):",
+          "",
+          eventTable(events),
+          "",
+        );
+      }
+      if (listens.length) L.push("Events a page can send it:", "", eventTable(listens), "");
     }
   }
-  await writeTextFile(`docs/reference/${m.group}-${m.id}.md`, L.join("\n").replace(/\n{3,}/g, "\n\n"));
+  const page = L.join("\n").replace(/\n{3,}/g, "\n\n");
+  checkTables(page, pageOf(m));
+  await writeTextFile(`docs/reference/${pageOf(m)}`, page);
 }
+
+// Every event of the kit on one page: the component pages have their own, a shared script has no page.
+const listed = new Set(allEvents.map((e) => e.name));
+allEvents.push(...(await sharedEvents()).filter((e) => !listed.has(e.name)));
+allEvents.sort((a, b) => a.name.localeCompare(b.name));
+const eventsPage = [
+  "# package/events",
+  "",
+  "<!-- GENERATED by scripts/build-docs.ts from the scripts' `@event` lines — edit those, then `deno task docs`. -->",
+  "",
+  "Every custom event the kit's scripts fire. All of them bubble, so one listener on `document` hears each of them. `preventDefault()` on one that can be cancelled stops what the kit would do next; the others report something that has happened.",
+  "",
+  eventTable(allEvents.filter((e) => !e.listens), (e) => code(e.file)),
+  "",
+  "## Events a page sends",
+  "",
+  "Dispatched by your own script on the element named, to make a component follow a change it cannot see.",
+  "",
+  eventTable(allEvents.filter((e) => e.listens), (e) => code(e.file)),
+  "",
+].join("\n");
+checkTables(eventsPage, "package-events.md");
+await writeTextFile("docs/reference/package-events.md", eventsPage);
+
+// The recipes guide prints what its code renders (examples/docs/recipes.ts).
+await writeTextFile("docs/UI-Recipes.md", withRecipeHtml(await readTextFile("docs/UI-Recipes.md")));
 
 const groups: Module["group"][] = ["components", "layouts", "templates", "package"];
 const I = [
@@ -331,6 +325,7 @@ for (const g of groups) {
     const names = m.entries.filter((e) => e.decl.kind === "function").map((e) => code(e.name)).join(", ");
     I.push(`- [${m.id}](reference/${m.group}-${m.id}.md)${names ? ` — ${names}` : ""}`);
   }
+  if (g === "package") I.push("- [events](reference/package-events.md) — every custom event the scripts fire");
   I.push("");
 }
 await writeTextFile("docs/Reference.md", I.join("\n"));

@@ -12,7 +12,7 @@
  * `max-width: 767.98px` (never 767px: a fractional viewport, at a zoom
  * level, would match neither). Width queries say `screen`, so paper gets
  * the print layer's layout, not a phone's. The grid (`col-xl-*`), the
- * utilities (`d-xl-*`) and the layouts (Docs's TOC column, the Sidebar
+ * `.hide-*` helpers and the layouts (Docs's TOC column, the Sidebar
  * layout's aside) all switch on these same values.
  *
  * v2 changes primary from a hue to ink and adds a single accent. Every
@@ -179,6 +179,20 @@
   --ring-color: var(--color-accent);
   --ring-width: 2px;
   --ring-offset: 2px;
+  /* Drawn inside the box, for a control its container clips; and close to it, for a small one. */
+  --ring-offset-inset: calc(-1 * var(--ring-width));
+  --ring-offset-tight: 1px;
+
+  /* The side a panel's enter motion grows from; right to left they swap (below). */
+  --origin-start: left;
+  --origin-end: right;
+
+  /* How far a disabled part fades where its colour cannot say it: a drawn box (Choice, Switch),
+     or text that is the muted colour already (Tabs, an editor tool). */
+  --disabled-opacity: 0.5;
+
+  /* The smallest text a typed-into field has; a touch screen raises it (below). */
+  --field-font-size-min: 0px;
 
   /* v1 names kept as aliases so no component CSS has to change at once. */
   --focus-ring-color: var(--ring-color);
@@ -239,8 +253,8 @@
   /* How long a row the server pushes into a DataTable glows (`live`). */
   --data-table-glow-duration: 2s;
 
-  /* Motion. Three durations and three curves; every transition and
-     animation in the kit is built from these, and reset.css's
+  /* Motion. Every transition and
+     animation in the kit is built from these durations and curves, and reset.css's
      reduced-motion block is the one switch that turns them all off.
      ease-out (a quintic) is for things arriving and moving; ease-exit
      for things leaving — the same fast start (a close answers the click at
@@ -257,6 +271,8 @@
   --duration-enter: 220ms;
   --duration-exit: 150ms;
   --duration-settle: 400ms;
+  /* One turn of a spinner. */
+  --duration-spin: 700ms;
   /* The theme wipe (data-theme-transition="wipe"): rare, page-wide, so longer than a panel. */
   --theme-wipe-duration: 450ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -279,12 +295,19 @@
   --z-toast: 1060;
 }
 
+[dir="rtl"] {
+  --origin-start: right;
+  --origin-end: left;
+}
+
 /* A touch screen gets the 44px target: the default control height takes
    the large one's base, so density still scales it and sm/lg are as they
    were. A theme that sets --control-height-md-base itself keeps its own. */
 @media (pointer: coarse) {
   :root {
     --control-height-md-base: var(--control-height-lg-base);
+    /* iOS zooms the page in on a focused field whose text is under 16px. */
+    --field-font-size-min: 16px;
   }
 }
 

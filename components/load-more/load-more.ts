@@ -11,7 +11,7 @@ export type LoadMoreTag = "div" | "li" | "tr";
 export type LoadMoreLabels = {
   /** The link's text. @default "Load more" */
   more: string;
-  /** The spinner's accessible name while a load is in flight. @default "Loading more" */
+  /** The spinner's accessible name while a load is in flight. @default "Loading…" */
   loading: string;
   /** Announced when a load brings items (load-more.js). @default "{n} more loaded" */
   loaded: string;
@@ -24,7 +24,7 @@ export type LoadMoreLabels = {
 /** English defaults of {@link LoadMoreLabels}. */
 export const LOAD_MORE_LABELS: LoadMoreLabels = {
   more: "Load more",
-  loading: "Loading more",
+  loading: "Loading…",
   loaded: "{n} more loaded",
   end: "No more to load",
   failed: "Could not load more. Try again.",
@@ -45,8 +45,8 @@ export type LoadMoreProps = {
   /** What a swap fetches, when that is not `href` (a route that only renders fragments). @default `href` */
   action?: string;
   /** @default "div" */
-  as?: LoadMoreTag;
-  /** For `as: "tr"`: how many columns the row spans. */
+  tag?: LoadMoreTag;
+  /** For `tag: "tr"`: how many columns the row spans. */
   colspan?: number;
   /** Load as it nears the viewport, without a click (needs the rAPId runtime). */
   auto?: boolean;
@@ -92,7 +92,7 @@ export type LoadMoreProps = {
  */
 export function LoadMore(props: LoadMoreProps): Html {
   const labels = resolveLabels(LOAD_MORE_LABELS, props.labels);
-  const as = props.as ?? "div";
+  const tag = props.tag ?? "div";
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
     "data-load-more": "",
@@ -116,7 +116,7 @@ export function LoadMore(props: LoadMoreProps): Html {
   const spinner = Spinner({ ariaLabel: labels.loading, attrs: { class: "load-more__spinner" } });
   const failed = html`<span class="load-more__error" data-load-more-error hidden>${labels.failed}</span>`;
   const inner = html`<div class="load-more__inner">${link}${spinner}${failed}</div>`;
-  if (as === "tr") {
+  if (tag === "tr") {
     const cell = html`
       <td class="load-more__cell" ${renderAttrs({
         colspan: props.colspan ? String(props.colspan) : undefined,
@@ -124,6 +124,6 @@ export function LoadMore(props: LoadMoreProps): Html {
     `;
     return html`<tr${classAttrs("load-more load-more--row", attrs)}>${cell}</tr>`;
   }
-  if (as === "li") return html`<li${classAttrs("load-more load-more--item", attrs)}>${inner}</li>`;
+  if (tag === "li") return html`<li${classAttrs("load-more load-more--item", attrs)}>${inner}</li>`;
   return html`<div${classAttrs("load-more", attrs)}>${inner}</div>`;
 }

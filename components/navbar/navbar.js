@@ -24,7 +24,7 @@
  *
  * The phone menu itself is a class-only toggle.js target (`.is-open`, never
  * `hidden`, so a window widened after closing it still shows the links):
- * toggle.js opens it and closes it on Escape; here a press outside the bar
+ * toggle.js opens it, uiLayer closes it on Escape; here a press outside the bar
  * or a pick of a link (or a `[data-action]`) inside it closes it too — the
  * page may stay (a fragment link, a rAPId swap) — and so does the window
  * growing past the phone width.
@@ -38,6 +38,11 @@
  * that do not fit fold into the More panel, `data-navbar-folded`; a
  * ResizeObserver re-measures). The scroll and indicator state go on the
  * layout header instead when the bar sits in one.
+ *
+ * @event navbar:open { trigger, panel }: on the link's button when its panel
+ *   opens
+ * @event navbar:close { trigger, panel }: on the link's button when its panel
+ *   closes
  */
 (() => {
   const TRIGGER = "[data-navbar-trigger]";
@@ -126,6 +131,11 @@
     if (wasOpen) emit(trigger, "navbar:close", panel);
   }
 
+  function closeMenu(menu) {
+    globalThis.uiLayer.closed(menu);
+    globalThis.uiToggle.close(menu);
+  }
+
   /** Close the floating panels `keep` says nothing about. */
   function closeFloating(keep) {
     openTriggers().forEach((trigger) => {
@@ -152,7 +162,16 @@
     }
     // A link (or a rAPId action) picked in the open phone menu closes it.
     const menu = target?.closest(".navbar__nav.is-open");
-    if (menu && target.closest("a[href], [data-action]")) globalThis.uiToggle.close(menu);
+    if (menu && target.closest("a[href], [data-action]")) closeMenu(menu);
+    // Its toggle (toggle.js has just flipped it): Escape closes the menu, one
+    // thing at a time with whatever is open in it or around it.
+    const toggle = target?.closest(".navbar__toggle[data-toggle]");
+    const own = toggle && globalThis.uiFind(toggle.getAttribute("data-toggle"));
+    if (own?.classList.contains("navbar__nav")) {
+      if (own.classList.contains("is-open")) {
+        globalThis.uiLayer.transient(own, () => globalThis.uiToggle.close(own), { trigger: toggle });
+      } else globalThis.uiLayer.closed(own);
+    }
     // A press outside an item closes its panel; so does picking a link in it
     // (the page may stay: a fragment link, a rAPId swap).
     closeFloating((owner, panel) => {
@@ -170,7 +189,7 @@
     // A press outside the bar closes its open phone menu.
     document.querySelectorAll(".navbar__nav.is-open").forEach((menu) => {
       const bar = menu.closest(".navbar");
-      if (bar && target && !bar.contains(target)) globalThis.uiToggle.close(menu);
+      if (bar && target && !bar.contains(target)) closeMenu(menu);
     });
   });
 
@@ -211,7 +230,7 @@
       closeFloating();
       return;
     }
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (globalThis.uiKeys.modified(event)) return;
     const trigger = target.closest(TRIGGER);
     if (trigger) {
       if (event.key !== "ArrowDown" || !isOpen(trigger)) return;
@@ -224,12 +243,10 @@
     if (!target.matches("a[href]")) return;
     const panel = target.closest("[data-navbar-panel]");
     if (!panel) return;
-    const links = linksOf(panel);
-    const index = links.indexOf(target);
-    const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: links.length - 1 }[event.key];
-    if (to === undefined) return;
+    const to = globalThis.uiKeys.move(event, linksOf(panel), { axis: "y", wrap: false, current: target });
+    if (!to) return;
     event.preventDefault();
-    links[to]?.focus({ preventScroll: true });
+    to.focus({ preventScroll: true });
   });
 
   /* ------------------------------------------------------------ hover */
@@ -288,7 +305,7 @@
     // so nothing could close it (and Escape would be claimed for nothing).
     document.querySelectorAll(".navbar__nav.is-open").forEach((menu) => {
       const toggle = document.querySelector(`[data-toggle="#${CSS.escape(menu.id)}"]`);
-      if (toggle && getComputedStyle(toggle).display === "none") globalThis.uiToggle.close(menu);
+      if (toggle && getComputedStyle(toggle).display === "none") closeMenu(menu);
     });
     openTriggers().forEach((trigger) => {
       const panel = panelOf(trigger);

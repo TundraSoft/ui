@@ -37,7 +37,7 @@ export type UnlockLabels = {
   /**
    * The alert above the card when the request failed without a reply of
    * its own (no connection, a server error). A refusal the server rendered
-   * says why in the form instead. @default "That didn’t go through. Try again."
+   * says why in the form instead. @default "Could not unlock. Try again."
    */
   failed: string;
 };
@@ -48,7 +48,7 @@ export const UNLOCK_LABELS: UnlockLabels = {
   verifying: "Verifying…",
   unlocked: "Unlocked",
   error: "Still locked",
-  failed: "That didn’t go through. Try again.",
+  failed: "Could not unlock. Try again.",
 };
 
 /** The pill's word for each state. */
@@ -103,6 +103,7 @@ export type UnlockSequenceProps = {
   verifyMin?: number;
   /** Built-in text, any subset replaced (see {@link UnlockLabels}). */
   labels?: Partial<UnlockLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -168,7 +169,7 @@ export function UnlockSequence(props: UnlockSequenceProps): Html {
       attrs: { class: "unlock__pill", id: `${id}-status`, role: "status" },
     })
   }</div><div class="unlock__alert" data-unlock-alert hidden>${
-    Alert({ variant: "danger", role: "alert", body: html`<span data-unlock-alert-text>${l.failed}</span>` })
+    Alert({ tone: "danger", role: "alert", body: html`<span data-unlock-alert-text>${l.failed}</span>` })
   }</div><div class="unlock__card" id="${id}-card">${props.content}</div>${
     props.foot ? html`<div${classAttrs("unlock__foot", ground)}>${props.foot}</div>` : ""
   }</div></div>`;
@@ -184,6 +185,7 @@ export type UnlockOpenProps = {
   message?: string | Html;
   /** Built-in text: `unlocked` is the default message. */
   labels?: Partial<Pick<UnlockLabels, "unlocked">>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

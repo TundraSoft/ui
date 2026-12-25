@@ -22,7 +22,7 @@
     if (name) {
       const shown = count > max ? `${max}+` : String(count);
       name.textContent = count > 0
-        ? (bell.getAttribute("data-label-unread") ?? "Notifications, {n} unread").replace("{n}", shown)
+        ? globalThis.uiFormat.fill(bell.getAttribute("data-label-unread") ?? "Notifications, {n} unread", { n: shown })
         : bell.getAttribute("data-label-name") ?? "Notifications";
     }
     if (ring) {

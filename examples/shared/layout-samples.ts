@@ -54,6 +54,18 @@ const navbar = (id: string, hrefs: LayoutHrefs) =>
     actions: Button({ label: "Action", size: "sm" }),
   });
 
+/** The strip a `subheader` holds: a second navigation row under the header. */
+const sections = (id: string) =>
+  TabLinks({
+    id,
+    ariaLabel: "Sections",
+    items: ["Overview", "Markets", "How it works", "Pricing", "Changelog", "Status"].map((label, i) => ({
+      label,
+      href: "#",
+      active: i === 0,
+    })),
+  });
+
 const navItems = [
   { label: "Overview", href: "#", icon: Icon("dashboard", { size: 18 }), active: true },
   { label: "Projects", href: "#", icon: Icon("folder", { size: 18 }) },
@@ -80,15 +92,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
   return {
     stacked: StackedLayout({
       header: navbar("stacked-nav", hrefs),
-      subheader: TabLinks({
-        id: "stacked-sections",
-        ariaLabel: "Sections",
-        items: ["Overview", "Markets", "How it works", "Pricing", "Changelog", "Status"].map((label, i) => ({
-          label,
-          href: "#",
-          current: i === 0,
-        })),
-      }),
+      subheader: sections("stacked-sections"),
       width: "boxed",
       footer,
       content: html`${
@@ -101,6 +105,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
 
     sidebar: SidebarLayout({
       header: navbar("sidebar-nav", hrefs),
+      subheader: sections("sidebar-sections"),
       sidebar: Sidebar({ id: "demo-sidebar", items: navItems, collapsible: true }),
       sidebarId: "demo-sidebar",
       aside: Card({
@@ -138,6 +143,8 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
     }),
 
     rail: RailLayout({
+      header: navbar("rail-nav", hrefs),
+      subheader: sections("rail-sections"),
       brand: "R",
       items: [
         { href: "#", label: "Overview", icon: Icon("dashboard", { size: 20 }), active: true },
@@ -147,7 +154,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
         { href: "#", label: "Billing", icon: Icon("creditCard", { size: 20 }) },
         { href: "#", label: "Settings", icon: Icon("settings", { size: 20 }) },
       ],
-      tabBar: { labels: true },
+      tabBar: { showLabels: true },
       end: html`<a class="layout__rail-link" href="#" aria-label="Account">${Icon("user", { size: 20 })}</a>`,
       content: html`<div class="stack stack--lg">${
         PageHeader({
@@ -195,6 +202,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
 
     docs: DocsLayout({
       header: navbar("docs-nav", hrefs),
+      subheader: sections("docs-sections"),
       nav: Sidebar({ id: "docs-sidebar", items: navItems }),
       navId: "docs-sidebar",
       toc: html`
@@ -218,6 +226,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
         Timeline({
           items: [{ title: "Create an account", status: "done" }, { title: "Verify email", status: "current" }, {
             title: "Invite your team",
+            status: "pending",
           }],
         })
       }`,

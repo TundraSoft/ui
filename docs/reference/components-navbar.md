@@ -32,40 +32,42 @@ for browsers that predate that media feature.
 
 One column of a mega panel: an optional heading over a list of links.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` |  | The heading above the column's links. |
-| `items` | `NavbarLink[]` | yes | The column's links. `description` and `icon` apply; a link's own `items` / `mega` do not (one level). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` |  |  | The heading above the column's links. |
+| `items` | `NavbarLink[]` | yes |  | The column's links. `description` and `icon` apply; a link's own `items` / `mega` do not (one level). |
 
 ### `NavbarLink`
 
 A link of the bar. Plain (`href` + `label`), or a parent that opens a
 panel: `items` for a dropdown of links, `mega` for a wide panel.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `href` | `string` |  | Where the link goes. Optional only on a parent (`items` / `mega`): without it the parent is a button that opens the panel; with it the parent stays a link (to the section's index page) and a small disclosure button beside it opens the panel. |
-| `label` | `string` | yes | The link's text. |
-| `active` | `boolean` |  | The page being shown. On a link inside a panel it also marks the panel's parent as the current section. |
-| `description` | `string` |  | Inside a panel: a line of text under the label. |
-| `icon` | `Html` |  | An icon before the label — on a top-level link as well as inside a panel. |
-| `badge` | `string | number | Html` |  | A top-level link's count or short status after the label ("Inbox 3"): a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. |
-| `badgeTone` | `BadgeTone` |  | Variant of a string/number `badge`. @default "neutral" |
-| `items` | `NavbarLink[]` |  | A dropdown of links under this one (each takes `description` and `icon`). |
-| `mega` | `Html | NavbarMegaColumn[]` |  | A wide panel spanning the navbar instead of a dropdown: titled columns of links, or markup of your own. Wins over `items`. With `overflow: "more"`, markup of your own cannot be copied into the More panel: such a link folds there as one link to its `href`, and one without an `href` never folds. |
-| `featured` | `Html` |  | Mega panel only: a slot beside the columns (below them under 992px) — a promo card, the latest post. |
-| `attrs` | `Attrs` |  | Extra attributes on the link — or, for a parent without `href`, on its button (`data-action` + `data-target` + `data-push` for a swap). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `href` | `string` |  |  | Where the link goes. Optional only on a parent (`items` / `mega`): without it the parent is a button that opens the panel; with it the parent stays a link (to the section's index page) and a small disclosure button beside it opens the panel. |
+| `label` | `string` | yes |  | The link's text. |
+| `active` | `boolean` |  |  | The page being shown. On a link inside a panel it also marks the panel's parent as the current section. |
+| `description` | `string` |  |  | Inside a panel: a line of text under the label. |
+| `icon` | `IconSlot` |  |  | An icon before the label, by name or as markup — on a top-level link as well as inside a panel. |
+| `badge` | `string \| number \| Html` |  |  | A top-level link's count or short status after the label ("Inbox 3"): a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. |
+| `badgeTone` | `BadgeTone` |  | `"neutral"` | Variant of a string/number `badge`. |
+| `items` | `NavbarLink[]` |  |  | A dropdown of links under this one (each takes `description` and `icon`). |
+| `mega` | `Html \| NavbarMegaColumn[]` |  |  | A wide panel spanning the navbar instead of a dropdown: titled columns of links, or markup of your own. Wins over `items`. With `overflow: "more"`, markup of your own cannot be copied into the More panel: such a link folds there as one link to its `href`, and one without an `href` never folds. |
+| `featured` | `Html` |  |  | Mega panel only: a slot beside the columns (below them under 992px) — a promo card, the latest post. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the link — or, for a parent without `href`, on its button (`data-action` + `data-target` + `data-push` for a swap). |
 
 ### `NavbarLabels`
 
 The built-in text of a `Navbar`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `toggle` | `string` | yes | Accessible name of the phone-menu toggle. |
-| `submenu` | `string` | yes | Accessible name of the disclosure button beside a parent that is also a link; `{label}` is the link's label. |
-| `current` | `string` | yes | Read after the label of a parent button whose panel holds the current page (visually hidden; a parent that is a link says it with `aria-current="true"` instead). |
-| `more` | `string` | yes | The trailing disclosure that links fold into when the bar runs out of room (`overflow: "more"`). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `nav` | `string` | yes | `"Site"` | The `<nav>`'s accessible name when `ariaLabel` gives none; distinct from a Sidebar's "Main". |
+| `toggle` | `string` | yes | `"Open menu"` | Accessible name of the phone-menu toggle. Not "Open navigation": that is the sidebar drawer's button, and a page can show both. |
+| `close` | `string` | yes | `"Close menu"` | Its name while the menu is open. |
+| `submenu` | `string` | yes |  | Accessible name of the disclosure button beside a parent that is also a link; `{label}` is the link's label. |
+| `current` | `string` | yes |  | Read after the label of a parent button whose panel holds the current page (visually hidden; a parent that is a link says it with `aria-current="true"` instead). |
+| `more` | `string` | yes |  | The trailing disclosure that links fold into when the bar runs out of room (`overflow: "more"`). |
 
 ### `NavbarScroll`
 
@@ -94,24 +96,25 @@ type NavbarOverflow = "more"
 
 ### `NavbarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The bar's id; the phone menu is `<id>-nav` and a link's panel `<id>-nav-panel-<index>`. Give each navbar on a page its own. Default: "navbar" (for the derived ids only). |
-| `brand` | `string | Html` |  | The site's name or logo, at the start of the bar. |
-| `links` | `NavbarLink[]` |  | The bar's links; below 768px they fold into the menu behind the toggle. |
-| `actions` | `string | Html` |  | Extra content pinned to the end, e.g. a user menu or theme switch. |
-| `menuActions` | `Html` |  | Controls that move into the collapsed phone menu (below 768px), after the links — where `actions` has run out of room. Hidden on wider screens. The usual pairing: the same control in `actions` carries `hide-md`, so each width shows it exactly once. Renders the menu toggle even when there are no `links`. |
-| `hover` | `boolean` |  | Panels (`items` / `mega`) also open when a mouse rests on their link and close shortly after it leaves. Never the only way: a click, a tap and the keyboard work the same with or without it. |
-| `scroll` | `NavbarScroll` |  | The sticky bar reacts to the page scrolling. `shadow`: a shadow once the page has scrolled (a CSS scroll-driven animation where the browser has one, navbar.js otherwise). `hide`: it slides up out of view while the page scrolls down and comes back as soon as it scrolls up — never while focus is inside it, a panel or the phone menu is open; focus arriving in it brings it back. Inside a layout header the header moves. |
-| `indicator` | `boolean` |  | From 768px a bar under the current top-level link that glides to the link the pointer is over and back (keyboard focus moves it at once). |
-| `overflow` | `NavbarOverflow` |  | `more`: from 768px, top-level links that do not fit fold into a trailing "More" panel (`labels.more`), last first, and come back as room returns (navbar.js measures). Without the script nothing folds. |
-| `toggle` | `NavbarTogglePosition | "false"` |  | The phone-menu toggle (below 768px). `"end"` moves it to the bar's trailing edge, after the actions; it stays first in the Tab order, right before the menu it opens. `false` renders no toggle: the links and `menuActions` are then not shown below 768px at all — for a page that offers its navigation elsewhere there (a drawer, a tab bar). Default: "start". |
-| `labels` | `Partial` |  | Replaces any of the built-in text. |
-| `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"navbar"` (for the derived ids only) | The bar's id; the phone menu is `<id>-nav` and a link's panel `<id>-nav-panel-<index>`. Give each navbar on a page its own. |
+| `ariaLabel` | `string` |  | `labels.nav` ("Site") | The `<nav>`'s accessible name. |
+| `brand` | `string \| Html` |  |  | The site's name or logo, at the start of the bar. |
+| `links` | `NavbarLink[]` |  |  | The bar's links; below 768px they fold into the menu behind the toggle. |
+| `actions` | `string \| Html` |  |  | Extra content pinned to the end, e.g. a user menu or theme switch. |
+| `menuActions` | `Html` |  |  | Controls that move into the collapsed phone menu (below 768px), after the links — where `actions` has run out of room. Hidden on wider screens. The usual pairing: the same control in `actions` carries `hide-md`, so each width shows it exactly once. Renders the menu toggle even when there are no `links`. |
+| `hover` | `boolean` |  |  | Panels (`items` / `mega`) also open when a mouse rests on their link and close shortly after it leaves. Never the only way: a click, a tap and the keyboard work the same with or without it. |
+| `scroll` | `NavbarScroll` |  |  | The sticky bar reacts to the page scrolling. `shadow`: a shadow once the page has scrolled (a CSS scroll-driven animation where the browser has one, navbar.js otherwise). `hide`: it slides up out of view while the page scrolls down and comes back as soon as it scrolls up — never while focus is inside it, a panel or the phone menu is open; focus arriving in it brings it back. Inside a layout header the header moves. |
+| `indicator` | `boolean` |  |  | From 768px a bar under the current top-level link that glides to the link the pointer is over and back (keyboard focus moves it at once). |
+| `overflow` | `NavbarOverflow` |  |  | `more`: from 768px, top-level links that do not fit fold into a trailing "More" panel (`labels.more`), last first, and come back as room returns (navbar.js measures). Without the script nothing folds. |
+| `toggle` | `NavbarTogglePosition \| false` |  | `"start"` | The phone-menu toggle (below 768px). `"end"` moves it to the bar's trailing edge, after the actions; it stays first in the Tab order, right before the menu it opens. `false` renders no toggle: the links and `menuActions` are then not shown below 768px at all — for a page that offers its navigation elsewhere there (a drawer, a tab bar). |
+| `labels` | `Partial<NavbarLabels>` |  |  | Replaces any of the built-in text. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<nav>`; a `class` merges. |
 
 ## Constants
 
-- `NAVBAR_LABELS`: `NavbarLabels` — English defaults of {@link NavbarLabels}.
+- `NAVBAR_LABELS`: `NavbarLabels` — English defaults of [`NavbarLabels`](#navbarlabels).
 
 ## Usage
 
@@ -131,12 +134,12 @@ Navbar({
 ```
 
 ```html
-<nav class="navbar">
+<nav class="navbar" aria-label="Site">
   <div class="navbar__brand">Acme</div>
-  <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">
+  <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu">
     <span class="navbar__toggle-icon" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </button>
   <div class="navbar__nav" id="navbar-nav">
@@ -194,12 +197,12 @@ Navbar({
 ```
 
 ```html
-<nav class="navbar" id="site" data-navbar="">
+<nav class="navbar" id="site" aria-label="Site" data-navbar="">
   <div class="navbar__brand">Acme</div>
-  <button type="button" class="navbar__toggle js-only" data-toggle="#site-nav" data-toggle-class aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation">
+  <button type="button" class="navbar__toggle js-only" data-toggle="#site-nav" data-toggle-class aria-expanded="false" aria-controls="site-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu">
     <span class="navbar__toggle-icon" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </button>
   <div class="navbar__nav" id="site-nav">
@@ -207,7 +210,7 @@ Navbar({
       <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="site-nav-panel-0" data-navbar-trigger="">
         <span class="navbar__link-label">Product</span>
         <span class="navbar__chevron">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </span>
       </button>
       <div class="navbar__panel navbar__panel--mega" id="site-nav-panel-0" data-navbar-panel data-noscript-open hidden>
@@ -240,7 +243,7 @@ Navbar({
                 <li class="navbar__subitem">
                   <a class="navbar__sublink" href="/analytics">
                     <span class="navbar__sublink-icon">
-                      <svg width="16" height="16" width="2" …>…</svg>
+                      <svg width="16" height="16" …>…</svg>
                     </span>
                     <span class="navbar__sublink-text">
                       <span class="navbar__sublink-label">Analytics</span>
@@ -260,7 +263,7 @@ Navbar({
       <a class="navbar__link navbar__link--active" href="/docs" aria-current="true">Docs</a>
       <button type="button" class="navbar__disclosure js-only" aria-expanded="false" aria-controls="site-nav-panel-1" data-navbar-trigger="" aria-label="Docs submenu">
         <span class="navbar__chevron">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </span>
       </button>
       <div class="navbar__panel" id="site-nav-panel-1" data-navbar-panel data-noscript-open hidden>
@@ -305,12 +308,12 @@ Navbar({
 ```
 
 ```html
-<nav class="navbar" id="top" data-navbar="" data-navbar-hover="">
+<nav class="navbar" id="top" aria-label="Site" data-navbar="" data-navbar-hover="">
   <div class="navbar__brand">Acme</div>
-  <button type="button" class="navbar__toggle js-only" data-toggle="#top-nav" data-toggle-class aria-expanded="false" aria-controls="top-nav" aria-label="Toggle navigation">
+  <button type="button" class="navbar__toggle js-only" data-toggle="#top-nav" data-toggle-class aria-expanded="false" aria-controls="top-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu">
     <span class="navbar__toggle-icon" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </button>
   <div class="navbar__nav" id="top-nav">
@@ -318,7 +321,7 @@ Navbar({
       <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="top-nav-panel-0" data-navbar-trigger="">
         <span class="navbar__link-label">Company</span>
         <span class="navbar__chevron">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </span>
       </button>
       <div class="navbar__panel" id="top-nav-panel-0" data-navbar-panel data-noscript-open hidden>
@@ -368,12 +371,12 @@ Navbar({
 ```
 
 ```html
-<nav class="navbar navbar--scroll-shadow navbar--indicator" id="docs-bar" data-navbar="" data-navbar-scroll="shadow" data-navbar-indicator="" data-navbar-overflow="more">
+<nav class="navbar navbar--scroll-shadow navbar--indicator" id="docs-bar" aria-label="Site" data-navbar="" data-navbar-scroll="shadow" data-navbar-indicator="" data-navbar-overflow="more">
   <div class="navbar__brand">Acme</div>
-  <button type="button" class="navbar__toggle js-only" data-toggle="#docs-bar-nav" data-toggle-class aria-expanded="false" aria-controls="docs-bar-nav" aria-label="Toggle navigation">
+  <button type="button" class="navbar__toggle js-only" data-toggle="#docs-bar-nav" data-toggle-class aria-expanded="false" aria-controls="docs-bar-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu">
     <span class="navbar__toggle-icon" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </button>
   <div class="navbar__nav" id="docs-bar-nav">
@@ -387,7 +390,7 @@ Navbar({
       <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="docs-bar-nav-panel-more" data-navbar-trigger>
         <span class="navbar__link-label">More</span>
         <span class="navbar__chevron">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </span>
       </button>
       <div class="navbar__panel" id="docs-bar-nav-panel-more" data-navbar-panel hidden>
@@ -450,8 +453,13 @@ Classes defined by `components/navbar/navbar.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/navbar/navbar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/navbar/navbar.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-navbar-folded`, `data-navbar-hidden`, `data-navbar-hover`, `data-navbar-index`, `data-navbar-indicator`, `data-navbar-indicator-idle`, `data-navbar-indicator-instant`, `data-navbar-indicator-ready`, `data-navbar-item`, `data-navbar-more`, `data-navbar-more-for`, `data-navbar-overflow`, `data-navbar-panel`, `data-navbar-scroll`, `data-navbar-scroll-host`, `data-navbar-scrolled`, `data-navbar-trigger`, `data-toggle`.
 
-Events: `navbar:close`, `navbar:open`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `navbar:close` |  | `trigger`, `panel` | on the link's button when its panel closes |
+| `navbar:open` |  | `trigger`, `panel` | on the link's button when its panel opens |

@@ -14,6 +14,10 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/popover.h
 Popover(props: PopoverProps): Html
 ```
 
+A small panel of rich content (`role="dialog"`) beside the control that
+opens it. It flips and shifts to stay on screen, and closes on Escape or a
+press outside.
+
 ### `PopoverTrigger`
 
 ```ts
@@ -26,28 +30,29 @@ Convenience trigger (a `Button`); any element with data-popover-trigger works.
 
 ### `PopoverProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the panel can be lazily loaded into, so it needs an id. |
-| `trigger` | `Html` |  | The button that opens it. Omit it for a panel that triggers elsewhere open — `PopoverTrigger({ controls: id, detached: true })` in a cell, a toolbar or a card — and the panel then floats under whichever opened it. |
-| `content` | `Html` |  | Panel contents. Omit and pass `loadFrom` to fetch on first open. |
-| `align` | `"center" | "start" | "end"` |  |  |
-| `open` | `boolean` |  |  |
-| `loadFrom` | `string` |  | Lazy-load the panel body on mount (rAPId `data-action` + `data-load`, GET only). |
-| `ariaLabel` | `string` |  | Accessible name for the dialog panel. |
-| `panelAttrs` | `Attrs` |  | Extra attributes on the panel, after its own (which they cannot replace: `id`, `role`, `hidden`, the lazy-load pair); a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the panel can be lazily loaded into, so it needs an id. |
+| `trigger` | `Html` |  |  | The button that opens it. Omit it for a panel that triggers elsewhere open — `PopoverTrigger({ controls: id, detached: true })` in a cell, a toolbar or a card — and the panel then floats under whichever opened it. |
+| `content` | `Html` |  |  | Panel contents. Omit and pass `loadFrom` to fetch on first open. |
+| `align` | `"center" \| "start" \| "end"` |  | `"center"` | Which edge of the trigger the panel lines up with. |
+| `open` | `boolean` |  | `false` | Rendered open. |
+| `loadFrom` | `string` |  |  | Lazy-load the panel body on mount (rAPId `data-action` + `data-load`, GET only). |
+| `ariaLabel` | `string` |  | the trigger's own words (popover.js) | The panel's accessible name (it is a `role="dialog"`). |
+| `panelAttrs` | `Attrs` |  |  | Extra attributes on the panel, after its own (which they cannot replace: `id`, `role`, `hidden`, the lazy-load pair); a `class` merges. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root (the box around trigger and panel); a `class` merges. |
 
 ### `PopoverTriggerProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `controls` | `string` | yes |  |
-| `label` | `string` | yes |  |
-| `open` | `boolean` |  |  |
-| `variant` | `ButtonVariant` |  | Default: "outline". |
-| `size` | `ButtonSize` |  | Default: "sm". |
-| `attrs` | `Attrs` |  | Attributes on the button; a `class` merges with the button's own. |
-| `detached` | `boolean` |  | Outside the popover: name the panel (`data-popover-trigger="#<controls>"`) so this button opens it from anywhere — one panel, many triggers. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `controls` | `string` | yes |  | The panel's id (`Popover({ id })`). |
+| `label` | `string` | yes |  | The words on the button. |
+| `open` | `boolean` |  | `false` | The panel is rendered open: `aria-expanded` starts true. |
+| `variant` | `ButtonVariant` |  | `"outline"` |  |
+| `size` | `ButtonSize` |  | `"sm"` |  |
+| `attrs` | `Attrs` |  |  | Attributes on the button; a `class` merges with the button's own. |
+| `detached` | `boolean` |  |  | Outside the popover: name the panel (`data-popover-trigger="#<controls>"`) so this button opens it from anywhere — one panel, many triggers. |
 
 ## Usage
 
@@ -67,8 +72,8 @@ Popover({
 ```
 
 ```html
-<div class="popover" data-popover>
-  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" data-popover-trigger="">Ada Lovelace</button>
+<div class="popover" data-popover="">
+  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" aria-haspopup="dialog" data-popover-trigger="">Ada Lovelace</button>
   <div class="popover__panel" id="ada-card" role="dialog" hidden="">
     <span class="popover__arrow"></span>
     <div class="popover__header">
@@ -90,8 +95,8 @@ Popover({
 ```
 
 ```html
-<div class="popover" data-popover>
-  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" data-popover-trigger="">Ada Lovelace</button>
+<div class="popover" data-popover="">
+  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" aria-haspopup="dialog" data-popover-trigger="">Ada Lovelace</button>
   <div class="popover__panel" id="ada-card" role="dialog" hidden="" data-action="/fragments/people/ada" data-load="">
     <span class="popover__arrow"></span>
   </div>
@@ -106,8 +111,6 @@ Classes defined by `components/popover/popover.css` — structural, token-driven
 
 ## Behaviour
 
-`components/popover/popover.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/popover/popover.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-popover`, `data-popover-trigger`.
-
-Events: `rapid:swapped`.

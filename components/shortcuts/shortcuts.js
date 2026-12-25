@@ -14,13 +14,16 @@
  *   A spec is alternatives (` / `) of sequences (spaces) of chords (`+`).
  *   Ctrl, Meta and Alt must be exactly what the chord names; Shift too for
  *   a letter, while a symbol (`?`) may need Shift to type. A sequence's
- *   next key must come within a second. A cancelable `shortcut:activate`
+ *   next key must come within a second. A cancelable `shortcuts:activate`
  *   (detail.keys: the alternative typed) goes to the element first; if it
  *   is not prevented the element is clicked. Only elements that are shown
  *   and enabled count (`data-shortcut-activate="hidden"`: enabled is
  *   enough, for a menu item in a closed panel), and nothing fires while
  *   typing, while a modal dialog is open, or for a key another script
  *   already took.
+ *
+ * @event shortcuts:activate (can be cancelled) { keys }: on the element a
+ *   shortcut names, before it is clicked
  */
 (() => {
   const TIMEOUT = 1000;
@@ -226,7 +229,7 @@
 
   function press(el, alternative) {
     const go = el.dispatchEvent(
-      new CustomEvent("shortcut:activate", { bubbles: true, cancelable: true, detail: { keys: alternative } }),
+      new CustomEvent("shortcuts:activate", { bubbles: true, cancelable: true, detail: { keys: alternative } }),
     );
     if (go) el.click();
   }

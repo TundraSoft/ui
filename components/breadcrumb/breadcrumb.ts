@@ -23,6 +23,8 @@ export const BREADCRUMB_LABELS: BreadcrumbLabels = { nav: "Breadcrumb", more: "S
 
 export type BreadcrumbProps = {
   items: BreadcrumbItem[];
+  /** The `<nav>`'s accessible name. @default `labels.nav` ("Breadcrumb") */
+  ariaLabel?: string;
   /**
    * When the trail does not fit its container, fold the middle crumbs into
    * a "…" disclosure listing them, keeping the first and the current page
@@ -42,7 +44,7 @@ export type BreadcrumbProps = {
  * press, Escape (focus back on the "…") or a pick (shared/js/details.js).
  */
 export function Breadcrumb(props: BreadcrumbProps): Html {
-  const l = resolveLabels(BREADCRUMB_LABELS, props.labels);
+  const l = resolveLabels(BREADCRUMB_LABELS, props.labels, { nav: props.ariaLabel });
   const last = props.items.length - 1;
   const middle = props.items.slice(1, -1);
   const fold = props.collapse && middle.length > 0;

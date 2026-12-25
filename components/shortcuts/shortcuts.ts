@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import type { Attrs } from "../../shared/attrs.ts";
-import { classAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { cx } from "../../shared/classnames.ts";
 import { inline } from "../../shared/inline.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { Modal } from "../modal/modal.ts";
@@ -13,7 +13,7 @@ export type ShortcutsLabels = {
   close: string;
   /** The filter box's placeholder and name. @default "Filter shortcuts" */
   filter: string;
-  /** Shown when the filter matches nothing. @default "No shortcut matches." */
+  /** Shown when the filter matches nothing. @default "No matches." */
   empty: string;
   /** Between the steps of a sequence ("g then b"). @default "then" */
   then: string;
@@ -32,7 +32,7 @@ export const SHORTCUTS_LABELS: ShortcutsLabels = {
   title: "Keyboard shortcuts",
   close: "Close",
   filter: "Filter shortcuts",
-  empty: "No shortcut matches.",
+  empty: "No matches.",
   then: "then",
   or: "or",
   other: "Other",
@@ -81,11 +81,11 @@ export type ShortcutKeysProps = {
 };
 
 /**
- * A key spec drawn as keycaps, the `Kbd` component's markup: chords joined
+ * A key spec drawn as keycaps: chords joined
  * by `+`, the steps of a sequence by "then", alternatives by "or". The
  * keyboard-shortcut dialog draws every entry this way; use it in a menu
  * item, a tooltip or a help page so they read the same. It is the kit's
- * one key renderer: `Kbd` and the command palette's chips draw through it.
+ * one key renderer: menu rows and the command palette's chips draw through it.
  */
 export function ShortcutKeys(props: ShortcutKeysProps): Html {
   const l = resolveLabels(SHORTCUTS_LABELS, props.labels);
@@ -110,7 +110,7 @@ export type ShortcutAttrsOptions = {
    * Press the element (`click()`) when its keys are typed: a link follows,
    * a button runs. Never while typing in a field, never with a modifier
    * the spec does not name; a sequence's next key must come within a
-   * second. shortcuts.js dispatches a cancelable `shortcut:activate`
+   * second. shortcuts.js dispatches a cancelable `shortcuts:activate`
    * first (`detail.keys` is the alternative typed); preventing it keeps
    * the click, for an element whose script handles the keys itself.
    */
@@ -168,6 +168,8 @@ export type ShortcutsDialogProps = {
   filter?: boolean;
   /** Built-in text; see `ShortcutsLabels`. */
   labels?: Partial<ShortcutsLabels>;
+  /** Extra attributes on the `<dialog>`; its own win, `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -192,7 +194,11 @@ export function ShortcutsDialog(props: ShortcutsDialogProps = {}): Html {
     id,
     title: l.title,
     labels: { close: l.close },
-    attrs: { class: "shortcuts", "data-shortcuts-dialog": "", "data-label-other": l.other },
+    attrs: mergeAttrs(props.attrs, {
+      class: cx("shortcuts", props.attrs?.class),
+      "data-shortcuts-dialog": "",
+      "data-label-other": l.other,
+    }),
     body: html`
       ${filter
         ? html`

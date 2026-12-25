@@ -1,8 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon, type IconName } from "../../shared/icons.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { Sheet } from "../sheet/sheet.ts";
 
 /** What asking first looks like for one action (the page's `ConfirmModal`, modal.js). */
@@ -36,7 +37,7 @@ export type ActionStripItem = ActionConfirm & {
   /** Visible in the phone sheet; the icon button's accessible name and hover tip from 768px. */
   label: string;
   /** The icon from 768px — a kit icon name or your own `Html`. Without one the item shows its label. */
-  icon?: IconName | Html;
+  icon?: IconSlot;
   /** A link (GET). */
   href?: string;
   /**
@@ -126,12 +127,9 @@ export type ActionStripProps = {
   collapse?: boolean | ActionStripCollapse;
   /** Built-in text, any subset replaced — see {@link ActionStripLabels}. */
   labels?: Partial<ActionStripLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
-
-function iconOf(icon: IconName | Html): Html {
-  return typeof icon === "string" ? Icon(icon, { size: 16 }) : icon;
-}
 
 /** One item: a link, a POST form or a bare button, icon-only when it has an icon. */
 function stripItem(i: ActionStripItem, props: ActionStripProps): Html {
@@ -149,7 +147,7 @@ function stripItem(i: ActionStripItem, props: ActionStripProps): Html {
     disabled: i.disabled ? "" : undefined,
   });
   const body = iconOnly
-    ? html`${iconOf(i.icon!)}<span class="sr-only" data-action-strip-label>${i.label}</span>`
+    ? html`${iconOf(i.icon!, 16)}<span class="sr-only" data-action-strip-label>${i.label}</span>`
     : html`<span data-action-strip-label>${i.label}</span>`;
   if (i.href && !i.disabled) return html`<a ${classAttrs(cls, { ...attrs, href: i.href })}>${body}</a>`;
   if (!i.post || i.disabled) return html`<button type="button" ${classAttrs(cls, attrs)}>${body}</button>`;
@@ -248,6 +246,8 @@ export type ActionSheetProps = {
   id?: string;
   /** Built-in text — see {@link ActionSheetLabels}. */
   labels?: Partial<ActionSheetLabels>;
+  /** Extra attributes on the `<dialog>`; a `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -267,7 +267,11 @@ export function ActionSheet(props: ActionSheetProps = {}): Html {
     side: "bottom",
     size: "sm",
     labels: { close: l.close },
-    attrs: { class: "action-sheet", "data-action-sheet": "", ...labelAttrs({ title: l.title }) },
+    attrs: mergeAttrs(props.attrs, {
+      class: cx("action-sheet", props.attrs?.class as string | undefined),
+      "data-action-sheet": "",
+      ...labelAttrs({ title: l.title }),
+    }),
     body: html`
       <ul class="action-sheet__list" data-action-sheet-list></ul>
       <template data-action-sheet-item>

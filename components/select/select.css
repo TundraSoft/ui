@@ -67,6 +67,10 @@ html:not(.js) .select__ui {
   cursor: not-allowed;
 }
 
+.select__ui .select__button {
+  font-size: var(--font-size-base);
+}
+
 .select__text {
   min-width: 0;
   overflow: hidden;
@@ -75,6 +79,10 @@ html:not(.js) .select__ui {
 
 .select__text--placeholder {
   color: var(--color-text-subtle);
+}
+
+.select--disabled .select__text {
+  color: var(--color-disabled-text);
 }
 
 /* Sizes match `.input--sm` / `.input--lg`, so a Select lines up with an
@@ -90,7 +98,7 @@ html:not(.js) .select__ui {
 }
 
 .select--sm .combobox__field {
-  padding-inline: var(--space-1) var(--space-2);
+  padding-inline: var(--space-2);
 }
 
 .select--sm .select__native,
@@ -108,7 +116,7 @@ html:not(.js) .select__ui {
 }
 
 .select--lg .combobox__field {
-  padding-inline: var(--space-3) var(--space-4);
+  padding-inline: var(--space-4);
 }
 
 .select--lg .select__native,
@@ -150,14 +158,7 @@ html:not(.js) .select__ui {
 /* clearable: a × before the caret while the field holds a value. */
 .select__clear {
   flex: 0 0 auto;
-  min-width: 24px;
-  min-height: 24px;
   margin-block: calc(var(--space-1) * -1);
-  @mixin press 0.9;
-
-  &:focus-visible {
-    outline-offset: 0;
-  }
 }
 
 html:not(.js) .select__clear {

@@ -3,14 +3,15 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { Tone } from "../../shared/vocabulary.ts";
 
 /**
  * The kit's tone vocabulary on a badge: `neutral` (the default, a quiet
  * pill), `accent` (filled with the accent), and the four status tones as
  * soft pills.
  */
-export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+export type BadgeTone = Tone;
 
 /** A badge's size: `sm` for a dense row, `md` the default, `lg` beside a heading. */
 export type BadgeSize = "sm" | "md" | "lg";
@@ -99,6 +100,7 @@ export type ChipProps = {
   removable?: boolean;
   /** Built-in text, any subset replaced (see {@link ChipLabels}). */
   labels?: Partial<ChipLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -117,7 +119,7 @@ export function Chip(props: ChipProps): Html {
   return html`<span${classAttrs("chip", attrs, props.removable && "chip--removable")}>${props.label}${
     props.removable &&
     html`<button type="button" class="chip__remove" data-dismiss${
-      renderAttrs({ "aria-label": l.remove.replace("{name}", () => name).trim() })
+      renderAttrs({ "aria-label": fillLabel(l.remove, { name }).trim() })
     }>${Icon("x", { size: 12 })}</button>`
   }</span>`;
 }

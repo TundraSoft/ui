@@ -59,7 +59,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           inline: true,
           open: true,
           value: "2026-03",
-          end: "2026-06",
+          valueEnd: "2026-06",
           today,
         }),
       ),
@@ -116,7 +116,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               range: true,
               required: true,
               requiredMessage: "Pick the months the report covers.",
-              incompleteMessage: "Pick the last month too.",
+              messages: { incomplete: "Pick the last month too." },
               today,
             }),
           })}${FormActions({ content: Button({ label: "Run report", type: "submit" }) })}</form>

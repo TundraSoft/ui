@@ -99,7 +99,7 @@
 }
 
 .breadcrumb__more-button:focus-visible {
-  outline-offset: 1px;
+  outline-offset: var(--ring-offset-tight);
 }
 
 .breadcrumb__menu-list {
@@ -111,12 +111,24 @@
   flex-direction: column;
   min-width: 10rem;
   max-width: calc(100vw - 2 * var(--space-4));
-  padding: var(--space-1);
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: var(--font-size-base);
+  /* Floats in like every other panel; a <details> that shuts has no exit. */
+  transform-origin: top left;
+  animation: ui-float-in var(--duration-enter) var(--ease-out);
 }
 
+[dir="rtl"] .breadcrumb__menu-list {
+  transform-origin: top right;
+}
+
+/* A Menu row's measures (menu.css). */
 .breadcrumb__menu-link {
-  display: block;
-  padding: var(--space-1) var(--space-2);
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height-md);
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--color-text);
   white-space: nowrap;
@@ -142,6 +154,10 @@
   .breadcrumb__link {
     display: inline-flex;
     align-items: center;
+    min-height: var(--control-height-lg-base);
+  }
+
+  .breadcrumb__menu-link {
     min-height: var(--control-height-lg-base);
   }
 }

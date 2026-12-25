@@ -25,27 +25,27 @@ range text ("21–40 of 1,204"), a rows-per-page Select, and cursor paging
 
 The text `Pagination` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The nav's accessible name when `ariaLabel` is not given. Default "Pagination". |
-| `page` | `string` | yes | Accessible name of a page link; `{n}` is the page. Default "Page {n}". |
-| `status` | `string` | yes | The line a phone shows in place of the page numbers; `{page}` and `{total}` are filled. Default "Page {page} of {total}". |
-| `previous` | `string` | yes | Accessible name of the ‹ link. Default "Previous page". |
-| `next` | `string` | yes | Accessible name of the › link. Default "Next page". |
-| `range` | `string` | yes | The range shown with `total`: `{from}`, `{to}` and `{total}` are filled, grouped. Default "{from}–{to} of {total}". |
-| `rangeEmpty` | `string` | yes | The range when the page is empty (`total` 0). Default "No results". |
-| `pageSize` | `string` | yes | The label of the rows-per-page Select (`pageSize`). Default "Rows per page". |
-| `apply` | `string` | yes | The page-size form's submit button, shown only without the script. Default "Apply". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Pagination"` | The nav's accessible name when `ariaLabel` is not given. |
+| `page` | `string` | yes | `"Page {n}"` | Accessible name of a page link; `{n}` is the page. |
+| `status` | `string` | yes | `"Page {page} of {total}"` | The line a phone shows in place of the page numbers; `{page}` and `{total}` are filled. |
+| `previous` | `string` | yes | `"Previous page"` | Accessible name of the ‹ link. |
+| `next` | `string` | yes | `"Next page"` | Accessible name of the › link. |
+| `range` | `string` | yes | `"{from}–{to} of {total}"` | The range shown with `total`: `{from}`, `{to}` and `{total}` are filled, grouped. |
+| `rangeEmpty` | `string` | yes | `"Nothing to show."` | The range when the page is empty (`total` 0). |
+| `pageSize` | `string` | yes | `"Rows per page"` | The label of the rows-per-page Select (`pageSize`). |
+| `apply` | `string` | yes | `"Apply"` | The page-size form's submit button, shown only without the script. |
 
 ### `PaginationCursor`
 
 Cursor paging, for an API that pages by cursor and knows no page count:
 only ‹ and ›, each present while it has somewhere to go.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `prev` | `string` |  | The previous page's URL; without it ‹ is shown disabled. |
-| `next` | `string` |  | The next page's URL; without it › is shown disabled. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `prev` | `string` |  |  | The previous page's URL; without it ‹ is shown disabled. |
+| `next` | `string` |  |  | The next page's URL; without it › is shown disabled. |
 
 ### `PaginationPageSize`
 
@@ -53,33 +53,33 @@ A rows-per-page `Select` beside the pager: a small GET form (a rAPId
 swap of `target` when there is one, pushed to history) that submits on
 a pick, with an Apply button only a page without the script shows.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | yes | The current page size. |
-| `options` | `typeOperator` | yes | The sizes offered. |
-| `name` | `string` |  | The field's name. @default "size" |
-| `action` | `string` |  | Where the form GETs. @default the current URL (`""`) |
-| `fields` | `Readonly` |  | The rest of the query to keep (the sort, the filters), as hidden fields — a GET form replaces the query string, so state the URL must keep travels here. Leave the page out: a new size starts at page 1. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `number` | yes |  | The current page size. |
+| `options` | `readonly number[]` | yes |  | The sizes offered. |
+| `name` | `string` |  | `"size"` | The field's name. |
+| `action` | `string` |  | the current URL (`""`) | Where the form GETs. |
+| `fields` | `Readonly<Record<string, string>>` |  |  | The rest of the query to keep (the sort, the filters), as hidden fields — a GET form replaces the query string, so state the URL must keep travels here. Leave the page out: a new size starts at page 1. |
 
 ### `PaginationProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The nav's id, and the base of every link's id (`<id>-prev`, `<id>-next`, `<id>-page-<n>`): with ids, focus stays on the link that was used when the swap replaces the region (rAPId re-focuses an element by id). Default: derived from `target` (`#orders` → `orders-pagination`) when that is given. |
-| `page` | `number` |  | The current page, from 1. Required unless `cursor`. |
-| `totalPages` | `number` |  | How many pages there are. Required unless `cursor`. |
-| `buildHref` | `(page: number) => string` |  | Build a page's URL — implement with rAPId's `withQuery()` (§7) so existing query params survive: `(p) => withQuery(path, view.query, { page: p })`. Required unless `cursor`. |
-| `cursor` | `PaginationCursor` |  | Cursor paging instead of page numbers — see {@link PaginationCursor}. |
-| `siblingCount` | `number` |  |  |
-| `total` | `number` |  | How many items there are in all: shows "21–40 of 1,204" (`labels.range`) before the pager, with `perPage` (or `pageSize.value`) and `page`. |
-| `perPage` | `number` |  | Items per page, for the range text. @default `pageSize.value` |
-| `pageSize` | `PaginationPageSize` |  | A rows-per-page picker — see {@link PaginationPageSize}. |
-| `target` | `string` |  | Make every link a rAPId swap of `target` (a selector — the paginated region, e.g. `#orders`), pushed to history. Without `target` the runtime would swap the response into the link itself. |
-| `ariaLabel` | `string` |  | The nav's accessible name — distinct per nav when a page has several. @default `labels.name` ("Pagination") |
-| `labels` | `Partial` |  | Built-in text; see `PaginationLabels`. |
-| `selectLabels` | `indexedAccess` |  | Built-in text of the page-size `Select` (its keyboard hints). |
-| `linkAttrs` | `Attrs` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | derived from `target` (`#orders` → `orders-pagination`) when that is given | The nav's id, and the base of every link's id (`<id>-prev`, `<id>-next`, `<id>-page-<n>`): with ids, focus stays on the link that was used when the swap replaces the region (rAPId re-focuses an element by id). |
+| `page` | `number` |  |  | The current page, from 1. Required unless `cursor`. |
+| `totalPages` | `number` |  |  | How many pages there are. Required unless `cursor`. |
+| `buildHref` | `(page: number) => string` |  |  | Build a page's URL — implement with rAPId's `withQuery()` (§7) so existing query params survive: `(p) => withQuery(path, view.query, { page: p })`. Required unless `cursor`. |
+| `cursor` | `PaginationCursor` |  |  | Cursor paging instead of page numbers — see [`PaginationCursor`](#paginationcursor). |
+| `siblingCount` | `number` |  |  |  |
+| `total` | `number` |  |  | How many items there are in all: shows "21–40 of 1,204" (`labels.range`) before the pager, with `perPage` (or `pageSize.value`) and `page`. |
+| `perPage` | `number` |  | `pageSize.value` | Items per page, for the range text. |
+| `pageSize` | `PaginationPageSize` |  |  | A rows-per-page picker — see [`PaginationPageSize`](#paginationpagesize). |
+| `target` | `string` |  |  | Make every link a rAPId swap of `target` (a selector — the paginated region, e.g. `#orders`), pushed to history. Without `target` the runtime would swap the response into the link itself. |
+| `ariaLabel` | `string` |  | `labels.name` ("Pagination") | The nav's accessible name — distinct per nav when a page has several. |
+| `labels` | `Partial<PaginationLabels>` |  |  | Built-in text; see `PaginationLabels`. |
+| `selectLabels` | `SelectProps["labels"]` |  |  | Built-in text of the page-size `Select` (its keyboard hints). |
+| `linkAttrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -102,7 +102,7 @@ Pagination({ page: 3, totalPages: 12, buildHref: (p) => `/invoices?page=${p}`, t
   <ul class="pagination">
     <li class="pagination__item pagination__item--nav">
       <a href="/invoices?page=2" class="pagination__link" id="invoices-pagination-prev" rel="prev" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span class="sr-only">Previous page</span>
       </a>
     </li>
@@ -127,7 +127,7 @@ Pagination({ page: 3, totalPages: 12, buildHref: (p) => `/invoices?page=${p}`, t
     <li class="pagination__status">Page 3 of 12</li>
     <li class="pagination__item pagination__item--nav">
       <a href="/invoices?page=4" class="pagination__link" id="invoices-pagination-next" rel="next" data-action="/invoices?page=4" data-target="#invoices" data-swap="outer" data-push="">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span class="sr-only">Next page</span>
       </a>
     </li>

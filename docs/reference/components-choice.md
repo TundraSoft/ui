@@ -21,7 +21,7 @@ stays its name.
 ### `Checkbox`
 
 ```ts
-Checkbox(props: Omit): Html
+Checkbox(props: Omit<ChoiceProps, "type">): Html
 ```
 
 `Choice` as a checkbox.
@@ -29,7 +29,7 @@ Checkbox(props: Omit): Html
 ### `Radio`
 
 ```ts
-Radio(props: Omit): Html
+Radio(props: Omit<ChoiceProps, "type" | "indeterminate" | "selectAll">): Html
 ```
 
 `Choice` as a radio.
@@ -40,7 +40,9 @@ Radio(props: Omit): Html
 ChoiceGroup(props: ChoiceGroupProps): Html
 ```
 
-Several choices stacked, or in a row with `inline`.
+Several choices stacked, or in a row with `inline`. Named (`label`,
+`ariaLabel` or `labelledBy`) it is a `role="group"`, so a screen reader
+says which question a radio answers.
 
 When to use: a plain list of checkboxes, or radios when the options are
 many or long. Two to five short single choices read better as a
@@ -56,32 +58,39 @@ many or long. Two to five short single choices read better as a
 
 ### `ChoiceProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | `ChoiceType` | yes |  |
-| `id` | `string` |  | The input's id. `hint` and `error` need it: their ids (`<id>-hint`, `<id>-error`) and the label's (`<id>-label`) derive from it, and without one they are shown but not wired to the input. |
-| `name` | `string` |  | The field name; radios of one name are one set. |
-| `value` | `string` |  | What is submitted while checked. @default "on" (the browser's) |
-| `checked` | `boolean` |  |  |
-| `disabled` | `boolean` |  |  |
-| `required` | `boolean` |  | The native rule: this box must be ticked, or one radio of the set picked. |
-| `label` | `string | Html` |  | Visible label text. |
-| `hint` | `string | Html` |  | Help text under the label; the input's description (`aria-describedby`). |
-| `error` | `string` |  | An error message under the label (`RapidFormError.fields[name]`): it takes the hint's place, joins the input's description and marks the input `aria-invalid`. In a `Form({ validate })` it is cleared when the box is changed, like a FormField's. |
-| `invalid` | `boolean` |  | The invalid state without a message of its own. |
-| `indeterminate` | `boolean` |  | Checkbox only: the "some, not all" state. HTML has no attribute for it, so the box carries `data-indeterminate` and choice.js sets the property on load and after a swap; the mark goes once the box is changed. Without the script the box shows as the server rendered it, unchecked or checked: CSS could not tell when to stop drawing a dash, and assistive technology would hear "not checked" either way. |
-| `selectAll` | `string` |  | Checkbox only: makes this the "select all" box of the checkboxes named `selectAll` in the same form (choice.js). Checking it checks them all, clearing it clears them, and it shows checked, unchecked or indeterminate as they change. Do not give it that same `name`. Without the script it is a plain checkbox. |
-| `size` | `InputSize` |  | The box's size and the label's type, from `--control-height-<size>` (half of it). @default "md" |
-| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
-| `attrs` | `Attrs` |  | Extra attributes on the `<input>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `ChoiceType` | yes |  |  |
+| `id` | `string` |  |  | The input's id. `hint` and `error` need it: their ids (`<id>-hint`, `<id>-error`) and the label's (`<id>-label`) derive from it, and without one they are shown but not wired to the input. |
+| `name` | `string` |  |  | The field name; radios of one name are one set. |
+| `value` | `string` |  | `"on"` (the browser's) | What is submitted while checked. |
+| `checked` | `boolean` |  |  |  |
+| `disabled` | `boolean` |  |  |  |
+| `required` | `boolean` |  |  | The native rule: this box must be ticked, or one radio of the set picked. |
+| `label` | `string \| Html` |  |  | Visible label text. |
+| `hint` | `string \| Html` |  |  | Help text under the label; the input's description (`aria-describedby`). |
+| `error` | `string` |  |  | An error message under the label (`RapidFormError.fields[name]`): it takes the hint's place, joins the input's description and marks the input `aria-invalid`. In a `Form({ validate })` it is cleared when the box is changed, like a FormField's. |
+| `invalid` | `boolean` |  |  | The invalid state without a message of its own. |
+| `indeterminate` | `boolean` |  |  | Checkbox only: the "some, not all" state. HTML has no attribute for it, so the box carries `data-indeterminate` and choice.js sets the property on load and after a swap; the mark goes once the box is changed. Without the script the box shows as the server rendered it, unchecked or checked: CSS could not tell when to stop drawing a dash, and assistive technology would hear "not checked" either way. |
+| `selectAll` | `string` |  |  | Checkbox only: makes this the "select all" box of the checkboxes named `selectAll` in the same form (choice.js). Checking it checks them all, clearing it clears them, and it shows checked, unchecked or indeterminate as they change. Do not give it that same `name`. Without the script it is a plain checkbox. |
+| `size` | `InputSize` |  | `"md"` | The box's size and the label's type, from `--control-height-<size>` (half of it). |
+| `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
+| `ariaLabel` | `string` |  |  | Accessible name when there is no visible `label` (a table cell); wins over `label` and `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of a visible label outside the choice (a FormField passes it) → `aria-labelledby`. The choice's own `label` follows it in the name. |
+| `describedBy` | `string` |  |  | Id(s) of text that describes the input (a FormField's help or error), before the choice's own error and hint. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. |
 
 ### `ChoiceGroupProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `items` | `Html[]` | yes | The `Choice`s, already rendered. |
-| `inline` | `boolean` |  | Side by side, wrapping, instead of stacked. |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The group's id; a visible `label` is `<id>-label`. |
+| `label` | `string \| Html` |  |  | The question the choices answer, shown above them; names the group. Leave it out inside a FormField. |
+| `ariaLabel` | `string` |  |  | Accessible name when no visible label names the group; wins over `label` and `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
+| `items` | `Html[]` | yes |  | The `Choice`s, already rendered. |
+| `inline` | `boolean` |  |  | Side by side, wrapping, instead of stacked. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -214,12 +223,16 @@ ChoiceGroup({
 
 Classes defined by `components/choice/choice.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.choice`, `.choice--described`, `.choice--lg`, `.choice--sm`, `.choice-group`, `.choice-group--inline`, `.choice__dash`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`, `.choice__mark`, `.choice__tick`
+`.choice`, `.choice--described`, `.choice--lg`, `.choice--sm`, `.choice-group`, `.choice-group--inline`, `.choice-group__label`, `.choice__dash`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`, `.choice__mark`, `.choice__tick`
 
 ## Behaviour
 
-`components/choice/choice.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/choice/choice.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-choice-parent`, `data-indeterminate`.
 
-Events: `choice:change`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `choice:change` |  | `checked`, `count`, `total` | on a select-all checkbox when it or one of its boxes changes |

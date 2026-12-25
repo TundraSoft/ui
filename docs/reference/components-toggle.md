@@ -27,7 +27,8 @@ ToggleGroup(props: ToggleGroupProps): Html
 ```
 
 Toggles joined edge to edge, each pressed or not on its own (bold,
-italic, underline); Left/Right move focus between them. A subtle group
+italic, underline). One Tab stop: the arrow keys move focus between
+them (toggle.js; without it each is a stop of its own). A subtle group
 (the default) sits on one sunken tray; an outline group is a row of
 bordered buttons sharing their edges. One choice out of several (grid
 or list view) is a `Segmented`: a real radiogroup that submits without
@@ -52,30 +53,34 @@ A toggle's height, padding and type: those of `Button({ size })` of the same nam
 
 ### `ToggleProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `label` | `string | Html` | yes | The visible label; with `icon` and `iconOnly` it becomes the accessible name. |
-| `icon` | `Html` |  |  |
-| `iconOnly` | `boolean` |  | Hide the label visually (sr-only); the icon stands alone. |
-| `pressed` | `boolean` |  | Starts pressed. |
-| `disabled` | `boolean` |  |  |
-| `size` | `ToggleSize` |  |  |
-| `variant` | `ToggleVariant` |  |  |
-| `value` | `string` |  | Submitted as `name=value` while pressed (toggle.js keeps a hidden input in step). |
-| `name` | `string` |  | With `value`: the field name the pressed state submits under. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `label` | `string \| Html` | yes |  | The visible label; with `icon` and `iconOnly` it becomes the accessible name. |
+| `icon` | `IconSlot` |  |  | Before the label: a kit icon's name, or any markup. |
+| `iconOnly` | `boolean` |  |  | Hide the label visually (sr-only); the icon stands alone. |
+| `pressed` | `boolean` |  |  | Starts pressed. |
+| `disabled` | `boolean` |  |  | Cannot be pressed, and submits nothing (as a disabled Switch), pressed or not. |
+| `size` | `ToggleSize` |  |  |  |
+| `variant` | `ToggleVariant` |  |  |  |
+| `value` | `string` |  |  | Submitted as `name=value` while pressed (toggle.js keeps a hidden input in step). |
+| `name` | `string` |  |  | With `value`: the field name the pressed state submits under. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `ToggleGroupProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `ariaLabel` | `string` |  | Accessible name of the group. |
-| `items` | `ToggleProps[]` | yes |  |
-| `size` | `ToggleSize` |  |  |
-| `variant` | `ToggleVariant` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `ariaLabel` | `string` |  |  | Accessible name of the group; wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
+| `items` | `ToggleProps[]` | yes |  |  |
+| `size` | `ToggleSize` |  |  |  |
+| `variant` | `ToggleVariant` |  |  |  |
+| `disabled` | `boolean` |  |  | Disables every toggle. |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge and `aria-invalid`. |
+| `describedBy` | `string` |  |  | Id(s) of the text that describes the group (a FormField's help or error) → `aria-describedby`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -102,19 +107,19 @@ ToggleGroup({
 <div class="toggle-group toggle-group--outline" id="format" role="group" aria-label="Formatting" data-toggle-group="">
   <button type="button" class="toggle toggle--outline toggle--icon" aria-pressed="true" data-toggle-button="">
     <span class="toggle__icon" aria-hidden="true">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </span>
     <span class="sr-only">Bold</span>
   </button>
   <button type="button" class="toggle toggle--outline toggle--icon" aria-pressed="false" data-toggle-button="">
     <span class="toggle__icon" aria-hidden="true">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </span>
     <span class="sr-only">Italic</span>
   </button>
   <button type="button" class="toggle toggle--outline toggle--icon" aria-pressed="false" data-toggle-button="">
     <span class="toggle__icon" aria-hidden="true">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </span>
     <span class="sr-only">Underline</span>
   </button>
@@ -132,7 +137,7 @@ Toggle({ id: "watch", label: "Watching", icon: Icon("eye", { size: 16 }), varian
 ```html
 <button type="button" class="toggle toggle--outline" id="watch" aria-pressed="true" data-toggle-button="">
   <span class="toggle__icon" aria-hidden="true">
-    <svg width="16" height="16" width="2" …>…</svg>
+    <svg width="16" height="16" …>…</svg>
   </span>
   <span class="toggle__label">Watching</span>
 </button>
@@ -146,8 +151,12 @@ Classes defined by `components/toggle/toggle.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/toggle/toggle.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/toggle/toggle.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-toggle-button`, `data-toggle-group`, `data-toggle-mirror`, `data-toggle-value`.
 
-Events: `toggle:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `toggle:change` |  | `pressed`, `value` | on the button when it is pressed or released |

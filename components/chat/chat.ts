@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Button } from "../button/button.ts";
 import { CsrfField } from "../form/form.ts";
 
@@ -50,6 +50,8 @@ export type ChatLabels = {
   keys: string;
   /** Shown when a send fails. @default "Your message was not sent. Try again." */
   error: string;
+  /** Shown when Send is pressed on an empty field. @default "Write a message first." */
+  empty: string;
 };
 
 /** English defaults of {@link ChatLabels}. */
@@ -67,6 +69,7 @@ export const CHAT_LABELS: ChatLabels = {
   send: "Send",
   keys: "Enter to send, Shift+Enter for a new line",
   error: "Your message was not sent. Try again.",
+  empty: "Write a message first.",
 };
 
 const STATUS_ICON: Record<ChatStatus, IconName> = {
@@ -110,6 +113,7 @@ export type ChatMessageProps = {
   continued?: boolean;
   /** Built-in text (the author of an outgoing message, the status words), any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -167,6 +171,7 @@ export type ChatDayProps = {
   label: string;
   /** The machine-readable date (`<time datetime>`) — "2026-11-30". */
   datetime?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -182,6 +187,7 @@ export function ChatDay(props: ChatDayProps): Html {
 export type ChatNoteProps = {
   /** What happened — "Ana joined the conversation". */
   content: string | Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -214,6 +220,7 @@ export type ChatListProps = {
   content?: Html;
   /** Built-in text for the list and every message in it, any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -268,6 +275,7 @@ export type ChatTypingProps = {
   avatar?: Html;
   /** Built-in text (`typing`); see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -335,6 +343,7 @@ export type ChatComposerProps = {
   csrfField?: string;
   /** Built-in text (the field's label and placeholder, Send, the keys line, the error), any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -343,7 +352,7 @@ export type ChatComposerProps = {
  * text (`field-sizing: content`, and a script fallback), a send button
  * and a slot for other controls. With chat.js Enter sends and Shift+Enter
  * breaks a line (never during an IME composition), an empty message is
- * not sent, the field is emptied once the send is on its way and its text
+ * not sent (Send says so under the field), the field is emptied once the send is on its way and its text
  * is put back, with an error line, if the send fails. Without script it
  * is a form with a textarea and a submit button.
  *
@@ -365,10 +374,13 @@ export function ChatComposer(props: ChatComposerProps): Html {
     "data-action": swap ? props.action : undefined,
     "data-target": swap ? props.target : undefined,
     "data-swap": swap ? "append" : undefined,
+    ...labelAttrs({ error: labels.error, empty: labels.empty }),
   });
   const fieldAttrs = renderAttrs({
     maxlength: props.maxLength === undefined ? undefined : String(props.maxLength),
     disabled: props.disabled ? "" : undefined,
+    "aria-invalid": props.error === undefined ? undefined : "true",
+    "aria-describedby": props.error === undefined ? undefined : `${props.id}-error`,
   });
   const send = Button({
     type: "submit",
@@ -415,6 +427,7 @@ export type ChatProps = {
    * frame's own `--chat-height`.
    */
   fill?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

@@ -4,7 +4,11 @@ import { cx } from "../../shared/classnames.ts";
 import { inline } from "../../shared/inline.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
-/** What the mark says: done, failed or a warning (a tick, a cross, an exclamation mark). */
+/**
+ * What the mark says: done, failed or a warning (a tick, a cross, an
+ * exclamation mark). A result is one of these three, so the kit's other
+ * tones have no glyph here.
+ */
 export type StatusMarkTone = "success" | "danger" | "warning";
 
 /** How big the mark is drawn: 1.5rem, 3rem or 4.5rem across. */
@@ -42,6 +46,7 @@ export type StatusMarkProps = {
   ariaLabel?: string;
   /** Built-in text, any subset replaced (see {@link StatusMarkLabels}). */
   labels?: Partial<StatusMarkLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

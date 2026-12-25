@@ -14,12 +14,12 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/calendar.
 Calendar(props: CalendarProps): Html
 ```
 
-A month of events: a 7-column grid with a weekday header, leading and
+A month of events: a table of 7 columns with a weekday header, leading and
 trailing days from the neighbouring months muted, today ringed
 (`aria-current="date"`), events as tone-coloured chips stacked in their
 day (multi-day events fill each day), the overflow folded into a
-"+N more" button calendar.js unfolds. Below 768px the grid becomes a
-list of the days that have events. Month navigation is links the
+"+N more" button calendar.js folds out and back. Below 768px it becomes
+a list of the days that have events. Month navigation is links the
 server answers (a rAPId swap with `target`), so the whole thing works
 without JS.
 
@@ -27,12 +27,11 @@ without JS.
 
 ### `CalendarTone`
 
-- `"neutral"`
-- `"accent"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
+What an event means, as its chip's colour: the kit's [`Tone`](package-shared-vocabulary.md#tone).
+
+```ts
+type CalendarTone = Tone
+```
 
 ### `CalendarWeekStart`
 
@@ -43,53 +42,55 @@ Which day begins the week.
 
 ### `CalendarEvent`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `date` | `string` | yes | ISO day (`2026-10-14`). |
-| `end` | `string` |  | ISO day of a multi-day event's last day; it fills every day in between. |
-| `title` | `string` | yes |  |
-| `href` | `string` |  | The chip links here. |
-| `tone` | `CalendarTone` |  | Default: "neutral". |
-| `time` | `string` |  | Shown before the title (`"09:30"`). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Yours: on each of its chips as `data-event-id` (a multi-day event has one chip a day). |
+| `date` | `string` | yes |  | ISO day (`2026-10-14`). |
+| `end` | `string` |  |  | ISO day of a multi-day event's last day; it fills every day in between. |
+| `title` | `string` | yes |  |  |
+| `href` | `string` |  |  | The chip links here. |
+| `tone` | `CalendarTone` |  | `"neutral"` |  |
+| `time` | `string` |  |  | Shown before the title (`"09:30"`). |
 
 ### `CalendarLabels`
 
 The words a `Calendar` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `today` | `string` | yes | The chip beside today's number. @default "Today" |
-| `more` | `string` | yes | The button that unfolds a day's hidden events; `{n}` is how many. @default "+{n} more" |
-| `prev` | `string` | yes | Accessible name of the previous-month link. @default "Previous month" |
-| `next` | `string` | yes | Accessible name of the next-month link. @default "Next month" |
-| `months` | `typeOperator` | yes | The twelve month names, January first. @default "January" … "December" |
-| `weekdays` | `typeOperator` | yes | The seven column headings, Monday first (`weekStart` reorders them). @default "Mon" … "Sun" |
-| `weekdayNames` | `typeOperator` | yes | The seven weekday names in full, Monday first: read in each day's accessible name. @default "Monday" … "Sunday" |
-| `title` | `string` | yes | The heading: `{month}` is a name from `months`, `{year}` the year. @default "{month} {year}" |
-| `day` | `string` | yes | Accessible name of a day number: `{weekday}` (from `weekdayNames`), `{day}`, `{month}` (from `months`), `{year}`. @default "{weekday} {day} {month} {year}" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `today` | `string` | yes | `"Today"` | The chip beside today's number. |
+| `more` | `string` | yes | `"+{n} more"` | The button that unfolds a day's hidden events; `{n}` is how many. |
+| `less` | `string` | yes | `"Show less"` | The same button once the day is unfolded. |
+| `none` | `string` | yes | `"No events this month."` | Below 768px, in place of the list of days, when the month has no events. |
+| `prev` | `string` | yes | `"Previous month"` | Accessible name of the previous-month link. |
+| `next` | `string` | yes | `"Next month"` | Accessible name of the next-month link. |
+| `months` | `readonly string[]` | yes | `"January"` … "December" | The twelve month names, January first. |
+| `weekdays` | `readonly string[]` | yes | `"Mon"` … "Sun" | The seven column headings, Monday first (`weekStart` reorders them). |
+| `weekdayNames` | `readonly string[]` | yes | `"Monday"` … "Sunday" | The seven weekday names in full, Monday first: read in each day's accessible name. |
+| `title` | `string` | yes | `"{month} {year}"` | The heading: `{month}` is a name from `months`, `{year}` the year. |
+| `day` | `string` | yes | `"{weekday} {day} {month} {year}"` | A day number in words, for a screen reader: `{weekday}` (from `weekdayNames`), `{day}`, `{month}` (from `months`), `{year}`. |
 
 ### `CalendarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the region a month swap replaces, and the base of every inner id. |
-| `year` | `number` | yes |  |
-| `month` | `number` | yes | 0-based, like `Date`. |
-| `events` | `CalendarEvent[]` | yes |  |
-| `today` | `string` |  | ISO day that gets the today ring. Omit and no day is marked — the server knows the date, not this template. |
-| `weekStart` | `CalendarWeekStart` |  | Default: "monday". |
-| `buildHref` | `(year: number, month: number) => string` |  | Prev/next month links — `(year, month) => url`; implement with `withQuery()` so other params survive. |
-| `target` | `string` |  | Make the month links rAPId swaps of this selector (`#<id>`, outer, pushed to history) instead of full navigations. |
-| `buildDayHref` | `(iso: string) => string` |  | A day number becomes a link here (`(iso) => url`) — a day view, a "new event on" form. |
-| `maxEvents` | `number` |  | Chips shown per day before the rest fold into "+N more". @default 3 |
-| `headingLevel` | `"2" | "3" | "4" | "5" | "6"` |  | The month heading's level. @default 2 |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CalendarLabels}); `{n}` in `more` stands for the number. |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the region a month swap replaces, and the base of every inner id. |
+| `year` | `number` | yes |  |  |
+| `month` | `number` | yes |  | 0-based, like `Date`. |
+| `events` | `CalendarEvent[]` | yes |  |  |
+| `today` | `string` |  |  | ISO day that gets the today ring. Omit and no day is marked — the server knows the date, not this template. |
+| `weekStart` | `CalendarWeekStart` |  | `"monday"` |  |
+| `buildHref` | `(year: number, month: number) => string` |  |  | Prev/next month links — `(year, month) => url`; implement with `withQuery()` so other params survive. |
+| `target` | `string` |  |  | Make the month links rAPId swaps of this selector (`#<id>`, outer, pushed to history) instead of full navigations. |
+| `buildDayHref` | `(iso: string) => string` |  |  | A day number becomes a link here (`(iso) => url`) — a day view, a "new event on" form. |
+| `maxEvents` | `number` |  | `3` | Chips shown per day before the rest fold into "+N more". |
+| `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` |  | `2` | The month heading's level. |
+| `labels` | `Partial<CalendarLabels>` |  |  | Built-in text, any subset replaced (see [`CalendarLabels`](#calendarlabels)); `{n}` in `more` stands for the number. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CALENDAR_LABELS`: `CalendarLabels` — English defaults of {@link CalendarLabels}.
+- `CALENDAR_LABELS`: `CalendarLabels` — English defaults of [`CalendarLabels`](#calendarlabels).
 
 ## Usage
 
@@ -122,14 +123,14 @@ Calendar({
     <h2 class="calendar__title" id="team-calendar-title">October 2026</h2>
     <div class="calendar__actions">
       <a class="btn btn--ghost btn--sm btn--icon calendar__nav" href="/calendar?month=2026-09" aria-label="Previous month" data-action="/calendar?month=2026-09" data-target="#team-calendar" data-swap="outer" data-push="">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </a>
       <a class="btn btn--ghost btn--sm btn--icon calendar__nav" href="/calendar?month=2026-11" aria-label="Next month" data-action="/calendar?month=2026-11" data-target="#team-calendar" data-swap="outer" data-push="">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </a>
     </div>
   </div>
-  <div class="calendar__grid" role="grid" aria-labelledby="team-calendar-title">
+  <div class="calendar__grid" role="table" aria-labelledby="team-calendar-title">
     <div class="calendar__weekdays" role="row">
       <div class="calendar__weekday" role="columnheader">Mon</div>
       <div class="calendar__weekday" role="columnheader">Tue</div>
@@ -139,51 +140,51 @@ Calendar({
       <div class="calendar__weekday" role="columnheader">Sat</div>
       <div class="calendar__weekday" role="columnheader">Sun</div>
     </div>
-    <div class="calendar__days">
+    <div class="calendar__days" role="rowgroup">
       <div class="calendar__week" role="row">
-        <div class="calendar__day calendar__day--outside calendar__day--empty" role="gridcell" data-date="2026-09-28">
+        <div class="calendar__day calendar__day--outside calendar__day--empty" role="cell" data-date="2026-09-28">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Mon</span>
             <a class="calendar__day-number" href="/events/new?on=2026-09-28" aria-label="Monday 28 September 2026">28</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--outside calendar__day--empty" role="gridcell" data-date="2026-09-29">
+        <div class="calendar__day calendar__day--outside calendar__day--empty" role="cell" data-date="2026-09-29">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Tue</span>
             <a class="calendar__day-number" href="/events/new?on=2026-09-29" aria-label="Tuesday 29 September 2026">29</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--outside calendar__day--empty" role="gridcell" data-date="2026-09-30">
+        <div class="calendar__day calendar__day--outside calendar__day--empty" role="cell" data-date="2026-09-30">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Wed</span>
             <a class="calendar__day-number" href="/events/new?on=2026-09-30" aria-label="Wednesday 30 September 2026">30</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-01">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-01">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Thu</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-01" aria-label="Thursday 1 October 2026">1</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-02">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-02">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Fri</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-02" aria-label="Friday 2 October 2026">2</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-03">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-03">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sat</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-03" aria-label="Saturday 3 October 2026">3</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-04">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-04">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sun</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-04" aria-label="Sunday 4 October 2026">4</a>
@@ -192,65 +193,65 @@ Calendar({
         </div>
       </div>
       <div class="calendar__week" role="row">
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-05">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-05">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Mon</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-05" aria-label="Monday 5 October 2026">5</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day" role="gridcell" data-date="2026-10-06">
+        <div class="calendar__day" role="cell" data-date="2026-10-06">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Tue</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-06" aria-label="Tuesday 6 October 2026">6</a>
           </div>
           <div class="calendar__events">
-            <span class="calendar__event calendar__event--info">
+            <span class="calendar__event calendar__event--info" data-event-id="1">
               <span class="calendar__event-title">Offsite</span>
             </span>
           </div>
         </div>
-        <div class="calendar__day" role="gridcell" data-date="2026-10-07">
+        <div class="calendar__day" role="cell" data-date="2026-10-07">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Wed</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-07" aria-label="Wednesday 7 October 2026">7</a>
           </div>
           <div class="calendar__events">
-            <span class="calendar__event calendar__event--info">
+            <span class="calendar__event calendar__event--info" data-event-id="1">
               <span class="calendar__event-title">Offsite</span>
             </span>
           </div>
         </div>
-        <div class="calendar__day" role="gridcell" data-date="2026-10-08">
+        <div class="calendar__day" role="cell" data-date="2026-10-08">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Thu</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-08" aria-label="Thursday 8 October 2026">8</a>
           </div>
           <div class="calendar__events">
-            <span class="calendar__event calendar__event--info">
+            <span class="calendar__event calendar__event--info" data-event-id="1">
               <span class="calendar__event-title">Offsite</span>
             </span>
           </div>
         </div>
-        <div class="calendar__day" role="gridcell" data-date="2026-10-09">
+        <div class="calendar__day" role="cell" data-date="2026-10-09">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Fri</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-09" aria-label="Friday 9 October 2026">9</a>
           </div>
           <div class="calendar__events">
-            <span class="calendar__event calendar__event--info">
+            <span class="calendar__event calendar__event--info" data-event-id="1">
               <span class="calendar__event-title">Offsite</span>
             </span>
           </div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-10">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-10">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sat</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-10" aria-label="Saturday 10 October 2026">10</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-11">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-11">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sun</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-11" aria-label="Sunday 11 October 2026">11</a>
@@ -259,55 +260,55 @@ Calendar({
         </div>
       </div>
       <div class="calendar__week" role="row">
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-12">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-12">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Mon</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-12" aria-label="Monday 12 October 2026">12</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-13">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-13">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Tue</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-13" aria-label="Tuesday 13 October 2026">13</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--today" role="gridcell" data-date="2026-10-14" aria-current="date">
+        <div class="calendar__day calendar__day--today" role="cell" data-date="2026-10-14" aria-current="date">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Wed</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-14" aria-label="Wednesday 14 October 2026">14</a>
             <span class="calendar__today-label">Today</span>
           </div>
           <div class="calendar__events">
-            <a class="calendar__event calendar__event--success" href="/events/2">
+            <a class="calendar__event calendar__event--success" href="/events/2" data-event-id="2">
               <span class="calendar__time">11:00</span>
               <span class="calendar__event-title">Design review</span>
             </a>
           </div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-15">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-15">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Thu</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-15" aria-label="Thursday 15 October 2026">15</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-16">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-16">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Fri</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-16" aria-label="Friday 16 October 2026">16</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-17">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-17">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sat</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-17" aria-label="Saturday 17 October 2026">17</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-18">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-18">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sun</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-18" aria-label="Sunday 18 October 2026">18</a>
@@ -316,54 +317,54 @@ Calendar({
         </div>
       </div>
       <div class="calendar__week" role="row">
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-19">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-19">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Mon</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-19" aria-label="Monday 19 October 2026">19</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-20">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-20">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Tue</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-20" aria-label="Tuesday 20 October 2026">20</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-21">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-21">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Wed</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-21" aria-label="Wednesday 21 October 2026">21</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day" role="gridcell" data-date="2026-10-22">
+        <div class="calendar__day" role="cell" data-date="2026-10-22">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Thu</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-22" aria-label="Thursday 22 October 2026">22</a>
           </div>
           <div class="calendar__events">
-            <span class="calendar__event calendar__event--danger">
+            <span class="calendar__event calendar__event--danger" data-event-id="3">
               <span class="calendar__time">08:00</span>
               <span class="calendar__event-title">Payroll</span>
             </span>
           </div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-23">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-23">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Fri</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-23" aria-label="Friday 23 October 2026">23</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-24">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-24">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sat</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-24" aria-label="Saturday 24 October 2026">24</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-25">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-25">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sun</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-25" aria-label="Sunday 25 October 2026">25</a>
@@ -372,49 +373,49 @@ Calendar({
         </div>
       </div>
       <div class="calendar__week" role="row">
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-26">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-26">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Mon</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-26" aria-label="Monday 26 October 2026">26</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-27">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-27">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Tue</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-27" aria-label="Tuesday 27 October 2026">27</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-28">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-28">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Wed</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-28" aria-label="Wednesday 28 October 2026">28</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-29">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-29">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Thu</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-29" aria-label="Thursday 29 October 2026">29</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-30">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-30">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Fri</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-30" aria-label="Friday 30 October 2026">30</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--empty" role="gridcell" data-date="2026-10-31">
+        <div class="calendar__day calendar__day--empty" role="cell" data-date="2026-10-31">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sat</span>
             <a class="calendar__day-number" href="/events/new?on=2026-10-31" aria-label="Saturday 31 October 2026">31</a>
           </div>
           <div class="calendar__events"></div>
         </div>
-        <div class="calendar__day calendar__day--outside calendar__day--empty" role="gridcell" data-date="2026-11-01">
+        <div class="calendar__day calendar__day--outside calendar__day--empty" role="cell" data-date="2026-11-01">
           <div class="calendar__day-head">
             <span class="calendar__day-weekday" aria-hidden="true">Sun</span>
             <a class="calendar__day-number" href="/events/new?on=2026-11-01" aria-label="Sunday 1 November 2026">1</a>
@@ -431,10 +432,10 @@ Calendar({
 
 Classes defined by `components/calendar/calendar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.calendar`, `.calendar__actions`, `.calendar__day`, `.calendar__day--empty`, `.calendar__day--outside`, `.calendar__day--today`, `.calendar__day-head`, `.calendar__day-number`, `.calendar__day-weekday`, `.calendar__event`, `.calendar__event--accent`, `.calendar__event--danger`, `.calendar__event--folded`, `.calendar__event--info`, `.calendar__event--success`, `.calendar__event--warning`, `.calendar__event-title`, `.calendar__events`, `.calendar__grid`, `.calendar__header`, `.calendar__more`, `.calendar__time`, `.calendar__title`, `.calendar__today-label`, `.calendar__week`, `.calendar__weekday`, `.calendar__weekdays`
+`.calendar`, `.calendar--none`, `.calendar__actions`, `.calendar__day`, `.calendar__day--empty`, `.calendar__day--outside`, `.calendar__day--today`, `.calendar__day-head`, `.calendar__day-number`, `.calendar__day-weekday`, `.calendar__event`, `.calendar__event--accent`, `.calendar__event--danger`, `.calendar__event--folded`, `.calendar__event--info`, `.calendar__event--success`, `.calendar__event--warning`, `.calendar__event-title`, `.calendar__events`, `.calendar__grid`, `.calendar__header`, `.calendar__more`, `.calendar__none`, `.calendar__time`, `.calendar__title`, `.calendar__today-label`, `.calendar__week`, `.calendar__weekday`, `.calendar__weekdays`
 
 ## Behaviour
 
-`components/calendar/calendar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/calendar/calendar.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-calendar-more`.
+Attributes it reads or writes: `data-calendar-more`, `data-label-less`, `data-label-more`.

@@ -39,21 +39,21 @@ billed-to block, a settings summary).
 
 ### `DescriptionItem`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `term` | `string | Html` | yes | The key. |
-| `description` | `string | Html` | yes | The value; figures get tabular numerals. |
-| `attrs` | `Attrs` |  | Extra attributes on the pair's wrapper `<div>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `term` | `string \| Html` | yes |  | The key. |
+| `description` | `string \| Html` | yes |  | The value; figures get tabular numerals. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the pair's wrapper `<div>`; a `class` merges. |
 
 ### `DescriptionListProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `items` | `DescriptionItem[]` | yes |  |
-| `layout` | `DescriptionListLayout` |  | Default: "stacked". |
-| `size` | `DescriptionListSize` |  | Default: "md". |
-| `divided` | `boolean` |  | A rule between pairs. |
-| `attrs` | `Attrs` |  | Extra attributes on the `<dl>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `DescriptionItem[]` | yes |  |  |
+| `layout` | `DescriptionListLayout` |  | `"stacked"` |  |
+| `size` | `DescriptionListSize` |  | `"md"` |  |
+| `divided` | `boolean` |  |  | A rule between pairs. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<dl>`; a `class` merges. |
 
 ## Usage
 

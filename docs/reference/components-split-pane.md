@@ -17,10 +17,10 @@ SplitPane(props: SplitPaneProps): Html
 Two panes with a draggable divider. The start pane's share is the
 `--split-start` custom property, which split-pane.js sets from the
 `data-split-initial` attribute, a stored value, a pointer drag, the
-arrow keys (±2%), Home/End, or a double-click (reset). The divider is a
+arrow keys (±2%), Home/End, or Enter or a double-click (reset). The divider is a
 `role="separator"` with `aria-valuenow`. Below 768px the panes stack and
-the divider hides unless `keep`. Without the script the panes split at
-`initial`.
+the divider hides unless `keep`. Without the script there is no divider
+and the panes share the box equally.
 
 ## Types
 
@@ -28,9 +28,9 @@ the divider hides unless `keep`. Without the script the panes split at
 
 The text `SplitPane` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `separator` | `string` | yes | Accessible name of the divider between the panes. Default "Resize panes". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `separator` | `string` | yes | `"Resize panes"` | Accessible name of the divider between the panes. |
 
 ### `SplitPaneOrientation`
 
@@ -41,20 +41,21 @@ Side by side (`horizontal`, the divider is vertical) or stacked (`vertical`).
 
 ### `SplitPaneProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the separator's `aria-controls` and the storage key default derive from it. |
-| `start` | `Html` | yes | The first pane (left / top). |
-| `end` | `Html` | yes | The second pane (right / bottom). |
-| `orientation` | `SplitPaneOrientation` |  | Default: "horizontal". |
-| `initial` | `number` |  | Start pane's share, in percent. @default 50 |
-| `min` | `number` |  | Smallest start share, in percent. @default 20 |
-| `max` | `number` |  | Largest start share, in percent. @default 80 |
-| `storageKey` | `string` |  | Persist the position in localStorage under this key. |
-| `labels` | `Partial` |  | Built-in text; see `SplitPaneLabels`. |
-| `keep` | `boolean` |  | Keep the panes side by side on a phone (by default they stack below 768px). |
-| `padded` | `boolean` |  | Pad both panes (content that is not already a card or a list). |
-| `attrs` | `Attrs` |  | The box is `--split-height` tall (24rem) when vertical, at least that when horizontal — retune it in `attrs.class`'s own rule. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the panes' ids and the separator's `aria-controls` derive from it. |
+| `ariaLabel` | `string` |  | `labels.separator` ("Resize panes") | The divider's accessible name. |
+| `start` | `Html` | yes |  | The first pane (left / top). |
+| `end` | `Html` | yes |  | The second pane (right / bottom). |
+| `orientation` | `SplitPaneOrientation` |  | `"horizontal"` |  |
+| `initial` | `number` |  | `50` | Start pane's share, in percent. |
+| `min` | `number` |  | `20` | Smallest start share, in percent. |
+| `max` | `number` |  | `80` | Largest start share, in percent. |
+| `storageKey` | `string` |  |  | Persist the position in localStorage under this key. Without it the position lasts for the page. |
+| `labels` | `Partial<SplitPaneLabels>` |  |  | Built-in text; see `SplitPaneLabels`. |
+| `keep` | `boolean` |  |  | Keep the panes side by side on a phone (by default they stack below 768px). |
+| `padded` | `boolean` |  |  | Pad both panes (content that is not already a card or a list). |
+| `attrs` | `Attrs` |  |  | The box is `--split-height` tall (24rem) when vertical, at least that when horizontal — retune it in `attrs.class`'s own rule. |
 
 ## Constants
 
@@ -82,9 +83,9 @@ SplitPane({
   <div class="split-pane__pane split-pane__pane--start" id="editor-split-start">
     <textarea class="textarea" aria-label="Source"></textarea>
   </div>
-  <div class="split-pane__separator" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize panes" aria-controls="editor-split-start" aria-valuenow="50" aria-valuemin="20" aria-valuemax="80" data-split-separator="">
+  <div class="split-pane__separator js-only" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize panes" aria-controls="editor-split-start" aria-valuenow="50" aria-valuemin="20" aria-valuemax="80" data-split-separator="">
     <span class="split-pane__grip">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
   </div>
   <div class="split-pane__pane split-pane__pane--end" id="editor-split-end">
@@ -124,9 +125,9 @@ SplitPane({
       </li>
     </ul>
   </div>
-  <div class="split-pane__separator" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize the message list" aria-controls="mail-split-start" aria-valuenow="30" aria-valuemin="20" aria-valuemax="50" data-split-separator="">
+  <div class="split-pane__separator js-only" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize the message list" aria-controls="mail-split-start" aria-valuenow="30" aria-valuemin="20" aria-valuemax="50" data-split-separator="">
     <span class="split-pane__grip">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
   </div>
   <div class="split-pane__pane split-pane__pane--end" id="mail-split-end">
@@ -145,8 +146,12 @@ Classes defined by `components/split-pane/split-pane.css` — structural, token-
 
 ## Behaviour
 
-`components/split-pane/split-pane.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/split-pane/split-pane.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-split-initial`, `data-split-max`, `data-split-min`, `data-split-pane`, `data-split-ready`, `data-split-separator`, `data-split-storage`.
 
-Events: `split:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `split-pane:change` |  | `value` | on the root when a person has moved the divider; the first pane's size in percent |

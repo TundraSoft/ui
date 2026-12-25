@@ -36,7 +36,7 @@ export type DropdownProps = {
    */
   items?: MenuItem[];
   /** Accessible name of the `items` menu. @default the trigger's text, when it is a string */
-  menuLabel?: string;
+  ariaLabel?: string;
   /** `view.csrfToken`, for `items` that `post`. */
   csrfToken?: string;
   /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
@@ -67,10 +67,12 @@ export type DropdownProps = {
   panelAttrs?: Attrs;
   /**
    * Opened from the keyboard (Enter or Space), move focus to the panel's
-   * first item even when a search box could take it. ↓ / ↑ on the trigger
-   * always open the panel with focus on the first / last item. @default false
+   * first item. A search box that is shown takes the focus instead. ↓ / ↑
+   * on the trigger always open the panel with focus on the first / last
+   * item. @default true for `items` with `searchable: false`, else false
    */
   focusFirst?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -113,6 +115,7 @@ export function Dropdown(props: DropdownProps): Html {
     "data-toggle": `#${panelId}`,
     "aria-expanded": "false",
     "aria-controls": panelId,
+    "aria-haspopup": props.items ? "menu" : undefined,
     ...extra(props.triggerAttrs, ["type", "data-toggle", "aria-expanded", "aria-controls"]),
   });
   const panelAttrs = renderAttrs({
@@ -120,12 +123,14 @@ export function Dropdown(props: DropdownProps): Html {
     id: panelId,
     ...extra(props.panelAttrs, ["id", "data-toggle-panel", "hidden"]),
   });
-  const focusFirst = props.focusFirst ? raw(" data-dropdown-focus-first") : "";
+  const focusFirst = props.focusFirst ?? (!!props.items && props.searchable === false)
+    ? raw(" data-dropdown-focus-first")
+    : "";
   const button = html`<button${buttonAttrs}>${trigger}</button>`;
   const empty = props.searchable === false
     ? ""
     : html`<p class="dropdown__empty" data-dropdown-empty hidden>${l.empty}</p>`;
-  const menuName = props.menuLabel ?? (typeof props.trigger === "string" ? props.trigger : undefined);
+  const menuName = props.ariaLabel ?? (typeof props.trigger === "string" ? props.trigger : undefined);
   const content = props.items
     ? html`
       <div class="dropdown__body" ${renderAttrs({ role: "menu", "aria-label": menuName })}>${Menu({

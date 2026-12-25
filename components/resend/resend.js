@@ -33,7 +33,7 @@
       if (!el.isConnected) return timers.delete(el);
       const left = until - Date.now();
       if (left <= 0) return finish(el);
-      label.textContent = wait.replace("{s}", String(Math.ceil(left / 1000)));
+      label.textContent = globalThis.uiFormat.fill(wait, { s: Math.ceil(left / 1000) });
       timers.set(el, setTimeout(tick, left % 1000 || 1000));
     };
     tick();

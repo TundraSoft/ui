@@ -44,45 +44,47 @@ reports. Without the script it is the plain native control, plus a
 
 Every built-in piece of text. `{n}`, `{name}`, `{max}` and `{size}` are filled in by the script.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `choose` | `string` | yes | The button while nothing is chosen. @default "Choose file" |
-| `change` | `string` | yes | The button once there is a file. @default "Change" |
-| `remove` | `string` | yes | The clear button (its accessible name; the visible text of an avatar's). @default "Remove" |
-| `empty` | `string` | yes | Beside the button while nothing is chosen (file-input.js writes it back after a clear). @default "No file chosen" |
-| `files` | `string` | yes | Beside the button for several files (file-input.js): `{n}` is their number. @default "{n} files" |
-| `removeCurrent` | `string` | yes | No-script only: the checkbox that removes the existing file. `{name}` is its name. @default "Remove {name}" |
-| `required` | `string` | yes | Validation: nothing chosen in a required field. Empty: the browser's own wording. @default "" |
-| `tooLarge` | `string` | yes | Validation: a file over `maxSize`. `{name}`, `{size}`, `{max}`. @default "{name} is larger than {max}." |
-| `wrongType` | `string` | yes | Validation: a file `accept` does not list. `{name}`. @default "{name} is not an accepted file type." |
-| `sizeBytes` | `string` | yes | A size under 1 KB, as `{size}` and `{max}` word it (file-input.js); `{n}` is the number. @default "{n} B" |
-| `sizeKb` | `string` | yes | A size under 1 MB. @default "{n} KB" |
-| `sizeMb` | `string` | yes | A larger size, one decimal at most. @default "{n} MB" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `choose` | `string` | yes | `"Choose file"` | The button while nothing is chosen. |
+| `change` | `string` | yes | `"Change"` | The button once there is a file. |
+| `remove` | `string` | yes | `"Remove"` | The clear button (its accessible name; the visible text of an avatar's). |
+| `empty` | `string` | yes | `"No file chosen"` | Beside the button while nothing is chosen (file-input.js writes it back after a clear). |
+| `files` | `string` | yes | `"{n} files"` | Beside the button for several files (file-input.js): `{n}` is their number. |
+| `removeCurrent` | `string` | yes | `"Remove {name}"` | No-script only: the checkbox that removes the existing file. `{name}` is its name. |
+| `required` | `string` | yes | `""` | Validation: nothing chosen in a required field. Empty: the browser's own wording. |
+| `tooLarge` | `string` | yes | `"{name} is larger than {max}."` | Validation: a file over `maxSize`. `{name}`, `{size}`, `{max}`. |
+| `wrongType` | `string` | yes | `"{name} is not an accepted file type."` | Validation: a file `accept` does not list. `{name}`. |
+| `sizeBytes` | `string` | yes | `"{n} B"` | A size under 1 KB, as `{size}` and `{max}` word it (file-input.js); `{n}` is the number. |
+| `sizeKb` | `string` | yes | `"{n} KB"` | A size under 1 MB. |
+| `sizeMb` | `string` | yes | `"{n} MB"` | A larger size, one decimal at most. |
 
 ### `FileInputProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The `<input type="file">`'s id (a `<label for>` reaches it); the root is `<id>-field`. |
-| `name` | `string` | yes | The field name the file posts under; the remove flag is `<name>-remove`. |
-| `accept` | `string` |  | Accepted types, as the native attribute: `"image/*"`, `".pdf,.docx"`. Also checked after a pick. |
-| `multiple` | `boolean` |  | Several files; the face then shows their number. |
-| `capture` | `"user" | "environment"` |  | Open the camera on a phone: `"user"` (front) or `"environment"` (back). |
-| `disabled` | `boolean` |  |  |
-| `required` | `boolean` |  | A file must be chosen, unless `value` says the server already holds one. |
-| `invalid` | `boolean` |  | Reported invalid by the server: a danger frame and `aria-invalid`. |
-| `size` | `FileInputSize` |  | Default: "md". |
-| `preview` | `FileInputPreview` |  | Show the picked image. The picture is an object URL (revoked when it is replaced or cleared), so a Content-Security-Policy must allow `img-src blob:`. |
-| `value` | `{ name: string; url?: string }` |  | The file the server already holds. Display only: a file input can never be pre-filled, so nothing is posted for it. `url` is its picture for a preview. With a value the field also carries the `<name>-remove` flag: Remove sets it to `1`, and the server deletes the stored file when it arrives with no new upload. Come from your own store, never from the submitted values. |
-| `maxSize` | `number` |  | The largest file accepted, in bytes. Checked in the page after a pick; the server checks again. |
-| `ariaLabel` | `string` |  | The accessible name when no `<label for>` names the field. |
-| `describedBy` | `string` |  | Ids for the input's `aria-describedby` (a FormField's hint or error). |
-| `labels` | `Partial` |  | Built-in text, the validation messages included; any subset replaced (see {@link FileInputLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The `<input type="file">`'s id (a `<label for>` reaches it); the root is `<id>-field`. |
+| `name` | `string` | yes |  | The field name the file posts under; the remove flag is `<name>-remove`. |
+| `accept` | `string` |  |  | Accepted types, as the native attribute: `"image/*"`, `".pdf,.docx"`. Also checked after a pick. |
+| `multiple` | `boolean` |  |  | Several files; the face then shows their number. |
+| `capture` | `"user" \| "environment"` |  |  | Open the camera on a phone: `"user"` (front) or `"environment"` (back). |
+| `disabled` | `boolean` |  |  |  |
+| `required` | `boolean` |  |  | A file must be chosen, unless `value` says the server already holds one. |
+| `requiredMessage` | `string` |  | `labels.required`, else the browser's text | Shown when `required` fails. |
+| `invalid` | `boolean` |  |  | Reported invalid by the server: a danger frame and `aria-invalid`. |
+| `size` | `FileInputSize` |  | `"md"` |  |
+| `preview` | `FileInputPreview` |  |  | Show the picked image. The picture is an object URL (revoked when it is replaced or cleared), so a Content-Security-Policy must allow `img-src blob:`. |
+| `value` | `{ name: string; url?: string }` |  |  | The file the server already holds. Display only: a file input can never be pre-filled, so nothing is posted for it. `url` is its picture for a preview. With a value the field also carries the `<name>-remove` flag: Remove sets it to `1`, and the server deletes the stored file when it arrives with no new upload. Come from your own store, never from the submitted values. |
+| `maxSize` | `number` |  |  | The largest file accepted, in bytes. Checked in the page after a pick; the server checks again. |
+| `ariaLabel` | `string` |  |  | The accessible name when nothing visible names the field; wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it) → `aria-labelledby`. |
+| `describedBy` | `string` |  |  | Ids for the input's `aria-describedby` (a FormField's hint or error). |
+| `labels` | `Partial<FileInputLabels>` |  |  | Built-in text, the validation messages included; any subset replaced (see [`FileInputLabels`](#fileinputlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `FILE_INPUT_LABELS`: `FileInputLabels` — English defaults of {@link FileInputLabels}.
+- `FILE_INPUT_LABELS`: `FileInputLabels` — English defaults of [`FileInputLabels`](#fileinputlabels).
 
 ## Usage
 
@@ -116,14 +118,14 @@ FormField({
     <input type="file" class="file-input__input" id="contract" name="contract" accept=".pdf" required="" aria-describedby="contract-help" data-max-size="5242880" data-msg-max-size="{name} is larger than {max}." data-msg-accept="{name} is not an accepted file type.">
     <span class="file-input__face js-only" aria-hidden="true">
       <span class="file-input__button">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
         <span class="file-input__choose">Choose file</span>
         <span class="file-input__change">Change</span>
       </span>
       <span class="file-input__name" data-file-name>No file chosen</span>
     </span>
     <button type="button" class="file-input__clear js-only" data-file-clear aria-label="Remove" hidden="">
-      <svg width="15" height="15" width="2" …>…</svg>
+      <svg width="15" height="15" …>…</svg>
     </button>
   </div>
   <p class="form-field__help" id="contract-help">A PDF, 5 MB at most.</p>
@@ -151,7 +153,7 @@ FileInput({
   <span class="file-input__preview" data-file-preview="/uploads/amara.png">
     <img class="file-input__image" src="/uploads/amara.png" alt="">
     <span class="file-input__placeholder" aria-hidden="true">
-      <svg width="24" height="24" width="2" …>…</svg>
+      <svg width="24" height="24" …>…</svg>
     </span>
   </span>
   <input type="file" class="file-input__input" id="avatar" name="avatar" accept="image/*" aria-label="Profile picture" data-msg-max-size="{name} is larger than {max}." data-msg-accept="{name} is not an accepted file type.">
@@ -173,12 +175,16 @@ FileInput({
 
 Classes defined by `components/file-input/file-input.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.file-input`, `.file-input--avatar`, `.file-input--image`, `.file-input--lg`, `.file-input--sm`, `.file-input__button`, `.file-input__change`, `.file-input__choose`, `.file-input__clear`, `.file-input__clear--text`, `.file-input__face`, `.file-input__flag`, `.file-input__image`, `.file-input__input`, `.file-input__name`, `.file-input__placeholder`, `.file-input__preview`, `.form-field__error`, `.js`, `.js-only`
+`.file-input`, `.file-input--avatar`, `.file-input--image`, `.file-input--lg`, `.file-input--sm`, `.file-input__button`, `.file-input__change`, `.file-input__choose`, `.file-input__clear`, `.file-input__clear--text`, `.file-input__face`, `.file-input__flag`, `.file-input__image`, `.file-input__input`, `.file-input__name`, `.file-input__placeholder`, `.file-input__preview`, `.form-field__error`, `.js`
 
 ## Behaviour
 
-`components/file-input/file-input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/file-input/file-input.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-file-clear`, `data-file-input`, `data-file-name`, `data-file-preview`, `data-file-remove`, `data-file-required`, `data-file-stored`, `data-filled`, `data-label-empty`, `data-label-files`, `data-label-size-bytes`, `data-label-size-kb`, `data-label-size-mb`, `data-max-size`, `data-msg-accept`, `data-msg-max-size`.
 
-Events: `file-input:change`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `file-input:change` |  | `files`, `removed` | on the root when the choice changes; `files` holds `{ name, size, type }` each |

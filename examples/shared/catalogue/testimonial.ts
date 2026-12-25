@@ -29,17 +29,21 @@ const voices: TestimonialProps[] = [
   },
 ];
 
+/** The same people again on one page: ids of their own. */
+const named = (items: TestimonialProps[], set: string): TestimonialProps[] =>
+  items.map((item, i) => ({ ...item, id: `cat-testimonial-${set}-${i + 1}` }));
+
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "testimonial",
     cases: [
       caseOf("TestimonialGrid · columns 3", TestimonialGrid({ items: voices, columns: "3" })),
-      caseOf("TestimonialGrid · columns 2", TestimonialGrid({ items: voices.slice(0, 2), columns: "2" })),
+      caseOf("TestimonialGrid · columns 2", TestimonialGrid({ items: named(voices.slice(0, 2), "two"), columns: "2" })),
       caseOf(
         "variant large · rating",
-        Testimonial({ ...voices[0], variant: "large", logo: undefined }),
+        Testimonial({ ...voices[0], id: "cat-testimonial-large", variant: "large", logo: undefined }),
       ),
-      caseOf("variant plain", Testimonial({ ...voices[1], variant: "plain" })),
+      caseOf("variant plain", Testimonial({ ...voices[1], id: "cat-testimonial-plain", variant: "plain" })),
       caseOf(
         "rating 4.6 — drawn and read as 4.6 (a liquid fill draws the tenths) · source, href and date (#cat-testimonial-source)",
         Testimonial({
@@ -79,7 +83,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf(
         "variant card · rating 3 · no avatar",
-        Testimonial({ ...voices[2], variant: "card", avatar: undefined, rating: 3 }),
+        Testimonial({ ...voices[2], id: "cat-testimonial-card", variant: "card", avatar: undefined, rating: 3 }),
       ),
     ],
   };

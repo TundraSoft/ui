@@ -34,34 +34,34 @@ rows drawn as one group.
 
 The level of a row's heading (`<h2>` … `<h6>`).
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `CollapsibleProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The row's own id, on its root: `#<id>` (or the id of anything inside the row) in the address opens the row on arrival and on hashchange. The panel is `<id>-panel`. |
-| `title` | `string | Html` | yes |  |
-| `meta` | `string | Html` |  | Beside the title, before the open/close mark: a count, a status `Badge`, a short value ("3 filters"). Part of the trigger, so it is read with the title. |
-| `content` | `Html` | yes |  |
-| `defaultOpen` | `boolean` |  |  |
-| `name` | `string` |  | Rows sharing a name are exclusive: opening one closes the others — the native `<details name>`, so it holds without the script in a browser that supports it. `Accordion` sets it to its own id. |
-| `headingLevel` | `CollapsibleHeadingLevel` |  | The level of the title's heading, to fit the page's outline (an FAQ under an `<h3>` section is `4`). The row keeps its own type size at any level. @default 3 |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The row's own id, on its root: `#<id>` (or the id of anything inside the row) in the address opens the row on arrival and on hashchange. The panel is `<id>-panel`. |
+| `title` | `string \| Html` | yes |  |  |
+| `meta` | `string \| Html` |  |  | Beside the title, before the open/close mark: a count, a status `Badge`, a short value ("3 filters"). Part of the trigger, so it is read with the title. |
+| `content` | `Html` | yes |  |  |
+| `open` | `boolean` |  | `false` | Rendered open. |
+| `name` | `string` |  |  | Rows sharing a name are exclusive: opening one closes the others — the native `<details name>`, so it holds without the script in a browser that supports it. `Accordion` sets it to its own id. |
+| `headingLevel` | `CollapsibleHeadingLevel` |  | `3` | The level of the title's heading, to fit the page's outline (an FAQ under an `<h3>` section is `4`). The row keeps its own type size at any level. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `AccordionProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `items` | `Array` | yes | Each row's `id` (default `<accordion id>-<index>`) is its deep-link target. |
-| `multiple` | `boolean` |  | Any number of rows open at once (filters, settings groups) instead of one at a time: the rows share no `name`. @default false |
-| `headingLevel` | `CollapsibleHeadingLevel` |  | The level of every row's heading — see `CollapsibleProps.headingLevel`. @default 3 |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `items` | `Array<Omit<CollapsibleProps, "id" \| "name" \| "attrs" \| "headingLevel"> & { id?: string }>` | yes |  | Each row's `id` (default `<accordion id>-<index>`) is its deep-link target. |
+| `multiple` | `boolean` |  | `false` | Any number of rows open at once (filters, settings groups) instead of one at a time: the rows share no `name`. |
+| `headingLevel` | `CollapsibleHeadingLevel` |  | `3` | The level of every row's heading — see `CollapsibleProps.headingLevel`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -84,7 +84,7 @@ Collapsible({
   <summary class="collapsible__trigger">
     <h3 class="collapsible__heading">Terms and conditions</h3>
     <span class="collapsible__icon" aria-hidden="true">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
   </summary>
   <div class="collapsible__panel" id="terms-panel">
@@ -107,7 +107,7 @@ Accordion({
       content: html`
         <p>Within 14 days, in full.</p>
       `,
-      defaultOpen: true,
+      open: true,
     },
     {
       id: "plans",
@@ -126,7 +126,7 @@ Accordion({
     <summary class="collapsible__trigger">
       <h3 class="collapsible__heading">How do refunds work?</h3>
       <span class="collapsible__icon" aria-hidden="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </summary>
     <div class="collapsible__panel" id="refunds-panel">
@@ -139,7 +139,7 @@ Accordion({
     <summary class="collapsible__trigger">
       <h3 class="collapsible__heading">Can I change plans?</h3>
       <span class="collapsible__icon" aria-hidden="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </summary>
     <div class="collapsible__panel" id="plans-panel">
@@ -159,8 +159,6 @@ Classes defined by `components/collapsible/collapsible.css` — structural, toke
 
 ## Behaviour
 
-`components/collapsible/collapsible.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/collapsible/collapsible.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-accordion-group`, `data-collapsible-name`.
-
-Events: `rapid:swapped`.

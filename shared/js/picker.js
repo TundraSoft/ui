@@ -41,6 +41,12 @@
  *     The list keys every picker shares: ↑/↓ one, Home/End the ends,
  *     PageUp/PageDown `page` rows — clamped. undefined for any other key.
  *
+ * The keys every picker shares are here too: Alt+↑ closes an open one with
+ * focus back on its field, and Alt+↓ opens a date, month or colour picker
+ * from its trigger button (↓ alone as well, for the colour picker). The
+ * lists and the time picker, whose fields take typing, open on Alt+↓
+ * themselves.
+ *
  * The z-index every open panel and its root take is `--z-popover`, above
  * a sticky header, a save bar or a phone tab bar (`--z-sticky`); each
  * component's stylesheet says so on its own rules.
@@ -161,6 +167,31 @@
         return undefined;
     }
   }
+
+  const TRIGGER = "[data-datepicker-trigger], [data-monthpicker-trigger], [data-color-picker-trigger]";
+  // Registered before any picker's own listener, which then finds the key handled.
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const from = event.target instanceof Element ? event.target : null;
+    if (event.altKey && event.key === "ArrowUp") {
+      const root = from?.closest(`[${OPEN}]`);
+      const o = placed.get(root);
+      if (!o?.close) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      o.close("escape");
+      const now = document.activeElement;
+      if (!now || now === document.body || o.panel.contains(now)) globalThis.uiFocus.to(o.trigger);
+      return;
+    }
+    if (event.key !== "ArrowDown") return;
+    const trigger = from?.closest(TRIGGER);
+    if (!trigger || trigger.disabled || trigger.getAttribute("aria-expanded") === "true") return;
+    if (!event.altKey && !trigger.matches("[data-color-picker-trigger]")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    trigger.click();
+  });
 
   globalThis.uiPicker = {
     open,

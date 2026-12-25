@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/back-to-t
 ### `BackToTop`
 
 ```ts
-BackToTop(props = …: BackToTopProps): Html
+BackToTop(props?: BackToTopProps): Html
 ```
 
 A round button fixed to a bottom corner that appears once the page has
@@ -34,25 +34,25 @@ Which bottom corner the button sits in.
 
 The words a `BackToTop` button prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | The button's accessible name and hover tip (the kit's `data-tip`), when `ariaLabel` gives none. @default "Back to top" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes | `"Back to top"` | The button's accessible name and hover tip (the kit's `data-tip`), when `ariaLabel` gives none. |
 
 ### `BackToTopProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "back-to-top". |
-| `ariaLabel` | `string` |  | Accessible name (and tooltip) of the button. @default `labels.label`, "Back to top" |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BackToTopLabels}). |
-| `threshold` | `number` |  | Pixels scrolled before the button appears. @default 600 |
-| `position` | `BackToTopPosition` |  | Default: "end". |
-| `static` | `boolean` |  | In flow, always shown (a catalogue, a footer slot) instead of fixed to the corner and shown past `threshold`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"back-to-top"` |  |
+| `ariaLabel` | `string` |  | `labels.label`, "Back to top" | Accessible name (and tooltip) of the button. |
+| `labels` | `Partial<BackToTopLabels>` |  |  | Built-in text, any subset replaced (see [`BackToTopLabels`](#backtotoplabels)). |
+| `threshold` | `number` |  | `600` | Pixels scrolled before the button appears. |
+| `position` | `BackToTopPosition` |  | `"end"` |  |
+| `static` | `boolean` |  |  | In flow, always shown (a catalogue, a footer slot) instead of fixed to the corner and shown past `threshold`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `BACK_TO_TOP_LABELS`: `BackToTopLabels` — English defaults of {@link BackToTopLabels}.
+- `BACK_TO_TOP_LABELS`: `BackToTopLabels` — English defaults of [`BackToTopLabels`](#backtotoplabels).
 
 ## Usage
 
@@ -68,7 +68,7 @@ BackToTop()
 
 ```html
 <button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top" data-tip="Back to top" data-back-to-top="" data-back-to-top-threshold="600" hidden="">
-  <svg width="20" height="20" width="2" …>…</svg>
+  <svg width="20" height="20" …>…</svg>
 </button>
 ```
 
@@ -80,7 +80,7 @@ BackToTop({ threshold: 300, position: "start", ariaLabel: "Top" })
 
 ```html
 <button type="button" class="back-to-top back-to-top--start" id="back-to-top" aria-label="Top" data-tip="Top" data-back-to-top="" data-back-to-top-threshold="300" hidden="">
-  <svg width="20" height="20" width="2" …>…</svg>
+  <svg width="20" height="20" …>…</svg>
 </button>
 ```
 
@@ -92,6 +92,6 @@ Classes defined by `components/back-to-top/back-to-top.css` — structural, toke
 
 ## Behaviour
 
-`components/back-to-top/back-to-top.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/back-to-top/back-to-top.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-back-to-top`, `data-back-to-top-threshold`.

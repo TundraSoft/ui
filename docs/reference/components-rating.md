@@ -15,7 +15,7 @@ Rating(props: RatingProps): Html
 ```
 
 Stars. Interactive, it is a real radiogroup — visually hidden radios,
-star labels, arrows move the pick like any radio group — and the fill
+star labels, arrows move the pick (and stop at the ends) — and the fill
 is pure CSS (the stars sit reversed in the DOM so the sibling
 combinator can colour "every star up to the picked one"). Read-only, it
 is an image with the value as its name, halves included. Nothing here
@@ -55,34 +55,36 @@ What each step of a `Rating` is drawn as.
 
 The text `Rating` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `star` | `string` | yes | Accessible name and tooltip of each star; `{n}` and `{max}` are filled. Default "{n} of {max} stars". |
-| `stars` | `string[]` |  | A name per star, first star first, over `star` ("Poor", "Fair", "Good" …). |
-| `value` | `string` | yes | Accessible name of a read-only rating; `{label}`, `{value}` and `{max}` are filled. Default "{label}: {value} out of {max}". |
-| `name` | `string` | yes | The group's accessible name when neither `ariaLabel` nor `label` is given. Default "Rating". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `star` | `string` | yes | `"{n} of {max} stars"` | Accessible name and tooltip of each star; `{n}` and `{max}` are filled. |
+| `stars` | `string[]` |  |  | A name per star, first star first, over `star` ("Poor", "Fair", "Good" …). |
+| `value` | `string` | yes | `"{label}: {value} out of {max}"` | Accessible name of a read-only rating; `{label}`, `{value}` and `{max}` are filled. |
+| `name` | `string` | yes | `"Rating"` | The group's accessible name when neither `ariaLabel` nor `label` is given. |
+| `clear` | `string` | yes |  | Read with a `clearable` rating as its description: the key that clears it. Default "Press Delete to clear." |
 
 ### `RatingProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `name` | `string` |  | Field name; the picked star submits as its number. |
-| `value` | `number` |  | Current value, 0–`max`; a half (4.5) shows as a half star when `readOnly`. |
-| `max` | `number` |  | Default: 5. |
-| `readOnly` | `boolean` |  | Display only: no inputs, a `role="img"` with the value as its name. |
-| `size` | `RatingSize` |  |  |
-| `ariaLabel` | `string` |  | The group's accessible name ("Your rating", "Average rating"). @default `labels.name` ("Rating") |
-| `labels` | `Partial` |  | Built-in text; see `RatingLabels` (`stars`: one accessible name per star). |
-| `effect` | `RatingEffect` |  | How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. |
-| `shape` | `RatingShape` |  | Default: "star" — a heart also takes the danger colour.. |
-| `clearable` | `boolean` |  | Clicking the picked star again clears the rating (rating.js). |
-| `disabled` | `boolean` |  |  |
-| `required` | `boolean` |  | A star must be picked: every radio carries `required`, so the browser or `Form({ validate })` reports none. |
-| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
-| `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
-| `describedBy` | `string` |  | Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `name` | `string` |  |  | Field name; the picked star submits as its number. |
+| `value` | `number` |  |  | Current value, 0–`max`; a half (4.5) shows as a half star when `readonly`. |
+| `max` | `number` |  | `5` |  |
+| `readonly` | `boolean` |  |  | Display only: no inputs, a `role="img"` with the value as its name. |
+| `size` | `RatingSize` |  |  |  |
+| `ariaLabel` | `string` |  | `labels.name` ("Rating") | The group's accessible name ("Your rating", "Average rating"); wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
+| `labels` | `Partial<RatingLabels>` |  |  | Built-in text; see `RatingLabels` (`stars`: one accessible name per star). |
+| `effect` | `RatingEffect` |  |  | How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. |
+| `shape` | `RatingShape` |  | `"star"` | a heart also takes the danger colour. |
+| `clearable` | `boolean` |  |  | Clicking the picked star again clears the rating, as Delete and Backspace do (rating.js; `labels.clear` says so). |
+| `disabled` | `boolean` |  |  |  |
+| `required` | `boolean` |  |  | A star must be picked: every radio carries `required`, so the browser or `Form({ validate })` reports none. |
+| `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  |  | Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -101,43 +103,44 @@ Rating({ id: "score", name: "score", ariaLabel: "Your rating", value: 4, clearab
 ```
 
 ```html
-<fieldset class="rating rating--md" id="score" role="radiogroup" aria-label="Your rating" data-rating="" data-rating-clearable="" data-rating-value="4">
+<fieldset class="rating rating--md" id="score" role="radiogroup" aria-label="Your rating" data-rating="" data-rating-clearable="" data-rating-value="4" aria-describedby="score-clear">
   <legend class="sr-only">Your rating</legend>
   <input type="radio" class="rating__input sr-only" id="score-5" name="score" value="5">
   <label class="rating__label" for="score-5" title="5 of 5 stars">
     <span class="sr-only">5 of 5 stars</span>
     <span class="rating__star" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="score-4" name="score" value="4" checked="">
   <label class="rating__label" for="score-4" title="4 of 5 stars">
     <span class="sr-only">4 of 5 stars</span>
     <span class="rating__star" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="score-3" name="score" value="3">
   <label class="rating__label" for="score-3" title="3 of 5 stars">
     <span class="sr-only">3 of 5 stars</span>
     <span class="rating__star" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="score-2" name="score" value="2">
   <label class="rating__label" for="score-2" title="2 of 5 stars">
     <span class="sr-only">2 of 5 stars</span>
     <span class="rating__star" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="score-1" name="score" value="1">
   <label class="rating__label" for="score-1" title="1 of 5 stars">
     <span class="sr-only">1 of 5 stars</span>
     <span class="rating__star" aria-hidden="true">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </span>
   </label>
+  <span class="sr-only" id="score-clear">Press Delete to clear.</span>
 </fieldset>
 ```
 
@@ -146,27 +149,27 @@ Rating({ id: "score", name: "score", ariaLabel: "Your rating", value: 4, clearab
 Read-only renders an image named with the value; halves are drawn.
 
 ```ts
-Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readOnly: true, size: "sm" })
+Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readonly: true, size: "sm" })
 ```
 
 ```html
 <span class="rating rating--readonly rating--sm" id="avg" role="img" aria-label="Average rating: 4.5 out of 5">
   <span class="rating__star rating__star--full" aria-hidden="true">
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </span>
   <span class="rating__star rating__star--full" aria-hidden="true">
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </span>
   <span class="rating__star rating__star--full" aria-hidden="true">
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </span>
   <span class="rating__star rating__star--full" aria-hidden="true">
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </span>
   <span class="rating__star rating__star--half" aria-hidden="true">
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
     <span class="rating__half">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
   </span>
 </span>
@@ -187,35 +190,35 @@ Rating({ id: "love", name: "love", ariaLabel: "How much did you love it?", effec
   <label class="rating__label" for="love-5" title="5 of 5 stars">
     <span class="sr-only">5 of 5 stars</span>
     <span class="rating__star rating__star--liquid" aria-hidden="true">
-      <svg height="28" width="96" …>…</svg>
+      <svg …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="love-4" name="love" value="4">
   <label class="rating__label" for="love-4" title="4 of 5 stars">
     <span class="sr-only">4 of 5 stars</span>
     <span class="rating__star rating__star--liquid" aria-hidden="true">
-      <svg height="28" width="96" …>…</svg>
+      <svg …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="love-3" name="love" value="3">
   <label class="rating__label" for="love-3" title="3 of 5 stars">
     <span class="sr-only">3 of 5 stars</span>
     <span class="rating__star rating__star--liquid" aria-hidden="true">
-      <svg height="28" width="96" …>…</svg>
+      <svg …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="love-2" name="love" value="2">
   <label class="rating__label" for="love-2" title="2 of 5 stars">
     <span class="sr-only">2 of 5 stars</span>
     <span class="rating__star rating__star--liquid" aria-hidden="true">
-      <svg height="28" width="96" …>…</svg>
+      <svg …>…</svg>
     </span>
   </label>
   <input type="radio" class="rating__input sr-only" id="love-1" name="love" value="1">
   <label class="rating__label" for="love-1" title="1 of 5 stars">
     <span class="sr-only">1 of 5 stars</span>
     <span class="rating__star rating__star--liquid" aria-hidden="true">
-      <svg height="28" width="96" …>…</svg>
+      <svg …>…</svg>
     </span>
   </label>
 </fieldset>
@@ -229,8 +232,12 @@ Classes defined by `components/rating/rating.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/rating/rating.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/rating/rating.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-rating`, `data-rating-clearable`, `data-rating-live`.
 
-Events: `rating:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `rating:change` |  | `value` | on the group when a star is picked |

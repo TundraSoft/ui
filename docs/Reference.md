@@ -50,7 +50,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [figure](reference/components-figure.md) — `Figure`
 - [file-input](reference/components-file-input.md) — `FileInput`
 - [form](reference/components-form.md) — `CsrfField`, `Form`
-- [form-field](reference/components-form-field.md) — `FormField`, `FormFieldset`, `FormGrid`, `FormActions`
+- [form-field](reference/components-form-field.md) — `nameAttrs`, `FormField`, `FormFieldset`, `FormGrid`, `FormActions`
 - [grid](reference/components-grid.md) — `Grid`, `gridColClasses`, `GridCol`
 - [hero](reference/components-hero.md) — `Hero`
 - [inbox](reference/components-inbox.md) — `InboxItem`, `Inbox`
@@ -149,5 +149,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [shared-classnames](reference/package-shared-classnames.md) — `cx`
 - [shared-compose](reference/package-shared-compose.md) — `emailFrom`, `telFrom`, `urlFrom`, `dateTimeFrom`, `rowsFrom`, `rowOpFrom`, `applyRowOp`, `tagsFrom`, `picksFrom`
 - [shared-icons](reference/package-shared-icons.md) — `registerIcons`, `isIconName`, `iconOf`, `IconSprite`, `spriteSvg`, `Icon`
-- [shared-labels](reference/package-shared-labels.md) — `resolveLabels`, `labelAttrs`, `withLabels`
+- [shared-labels](reference/package-shared-labels.md) — `resolveLabels`, `fillLabel`, `labelAttrs`, `withLabels`
+- [shared-vocabulary](reference/package-shared-vocabulary.md)
 - [version](reference/package-version.md)
+- [events](reference/package-events.md) — every custom event the scripts fire

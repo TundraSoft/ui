@@ -9,7 +9,7 @@
  */
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { ensureDir, writeTextFile } from "@tundralibs/compat/file";
-import { Card } from "../../components/card/card.ts";
+import { Card as KitCard } from "../../components/card/card.ts";
 import { Button, ButtonGroup } from "../../components/button/button.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
 import { Sidebar } from "../../components/sidebar/sidebar.ts";
@@ -25,11 +25,11 @@ import { DataTable, RowActions } from "../../components/data-table/data-table.ts
 import { Pagination } from "../../components/pagination/pagination.ts";
 import { Input, InputGroup, InputIcon } from "../../components/input/input.ts";
 import { Select } from "../../components/select/select.ts";
-import { Modal } from "../../components/modal/modal.ts";
+import { ConfirmModal, Modal } from "../../components/modal/modal.ts";
 import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
 import { Form } from "../../components/form/form.ts";
 import { Textarea } from "../../components/textarea/textarea.ts";
-import { Toast, ToastRegion } from "../../components/toast/toast.ts";
+import { Toast, ToastRegion, ToastTemplate } from "../../components/toast/toast.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
 import { Menu, type MenuItem } from "../../components/menu/menu.ts";
 import { Tabs } from "../../components/tabs/tabs.ts";
@@ -49,7 +49,6 @@ import { Segmented } from "../../components/segmented/segmented.ts";
 import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { Empty } from "../../components/empty/empty.ts";
-import { SkeletonTable } from "../../components/skeleton/skeleton.ts";
 import type { TreeNode } from "../../components/tree/tree.ts";
 import {
   Explorer,
@@ -67,10 +66,20 @@ import { Icon, type IconName } from "../../shared/icons.ts";
 
 /* ------------------------------------------------------------ helpers */
 
-const searchInput = (placeholder: string, extra: Record<string, string> = {}) =>
+/** Every card here sits right under the page's `<h1>`. */
+const Card = (props: Parameters<typeof KitCard>[0]): Html => KitCard({ headingLevel: 2, ...props });
+
+/** What a button that would post to a server does on these static pages: it says what happened. */
+const says = (body: string) => ({ "data-toast-open": "#said", "data-toast-body": body });
+
+/** An inert link to a folder: the page itself with the folder in its query. */
+const folderHref = (name: string) => `?folder=${encodeURIComponent(name.toLowerCase().replaceAll(" ", "-"))}`;
+
+/** The search of a toolbar; its size is that of the controls beside it. */
+const searchInput = (placeholder: string, size: "sm" | "md" = "sm") =>
   InputIcon({
     icon: Icon("search", { size: 16 }),
-    control: Input({ type: "search", placeholder, attrs: { "data-table-search": "", ...extra } }),
+    control: Input({ type: "search", size, placeholder, attrs: { "data-table-search": "" } }),
   });
 
 /** Inline empty state that filter.js reveals when a search matches nothing. */
@@ -97,9 +106,15 @@ function statusBadge(status: string): Html {
   return Badge({ label: status, tone: variant, dot: variant !== "neutral" });
 }
 
-/** A bulk-bar button: a submit whose `op` tells the server what to do with `selected`. */
-function bulkButton(label: string, op: string, variant?: "danger"): Html {
-  return Button({ label, size: "sm", variant, type: "submit", attrs: { name: "op", value: op } });
+/** A bulk-bar button: a submit whose `op` tells the server what to do with `selected`; a danger one may ask first. */
+function bulkButton(label: string, op: string, variant?: "danger", confirm?: string): Html {
+  return Button({
+    label,
+    size: "sm",
+    variant,
+    type: "submit",
+    attrs: { name: "op", value: op, "data-confirm": confirm },
+  });
 }
 
 /** Ids derive from the row key — a counter would drift across renders (§4). */
@@ -107,11 +122,11 @@ function rowKebab(key: string): Html {
   return RowActions({
     id: `row-${key}`,
     ariaLabel: `Actions for ${key}`,
-    items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
-      label: "Remove",
-      href: "#",
-      danger: true,
-    }],
+    items: [
+      { label: "Edit", attrs: says("Opened for editing") },
+      { label: "Duplicate", attrs: says("Duplicated") },
+      { label: "Remove", post: "?remove", fields: { id: key }, danger: true, confirm: `Remove ${key}?` },
+    ],
   });
 }
 
@@ -211,7 +226,7 @@ const globalCommand = Command({
       keywords: ["keys", "help"],
       attrs: { "data-shortcuts-open": "" },
     },
-    { label: "INV-1042 · Blue Bottle Co.", group: "Recent", badge: "IN", meta: "$2,106", href: "invoice.html" },
+    { label: "INV-1042 · Blue Bottle Co.", group: "Recent", badge: "IN", meta: "$2,430", href: "invoice.html" },
   ],
 });
 
@@ -248,7 +263,13 @@ function adminNavbar() {
         content: html`
           <div class="notif-list"><p class="text-sm text-semibold">Notifications</p>${Timeline({
             items: notifications,
-          })}${Button({ label: "View all", variant: "subtle", size: "sm", block: true })}</div>
+          })}${Button({
+            label: "View all",
+            variant: "subtle",
+            size: "sm",
+            block: true,
+            href: "dashboard.html#dashboard-activity",
+          })}</div>
         `,
       })}${Button({
         iconOnly: true,
@@ -290,6 +311,8 @@ function adminSidebar(activeHref: string) {
 
 type PageOpts = {
   title: string;
+  /** The page's `<h1>`, where it names one record. @default `title` */
+  heading?: string;
   activeHref: string;
   content: unknown;
   /** Page-level actions rendered top-right of the header. */
@@ -300,8 +323,11 @@ type PageOpts = {
   scripts?: Html[];
 };
 
+/** What {@link says} shows. */
+const said = ToastTemplate({ id: "said", tone: "success" });
+
 function adminPage(opts: PageOpts) {
-  const toasts = opts.toasts ?? [Toast({ variant: "success", body: "Saved successfully!", autoDismissMs: 4000 })];
+  const toasts = opts.toasts ?? [Toast({ tone: "success", body: "Saved successfully!", autoDismissMs: 4000 })];
   return html`
     <!DOCTYPE html>
     <html lang="en">
@@ -322,7 +348,7 @@ function adminPage(opts: PageOpts) {
           content: html`
             ${PageHeader({
               attrs: { class: "admin-page-header" },
-              title: opts.title,
+              title: opts.heading ?? opts.title,
               actions: html`
                 ${opts.actions ?? ""}${Button({
                   label: "Show toast",
@@ -334,7 +360,7 @@ function adminPage(opts: PageOpts) {
             })}${opts.content}
           `,
           contentId: "main-content",
-        })} ${globalCommand} ${createProjectModal}${inviteModal}${ShortcutsDialog()} ${ToastRegion()}
+        })} ${globalCommand} ${createProjectModal}${inviteModal}${ShortcutsDialog()}${ConfirmModal()} ${ToastRegion()}${said}
         <template id="page-toasts">${toasts}</template>
         <script src="../../dist/ui.js"></script>
       </body>
@@ -380,7 +406,8 @@ const statCards = Grid({
       label: "Churn",
       value: "1.2%",
       trend: "+0.2%",
-      up: false,
+      up: true,
+      bad: true,
       icon: "trendDown" as const,
       tone: "danger" as const,
     },
@@ -389,6 +416,8 @@ const statCards = Grid({
     value: string;
     trend: string;
     up: boolean;
+    /** Bad news although it went up. */
+    bad?: boolean;
     icon: IconName;
     tone: StatTone;
     sparkline?: number[];
@@ -404,7 +433,7 @@ const statCards = Grid({
           value: stat.value,
           icon: Icon(stat.icon, { size: 20 }),
           tone: stat.tone,
-          trend: { label: stat.trend, direction: stat.up ? "up" : "down" },
+          trend: { label: stat.trend, direction: stat.up ? "up" : "down", tone: stat.bad ? "negative" : undefined },
           sparkline: stat.sparkline,
           sparklineLabel: stat.sparklineLabel,
           sparklineLabels: stat.sparklineLabels,
@@ -498,14 +527,17 @@ const tasks = Card({
   ),
 });
 
-/** Lazy region: rAPId's `data-load` swaps the real rows in on mount; the
- *  skeleton is what the server renders in the meantime. */
 const deployQueue = Card({
   title: "Deploy queue",
-  subtitle: "Lazy region — data-load swaps the real rows in",
-  body: html`
-    <div id="deploy-queue" data-action="/deploys" data-load>${SkeletonTable({ rows: 3 })}</div>
-  `,
+  subtitle: "Production, newest first",
+  body: Timeline({
+    id: "deploy-queue",
+    items: [
+      { title: "web · fix sidebar collapse state", meta: "Building, 1 min", status: "current" },
+      { title: "api · rate limits per key", meta: "Waiting", status: "pending" },
+      { title: "billing · retry failed cards", meta: "Live since 09:12", status: "done" },
+    ],
+  }),
 });
 
 type Order = { id: string; customer: string; amount: string; status: string; date: string };
@@ -540,28 +572,34 @@ function ordersTable(opts: { id: string; filterable: boolean; selectable: boolea
     rowActions: (row) => rowKebab(`${opts.id}-${row.id}`),
     toolbar: opts.filterable
       ? html`
-        ${searchInput("Search orders…")}<div class="toolbar__end">${Select({
-          placeholder: "All statuses",
-          attrs: { "data-table-filter": "", "aria-label": "Filter by status" },
-          options: [{ value: "paid", label: "Paid" }, { value: "pending", label: "Pending" }, {
-            value: "refunded",
-            label: "Refunded",
-          }, { value: "overdue", label: "Overdue" }],
-        })}${DatePicker({
-          id: `${opts.id}-period`,
-          name: "period",
-          align: "end",
-          range: true,
-          start: "2026-08-30",
-          end: "2026-09-12",
-          today: "2026-09-14",
-          buildMonthHref: (y, m) => `?month=${y}-${String(m + 1).padStart(2, "0")}`,
-          buildDayHref: (iso) => `?day=${iso}`,
-          presets: [{ label: "Last 7d", href: "?preset=7d" }, { label: "Last 30d", href: "?preset=30d" }, {
-            label: "This quarter",
-            href: "?preset=q",
-          }],
-        })}</div>
+        <div class="toolbar">
+                ${searchInput("Search orders…", "md")}<div class="toolbar__end">${Select({
+                  placeholder: "All statuses",
+                  attrs: { "data-table-filter": "", "aria-label": "Filter by status" },
+                  options: [{ value: "paid", label: "Paid" }, { value: "pending", label: "Pending" }, {
+                    value: "refunded",
+                    label: "Refunded",
+                  }, { value: "overdue", label: "Overdue" }],
+                })}${Form({
+                  layout: false,
+                  method: "get",
+                  // The picker's Apply submits the form around it.
+                  content: DatePicker({
+                    id: `${opts.id}-period`,
+                    name: "period",
+                    align: "end",
+                    range: true,
+                    value: "2026-08-30",
+                    valueEnd: "2026-09-12",
+                    today: "2026-09-14",
+                    buildMonthHref: (y, m) => `?month=${y}-${String(m + 1).padStart(2, "0")}`,
+                    buildDayHref: (iso) => `?day=${iso}`,
+                    presets: [{ label: "Last 7d", href: "?preset=7d" }, { label: "Last 30d", href: "?preset=30d" }, {
+                      label: "This quarter",
+                      href: "?preset=q",
+                    }],
+                  }),
+                })}</div></div>
       `
       : undefined,
     bulkAction: opts.selectable ? "?bulk" : undefined,
@@ -571,6 +609,7 @@ function ordersTable(opts: { id: string; filterable: boolean; selectable: boolea
           "Refund",
           "refund",
           "danger",
+          "Refund the selected orders?",
         )}${Button({ label: "Clear", size: "sm", attrs: { "data-bulk-clear": "" } })}
       `
       : undefined,
@@ -624,6 +663,7 @@ const createProjectModal = Modal({
   footer: html`
     ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({
       label: "Create project",
+      attrs: { "data-modal-close": "", ...says("Project created") },
     })}
   `,
 });
@@ -659,6 +699,7 @@ const inviteModal = Modal({
   footer: html`
     ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({
       label: "Send invite",
+      attrs: { "data-modal-close": "", ...says("Invite sent") },
     })}
   `,
 });
@@ -689,7 +730,6 @@ const profileHeader = html`
       initials: "JS",
       size: "lg",
     })}<div>
-      <h2>Jamie Sun</h2>
       <p class="text-muted">Product Designer &middot; Acme Inc.</p>
     </div>
   </div>
@@ -756,7 +796,7 @@ const profileContent = Card({
                       id: "profile-team",
                       name: "team",
                       query: "Design",
-                      selected: "design",
+                      value: "design",
                       options: [
                         { value: "design", label: "Design", group: "Product" },
                         { value: "research", label: "Research", group: "Product" },
@@ -772,7 +812,7 @@ const profileContent = Card({
                     control: DatePicker({
                       id: "profile-start",
                       name: "start",
-                      start: "2022-03-14",
+                      value: "2022-03-14",
                       today: "2026-09-14",
                       buildMonthHref: (y, m) => `?month=${y}-${String(m + 1).padStart(2, "0")}`,
                       buildDayHref: (iso) => `?day=${iso}`,
@@ -799,7 +839,10 @@ const profileContent = Card({
                 ],
               })}<br>${FormActions({
                 content: html`
-                  ${Button({ label: "Cancel", variant: "ghost" })}${Button({ label: "Save changes", type: "submit" })}
+                  ${Button({ label: "Cancel", variant: "ghost", type: "reset" })}${Button({
+                    label: "Save changes",
+                    type: "submit",
+                  })}
                 `,
               })}
             `,
@@ -852,7 +895,7 @@ const profileContent = Card({
               footer: html`
                 <span>Sign out of everything else from here.</span>
               `,
-            })}<br>${FormActions({ content: Button({ label: "Save changes" }) })}
+            })}<br>${FormActions({ content: Button({ label: "Save changes", attrs: says("Changes saved") }) })}
           `,
         },
       ],
@@ -882,7 +925,6 @@ const invoiceContent = Grid({
             class="invoice-header"
           >
             <div>
-              <h2>Invoice #1042</h2>
               <p class="text-muted">Issued Sep 1, 2026 &middot; Due Sep 15, 2026</p>
             </div>${statusBadge(
               "Paid",
@@ -923,7 +965,11 @@ const invoiceContent = Grid({
                               class="popover__stat-label"
                             >Lifetime</span></span>
                           </div>
-                      <div class="popover__footer">${Button({ label: "Open account", size: "sm" })}</div>
+                      <div class="popover__footer">${Button({
+                        label: "View orders",
+                        size: "sm",
+                        href: "tables.html",
+                      })}</div>
                     `,
                   })}<br>12 Ferry Building<br>San Francisco, CA</p>
                 `,
@@ -951,7 +997,7 @@ const invoiceContent = Grid({
             content: html`
               ${ButtonGroup({
                 buttons: [
-                  Button({ label: "Download PDF", variant: "outline" }),
+                  Button({ label: "Download PDF", variant: "outline", attrs: says("invoice-1042.pdf downloaded") }),
                   Dropdown({
                     id: "download-options",
                     align: "end",
@@ -961,14 +1007,14 @@ const invoiceContent = Grid({
                     `,
                     content: Menu({
                       items: [
-                        { label: "Download PDF", href: "#" },
-                        { label: "Download CSV", href: "#" },
-                        { label: "Email a copy", href: "#" },
+                        { label: "Download PDF", attrs: says("invoice-1042.pdf downloaded") },
+                        { label: "Download CSV", attrs: says("invoice-1042.csv downloaded") },
+                        { label: "Email a copy", attrs: says("A copy is on its way to jamie@acme.com") },
                       ],
                     }),
                   }),
                 ],
-              })}${Button({ label: "Send reminder", variant: "accent" })}
+              })}${Button({ label: "Send receipt", variant: "accent", attrs: { "data-toast-open": "#page-toasts" } })}
             `,
             attrs: { "data-print": "hide" },
           })}
@@ -1068,23 +1114,29 @@ const teamTable = DataTable<Member>({
   rowKey: (r) => r.id,
   rowActions: (r) => rowKebab(`team-${r.id}`),
   toolbar: html`
-    ${searchInput("Search team…")}<div class="toolbar__end">${Segmented({
-      id: "team-status",
-      name: "status",
-      size: "sm",
-      ariaLabel: "Status",
-      value: "",
-      inputAttrs: { "data-table-filter": "" },
-      options: [
-        { value: "", label: "All" },
-        { value: "active", label: "Active" },
-        { value: "away", label: "Away" },
-        {
-          value: "inactive",
-          label: "Inactive",
-        },
-      ],
-    })}${Button({ label: "Add member", size: "sm", iconStart: Icon("plus", { size: 14 }) })}</div>
+    <div class="toolbar">
+        ${searchInput("Search team…")}<div class="toolbar__end">${Segmented({
+          id: "team-status",
+          name: "status",
+          size: "sm",
+          ariaLabel: "Status",
+          value: "",
+          inputAttrs: { "data-table-filter": "" },
+          options: [
+            { value: "", label: "All" },
+            { value: "active", label: "Active" },
+            { value: "away", label: "Away" },
+            {
+              value: "inactive",
+              label: "Inactive",
+            },
+          ],
+        })}${Button({
+          label: "Add member",
+          size: "sm",
+          iconStart: Icon("plus", { size: 14 }),
+          attrs: { "data-modal-open": "#invite-modal" },
+        })}</div></div>
   `,
   bulkAction: "?bulk",
   bulkActions: html`
@@ -1092,6 +1144,7 @@ const teamTable = DataTable<Member>({
       "Deactivate",
       "deactivate",
       "danger",
+      "Deactivate the selected members?",
     )}${Button({ label: "Clear", size: "sm", attrs: { "data-bulk-clear": "" } })}
   `,
   footer: html`
@@ -1111,8 +1164,9 @@ const importsEmpty = Card({
     title: "No imports yet",
     text: "Bring in customers from a CSV or connect your CRM — rows land here for review before they go live.",
     actions: html`
-      ${Button({ label: "Import CSV", size: "sm" })}${Button({
+      ${Button({ label: "Import CSV", size: "sm", attrs: says("customers.csv is ready for review") })}${Button({
         label: "Connect CRM",
+        href: "settings.html#tab-integrations",
         size: "sm",
         variant: "outline",
       })}
@@ -1122,10 +1176,16 @@ const importsEmpty = Card({
 
 const auditLog = Card({
   title: "Audit log",
-  subtitle: "Lazy region — data-load",
-  body: html`
-    <div id="audit-log" data-action="/audit" data-load>${SkeletonTable({ rows: 4 })}</div>
-  `,
+  subtitle: "Changes to members and orders",
+  body: Timeline({
+    id: "audit-log",
+    items: [
+      { title: "Alex R. deactivated Robin D.", meta: "Today, 09:41", status: "done" },
+      { title: "Jamie Sun refunded ORD-1090", meta: "Yesterday, 16:20", status: "done" },
+      { title: "Priya N. exported 1,093 orders", meta: "Sep 10, 11:05", status: "done" },
+      { title: "Alex R. made Marcus T. an admin", meta: "Sep 8, 14:32", status: "done" },
+    ],
+  }),
 });
 
 const tablesContent = html`
@@ -1149,7 +1209,10 @@ const memberForm = Card({
   subtitle: "Every field type, including a server-side validation failure",
   body: Form({
     content: html`
-      ${FormErrorAlert(mockFormError)}<br>${FormGrid({
+      ${FormErrorAlert(mockFormError, {
+        fieldLabels: { email: "Work email", seats: "Seat allocation" },
+        ids: { email: "f-email", seats: "f-seats" },
+      })}<br>${FormGrid({
         fields: [
           FormField({
             id: "f-first",
@@ -1195,7 +1258,7 @@ const memberForm = Card({
             id: "f-manager",
             label: "Reports to",
             span: 6,
-            help: "Type to filter — with `action` set, a rAPId app would fetch matches instead.",
+            help: "Type to filter. With an action set, a rAPId app would fetch matches instead.",
             control: Combobox({
               id: "f-manager",
               name: "manager",
@@ -1225,7 +1288,7 @@ const memberForm = Card({
             control: DatePicker({
               id: "f-start",
               name: "start",
-              start: "2026-09-21",
+              value: "2026-09-21",
               today: "2026-09-14",
               min: "2026-09-14",
               buildMonthHref: (y, m) => `?month=${y}-${String(m + 1).padStart(2, "0")}`,
@@ -1256,7 +1319,7 @@ const memberForm = Card({
               name: "teams",
               multi: true,
               placeholder: "Add a team…",
-              selected: ["design", "frontend"],
+              value: ["design", "frontend"],
               options: [
                 { value: "design", label: "Design" },
                 { value: "frontend", label: "Frontend" },
@@ -1320,9 +1383,10 @@ const memberForm = Card({
         ],
       })}<br>${FormActions({
         content: html`
-          ${Button({ label: "Cancel", variant: "ghost" })}${Button({
+          ${Button({ label: "Cancel", variant: "ghost", type: "reset" })}${Button({
             label: "Save draft",
             variant: "outline",
+            attrs: says("Draft saved"),
           })}${Button({ label: "Create member", type: "submit" })}
         `,
       })}
@@ -1411,8 +1475,8 @@ const onboardingWizard = Card({
               id: "w-trial",
               name: "trial",
               range: true,
-              start: "2026-09-14",
-              end: "2026-10-14",
+              value: "2026-09-14",
+              valueEnd: "2026-10-14",
               today: "2026-09-14",
             }),
           }),
@@ -1431,7 +1495,10 @@ const onboardingWizard = Card({
         ],
       })}<br>${FormActions({
         content: html`
-          ${Button({ label: "Back", variant: "ghost" })}${Button({ label: "Continue" })}
+          ${Button({ label: "Back", variant: "ghost", href: "?step=account" })}${Button({
+            label: "Continue",
+            href: "?step=billing",
+          })}
         `,
       })}
     `,
@@ -1502,9 +1569,7 @@ const projects = [
 ];
 
 const projectsContent = html`
-  <div
-    data-filter-scope
-  >
+  <div class="filtered-cards" data-filter-scope>
     <div class="toolbar">${searchInput("Search projects…")}${Segmented({
       id: "project-status",
       name: "status",
@@ -1541,7 +1606,8 @@ const projectsContent = html`
             body: html`
               <div class="project-card__header">${Icon("folder", { size: 20 })}${statusBadge(
                 project.status,
-              )}</div><h3 class="project-card__title">${project.name}</h3><p
+              )}</div><h2
+                class="card__title project-card__title">${project.name}</h2><p
                 class="text-muted text-sm"
               >
                 ${project.desc}
@@ -1556,7 +1622,7 @@ const projectsContent = html`
           }),
         })
       ),
-    })}${filterEmpty("projects")}<br>${Card({
+    })}${filterEmpty("projects")}${Card({
       title: "Archived",
       body: Empty({
         variant: "inline",
@@ -1616,7 +1682,7 @@ const file = (
     owner,
     modified,
     size,
-    href: folder ? "#" : undefined,
+    href: folder ? folderHref(label) : undefined,
     sheet: folder ? undefined : `file-${id}`,
     icon: Icon(FILE_KINDS[type].icon, { size: 18 }),
     tone: FILE_KINDS[type].tone,
@@ -1659,41 +1725,51 @@ const fileColumns: ExplorerColumn<FileEntry>[] = [
   {
     key: "owner",
     label: "Owner",
-    cell: (entry) =>
+    render: (entry) =>
       html`<span class="file-owner">${Avatar({ initials: initials(entry.owner), size: "sm" })}${entry.owner}</span>`,
   },
   { key: "modified", label: "Modified", sortable: true },
-  { key: "type", label: "Kind", cell: (entry) => FILE_KINDS[entry.type].label },
+  { key: "type", label: "Kind", render: (entry) => FILE_KINDS[entry.type].label },
   {
     key: "size",
     label: "Size",
     numeric: true,
     sortable: true,
     tile: true,
-    cell: (entry) => entry.type === "folder" ? `${entry.items} items` : entry.size,
+    render: (entry) => entry.type === "folder" ? `${entry.items} items` : entry.size,
   },
 ];
 
 const fileActions = (entry: FileEntry): ExplorerActions => ({
   quick: entry.kind === "folder" ? [] : [
-    { label: "Download", icon: "download", href: "#" },
+    { label: "Download", icon: "download", attrs: says(`${entry.label} downloaded`) },
     { label: "Copy link", icon: "link", copy: `https://files.acme.test/${entry.id}` },
   ],
   menu: [
     entry.kind === "folder"
-      ? { label: "Open", href: "#" }
+      ? { label: "Open", href: entry.href }
       : { label: "Details", attrs: { "data-sheet-open": `#file-${entry.id}` } },
-    { label: "Rename", href: "#" },
-    { label: "Share", href: "#" },
-    { label: "Move to…", href: "#" },
-    { label: "Delete", href: "#", danger: true },
+    { label: "Rename", attrs: says(`${entry.label} renamed`) },
+    { label: "Share", attrs: says(`${entry.label} shared with Marketing`) },
+    {
+      label: "Move to Trash",
+      post: "?trash",
+      fields: { id: entry.id },
+      danger: true,
+      confirm: "It stays there for 30 days.",
+    },
   ],
 });
 
 const fileSelection = {
   action: "?bulk",
   actions: html`
-    ${bulkButton("Download", "download")}${bulkButton("Move", "move")}${bulkButton("Delete", "delete", "danger")}
+    ${bulkButton("Download", "download")}${bulkButton("Move", "move")}${bulkButton(
+      "Delete",
+      "delete",
+      "danger",
+      "Delete the selected files?",
+    )}
   `,
 };
 
@@ -1722,18 +1798,18 @@ const folderTree: TreeNode[] = [
     icon: Icon("home", { size: 16 }),
     expanded: true,
     children: [
-      { label: "Brand assets", href: "#", icon: Icon("folder", { size: 16 }), badge: 24 },
+      { label: "Brand assets", href: folderHref("Brand assets"), icon: Icon("folder", { size: 16 }), badge: 24 },
       {
         label: "Engineering",
         icon: Icon("folder", { size: 16 }),
         children: [
-          { label: "Architecture", href: "#", icon: Icon("folder", { size: 16 }) },
-          { label: "Runbooks", href: "#", icon: Icon("folder", { size: 16 }) },
+          { label: "Architecture", href: folderHref("Architecture"), icon: Icon("folder", { size: 16 }) },
+          { label: "Runbooks", href: folderHref("Runbooks"), icon: Icon("folder", { size: 16 }) },
         ],
       },
       {
         label: "Finance",
-        href: "#",
+        href: folderHref("Finance"),
         icon: Icon("folder", { size: 16 }),
         badge: html`${Icon("lock", { size: 12 })}<span class="sr-only">Restricted</span>`,
       },
@@ -1742,17 +1818,23 @@ const folderTree: TreeNode[] = [
         icon: Icon("folder", { size: 16 }),
         expanded: true,
         children: [
-          { label: "Campaigns 2026", href: "#", icon: Icon("folder", { size: 16 }), selected: true, badge: 9 },
-          { label: "Events", href: "#", icon: Icon("folder", { size: 16 }) },
+          {
+            label: "Campaigns 2026",
+            href: folderHref("Campaigns 2026"),
+            icon: Icon("folder", { size: 16 }),
+            selected: true,
+            badge: 9,
+          },
+          { label: "Events", href: folderHref("Events"), icon: Icon("folder", { size: 16 }) },
         ],
       },
-      { label: "Product", href: "#", icon: Icon("folder", { size: 16 }) },
+      { label: "Product", href: folderHref("Product"), icon: Icon("folder", { size: 16 }) },
     ],
   },
-  { label: "Shared with me", href: "#", icon: Icon("users", { size: 16 }) },
-  { label: "Starred", href: "#", icon: Icon("star", { size: 16 }) },
-  { label: "Recent", href: "#", icon: Icon("clock", { size: 16 }) },
-  { label: "Trash", href: "#", icon: Icon("trash", { size: 16 }), badge: 3 },
+  { label: "Shared with me", href: folderHref("Shared with me"), icon: Icon("users", { size: 16 }) },
+  { label: "Starred", href: folderHref("Starred"), icon: Icon("star", { size: 16 }) },
+  { label: "Recent", href: folderHref("Recent"), icon: Icon("clock", { size: 16 }) },
+  { label: "Trash", href: folderHref("Trash"), icon: Icon("trash", { size: 16 }), badge: 3 },
 ];
 
 const allFiles = [...new Map([...campaignFiles, ...brandFiles].map((entry) => [entry.id, entry])).values()];
@@ -1790,6 +1872,7 @@ const fileSheets = allFiles.filter((entry) => entry.kind !== "folder").map((entr
       ${Button({ label: "Close", variant: "ghost", attrs: { "data-sheet-close": "" } })}${Button({
         label: "Download",
         iconStart: Icon("download", { size: 15 }),
+        attrs: says(`${entry.label} downloaded`),
       })}
     `,
   })
@@ -1807,7 +1890,10 @@ const newFolderModal = Modal({
     }),
   }),
   footer: html`
-    ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({ label: "Create" })}
+    ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({
+      label: "Create",
+      attrs: { "data-modal-close": "", ...says("Folder created") },
+    })}
   `,
 });
 
@@ -1825,7 +1911,10 @@ const uploadModal = Modal({
     ],
   }),
   footer: html`
-    ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({ label: "Done" })}
+    ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({
+      label: "Done",
+      attrs: { "data-modal-close": "" },
+    })}
   `,
 });
 
@@ -1847,7 +1936,10 @@ const filesContent = html`
           sort: { key: "name", dir: "asc" },
           buildSortHref: (key, dir) => `?sort=${key}&dir=${dir}`,
           tree: { nodes: folderTree, footer: storage, storageKey: "admin-files-split" },
-          path: [{ label: "Workspace", href: "#" }, { label: "Marketing", href: "#" }, { label: "Campaigns 2026" }],
+          path: [{ label: "Workspace", href: folderHref("Workspace") }, {
+            label: "Marketing",
+            href: folderHref("Marketing"),
+          }, { label: "Campaigns 2026" }],
           search: true,
           selection: fileSelection,
           actions: fileActions,
@@ -1862,7 +1954,7 @@ const filesContent = html`
           ariaLabel: "Files in Brand assets",
           items: brandFiles,
           columns: fileColumns,
-          path: [{ label: "Shared with me", href: "#" }, { label: "Brand assets" }],
+          path: [{ label: "Shared with me", href: folderHref("Shared with me") }, { label: "Brand assets" }],
           view: "grid",
           selection: fileSelection,
           actions: fileActions,
@@ -1889,72 +1981,80 @@ const filesContent = html`
 /* ----------------------------------------------------------------- Team */
 
 const teamContent = html`
-  <div data-filter-scope><div class="toolbar">${searchInput("Search team…")}${Segmented({
-    id: "team-page-status",
-    name: "status",
-    size: "sm",
-    ariaLabel: "Status",
-    value: "",
-    inputAttrs: { "data-table-filter": "" },
-    options: [{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "away", label: "Away" }],
-  })}</div>${Grid({
-    items: teamMembers.map((member) =>
-      GridCol({
-        span: 3,
-        attrs: { "data-filter-item": "" },
-        content: Card({
-          variant: "outlined",
-          body: html`
-            <div
-              class="team-card"
-            >
-              ${Avatar({ initials: initials(member.name), size: "lg" })}<h3 class="team-card__name">${member
-                .name}</h3>
-              <p class="text-muted text-sm">${member.role}</p>
-              <div class="team-card__meta">${Icon("mail", {
-                size: 14,
-              })}<span class="text-muted text-xs">${member.email}</span></div>
-              <div class="team-card__status">${statusBadge(
-                member.status,
-              )}</div>${Popover({
-                id: `member-${member.id}`,
-                trigger: PopoverTrigger({ controls: `member-${member.id}`, label: "Contact" }),
-                content: html`
-                  <div
-                    class="popover__header"
-                  >
-                    <span><span class="popover__title">${member
-                      .name}</span><br><span class="popover__subtitle">${member.email}</span></span>
-                  </div>
-                  <div
-                    class="popover__stats"
-                  >
-                    <span class="popover__stat"><span class="popover__stat-value">${member
-                      .joined.slice(
-                        0,
-                        4,
-                      )}</span><span class="popover__stat-label"
-                      >Joined</span></span><span class="popover__stat"><span class="popover__stat-value">${member
-                          .status === "Active"
-                        ? "Now"
-                        : "2d"}</span><span
-                        class="popover__stat-label"
-                      >Last seen</span></span>
+  <div class="filtered-cards"
+    data-filter-scope><div class="toolbar">${searchInput("Search team…")}${Segmented({
+      id: "team-page-status",
+      name: "status",
+      size: "sm",
+      ariaLabel: "Status",
+      value: "",
+      inputAttrs: { "data-table-filter": "" },
+      options: [{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "away", label: "Away" }],
+    })}</div>${Grid({
+      items: teamMembers.map((member) =>
+        GridCol({
+          span: 3,
+          attrs: { "data-filter-item": "" },
+          content: Card({
+            variant: "outlined",
+            body: html`
+              <div
+                class="team-card"
+              >
+                ${Avatar({
+                  initials: initials(member.name),
+                  size: "lg",
+                })}<h2 class="card__title team-card__name">${member
+                  .name}</h2>
+                <p class="text-muted text-sm">${member.role}</p>
+                <div class="team-card__meta">${Icon("mail", {
+                  size: 14,
+                })}<span class="text-muted text-xs">${member.email}</span></div>
+                <div class="team-card__status">${statusBadge(
+                  member.status,
+                )}</div>${Popover({
+                  id: `member-${member.id}`,
+                  trigger: PopoverTrigger({ controls: `member-${member.id}`, label: "Contact" }),
+                  content: html`
+                    <div
+                      class="popover__header"
+                    >
+                      <span><span class="popover__title">${member
+                        .name}</span><br><span class="popover__subtitle">${member.email}</span></span>
                     </div>
-                  <div class="popover__footer">${Button({ label: "Message", size: "sm" })}${Button({
-                    label: "Profile",
-                    size: "sm",
-                    variant: "outline",
-                    href: "profile.html",
-                  })}</div>
-                `,
-              })}
-              </div>
-          `,
-        }),
-      })
-    ),
-  })}${filterEmpty("team members")}</div>
+                    <div
+                      class="popover__stats"
+                    >
+                      <span class="popover__stat"><span class="popover__stat-value">${member
+                        .joined.slice(
+                          0,
+                          4,
+                        )}</span><span class="popover__stat-label"
+                        >Joined</span></span><span class="popover__stat"><span class="popover__stat-value">${member
+                            .status === "Active"
+                          ? "Now"
+                          : "2d"}</span><span
+                          class="popover__stat-label"
+                        >Last seen</span></span>
+                      </div>
+                    <div class="popover__footer">${Button({
+                      label: "Message",
+                      size: "sm",
+                      attrs: says(`Message sent to ${member.name}`),
+                    })}${Button({
+                      label: "Profile",
+                      size: "sm",
+                      variant: "outline",
+                      href: "profile.html",
+                    })}</div>
+                  `,
+                })}
+                </div>
+            `,
+          }),
+        })
+      ),
+    })}${filterEmpty("team members")}</div>
 `;
 
 /* ------------------------------------------------------------- Settings */
@@ -1985,6 +2085,7 @@ const deleteWorkspaceModal = Modal({
     ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({
       label: "Delete workspace",
       variant: "danger",
+      attrs: { "data-modal-close": "", ...says("Acme Inc. is scheduled for deletion") },
     })}
   `,
 });
@@ -2025,7 +2126,7 @@ const settingsContent = html`
                     name: "recipients",
                     multi: true,
                     placeholder: "Add a person…",
-                    selected: ["js", "ar"],
+                    value: ["js", "ar"],
                     options: teamMembers.map((m) => ({
                       value: initials(m.name).toLowerCase(),
                       label: m.name,
@@ -2060,7 +2161,7 @@ const settingsContent = html`
                   }),
                 }),
               ],
-            })}<br>${FormActions({ content: Button({ label: "Save changes" }) })}
+            })}<br>${FormActions({ content: Button({ label: "Save changes", attrs: says("Changes saved") }) })}
           `,
         },
         {
@@ -2074,7 +2175,7 @@ const settingsContent = html`
                   content: Card({
                     variant: "flat",
                     body: html`
-                      <p class="text-caps">Current plan</p><h3>Team &middot; $49/mo</h3><p
+                      <p class="text-caps">Current plan</p><h2 class="card__title">Team &middot; $49/mo</h2><p
                         class="text-muted text-sm"
                       >
                         Renews Oct 1, 2026 · 6 of 10 seats
@@ -2088,7 +2189,7 @@ const settingsContent = html`
                     variant: "flat",
                     body: html`
                       <p class="text-caps">Payment method</p>
-                      <h3>Visa ending 4242</h3>
+                      <h2 class="card__title">Visa ending 4242</h2>
                       <p class="text-muted text-sm">Expires 04/28 · ${Badge({
                         label: "Default",
                         tone: "accent",
@@ -2111,8 +2212,13 @@ const settingsContent = html`
               rowActions: () => Button({ label: "PDF", size: "sm", variant: "ghost", href: "invoice.html" }),
             })}<br>${FormActions({
               content: html`
-                ${Button({ label: "Change plan", variant: "outline" })}${Button({
+                ${Button({
+                  label: "Change plan",
+                  variant: "outline",
+                  attrs: says("We emailed you the plans"),
+                })}${Button({
                   label: "Update payment method",
+                  attrs: says("We emailed you a secure link"),
                 })}
               `,
             })}
@@ -2140,12 +2246,12 @@ const settingsContent = html`
                   })}
                 </div>
               `
-            )}<br><h3>Webhooks</h3><br>${Empty({
+            )}<br><h2 class="card__title">Webhooks</h2><br>${Empty({
               variant: "inline",
               icon: "terminal",
               title: "No webhooks configured",
               text: "Send events to your own endpoints when records change.",
-              actions: Button({ label: "Add webhook", size: "sm" }),
+              actions: Button({ label: "Add webhook", size: "sm", attrs: says("Webhook added") }),
             })}
           `,
         },
@@ -2199,7 +2305,7 @@ const lockScreenPage = html`
                 initials: "JS",
                 size: "lg",
               })}<div>
-                <h3>Jamie Sun</h3>
+                <h1 class="card__title">Jamie Sun</h1>
                 <p class="text-muted text-sm">Session locked</p>
               </div>
             </div>${Form({
@@ -2212,7 +2318,7 @@ const lockScreenPage = html`
                   id: "unlock-otp",
                   name: "otp",
                   label: "Authenticator code",
-                  help: "The 6-digit code from your authenticator app.",
+                  hint: "The 6-digit code from your authenticator app.",
                   groups: 3,
                 })}<br>${FormActions({ content: Button({ label: "Unlock", type: "submit", block: true }) })}
               `,
@@ -2249,7 +2355,8 @@ const notFoundPage = html`
       <link rel="stylesheet" href="../../examples/themes/admin.css">
     </head>
     <body>
-      ${adminNavbar()} ${notFoundBody} ${globalCommand}${createProjectModal}${inviteModal}${ShortcutsDialog()}
+      ${adminNavbar()} ${notFoundBody} ${globalCommand}${createProjectModal}${inviteModal}${ShortcutsDialog()} ${ToastRegion()}${said}
+      <template id="page-toasts">${Toast({ tone: "success", body: "Saved successfully!" })}</template>
       <script src="../../dist/ui.js"></script>
     </body>
   </html>
@@ -2338,16 +2445,17 @@ await write(
 );
 await write(
   "profile",
-  adminPage({ title: "Profile", activeHref: "profile.html", content: profileContent }),
+  adminPage({ title: "Profile", heading: "Jamie Sun", activeHref: "profile.html", content: profileContent }),
 );
 await write(
   "invoice",
   adminPage({
     title: "Invoice",
+    heading: "Invoice #1042",
     activeHref: "invoice.html",
 
     content: invoiceContent,
-    toasts: [Toast({ variant: "ink", body: "Reminder sent to Blue Bottle Co.", action: { label: "Undo" } })],
+    toasts: [Toast({ variant: "ink", body: "Receipt sent to Blue Bottle Co.", action: { label: "Undo" } })],
   }),
 );
 await write(
@@ -2358,7 +2466,7 @@ await write(
 
     content: tablesContent,
     toasts: [
-      Toast({ variant: "success", body: "Export ready", meta: "orders-2026-09.csv · 1,093 rows" }),
+      Toast({ tone: "success", body: "Export ready", meta: "orders-2026-09.csv · 1,093 rows" }),
       Toast({ variant: "ink", body: "2 members deactivated", action: { label: "Undo" } }),
     ],
   }),

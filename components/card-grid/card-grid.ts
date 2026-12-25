@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Card, CARD_LABELS, type CardProps } from "../card/card.ts";
 import { CsrfField } from "../form/form.ts";
 import type { GridGap } from "../grid/grid.ts";
@@ -13,7 +13,7 @@ export type CardGridLabels = {
   countOne: string;
   /** The count otherwise; `{n}` is the number. @default "{n} selected" */
   countOther: string;
-  /** The bar's button that ticks every card on the page; `{n}` is how many. @default "Select all {n}" */
+  /** The bar's button that ticks every card on the page; `{n}` is how many. @default "Select {n} on this page" */
   selectAll: string;
   /** Accessible name of the bar's clear button. @default "Clear selection" */
   clear: string;
@@ -25,7 +25,7 @@ export type CardGridLabels = {
 export const CARD_GRID_LABELS: CardGridLabels = {
   countOne: "1 selected",
   countOther: "{n} selected",
-  selectAll: "Select all {n}",
+  selectAll: "Select {n} on this page",
   clear: "Clear selection",
   bar: "Bulk actions",
 };
@@ -101,6 +101,7 @@ export type CardGridProps = {
   gap?: GridGap;
   /** Built-in text, any subset replaced — see {@link CardGridLabels}. */
   labels?: Partial<CardGridLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -114,11 +115,14 @@ const fmtCount = (n: number) => n.toLocaleString("en-US");
  * Selection is the DataTable's idiom: every card's checkbox posts `key` as
  * `selectName` through the bulk form, the bar above the grid turns to ink
  * with the count, the operations (`bulkActions`) and Clear once anything is
- * ticked, and offers "Select all N" at rest — its room is kept, so nothing
+ * ticked, and offers "Select N on this page" at rest — its room is kept, so nothing
  * below it moves when the first card is ticked. A card that is no link is
  * its checkbox's label (a click anywhere on it ticks it). Shift+click (or
  * Shift+Space on a checkbox) ticks or unticks the whole run from the card
- * toggled last, as a table's rows do. Without the script the bar shows its
+ * toggled last, as a table's rows do. Every card's cell is a
+ * `data-filter-item`, so a `[data-table-search]` in a `data-filter-scope`
+ * around the grid filters it; a card that is filtered out is unticked and
+ * never posts. Without the script the bar shows its
  * operations and the checkboxes still post.
  *
  * CardGrid is for a collection of cards a person browses, selects or
@@ -149,7 +153,7 @@ export function CardGrid(props: CardGridProps): Html {
           form: bulkFormId,
           checked: picked.has(key),
           // Named by the plain-text label, whatever markup the title is.
-          ariaLabel: (card.labels?.select ?? CARD_LABELS.select).replace("{title}", () => label),
+          ariaLabel: fillLabel(card.labels?.select ?? CARD_LABELS.select, { title: label }),
         }
         : undefined,
       handle: sortable
@@ -163,7 +167,11 @@ export function CardGrid(props: CardGridProps): Html {
         })
         : undefined,
     });
-    const li = classAttrs("card-grid__item", sortable ? sortableItemAttrs({ id: key, label }) : undefined);
+    // The cell is what a search or filter around the grid (filter.js) hides, so no gap stays.
+    const li = classAttrs("card-grid__item", {
+      ...(sortable ? sortableItemAttrs({ id: key, label }) : undefined),
+      "data-filter-item": "",
+    });
     return html`<li ${li}>${rendered}</li>`;
   });
 
@@ -176,7 +184,7 @@ export function CardGrid(props: CardGridProps): Html {
     }>${cards}</ol>`
     : html`<ul ${classAttrs("card-grid__items", { role: "list", "aria-label": props.ariaLabel })}>${cards}</ul>`;
 
-  const count = ticked === 1 ? l.countOne : l.countOther.replace("{n}", () => fmtCount(ticked));
+  const count = ticked === 1 ? l.countOne : fillLabel(l.countOther, { n: fmtCount(ticked) });
   const bar = selectable && props.bulkActions
     ? html`
       <div
@@ -189,7 +197,7 @@ export function CardGrid(props: CardGridProps): Html {
           ? html`
             hidden
           `
-          : ""}>${l.selectAll.replace("{n}", () => fmtCount(total))}</button><span class="card-grid__actions">${props
+          : ""}>${fillLabel(l.selectAll, { n: fmtCount(total) })}</button><span class="card-grid__actions">${props
           .bulkActions}</span><button
               type="button" class="btn btn--ghost btn--sm btn--icon card-grid__clear js-only" data-card-grid-clear aria-label="${l
                 .clear}">${Icon("x", { size: 14 })}</button></div>

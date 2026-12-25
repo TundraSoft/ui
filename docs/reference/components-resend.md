@@ -29,26 +29,26 @@ a `[data-resend-label]` inside it, is what counts down).
 
 The text `Resend` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `wait` | `string` | yes | Shown while it waits; `{s}` is the seconds left. @default "Send again in {s}s" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `wait` | `string` | yes | `"Send again in {s}s"` | Shown while it waits; `{s}` is the seconds left. |
 
 ### `ResendProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `label` | `string` | yes | What it does once the wait is over: "Send a new code". |
-| `seconds` | `number` |  | How long it rests, in seconds, after it renders and after each press. @default 30 |
-| `href` | `string` |  | A GET link that sends again (a magic-link page that re-sends on load). Without `href` and `action` it is a plain button for the app to wire through `attrs` (`data-action`, …). |
-| `action` | `string` |  | A POST route that sends again. Rendered as a submit button for the surrounding form, never a form of its own (it usually sits inside the sign-in form, and HTML has no nested forms): with rAPId's runtime its `data-action` posts it, without the runtime its `formaction` posts the form's fields there, unvalidated (the form's CSRF field rides along). |
-| `target` | `string` |  | With `action`: the region the reply replaces (`data-target`) and how (`data-swap`). |
-| `swap` | `"outer" | "append" | "prepend"` |  |  |
-| `waiting` | `boolean` |  | Count down from the first render (the code was just sent). `false` starts ready. @default true |
-| `variant` | `ButtonVariant` |  | Default: "ghost". |
-| `size` | `ButtonSize` |  | Default: "sm". |
-| `labels` | `Partial` |  | Built-in text; see `ResendLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `label` | `string` | yes |  | What it does once the wait is over: "Send a new code". |
+| `seconds` | `number` |  | `30` | How long it rests, in seconds, after it renders and after each press. |
+| `href` | `string` |  |  | A GET link that sends again (a magic-link page that re-sends on load). Without `href` and `action` it is a plain button for the app to wire through `attrs` (`data-action`, …). |
+| `action` | `string` |  |  | A POST route that sends again. Rendered as a submit button for the surrounding form, never a form of its own (it usually sits inside the sign-in form, and HTML has no nested forms): with rAPId's runtime its `data-action` posts it, without the runtime its `formaction` posts the form's fields there, unvalidated (the form's CSRF field rides along). |
+| `target` | `string` |  |  | With `action`: the region the reply replaces (`data-target`) and how (`data-swap`). |
+| `swap` | `"outer" \| "append" \| "prepend"` |  |  |  |
+| `waiting` | `boolean` |  | `true` | Count down from the first render (the code was just sent). `false` starts ready. |
+| `variant` | `ButtonVariant` |  | `"ghost"` |  |
+| `size` | `ButtonSize` |  | `"sm"` |  |
+| `labels` | `Partial<ResendLabels>` |  |  | Built-in text; see `ResendLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -89,18 +89,18 @@ html`<form method="post" action="/verify" data-action="/verify">${
 
 ```html
 <form method="post" action="/verify" data-action="/verify">
-  <div class="otp" data-otp data-validate-field data-validate-group data-otp-mode="numeric" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
+  <div class="otp" id="code" data-otp data-validate-field data-validate-group data-otp-mode="numeric" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
     <label class="form-field__label" for="code-value">Enter the code we sent</label>
     <input class="otp__value" id="code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}" data-validate-proxy="#code-1">
     <div class="otp__cells" role="group" aria-label="Enter the code we sent">
-      <input class="otp__cell" id="code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+      <input class="otp__cell" id="code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" data-field-control="">
       <input class="otp__cell" id="code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <input class="otp__cell" id="code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <input class="otp__cell" id="code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <input class="otp__cell" id="code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <input class="otp__cell" id="code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <span class="otp__done" aria-hidden="true">
-        <svg width="22" height="22" width="2" …>…</svg>
+        <svg width="22" height="22" …>…</svg>
       </span>
     </div>
     <span class="sr-only" aria-live="polite" data-otp-live></span>
@@ -121,6 +121,6 @@ Classes defined by `components/resend/resend.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/resend/resend.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/resend/resend.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-label-wait`, `data-resend-label`, `data-resend-start`, `data-resend-wait`.

@@ -26,29 +26,30 @@ scroll.
 
 The text `SidebarLayout` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `drawerToggle` | `string` | yes | Accessible name of the button that opens the sidebar drawer. Default "Open navigation". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `drawerToggle` | `string` | yes | `"Open navigation"` | Accessible name of the button that opens the sidebar drawer. |
+| `drawerClose` | `string` | yes | `"Close navigation"` | That button's name while the drawer is open. |
 
 ### `SidebarLayoutProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `header` | `Html` |  | Usually a `Navbar`. The drawer toggle is added in front of it. |
-| `subheader` | `Html` |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
-| `sidebar` | `Html` | yes | A `Sidebar` component whose `id` equals `sidebarId`. |
-| `sidebarId` | `string` | yes |  |
-| `content` | `Html` | yes |  |
-| `aside` | `Html` |  | Secondary column beside the content (activity feed, filters). |
-| `footer` | `Html` |  |  |
-| `side` | `"start" | "end"` |  |  |
-| `width` | `LayoutWidth` |  | Default: "fluid". |
-| `headerWidth` | `LayoutHeaderWidth` |  | Default: "full". |
-| `stickyHeader` | `boolean` |  | Header is sticky by default. |
-| `drawerToggle` | `boolean` |  | Set false if the header already contains its own `SidebarToggle`. |
-| `contentId` | `string` |  |  |
-| `labels` | `Partial` |  | Built-in text; see `SidebarLayoutLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `header` | `Html` |  |  | Usually a `Navbar`. The drawer toggle is added in front of it. |
+| `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
+| `sidebar` | `Html` | yes |  | A `Sidebar` component whose `id` equals `sidebarId`. |
+| `sidebarId` | `string` | yes |  |  |
+| `content` | `Html` | yes |  |  |
+| `aside` | `Html` |  |  | Secondary column beside the content (activity feed, filters). |
+| `footer` | `Html` |  |  |  |
+| `side` | `"start" \| "end"` |  |  |  |
+| `width` | `LayoutWidth` |  | `"fluid"` |  |
+| `headerWidth` | `LayoutHeaderWidth` |  | `"full"` |  |
+| `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
+| `drawerToggle` | `boolean` |  |  | Set false if the header already contains its own `SidebarToggle`. |
+| `contentId` | `string` |  |  |  |
+| `labels` | `Partial<SidebarLayoutLabels>` |  |  | Built-in text; see `SidebarLayoutLabels`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Constants
 
@@ -83,13 +84,13 @@ SidebarLayout({
 ```html
 <div class="layout layout--sidebar" data-layout-drawer="#nav">
   <header class="layout__header">
-    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">
+    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation" data-label-open="Open navigation" data-label-close="Close navigation">
       <span class="navbar__toggle-icon" aria-hidden="true">
-        <svg width="20" height="20" width="2" …>…</svg>
-        <svg width="20" height="20" width="2" …>…</svg>
+        <svg width="20" height="20" …>…</svg>
+        <svg width="20" height="20" …>…</svg>
       </span>
     </button>
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Site">
       <div class="navbar__brand">Acme</div>
       <div class="navbar__spacer"></div>
       <div class="navbar__actions">
@@ -98,9 +99,9 @@ SidebarLayout({
     </nav>
   </header>
   <div class="layout__body">
-    <aside class="sidebar sidebar--has-close" id="nav">
+    <aside class="sidebar sidebar--has-close" id="nav" data-label-drawer="Navigation">
       <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon sidebar__close--flow" data-toggle-close="#nav" aria-label="Close navigation">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <nav class="sidebar__nav" aria-label="Main">
         <ul class="menu__list">
@@ -118,10 +119,13 @@ SidebarLayout({
       </nav>
       <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#nav" aria-expanded="true" aria-controls="nav" aria-label="Collapse sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar">
         <span class="sidebar__collapse-icon" aria-hidden="true">
-          <svg width="16" height="16" width="2" …>…</svg>
+          <svg width="16" height="16" …>…</svg>
         </span>
         <span class="sidebar__collapse-label">Collapse</span>
       </button>
+      <template data-sidebar-flyout-title>
+        <li class="menu__flyout-title"></li>
+      </template>
     </aside>
     <div class="layout__backdrop" data-toggle-close="#nav"></div>
     <main class="layout__content" id="main-content">
@@ -142,4 +146,4 @@ SidebarLayout({
 
 Classes defined by `layouts/sidebar/sidebar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.layout--sidebar`, `.layout--sidebar-end`, `.layout--static-header`, `.layout__aside`, `.layout__body`, `.layout__content`, `.sidebar`
+`.layout--sidebar`, `.layout--sidebar-end`, `.layout__aside`, `.layout__body`, `.layout__content`, `.sidebar`

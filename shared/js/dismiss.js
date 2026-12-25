@@ -3,6 +3,12 @@
  * the element's exit animation when its stylesheet has an `.is-closing`
  * rule (shared/js/motion.js), at once when it has none.
  *
+ * Dismissed from the keyboard, focus does not fall to the top of the page:
+ * it goes to what the button (or the element) names in
+ * `data-dismiss-return="<selector>"`, else the next dismissible sibling's
+ * close button, and so on (uiFocus.leave, shared/js/focus.js). A press
+ * moves nothing.
+ *
  * Dismissed for good: an Alert with `data-alert-key` (Alert({ storageKey }))
  * or a Banner with `data-banner-key` (Banner({ storageKey })) stays
  * dismissed in this browser. Dismissing it records the key in localStorage
@@ -58,7 +64,15 @@
   }, true);
 
   document.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-dismiss]")?.closest("[data-dismissible]");
-    if (target) globalThis.uiMotion.exit(target, () => target.remove());
+    const trigger = event.target.closest("[data-dismiss]");
+    const target = trigger?.closest("[data-dismissible]");
+    if (!target) return;
+    const { uiFind, uiFocus, uiMotion } = globalThis;
+    const named = trigger.closest("[data-dismiss-return]");
+    uiMotion.exit(target, () => {
+      // A click from the keyboard has no pointer behind it (detail 0).
+      if (event.detail === 0) uiFocus.leave(target, { to: uiFind(named?.getAttribute("data-dismiss-return")) });
+      target.remove();
+    });
   });
 })();

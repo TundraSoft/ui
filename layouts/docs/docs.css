@@ -123,3 +123,10 @@
     display: none;
   }
 }
+
+/* A touch screen: each contents link is a 44px-tall row. */
+@media (pointer: coarse) {
+  .layout__toc-body a {
+    padding-block: calc((var(--control-height-lg-base) - 1em * var(--line-height-base)) / 2);
+  }
+}

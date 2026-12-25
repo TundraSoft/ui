@@ -60,7 +60,7 @@ reveal.js marks it `data-lazy-inert` and moves on.
 ### `ScrollProgress`
 
 ```ts
-ScrollProgress(props = …: ScrollProgressProps): Html
+ScrollProgress(props?: ScrollProgressProps): Html
 ```
 
 A thin reading-progress bar fixed to the viewport's edge, filling as
@@ -156,29 +156,29 @@ The element the reveal renders as.
 
 ### `RevealProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `Html` | yes |  |
-| `effect` | `RevealEffect` |  | Default: "rise". |
-| `from` | `RevealFrom` |  | Where a `clip` reveal uncovers from; ignored by the other effects. @default "bottom" |
-| `delay` | `RevealDelay` |  | Default: "0". |
-| `once` | `boolean` |  | Reveal once and stay (default). `false` hides it again when it scrolls out, so it replays on the way back. |
-| `tag` | `RevealTag` |  | Default: "div". |
-| `hide` | `boolean` |  | Start the block transparent until it is in view. Off by default, so text wrapped in a reveal is always readable — a fast scroll can pass a heading before it arrives; `rise` and `scale` only move it. Turn it on for media and decoration. (`fade` and `blur` always hide: that is all they do.) @default false |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `Html` | yes |  |  |
+| `effect` | `RevealEffect` |  | `"rise"` |  |
+| `from` | `RevealFrom` |  | `"bottom"` | Where a `clip` reveal uncovers from; ignored by the other effects. |
+| `delay` | `RevealDelay` |  | `"0"` |  |
+| `once` | `boolean` |  |  | Reveal once and stay (default). `false` hides it again when it scrolls out, so it replays on the way back. |
+| `tag` | `RevealTag` |  | `"div"` |  |
+| `hide` | `boolean` |  | `false` | Start the block transparent until it is in view. Off by default, so text wrapped in a reveal is always readable — a fast scroll can pass a heading before it arrives; `rise` and `scale` only move it. Turn it on for media and decoration. (`fade` and `blur` always hide: that is all they do.) |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `RevealGroupProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `items` | `Html[]` | yes | Each item becomes its own `Reveal`. |
-| `effect` | `RevealEffect` |  | Default: "rise". |
-| `from` | `RevealFrom` |  | Where each item of a `clip` group uncovers from. @default "bottom" |
-| `stagger` | `boolean` |  | Stagger the items: reveal.js numbers each child (`--reveal-index`, through the CSSOM) and the stylesheet delays it by that many steps. Default: true. |
-| `once` | `boolean` |  |  |
-| `hide` | `boolean` |  | Each item starts transparent (see `RevealProps.hide`). @default false |
-| `tag` | `"div" | "ul"` |  | The group element. @default "div" |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `Html[]` | yes |  | Each item becomes its own `Reveal`. |
+| `effect` | `RevealEffect` |  | `"rise"` |  |
+| `from` | `RevealFrom` |  | `"bottom"` | Where each item of a `clip` group uncovers from. |
+| `stagger` | `boolean` |  | `true` | Stagger the items: reveal.js numbers each child (`--reveal-index`, through the CSSOM) and the stylesheet delays it by that many steps. |
+| `once` | `boolean` |  |  |  |
+| `hide` | `boolean` |  | `false` | Each item starts transparent (see `RevealProps.hide`). |
+| `tag` | `"div" \| "ul"` |  | `"div"` | The group element. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ParallaxSpeed`
 
@@ -198,23 +198,23 @@ where it rests (it never rises over what sits above it).
 
 ### `ParallaxProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `Html` | yes |  |
-| `speed` | `ParallaxSpeed` |  | Default: "medium". |
-| `minWidth` | `number` |  | The narrowest viewport, in px, the block drifts at; below it it rests (a picture that sits beside text only from 992px, say). |
-| `direction` | `ParallaxDirection` |  | Default: "both". |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `Html` | yes |  |  |
+| `speed` | `ParallaxSpeed` |  | `"medium"` |  |
+| `minWidth` | `number` |  |  | The narrowest viewport, in px, the block drifts at; below it it rests (a picture that sits beside text only from 992px, say). |
+| `direction` | `ParallaxDirection` |  | `"both"` |  |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `LazySectionProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the swapped region keeps this id. |
-| `action` | `string` | yes | The fragment URL rAPId fetches once the section nears the viewport. |
-| `placeholder` | `Html` | yes | What shows until then — a Skeleton, or static content a plain page keeps. |
-| `rootMargin` | `string` |  | How far ahead of the viewport to fetch. @default "200px 0px" |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the swapped region keeps this id. |
+| `action` | `string` | yes |  | The fragment URL rAPId fetches once the section nears the viewport. |
+| `placeholder` | `Html` | yes |  | What shows until then — a Skeleton, or static content a plain page keeps. |
+| `rootMargin` | `string` |  | `"200px 0px"` | How far ahead of the viewport to fetch. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ScrollProgressPosition`
 
@@ -225,12 +225,12 @@ Which edge of the viewport the reading-progress bar sits on.
 
 ### `ScrollProgressProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `position` | `ScrollProgressPosition` |  | Default: "top". |
-| `target` | `string` |  | A selector for the element whose reading the bar tracks — an article. Without it the bar tracks the whole page, and a browser with scroll-driven animations draws it with no script at all. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `position` | `ScrollProgressPosition` |  | `"top"` |  |
+| `target` | `string` |  |  | A selector for the element whose reading the bar tracks — an article. Without it the bar tracks the whole page, and a browser with scroll-driven animations draws it with no script at all. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `CountUpDuration`
 
@@ -263,16 +263,16 @@ The element a counted number renders as.
 
 ### `CountUpProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | yes | The figure the number arrives at — rendered in full in the markup. |
-| `from` | `number` |  | Where the count starts. @default 0 |
-| `duration` | `CountUpDuration` |  | Default: "base". |
-| `format` | `CountUpFormat` |  | Default: "number". |
-| `locale` | `string` |  | `Intl` locale for grouping and currency; the page's `lang` when unset. |
-| `decimals` | `number` |  | Decimal places; inferred from the value when unset. |
-| `tag` | `CountUpTag` |  | Default: "span". |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `number` | yes |  | The figure the number arrives at — rendered in full in the markup. |
+| `from` | `number` |  | `0` | Where the count starts. |
+| `duration` | `CountUpDuration` |  | `"base"` |  |
+| `format` | `CountUpFormat` |  | `"number"` |  |
+| `locale` | `string` |  | `"en"` | `Intl` locale for grouping and currency, in the markup and (as `data-count-locale`) while it counts. |
+| `decimals` | `number` |  |  | Decimal places. Unset, the figure shows the ones it has, two at most: 4.8 as "4.8", a percent of 0.42 as "42%", and money that is not whole with its cents. |
+| `tag` | `CountUpTag` |  | `"span"` |  |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `ScrollStepsHeight`
 
@@ -294,33 +294,32 @@ which would otherwise show through each other mid-fade.
 
 ### `ScrollStep`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `Html` | yes | The step's text — a heading and a paragraph. |
-| `media` | `Html` |  | What the sticky stage shows while this step is current. It renders twice, in the step and on the stage, with only one displayed at any width: ids (and what refers to them) get a prefix on the stage copy. Fields would post twice, so a form does not belong here. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `Html` | yes |  | The step's text — a heading and a paragraph. |
+| `media` | `Html` |  |  | What the sticky stage shows while this step is current. It renders twice, in the step and on the stage, with only one displayed at any width: ids (and what refers to them) get a prefix on the stage copy. Fields would post twice, so a form does not belong here. |
 
 ### `ScrollStepsLabels`
 
 The text `ScrollSteps` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The step list's accessible name when `ariaLabel` is not given. Default "Steps". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Steps"` | The step list's accessible name when `ariaLabel` is not given. |
 
 ### `ScrollStepsProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the step ids derive from it. |
-| `steps` | `ScrollStep[]` | yes |  |
-| `height` | `ScrollStepsHeight` |  | Default: "md". |
-| `stage` | `"start" | "end"` |  | Which side the stage sits on at ≥ 768. @default "end" |
-| `ariaLabel` | `string` |  | Accessible name of the step list. @default `labels.name` ("Steps") |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
-| `labels` | `Partial` |  | Built-in text; see `ScrollStepsLabels`. |
-| `dim` | `boolean` |  | Mute the text of the steps that are not current. `false` keeps every step at full text colour — only the stage's picture changes. @default true |
-| `transition` | `ScrollStepsTransition` |  | How the stage changes picture. See {@link ScrollStepsTransition}. @default "crossfade" |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the step ids derive from it. |
+| `steps` | `ScrollStep[]` | yes |  |  |
+| `height` | `ScrollStepsHeight` |  | `"md"` |  |
+| `stage` | `"start" \| "end"` |  | `"end"` | Which side the stage sits on at ≥ 768. |
+| `ariaLabel` | `string` |  | `labels.name` ("Steps") | Accessible name of the step list. |
+| `labels` | `Partial<ScrollStepsLabels>` |  |  | Built-in text; see `ScrollStepsLabels`. |
+| `dim` | `boolean` |  | `true` | Mute the text of the steps that are not current. `false` keeps every step at full text colour — only the stage's picture changes. |
+| `transition` | `ScrollStepsTransition` |  | `"crossfade"` | How the stage changes picture. See [`ScrollStepsTransition`](#scrollstepstransition). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -498,9 +497,9 @@ html`
 
 ```html
 <p>
-  <strong class="count-up" data-count-up="12840" data-count-duration="1200" data-count-decimals="0">12,840</strong>
+  <strong class="count-up" data-count-up="12840" data-count-duration="1200" data-count-locale="en" data-count-decimals="0">12,840</strong>
   invoices sent ·
-  <span class="count-up" data-count-up="0.98" data-count-duration="2000" data-count-format="percent" data-count-decimals="2">98.00%</span>
+  <span class="count-up" data-count-up="0.98" data-count-duration="2000" data-count-format="percent" data-count-locale="en" data-count-decimals="0">98%</span>
   paid on time
 </p>
 ```
@@ -579,6 +578,6 @@ Classes defined by `components/reveal/reveal.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/reveal/reveal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/reveal/reveal.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-count-decimals`, `data-count-duration`, `data-count-format`, `data-count-from`, `data-count-locale`, `data-count-up`, `data-counting`, `data-lazy-inert`, `data-lazy-loading`, `data-lazy-margin`, `data-lazy-section`, `data-parallax`, `data-parallax-dir`, `data-parallax-min`, `data-reveal`, `data-reveal-repeat`, `data-reveal-stagger`, `data-scroll-progress`, `data-scroll-step`, `data-scroll-step-media`, `data-scroll-steps`.

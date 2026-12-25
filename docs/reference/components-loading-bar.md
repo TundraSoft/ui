@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/loading-b
 ### `LoadingBar`
 
 ```ts
-LoadingBar(props = …: LoadingBarProps): Html
+LoadingBar(props?: LoadingBarProps): Html
 ```
 
 A thin bar across the top of the page while rAPId swaps are in flight.
@@ -36,23 +36,23 @@ hidden.
 
 The text a `LoadingBar` carries of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | What a screen reader calls the bar while it shows, when `ariaLabel` gives no name. @default "Loading" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Loading"` | What a screen reader calls the bar while it shows, when `ariaLabel` gives no name. |
 
 ### `LoadingBarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "loading-bar". |
-| `ariaLabel` | `string` |  | What a screen reader calls the bar while it shows. @default `labels.name` ("Loading") |
-| `labels` | `Partial` |  | Built-in text (see {@link LoadingBarLabels}): the place to translate the default name once. |
-| `delay` | `number` |  | How long a request must be in flight before the bar shows, in ms — a quick swap shows nothing. @default 120 |
-| `attrs` | `Attrs` |  | Extra attributes on the root (a `class` is merged). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"loading-bar"` |  |
+| `ariaLabel` | `string` |  | `labels.name` ("Loading") | What a screen reader calls the bar while it shows. |
+| `labels` | `Partial<LoadingBarLabels>` |  |  | Built-in text (see [`LoadingBarLabels`](#loadingbarlabels)): the place to translate the default name once. |
+| `delay` | `number` |  | `120` | How long a request must be in flight before the bar shows, in ms — a quick swap shows nothing. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root (a `class` is merged). |
 
 ## Constants
 
-- `LOADING_BAR_LABELS`: `LoadingBarLabels` — English defaults of {@link LoadingBarLabels}.
+- `LOADING_BAR_LABELS`: `LoadingBarLabels` — English defaults of [`LoadingBarLabels`](#loadingbarlabels).
 
 ## Usage
 
@@ -92,8 +92,13 @@ Classes defined by `components/loading-bar/loading-bar.css` — structural, toke
 
 ## Behaviour
 
-`components/loading-bar/loading-bar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/loading-bar/loading-bar.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-loading-bar`, `data-loading-bar-delay`, `data-loading-bar-ignore`, `data-swap`.
 
-Events: `loading-bar:done`, `loading-bar:start`, `rapid:error`, `rapid:progress`, `rapid:request`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `loading-bar:done` |  |  | on the bar when it has finished |
+| `loading-bar:start` |  |  | on the bar when it appears |

@@ -26,15 +26,15 @@ without the script the browser's own context menu stays.
 
 ### `ContextMenuProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: triggers point at it with `data-context-menu="#<id>"`. |
-| `content` | `Html` |  | The items — a `Menu({ items, menu: true })`, or any list of `.menu__link` links and buttons. |
-| `items` | `MenuItem[]` |  | The items in the kit's shared model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints — see `MenuItem`). Wins over `content`. |
-| `csrfToken` | `string` |  | `view.csrfToken`, for `items` that `post`. |
-| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
-| `ariaLabel` | `string` |  | Accessible name of the menu. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: triggers point at it with `data-context-menu="#<id>"`. |
+| `content` | `Html` |  |  | The items — a `Menu({ items, menu: true })`, or any list of `.menu__link` links and buttons. |
+| `items` | `MenuItem[]` |  |  | The items in the kit's shared model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints — see `MenuItem`). Wins over `content`. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for `items` that `post`. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `ariaLabel` | `string` |  |  | Accessible name of the menu. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -106,6 +106,6 @@ Classes defined by `components/context-menu/context-menu.css` — structural, to
 
 ## Behaviour
 
-`components/context-menu/context-menu.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/context-menu/context-menu.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-context-menu`, `data-context-menu-panel`, `data-side`, `data-toggle`.

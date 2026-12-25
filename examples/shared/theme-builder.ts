@@ -199,7 +199,7 @@ function preview(): Html {
         label: "SMS alerts",
       })}</div>
       ${Alert({
-        variant: "info",
+        tone: "info",
         title: "Scheduled maintenance",
         body: "Saturday 02:00–04:00 UTC.",
         dismissible: true,
@@ -338,10 +338,16 @@ export const themeBuilderJs = `/* Theme builder (examples/shared/theme-builder.t
     if (location.hash !== hash) history.replaceState(null, "", location.pathname + location.search + hash);
   }
 
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => root.dataset.theme === "dark" || (!root.dataset.theme && system.matches);
+  /** The palette switch names the palette on screen: colours edited for the other one would not show. */
+  function syncScheme() {
+    const shown = document.querySelector('#tb-scheme input[value="' + (isDark() ? "dark" : "light") + '"]');
+    if (shown) shown.checked = true;
+  }
   /** Every edited token for the palette on screen, plus the shared ones, onto :root. */
   function apply() {
-    const dark = root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
-    const palette = dark ? state.dark : state.light;
+    const palette = isDark() ? state.dark : state.light;
     const all = { ...state.shared, ...palette };
     Array.from(root.style).filter((p) => p.startsWith("--")).forEach((p) => { if (!(p in all)) root.style.removeProperty(p); });
     for (const [token, value] of Object.entries(all)) root.style.setProperty(token, value);
@@ -475,9 +481,8 @@ export const themeBuilderJs = `/* Theme builder (examples/shared/theme-builder.t
   const saved = load();
   if (saved && saved.light && saved.dark && saved.shared) state = saved;
   const init = () => {
-    // theme-toggle.js may have applied a stored dark preference: edit that palette.
-    const darkRadio = document.querySelector('#tb-scheme input[value="dark"]');
-    if (darkRadio && root.dataset.theme === "dark") darkRadio.checked = true;
+    // Dark may be on screen already: a stored preference (theme-toggle.js) or the system's.
+    syncScheme();
     apply();
     for (const [id, token] of Object.entries(FONT_SELECTS)) {
       const key = Object.keys(FONTS).find((k) => FONTS[k] === state.shared[token]);
@@ -487,6 +492,7 @@ export const themeBuilderJs = `/* Theme builder (examples/shared/theme-builder.t
     reflect();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  system.addEventListener("change", () => { syncScheme(); apply(); reflect(); });
   addEventListener("load", reflect);
 })();
 `;

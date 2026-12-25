@@ -13,7 +13,7 @@
  * cannot take it).
  *
  * Without a sheet on the page the kebab shows the icons in place instead
- * (`.action-strip--expanded`) until the next outside click.
+ * (`.action-strip--expanded`) until the next outside click or Escape.
  *
  * ActionStrip({ collapse }) — `[data-action-strip-collapse="click|hover"]`:
  * from 768px the same kebab is a toggle (`aria-expanded`, `aria-controls`
@@ -35,7 +35,7 @@
 (() => {
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
-  const { uiDialog, uiFind, uiInit, uiLayer, uiMotion, uiScroll } = globalThis;
+  const { uiDialog, uiFind, uiInit, uiKeys, uiLayer, uiMotion, uiScroll } = globalThis;
   const opened = new WeakMap(); // sheet → { strip, more }
 
   const itemsOf = (strip) => [...strip.querySelectorAll("[data-action-strip-item]")];
@@ -230,20 +230,14 @@
 
   // ←/→ (mirrored in RTL), Home and End walk the icons.
   document.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.defaultPrevented) return;
     const item = event.target.closest?.("[data-action-strip-item]");
     const strip = item?.closest("[data-action-strip-collapse]");
     if (!strip || !isOpen(strip) || !folds()) return;
     const list = moving(strip).filter((el) => el.matches(".action-strip__item:not(:disabled)"));
-    if (!list.length) return;
-    // → walks forward, ← back; right to left, the other way round.
-    const forward = (event.key === "ArrowRight") !== (getComputedStyle(strip).direction === "rtl");
-    let at = list.indexOf(item);
-    if (event.key === "Home") at = 0;
-    else if (event.key === "End") at = list.length - 1;
-    else at = (at + (forward ? 1 : -1) + list.length) % list.length;
+    const next = uiKeys.move(event, list, { within: strip, current: item });
+    if (!next) return;
     event.preventDefault();
-    list[at].focus();
+    next.focus();
   });
 
   /* ---------------------------------------------- collapse: "hover" */
@@ -296,12 +290,16 @@
         uiDialog.open(sheet, more);
         sheet.querySelector(".action-sheet__item:not(:disabled)")?.focus();
       } else if (strip) {
-        strip.classList.toggle("action-strip--expanded");
+        if (strip.classList.toggle("action-strip--expanded")) {
+          uiLayer.transient(strip, () => strip.classList.remove("action-strip--expanded"), { trigger: more });
+        } else uiLayer.closed(strip);
       }
       return;
     }
     document.querySelectorAll(".action-strip--expanded").forEach((strip) => {
-      if (!strip.contains(event.target)) strip.classList.remove("action-strip--expanded");
+      if (strip.contains(event.target)) return;
+      strip.classList.remove("action-strip--expanded");
+      uiLayer.closed(strip);
     });
 
     const row = event.target.closest?.("[data-action-sheet-index]");
@@ -327,10 +325,5 @@
         });
       }, { once: true });
     }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.target.closest?.(".action-strip--expanded")?.classList.remove("action-strip--expanded");
   });
 })();

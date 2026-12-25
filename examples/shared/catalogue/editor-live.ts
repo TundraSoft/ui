@@ -175,7 +175,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       }</div>`,
     ),
     caseOf(
-      "autosave that fails — the status bar says Not saved, with Retry (statusBar false still shows the save state) (#cat-ed-offline)",
+      "autosave that fails — the status bar says Not saved, with Try again (statusBar false still shows the save state) (#cat-ed-offline)",
       html`<div data-demo-runtime>${
         Editor({
           id: "cat-ed-offline",

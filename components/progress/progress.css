@@ -409,7 +409,18 @@
   border: 3px solid var(--color-border);
   border-top-color: var(--color-primary);
   border-radius: var(--radius-full);
-  animation: ui-spin 700ms linear infinite;
+  animation: ui-spin var(--duration-spin) linear infinite;
+}
+
+.spinner--sm {
+  width: 1rem;
+  height: 1rem;
+  border-width: var(--border-width-thick);
+}
+
+.spinner--lg {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 /* Forced colours paint every border side in one colour, so the turning ring

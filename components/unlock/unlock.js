@@ -36,6 +36,10 @@
  * `uiUnlock.set(frame, state)`, `uiUnlock.reset(frame)` (back to locked,
  * clones gone) and `uiUnlock.arrive(frame)` (replay the arrival) are for
  * other scripts (lock-screen.js).
+ *
+ * @event unlock:state { state }: on the frame at each state it enters
+ * @event unlock:open (can be cancelled) { next }: on the frame when the opening
+ *   has played, before `next` is loaded
  */
 (() => {
   const FRAME = "[data-unlock]";
@@ -46,7 +50,6 @@
     unlocked: "Unlocked",
     error: "Still locked",
   };
-  const FIELDS = "input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])";
   const STRIP = [
     "id",
     "name",
@@ -246,13 +249,14 @@
     set(frame, "error");
     const card = frame.querySelector(".unlock__card");
     globalThis.uiMotion.beat(frame.querySelector(".unlock__mark") ?? card, "is-shaking");
-    const field = card?.querySelector('[aria-invalid="true"]') ??
-      card?.querySelector('input[type="password"], input[autocomplete="one-time-code"]') ??
-      card?.querySelector(FIELDS);
-    if (field) {
-      field.focus({ preventScroll: true });
-      if (typeof field.select === "function" && field.type !== "hidden") field.select();
-    } else card?.querySelector("button, a[href]")?.focus({ preventScroll: true });
+    // The field to try again in, else the first control.
+    const { uiFocus } = globalThis;
+    const list = uiFocus.list(card);
+    const one = (selector) => list.find((el) => el.matches(selector));
+    const field = one('[aria-invalid="true"]') ??
+      one('input[type="password"], input[autocomplete="one-time-code"]') ??
+      one("input, textarea, select");
+    if (uiFocus.to(field ?? list[0]) === field) field?.select?.();
   }
 
   function reset(frame) {

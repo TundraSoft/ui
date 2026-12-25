@@ -11,7 +11,8 @@
  * field inside `[data-pricing-seats]` multiplies the plan's current amount
  * by the count and rolls `[data-pricing-total]` on every `input`. The
  * saving badge (`[data-pricing-save]`) pops in while yearly is picked and
- * leaves through `uiMotion.exit`. A plan's `[data-pricing-billed]` line
+ * leaves through `uiMotion.exit`, and the change is announced
+ * (`data-label-period-shown`, `{period}` the option's own words). A plan's `[data-pricing-billed]` line
  * (what the year costs) follows its seat count; the stylesheet shows it
  * only while yearly is picked.
  */
@@ -26,9 +27,13 @@
     try {
       if (el.dataset.format) options = JSON.parse(el.dataset.format);
     } catch { /* the default */ }
+    const locale = el.dataset.locale || document.documentElement.lang || undefined;
+    let text = String(n);
+    try {
+      text = new Intl.NumberFormat(locale, options).format(n);
+    } catch { /* options Intl refuses: the plain figure */ }
     el.dataset.value = String(n);
-    el.textContent = new Intl.NumberFormat(el.dataset.locale || document.documentElement.lang || undefined, options)
-      .format(n);
+    el.textContent = text;
   }
 
   function roll(el, n) {
@@ -109,7 +114,12 @@
   document.addEventListener("change", (event) => {
     if (!event.target.matches?.("[data-pricing-period]")) return;
     const root = event.target.closest("[data-pricing]");
-    if (root) sync(root, { animate: true });
+    if (!root) return;
+    sync(root, { animate: true });
+    const period = event.target.labels?.[0]?.textContent.replace(/\s+/g, " ").trim();
+    if (!period) return;
+    const words = root.getAttribute("data-label-period-shown") || "{period} prices shown";
+    globalThis.uiLive.announce(globalThis.uiFormat.fill(words, { period }));
   });
 
   document.addEventListener("input", (event) => {

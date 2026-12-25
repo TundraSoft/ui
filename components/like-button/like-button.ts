@@ -53,13 +53,14 @@ export type LikeButtonProps = {
   name?: string;
   /** Built-in text; see `LikeButtonLabels`. */
   labels?: Partial<LikeButtonLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
 /**
  * A toggle button for "like", "favourite" or "save" (`aria-pressed`).
  * A press flips it at once, plays its effect, nudges the count and fires
- * `like:change` (`detail: { pressed }`). Without the script it is a plain
+ * `like-button:change` (`detail: { pressed }`). Without the script it is a plain
  * button — give it a `name` inside a form and it still works, by a post.
  */
 export function LikeButton(props: LikeButtonProps): Html {

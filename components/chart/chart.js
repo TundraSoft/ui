@@ -118,7 +118,7 @@
       if (!name) return;
       const hidden = item.getAttribute("aria-pressed") === "true" ||
         item.getAttribute("data:collapsed") === "true";
-      const text = (hidden ? gone : visible).replace("{name}", () => name);
+      const text = globalThis.uiFormat.fill(hidden ? gone : visible, { name });
       // Already ours (the observer hears its own write): nothing to do.
       if (label !== text) item.setAttribute("aria-label", text);
     });
@@ -184,16 +184,50 @@
     return config;
   }
 
-  function themeOptions() {
-    const font = getComputedStyle(document.documentElement).getPropertyValue("--font-family-base").trim();
-    return {
-      theme: { mode: mode(), tokens: true },
-      chart: font ? { fontFamily: font, background: "transparent" } : { background: "transparent" },
-    };
+  function themeOptions(own = {}) {
+    const font = own.chart?.fontFamily ||
+      getComputedStyle(document.documentElement).getPropertyValue("--font-family-base").trim();
+    const chart = { background: own.chart?.background ?? "transparent" };
+    if (font) chart.fontFamily = font;
+    return { theme: { mode: mode(), tokens: true, ...own.theme }, chart };
+  }
+
+  /**
+   * What a drawn chart needs besides: the engine puts a token in place of
+   * its own default grey once, on the first render, then takes that colour
+   * for the caller's and keeps it; and it never turns a dark tooltip light
+   * again. So the grid's colours and the tooltip's theme are handed over on
+   * every switch, except those the chart's own options set.
+   */
+  function repaintOptions(el) {
+    const own = el.chartConfig ?? {};
+    const options = themeOptions(own);
+    options.tooltip = { theme: own.tooltip?.theme ?? options.theme.mode };
+    const grid = getComputedStyle(el).getPropertyValue("--apx-grid").trim();
+    if (grid) {
+      options.grid = { borderColor: own.grid?.borderColor ?? grid };
+      // The engine rebuilds a category axis from whatever `xaxis` it is
+      // handed: without the labels' formatter (which holds the categories)
+      // and the tick count it is drawing with, the labels become 1, 2, 3…
+      const drawn = el.chart?.w?.config?.xaxis;
+      options.xaxis = {
+        ...(drawn?.labels?.formatter && { labels: { formatter: drawn.labels.formatter } }),
+        ...(drawn?.tickAmount !== undefined && { tickAmount: drawn.tickAmount }),
+        axisBorder: { color: own.xaxis?.axisBorder?.color ?? grid },
+        axisTicks: { color: own.xaxis?.axisTicks?.color ?? grid },
+      };
+    }
+    return options;
   }
 
   function init(el) {
-    if (el.dataset.chartInitialized || !globalThis.ApexCharts) return;
+    if (el.dataset.chartInitialized) return;
+    if (!globalThis.ApexCharts) {
+      // Past `load` the engine is not coming (a CSP, offline, a blocked
+      // CDN): show the chart's data table, also for one swapped in later.
+      if (document.readyState === "complete" && el.querySelector(".chart__data")) el.classList.add("chart--fallback");
+      return;
+    }
     let config;
     try {
       config = format(el, JSON.parse(el.dataset.chart || "{}"));
@@ -203,12 +237,10 @@
       el.dataset.chartInitialized = "error";
       return;
     }
-    const theme = themeOptions();
-    const options = {
-      ...config,
-      theme: { ...theme.theme, ...config.theme },
-      chart: { ...theme.chart, ...config.chart },
-    };
+    const theme = themeOptions(config);
+    const options = { ...config, theme: theme.theme, chart: { ...config.chart, ...theme.chart } };
+    const { chart: ownChart, theme: ownTheme, tooltip, grid, xaxis } = JSON.parse(el.dataset.chart || "{}");
+    el.chartConfig = { chart: ownChart, theme: ownTheme, tooltip, grid, xaxis };
     const chart = new globalThis.ApexCharts(el, options);
     el.dataset.chartInitialized = "true";
     el.chart = chart;
@@ -222,6 +254,7 @@
     delete el.legendObserver;
     el.chart.destroy();
     delete el.chart;
+    delete el.chartConfig;
     delete el.dataset.chartInitialized;
     live.delete(el);
   }
@@ -233,7 +266,7 @@
         continue;
       }
       el.chart.refreshTokens?.();
-      el.chart.updateOptions(themeOptions(), false, true);
+      el.chart.updateOptions(repaintOptions(el), false, true);
     }
   }
 
@@ -243,15 +276,8 @@
   // setup would not do; the observer below sees both.
   globalThis.uiInit.ready(initAll);
   // The engine is a `defer`red script that runs after this bundle but
-  // before `load` — try again then. init is idempotent. If it is still not
-  // there (a CSP, offline, a blocked CDN), show each chart's data table.
-  addEventListener("load", () => {
-    initAll();
-    if (globalThis.ApexCharts) return;
-    document.querySelectorAll(SELECTOR).forEach((el) => {
-      if (el.querySelector(".chart__data")) el.classList.add("chart--fallback");
-    });
-  });
+  // before `load` — try again then. init is idempotent.
+  addEventListener("load", initAll);
 
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {

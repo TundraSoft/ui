@@ -1,8 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { cx } from "../../shared/classnames.ts";
-import { Icon, type IconName } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { shortcutAttrs, ShortcutKeys } from "../shortcuts/shortcuts.ts";
 
 /**
@@ -16,7 +16,7 @@ export type CommandItem = {
   group?: string;
   href?: string;
   /** A kit icon name, or your own `Html`. @default `chevronRight` */
-  icon?: IconName | Html;
+  icon?: IconSlot;
   /** Two-letter badge instead of an icon — used for record results. */
   badge?: string;
   meta?: string;
@@ -53,7 +53,7 @@ export type CommandLabels = {
   move: string;
   /** Footer hint after the return sign. @default "run" */
   run: string;
-  /** Shown when nothing matches. @default "Nothing matches that." */
+  /** Shown when nothing matches. @default "No matches." */
   empty: string;
   /** The footer's count for exactly one result; `{n}` is the number. @default "{n} result" */
   resultsOne: string;
@@ -71,7 +71,7 @@ export const COMMAND_LABELS: CommandLabels = {
   open: "Open the command palette",
   move: "move",
   run: "run",
-  empty: "Nothing matches that.",
+  empty: "No matches.",
   resultsOne: "{n} result",
   resultsOther: "{n} results",
 };
@@ -94,6 +94,8 @@ export type CommandProps = {
   ariaLabel?: string;
   /** Built-in text, any subset replaced (see {@link CommandLabels}). */
   labels?: Partial<CommandLabels>;
+  /** Extra attributes on the root; its own (`id`, `data-command`) win, `class` merges. */
+  attrs?: Attrs;
 };
 
 function withMatch(label: string, query?: string): Html {
@@ -117,7 +119,11 @@ function withMatch(label: string, query?: string): Html {
 
 export type CommandListProps = Pick<CommandProps, "id" | "items" | "query" | "labels">;
 
-/** The result list alone — what a route returns for a swap of `#<id>-list`. */
+/**
+ * The result list alone — what a route returns for a swap of `#<id>-list`.
+ * A fragment of rows without an element of its own, so it takes no `attrs`:
+ * `CommandItem.attrs` reach a row, `Command({ attrs })` the root.
+ */
 export function CommandList(props: CommandListProps): Html {
   const l = resolveLabels(COMMAND_LABELS, props.labels);
   let lastGroup: string | undefined;
@@ -129,9 +135,7 @@ export function CommandList(props: CommandListProps): Html {
         <div class="command__group" role="presentation">${item.group}</div>
       `);
     }
-    const icon = item.icon === undefined || typeof item.icon === "string"
-      ? Icon((item.icon as IconName | undefined) ?? "chevronRight", { size: 16 })
-      : item.icon;
+    const icon = iconOf(item.icon ?? "chevronRight", 16);
     const inner = html`${
       item.badge
         ? html`<span class="command__item-badge">${item.badge}</span>`
@@ -146,6 +150,8 @@ export function CommandList(props: CommandListProps): Html {
     const own: Attrs = {
       id: `${props.id}-item-${i}`,
       role: "option",
+      // The field drives the list (aria-activedescendant): one Tab stop, not one per result.
+      tabindex: "-1",
       href: item.href,
       type: item.href ? undefined : "button",
       "data-command-keywords": item.keywords?.length ? item.keywords.join(" ") : undefined,
@@ -166,25 +172,37 @@ export function CommandList(props: CommandListProps): Html {
   });
 
   return html`
-    ${rows.length ? rows : html`
-      <div class="command__empty" role="option" aria-disabled="true">${l.empty}</div>
-    `}
+    ${rows}<div class="command__empty" ${renderAttrs({
+      role: "option",
+      "aria-disabled": "true",
+      hidden: rows.length ? "" : undefined,
+    })}>${l.empty}</div>
   `;
 }
 
+/**
+ * The command palette: a search field over a list of links and commands.
+ * Floating (⌘K, Ctrl+K or `[data-command-open]` opens it; the page behind
+ * is inert and does not scroll while it is open) or `inline` in the page.
+ * Filtered in the browser, or by the server with `action`.
+ */
 export function Command(props: CommandProps): Html {
   const listId = `${props.id}-list`;
   const floating = !props.inline;
   const l = resolveLabels(COMMAND_LABELS, props.labels, { label: props.ariaLabel });
-  const count = (n: number) => (n === 1 ? l.resultsOne : l.resultsOther).replace("{n}", String(n));
+  const count = (n: number) => fillLabel(n === 1 ? l.resultsOne : l.resultsOther, { n });
 
   return html`
-    <div class="${cx("command", props.inline && "command--inline")}" id="${props
-      .id}" data-command${renderAttrs(
-        labelAttrs({ empty: l.empty, resultsOne: l.resultsOne, resultsOther: l.resultsOther }),
-      )}${props.open || props.inline ? "" : html`
-      hidden
-    `}>
+    <div${classAttrs(
+      "command",
+      mergeAttrs(props.attrs, {
+        id: props.id,
+        "data-command": "",
+        ...labelAttrs({ resultsOne: l.resultsOne, resultsOther: l.resultsOther }),
+        hidden: props.open || props.inline ? undefined : "",
+      }),
+      props.inline && "command--inline",
+    )}>
       <div class="command__sheet" ${renderAttrs({
         role: floating ? "dialog" : undefined,
         "aria-modal": floating ? "true" : undefined,
@@ -228,6 +246,6 @@ export function Command(props: CommandProps): Html {
             )}</span>
         </div>
       </div>
-    </div>
+      </div>
   `;
 }

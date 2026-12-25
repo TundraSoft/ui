@@ -24,27 +24,28 @@ behaviour keys off) and the page under an open drawer does not scroll.
 
 The text `DocsLayout` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `toc` | `string` | yes | The table of contents: its nav's accessible name, its heading, and the button that unfolds it where it is a disclosure. Default "On this page". |
-| `drawerToggle` | `string` | yes | Accessible name of the button that opens the nav drawer. Default "Open navigation". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `toc` | `string` | yes | `"On this page"` | The table of contents: its nav's accessible name, its heading, and the button that unfolds it where it is a disclosure. |
+| `drawerToggle` | `string` | yes | `"Open navigation"` | Accessible name of the button that opens the nav drawer. |
+| `drawerClose` | `string` | yes | `"Close navigation"` | That button's name while the drawer is open. |
 
 ### `DocsLayoutProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `header` | `Html` |  |  |
-| `subheader` | `Html` |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
-| `nav` | `Html` | yes | A `Sidebar` component whose `id` equals `navId`. |
-| `navId` | `string` | yes |  |
-| `content` | `Html` | yes |  |
-| `toc` | `Html` |  | "On this page" links. |
-| `footer` | `Html` |  |  |
-| `stickyHeader` | `boolean` |  |  |
-| `contentId` | `string` |  |  |
-| `drawerIcon` | `Html` |  | The drawer button's glyph, in place of the three-line `menu` icon — so it does not read as a second copy of a Navbar's phone-menu button beside it (`Icon("columns", { size: 20 })`, say). It still turns into an `x` while the drawer is open. Or give the header's Navbar `toggle: false` and let the drawer be the phone's navigation. Default: the `menu` icon. |
-| `labels` | `Partial` |  | Built-in text; see `DocsLayoutLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `header` | `Html` |  |  |  |
+| `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
+| `nav` | `Html` | yes |  | A `Sidebar` component whose `id` equals `navId`. |
+| `navId` | `string` | yes |  |  |
+| `content` | `Html` | yes |  |  |
+| `toc` | `Html` |  |  | "On this page" links. |
+| `footer` | `Html` |  |  |  |
+| `stickyHeader` | `boolean` |  |  |  |
+| `contentId` | `string` |  |  |  |
+| `drawerIcon` | `IconSlot` |  | the `menu` icon | The drawer button's glyph, in place of the three-line `menu` icon — so it does not read as a second copy of a Navbar's phone-menu button beside it (`"columns"`, say; a kit icon name or markup). It still turns into an `x` while the drawer is open. Or give the header's Navbar `toggle: false` and let the drawer be the phone's navigation. |
+| `labels` | `Partial<DocsLayoutLabels>` |  |  | Built-in text; see `DocsLayoutLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -75,21 +76,21 @@ DocsLayout({
 ```html
 <div class="layout layout--docs" data-layout-drawer="#docs-nav">
   <header class="layout__header">
-    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#docs-nav" data-toggle-class="" aria-expanded="false" aria-controls="docs-nav" aria-label="Open navigation">
+    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#docs-nav" data-toggle-class="" aria-expanded="false" aria-controls="docs-nav" aria-label="Open navigation" data-label-open="Open navigation" data-label-close="Close navigation">
       <span class="navbar__toggle-icon" aria-hidden="true">
-        <svg width="20" height="20" width="2" …>…</svg>
-        <svg width="20" height="20" width="2" …>…</svg>
+        <svg width="20" height="20" …>…</svg>
+        <svg width="20" height="20" …>…</svg>
       </span>
     </button>
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Site">
       <div class="navbar__brand">Acme Docs</div>
       <div class="navbar__spacer"></div>
     </nav>
   </header>
   <div class="layout__body">
-    <aside class="sidebar sidebar--has-close" id="docs-nav">
+    <aside class="sidebar sidebar--has-close" id="docs-nav" data-label-drawer="Navigation">
       <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon sidebar__close--flow" data-toggle-close="#docs-nav" aria-label="Close navigation">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <nav class="sidebar__nav" aria-label="Main">
         <ul class="menu__list">

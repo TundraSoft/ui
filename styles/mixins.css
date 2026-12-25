@@ -25,6 +25,16 @@
   background: var(--color-surface);
 }
 
+/* A disabled field: shared.css lists the fields; an InputGroup asks with
+   :has() (input.css), which cannot join a list. */
+@define-mixin field-disabled {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  color: var(--color-disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
 /* The ground of a floating panel (a dropdown, popover, picker, context
    menu): the hairline top highlight lifts it off a dark page the way it
    lifts a card. */
@@ -66,23 +76,37 @@
   @mixin press 0.9;
 }
 
-/* A field's clear × (Select, DatePicker and MonthPicker, TimePicker): a
+/* A field's clear × (Select, the pickers, FileInput, a search Input): a
    quiet icon button that answers the pointer only when enabled. Each
-   component sets its own size, place and focus ring. */
+   component sets only its place. */
 @define-mixin field-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-muted);
   cursor: pointer;
+  transition: scale var(--duration-fast) var(--ease-out);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     background: var(--color-surface-sunken);
     color: var(--color-text);
+  }
+
+  @mixin press 0.9;
+
+  &:focus-visible {
+    outline-offset: var(--ring-offset-tight);
+  }
+
+  & > svg {
+    width: 14px;
+    height: 14px;
   }
 }
 
@@ -170,20 +194,14 @@
    `data-more-start` / `data-more-end`, written by uiScroll.edges
    (shared/js/scroll.js). An alpha mask, so it works on any ground. */
 @define-mixin edge-fade $size {
-  &[data-more-end] {
-    mask-image: linear-gradient(to right, #000 calc(100% - $size), transparent);
-  }
-
-  &[data-more-start] {
-    mask-image: linear-gradient(to left, #000 calc(100% - $size), transparent);
-  }
-
-  [dir="rtl"] &[data-more-end] {
-    mask-image: linear-gradient(to left, #000 calc(100% - $size), transparent);
-  }
-
+  &[data-more-end],
   [dir="rtl"] &[data-more-start] {
     mask-image: linear-gradient(to right, #000 calc(100% - $size), transparent);
+  }
+
+  &[data-more-start],
+  [dir="rtl"] &[data-more-end] {
+    mask-image: linear-gradient(to left, #000 calc(100% - $size), transparent);
   }
 
   /* Last, so it also wins over the right-to-left pair. */
@@ -197,7 +215,7 @@
 @define-mixin panel-above $gap {
   top: auto;
   bottom: calc(100% + $gap);
-  transform-origin: bottom left;
+  transform-origin: bottom var(--origin-start);
   animation-name: ui-float-up-in;
 
   &.is-closing {

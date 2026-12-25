@@ -14,6 +14,10 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/switch.ht
 Switch(props: SwitchProps): Html
 ```
 
+An on/off setting: a native checkbox with `role="switch"`, drawn as a track
+and a thumb. Use a checkbox (`Choice`) for picking items or agreeing to
+something in a form.
+
 ## Types
 
 ### `SwitchLabels`
@@ -21,29 +25,31 @@ Switch(props: SwitchProps): Html
 The words that follow a switch's state. The library has no default for
 them — a switch without `labels` shows none — so both are given.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `on` | `string | Html` | yes | Shown while the switch is checked ("On", "Shown"). |
-| `off` | `string | Html` | yes | Shown while it is not ("Off", "Hidden"). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `on` | `string \| Html` | yes |  | Shown while the switch is checked ("On", "Shown"). |
+| `off` | `string \| Html` | yes |  | Shown while it is not ("Off", "Hidden"). |
 
 ### `SwitchProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `name` | `string` |  |  |
-| `value` | `string` |  |  |
-| `checked` | `boolean` |  |  |
-| `disabled` | `boolean` |  |  |
-| `label` | `string | Html` |  |  |
-| `labels` | `SwitchLabels` |  | Words that follow the checked state ("On" / "Off", "Shown" / "Hidden"): both are rendered and CSS shows the one that matches, so the word agrees with the control at every moment with no script and no re-render. Alone, the word is the switch's label. Beside a `label`, the label stays the switch's name and the word is a visual echo of the state (hidden from assistive tech, which announces checked/unchecked). |
-| `hint` | `string | Html` |  | Secondary line under the label explaining the consequence. |
-| `size` | `InputSize` |  | The track's size and the label's type, from `--control-height-<size>`. @default "md" |
-| `required` | `boolean` |  | The switch must be on to submit (a consent): the checkbox carries `required`. |
-| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
-| `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
-| `describedBy` | `string` |  | Id of the text that describes the switch (a `FormField`'s help or error) → `aria-describedby`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The checkbox's id. A `hint` needs it: without one it is shown but not wired to the switch. |
+| `name` | `string` |  |  | The form field it submits as while it is on. |
+| `value` | `string` |  | `"on"` (the browser's) | What it submits while it is on. |
+| `checked` | `boolean` |  | `false` | Rendered on. |
+| `disabled` | `boolean` |  |  | Cannot be used, and is left out of the submit. |
+| `label` | `string \| Html` |  |  | The words beside the track; they name the switch. |
+| `labels` | `SwitchLabels` |  |  | Words that follow the checked state ("On" / "Off", "Shown" / "Hidden"): both are rendered and CSS shows the one that matches, so the word agrees with the control at every moment with no script and no re-render. Alone, the word is the switch's label. Beside a `label`, the label stays the switch's name and the word is a visual echo of the state (hidden from assistive tech, which announces checked/unchecked). |
+| `hint` | `string \| Html` |  |  | Secondary line under the label explaining the consequence; the switch's description, not part of its name. |
+| `size` | `InputSize` |  | `"md"` | The track's size and the label's type, from `--control-height-<size>`. |
+| `required` | `boolean` |  |  | The switch must be on to submit (a consent): the checkbox carries `required`. |
+| `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  |  | Id of the text that describes the switch (a `FormField`'s help or error) → `aria-describedby`. |
+| `ariaLabel` | `string` |  |  | Accessible name when there is no visible label (a table cell); wins over `label` and `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of a visible label outside the switch (a FormField passes it) → `aria-labelledby`. The switch's own `label` follows it in the name. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. |
 
 ## Usage
 
@@ -62,7 +68,7 @@ Switch({
 
 ```html
 <label class="switch">
-  <input type="checkbox" class="switch__input" name="two_factor" checked="">
+  <input type="checkbox" class="switch__input" role="switch" name="two_factor" checked="">
   <span class="switch__track">
     <span class="switch__thumb"></span>
   </span>
@@ -83,7 +89,7 @@ Switch({ name: "analytics", checked: true, labels: { on: "On", off: "Off" } })
 
 ```html
 <label class="switch">
-  <input type="checkbox" class="switch__input" name="analytics" checked="">
+  <input type="checkbox" class="switch__input" role="switch" name="analytics" checked="">
   <span class="switch__track">
     <span class="switch__thumb"></span>
   </span>

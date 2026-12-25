@@ -5,7 +5,7 @@
   padding-inline: var(--space-3);
   color: var(--color-text);
   font-family: inherit;
-  font-size: var(--font-size-base);
+  font-size: max(var(--field-font-size-min), var(--font-size-base));
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -61,7 +61,7 @@
   height: var(--control-height-sm);
   padding-inline: var(--space-2);
   border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
+  font-size: max(var(--field-font-size-min), var(--font-size-sm));
 }
 
 .input--lg {
@@ -119,12 +119,10 @@
   padding-inline-end: var(--space-8);
 }
 
-/* Floating label mutation */
+/* Floating label mutation. --input-float-lift and --input-float-scale can
+   be set on any ancestor. */
 
 .input-float {
-  --input-float-lift: 0.7rem;
-  --input-float-scale: 0.72;
-
   position: relative;
 }
 
@@ -140,7 +138,7 @@
   position: absolute;
   inset-inline-start: var(--space-3);
   top: calc(var(--control-height-lg) / 2);
-  font-size: var(--font-size-base);
+  font-size: max(var(--field-font-size-min), var(--font-size-base));
   color: var(--color-text-muted);
   pointer-events: none;
   /* Floats by transform, not by top/font-size: no relayout per frame, and
@@ -155,7 +153,7 @@
 }
 
 .input-float .input:is(:focus, :not(:placeholder-shown), :autofill) ~ .input-float__label {
-  transform: translateY(calc(-50% - var(--input-float-lift))) scale(var(--input-float-scale));
+  transform: translateY(calc(-50% - var(--input-float-lift, 0.7rem))) scale(var(--input-float-scale, 0.72));
   color: var(--color-text-subtle);
 }
 
@@ -173,7 +171,7 @@
    an email's domain, a mask) are not the label's sibling: the float keys
    off the wrapper instead. The control and a group take the tall height. */
 .input-float:not(.input-float--static):has(.input:is(:focus, :not(:placeholder-shown), :autofill)) .input-float__label {
-  transform: translateY(calc(-50% - var(--input-float-lift))) scale(var(--input-float-scale));
+  transform: translateY(calc(-50% - var(--input-float-lift, 0.7rem))) scale(var(--input-float-scale, 0.72));
   color: var(--color-text-subtle);
 }
 
@@ -234,8 +232,13 @@
 /* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
    on a button inside draws none. A browser without :has() keeps :focus-within. */
 .input-group:has(:focus-visible) {
-  @mixin focus-ring 1px;
+  @mixin focus-ring var(--ring-offset-tight);
   border-color: var(--color-primary);
+}
+
+/* A disabled control inside: the whole group reads as one disabled field. */
+.input-group:has(> .input:disabled) {
+  @mixin field-disabled;
 }
 
 /* The group is the frame, so it is what turns red — from the server (the
@@ -272,6 +275,11 @@
    group measures the same as a plain input. */
 .input-group > .input {
   height: calc(var(--control-height-md) - 2 * var(--border-width));
+}
+
+/* As round as a plain small input. */
+.input-group:has(> .input--sm) {
+  border-radius: var(--radius-sm);
 }
 
 .input-group > .input--sm {
@@ -406,7 +414,7 @@ html.js .password__field .password__input {
 }
 
 .password__reveal:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
   color: var(--color-text);
 }
 
@@ -510,31 +518,13 @@ html.js .input-clear > .input {
   inset-block: 0;
   inset-inline-end: var(--space-2);
   margin-block: auto;
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
   height: 24px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-base);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.input-clear__button:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-alt);
-  color: var(--color-text);
 }
 
 /* Expanding search (expand): a button at rest; open, the field grows out
    of it. Without the script (no .js) the toggle is hidden and the field
-   is simply there. */
+   is simply there. --input-expand-width can be set on any ancestor. */
 .input-expand {
-  --input-expand-width: 16rem;
-
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -543,7 +533,7 @@ html.js .input-clear > .input {
 
 .input-expand__field {
   display: block;
-  inline-size: var(--input-expand-width);
+  inline-size: var(--input-expand-width, 16rem);
   max-inline-size: 100%;
 }
 
@@ -617,7 +607,7 @@ html.js .input-expand:not(.is-open) .input-expand__toggle {
 }
 
 html.js .input-expand:not(.is-open) .input-expand__toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 /* Composite fields: the local part / number / rest takes the room; the

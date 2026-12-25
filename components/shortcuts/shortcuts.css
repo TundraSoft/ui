@@ -27,7 +27,7 @@
   gap: var(--space-5);
 }
 
-@media (min-width: 576px) {
+@media print, screen and (min-width: 576px) {
   .shortcuts__groups {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

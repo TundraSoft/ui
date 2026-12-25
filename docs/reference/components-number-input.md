@@ -14,16 +14,23 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/number-in
 NumberInput(props: NumberInputProps): Html
 ```
 
+A native `<input type="number">` between a − and a + stepper. The
+browser's own spin buttons are hidden; the steppers (and ArrowUp /
+ArrowDown in the field) add or take away `step` from the current value,
+clamped to `min`/`max` (number-input.js), hold to repeat, and grey out
+at a bound. Without JS the input is still a number field the browser
+steps from the keyboard (by its own rule).
+
 ## Types
 
 ### `NumberInputLabels`
 
 The text `NumberInput` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `decrement` | `string` | yes | Accessible name of the − stepper. Default "Decrease". |
-| `increment` | `string` | yes | Accessible name of the + stepper. Default "Increase". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `decrement` | `string` | yes | `"Decrease"` | Accessible name of the − stepper. |
+| `increment` | `string` | yes | `"Increase"` | Accessible name of the + stepper. |
 
 ### `NumberInputSize`
 
@@ -35,13 +42,12 @@ The text `NumberInput` prints of its own.
 
 Messages the validator shows instead of the browser's (form.js reads them as `data-msg-*`).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `required` | `string` |  |  |
-| `type` | `string` |  | Not a number. |
-| `min` | `string` |  |  |
-| `max` | `string` |  |  |
-| `step` | `string` |  | Off the grid, with `snap`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `string` |  |  | Not a number. |
+| `min` | `string` |  |  |  |
+| `max` | `string` |  |  |  |
+| `step` | `string` |  |  | Off the grid, with `snap`. |
 
 ### `NumberInputFormat`
 
@@ -55,31 +61,34 @@ number, and without JS the field is plain).
 
 ### `NumberInputProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `name` | `string` | yes |  |
-| `value` | `number | string` |  | The value. A string is rendered as given, so a stored `"19.00"` keeps its zeros; a number prints the way JavaScript prints it (`19`). |
-| `decimals` | `number` |  | Always show this many decimal places: the rendered value, every step and a typed value once the field is left (`decimals: 2` turns 19 into 19.00 and 19.5 into 19.50) — for money and other fixed-point amounts. Without it a stepped value keeps the places of the step or the value, whichever has more. |
-| `min` | `number` |  |  |
-| `max` | `number` |  |  |
-| `step` | `number | "any"` |  | How far − / + and ArrowDown / ArrowUp move the value: from the value that is there, clamped to `min`/`max` (with `min: 1, step: 1000`, 600 and + gives 1600). PageUp / PageDown move ten steps. Any value can be typed: the native field carries `step="any"`, so a typed 600 is not refused. `snap: true` makes `step` a grid instead (see there). `"any"` steps by 1. @default 1 |
-| `snap` | `boolean` |  | Make `step` the native grid, counted from `min` (the browser's rule): a value off it is refused (`stepMismatch`) and the steppers land on it (600 + with `min: 1, step: 1000` gives 1001). For quantities sold in packs, not for amounts. @default false |
-| `placeholder` | `string` |  |  |
-| `disabled` | `boolean` |  |  |
-| `readonly` | `boolean` |  | The value is shown, not edited: the steppers are disabled and the field is read-only. |
-| `required` | `boolean` |  |  |
-| `invalid` | `boolean` |  | Reported invalid by the server — draws the danger frame. |
-| `describedBy` | `string` |  | Ids for the field's `aria-describedby` (a FormField's help or error). |
-| `messages` | `NumberInputMessages` |  | Per-rule messages for the validator (`required`, `min`, `max`, `step`, `type`), as `Input({ messages })`. |
-| `autocomplete` | `string` |  |  |
-| `inputAttrs` | `Attrs` |  | Attributes on the native `<input>` (`attrs` goes on the root); a `class` merges. |
-| `size` | `NumberInputSize` |  | Default: "md". |
-| `unit` | `string` |  | A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. |
-| `format` | `NumberInputFormat` |  | Default: "plain". |
-| `scrub` | `boolean | number` |  | Drag left or right on the field's label (a `FormField` label, or any `<label for>` naming it) or on the unit to change the value, like a design tool: one step per `scrub` pixels (`true` = 4), Shift for ten steps. Typing, the steppers and the arrow keys still work; without the script the label is a plain label. |
-| `labels` | `Partial` |  | Built-in text — the accessible names of the two steppers; see `NumberInputLabels`. |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `name` | `string` | yes |  |  |
+| `value` | `number \| string` |  |  | The value. A string is rendered as given, so a stored `"19.00"` keeps its zeros; a number prints the way JavaScript prints it (`19`). |
+| `decimals` | `number` |  |  | Always show this many decimal places: the rendered value, every step and a typed value once the field is left (`decimals: 2` turns 19 into 19.00 and 19.5 into 19.50) — for money and other fixed-point amounts. Without it a stepped value keeps the places of the step or the value, whichever has more. |
+| `min` | `number` |  |  |  |
+| `max` | `number` |  |  |  |
+| `step` | `number \| "any"` |  | `1` | How far − / + and ArrowDown / ArrowUp move the value: from the value that is there, clamped to `min`/`max` (with `min: 1, step: 1000`, 600 and + gives 1600). PageUp / PageDown move ten steps. Any value can be typed: the native field carries `step="any"`, so a typed 600 is not refused. `snap: true` makes `step` a grid instead (see there). `"any"` steps by 1. |
+| `snap` | `boolean` |  | `false` | Make `step` the native grid, counted from `min` (the browser's rule): a value off it is refused (`stepMismatch`) and the steppers land on it (600 + with `min: 1, step: 1000` gives 1001). For quantities sold in packs, not for amounts. |
+| `placeholder` | `string` |  |  |  |
+| `disabled` | `boolean` |  |  |  |
+| `readonly` | `boolean` |  |  | The value is shown, not edited: the steppers are disabled and the field is read-only. |
+| `required` | `boolean` |  |  |  |
+| `requiredMessage` | `string` |  |  | Shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  |  | Reported invalid by the server — draws the danger frame. |
+| `describedBy` | `string` |  |  | Ids for the field's `aria-describedby` (a FormField's help or error). |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it) → `aria-labelledby`. |
+| `ariaLabel` | `string` |  |  | Accessible name when no visible label names the field; wins over `labelledBy`. |
+| `messages` | `NumberInputMessages` |  |  | Per-rule messages for the validator (`min`, `max`, `step`, `type`), as `Input({ messages })`. |
+| `autocomplete` | `string` |  |  |  |
+| `inputAttrs` | `Attrs` |  |  | Attributes on the native `<input>` (`attrs` goes on the root); a `class` merges. |
+| `size` | `NumberInputSize` |  | `"md"` |  |
+| `unit` | `string` |  |  | A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. |
+| `format` | `NumberInputFormat` |  | `"plain"` |  |
+| `scrub` | `boolean \| number` |  |  | Drag left or right on the field's label (a `FormField` label, or any `<label for>` naming it) or on the unit to change the value, like a design tool: one step per `scrub` pixels (`true` = 4), Shift for ten steps. Typing, the steppers and the arrow keys still work; without the script the label is a plain label. |
+| `labels` | `Partial<NumberInputLabels>` |  |  | Built-in text — the accessible names of the two steppers; see `NumberInputLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -104,11 +113,11 @@ FormField({
   <label class="form-field__label" for="seats" id="seats-label">Seats</label>
   <div class="number-input" data-number-input>
     <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
     <input class="input number-input__field" type="number" inputmode="decimal" id="seats" name="seats" value="5" min="1" max="500" required="">
     <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
   </div>
 </div>
@@ -125,12 +134,12 @@ NumberInput({ id: "budget", name: "budget", value: 125000, step: 500, min: 0, un
 ```html
 <div class="number-input" data-number-input data-number-group="">
   <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </button>
   <input class="input number-input__field" type="number" inputmode="decimal" id="budget" name="budget" value="125000" min="0" step="500">
   <span class="number-input__unit">USD</span>
   <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </button>
 </div>
 ```
@@ -143,6 +152,6 @@ Classes defined by `components/number-input/number-input.css` — structural, to
 
 ## Behaviour
 
-`components/number-input/number-input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/number-input/number-input.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-number-decimals`, `data-number-group`, `data-number-input`, `data-number-scrub`, `data-number-scrub-handle`, `data-number-snap`, `data-number-step`, `data-number-step-by`.

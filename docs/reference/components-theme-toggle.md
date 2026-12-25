@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/theme-tog
 ### `ThemeToggle`
 
 ```ts
-ThemeToggle(props = …: ThemeToggleProps): Html
+ThemeToggle(props?: ThemeToggleProps): Html
 ```
 
 The dark-mode switch: a button carrying `data-theme-toggle`, which
@@ -36,27 +36,27 @@ the toggle (a View Transition; see `data-theme-transition`).
 
 The words a `ThemeToggle` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The icon-only toggle's accessible name and tip; `aria-pressed` says whether it is on. @default "Dark mode" |
-| `toDark` | `string` | yes | With `text`: shown (and the name) while the page is light — what a click does. @default "Dark mode" |
-| `toLight` | `string` | yes | With `text`: shown (and the name) while the page is dark. @default "Light mode" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Dark mode"` | The icon-only toggle's accessible name and tip; `aria-pressed` says whether it is on. |
+| `toDark` | `string` | yes | `"Dark mode"` | With `text`: shown (and the name) while the page is light — what a click does. |
+| `toLight` | `string` | yes | `"Light mode"` | With `text`: shown (and the name) while the page is dark. |
 
 ### `ThemeToggleProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `text` | `boolean` |  | Show words beside the icon that say what a click does ("Dark mode" while light, "Light mode" while dark); they are the button's name, so it carries no `aria-pressed`. Without it the toggle is an icon button named `labels.name`, `aria-pressed` while dark mode is on. |
-| `transition` | `ThemeTransition` |  | Default: "fade". |
-| `variant` | `ButtonVariant` |  | Default: "ghost". |
-| `size` | `ButtonSize` |  | Default: "md". |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ThemeToggleLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the button; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `text` | `boolean` |  |  | Show words beside the icon that say what a click does ("Dark mode" while light, "Light mode" while dark); they are the button's name, so it carries no `aria-pressed`. Without it the toggle is an icon button named `labels.name`, `aria-pressed` while dark mode is on. |
+| `transition` | `ThemeTransition` |  | `"fade"` |  |
+| `variant` | `ButtonVariant` |  | `"ghost"` |  |
+| `size` | `ButtonSize` |  | `"md"` |  |
+| `labels` | `Partial<ThemeToggleLabels>` |  |  | Built-in text, any subset replaced (see [`ThemeToggleLabels`](#themetogglelabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the button; a `class` merges. |
 
 ## Constants
 
-- `THEME_TOGGLE_LABELS`: `ThemeToggleLabels` — English defaults of {@link ThemeToggleLabels}.
+- `THEME_TOGGLE_LABELS`: `ThemeToggleLabels` — English defaults of [`ThemeToggleLabels`](#themetogglelabels).
 
 ## Usage
 
@@ -73,10 +73,10 @@ ThemeToggle()
 ```html
 <button class="theme-toggle btn btn--ghost js-only btn--icon" type="button" data-theme-toggle="" aria-label="Dark mode" aria-pressed="false" data-tip="Dark mode">
   <span class="theme-toggle__face" data-theme-when="light">
-    <svg width="18" height="18" width="2" …>…</svg>
+    <svg width="18" height="18" …>…</svg>
   </span>
   <span class="theme-toggle__face" data-theme-when="dark">
-    <svg width="18" height="18" width="2" …>…</svg>
+    <svg width="18" height="18" …>…</svg>
   </span>
 </button>
 ```
@@ -90,11 +90,11 @@ ThemeToggle({ text: true, transition: "wipe", variant: "outline" })
 ```html
 <button class="theme-toggle btn btn--outline js-only" type="button" data-theme-toggle="next" data-theme-transition="wipe">
   <span class="theme-toggle__face" data-theme-when="light">
-    <svg width="18" height="18" width="2" …>…</svg>
+    <svg width="18" height="18" …>…</svg>
     <span class="theme-toggle__word">Dark mode</span>
   </span>
   <span class="theme-toggle__face" data-theme-when="dark">
-    <svg width="18" height="18" width="2" …>…</svg>
+    <svg width="18" height="18" …>…</svg>
     <span class="theme-toggle__word">Light mode</span>
   </span>
 </button>

@@ -1,8 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { Badge, type BadgeTone } from "../badge/badge.ts";
 
 /** One column of a mega panel: an optional heading over a list of links. */
@@ -34,8 +35,8 @@ export type NavbarLink = {
   active?: boolean;
   /** Inside a panel: a line of text under the label. */
   description?: string;
-  /** An icon before the label — on a top-level link as well as inside a panel. */
-  icon?: Html;
+  /** An icon before the label, by name or as markup — on a top-level link as well as inside a panel. */
+  icon?: IconSlot;
   /**
    * A top-level link's count or short status after the label ("Inbox 3"):
    * a string or number is drawn as a `Badge` in `badgeTone`; `Html`
@@ -65,8 +66,16 @@ export type NavbarLink = {
 
 /** The built-in text of a `Navbar`. */
 export type NavbarLabels = {
-  /** Accessible name of the phone-menu toggle. */
+  /** The `<nav>`'s accessible name when `ariaLabel` gives none; distinct from a Sidebar's "Main". @default "Site" */
+  nav: string;
+  /**
+   * Accessible name of the phone-menu toggle. Not "Open navigation": that
+   * is the sidebar drawer's button, and a page can show both.
+   * @default "Open menu"
+   */
   toggle: string;
+  /** Its name while the menu is open. @default "Close menu" */
+  close: string;
   /** Accessible name of the disclosure button beside a parent that is also a link; `{label}` is the link's label. */
   submenu: string;
   /**
@@ -81,7 +90,9 @@ export type NavbarLabels = {
 
 /** English defaults of {@link NavbarLabels}. */
 export const NAVBAR_LABELS: NavbarLabels = {
-  toggle: "Toggle navigation",
+  nav: "Site",
+  toggle: "Open menu",
+  close: "Close menu",
   submenu: "{label} submenu",
   current: "current section",
   more: "More",
@@ -110,6 +121,8 @@ export type NavbarProps = {
    * @default "navbar" (for the derived ids only)
    */
   id?: string;
+  /** The `<nav>`'s accessible name. @default `labels.nav` ("Site") */
+  ariaLabel?: string;
   /** The site's name or logo, at the start of the bar. */
   brand?: string | Html;
   /** The bar's links; below 768px they fold into the menu behind the toggle. */
@@ -178,7 +191,7 @@ function face(link: NavbarLink): Html | string {
         : link.badge
     }</span>`;
   return html`
-    ${link.icon && html`<span class="navbar__link-icon" aria-hidden="true">${link.icon}</span>`}<span
+    ${link.icon && html`<span class="navbar__link-icon" aria-hidden="true">${iconOf(link.icon, 16)}</span>`}<span
       class="navbar__link-text">${link.label}</span>${badge}
   `;
 }
@@ -206,7 +219,7 @@ function subLink(link: NavbarLink, itemAttrs?: Attrs): Html {
         "navbar__sublink",
         mergeAttrs(link.attrs, { href: link.href, "aria-current": link.active ? "page" : undefined }),
         link.active && "navbar__sublink--active",
-      )}>${link.icon && html`<span class="navbar__sublink-icon">${link.icon}</span>`}<span
+      )}>${link.icon && html`<span class="navbar__sublink-icon">${iconOf(link.icon, 16)}</span>`}<span
         class="navbar__sublink-text"><span class="navbar__sublink-label">${link.label}</span>${link.description &&
           html`<span class="navbar__sublink-description">${link.description}</span>`}</span></a></li>
   `;
@@ -278,7 +291,7 @@ function parentItem(
         active,
       )
     }>${face(link)}</a><button type="button" class="navbar__disclosure js-only"${
-      renderAttrs({ ...disclosure, "aria-label": labels.submenu.replace("{label}", () => link.label) })
+      renderAttrs({ ...disclosure, "aria-label": fillLabel(labels.submenu, { label: link.label }) })
     }>${chevron}</button>`;
   return html`
     <div class="${cx("navbar__item", kind === "mega" && "navbar__item--mega")}"
@@ -349,6 +362,8 @@ export function Navbar(props: NavbarProps): Html {
       "navbar",
       mergeAttrs(props.attrs, {
         id: props.id,
+        "aria-label": props.ariaLabel ??
+          (props.attrs?.["aria-label"] || props.attrs?.["aria-labelledby"] ? undefined : labels.nav),
         "data-navbar": hasPanels ? "" : undefined,
         "data-navbar-hover": hasPanels && props.hover ? "" : undefined,
         "data-navbar-scroll": props.scroll,
@@ -362,7 +377,9 @@ export function Navbar(props: NavbarProps): Html {
     )}>${props.brand &&
       html`<div class="navbar__brand">${props.brand}</div>`}${hasMenu && (props.toggle === false ? bareNav : html`
         <button type="button" class="navbar__toggle js-only" data-toggle="#${navId}" data-toggle-class
-          aria-expanded="false" aria-controls="${navId}" aria-label="${labels.toggle}">${toggleGlyph()}</button><div
+          aria-expanded="false" aria-controls="${navId}" aria-label="${labels.toggle}" ${renderAttrs(
+            labelAttrs({ open: labels.toggle, close: labels.close }),
+          )}>${toggleGlyph()}</button><div
           class="navbar__nav" id="${navId}">${navInner}</div>
       `)}<div class="navbar__spacer"></div>${props.actions &&
       html`<div class="navbar__actions">${props.actions}</div>`}</nav>

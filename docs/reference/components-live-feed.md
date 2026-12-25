@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/live-feed
 ### `LiveFeedItem`
 
 ```ts
-LiveFeedItem(props = …: LiveFeedItemProps): Html
+LiveFeedItem(props?: LiveFeedItemProps): Html
 ```
 
 One row of a `LiveFeed`: a lead, a title, a line of text and a time.
@@ -73,59 +73,59 @@ Where new items go: on top (newest first) or at the end (a log, a chat).
 
 The feed's own words; `{n}` is replaced by a count.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `show` | `string` | yes | The button that reveals the items that are waiting (live-feed.js). @default "Show {n} new" |
-| `pending` | `string` | yes | What a screen reader hears while items collect behind the button (live-feed.js). @default "New items waiting: {n}" |
-| `name` | `string` | yes | The log's accessible name when neither `ariaLabel` nor `labelledBy` gives one. @default "Live updates" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `show` | `string` | yes | `"Show {n} new"` | The button that reveals the items that are waiting (live-feed.js). |
+| `pending` | `string` | yes | `"New items waiting: {n}"` | What a screen reader hears while items collect behind the button (live-feed.js). |
+| `name` | `string` | yes | `"Live updates"` | The log's accessible name when neither `ariaLabel` nor `labelledBy` gives one. |
 
 ### `LiveFeedFields`
 
 Which key of a push's data fills each part of a `LiveFeedItem` used as a template.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` |  | The key whose value becomes the title's text. |
-| `text` | `string` |  | The key for the second line. |
-| `time` | `string` |  | The key for the time as shown. |
-| `datetime` | `string` |  | The key for the `<time datetime>` attribute. |
-| `href` | `string` |  | The key for the title link's `href` (http(s) URLs only). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` |  |  | The key whose value becomes the title's text. |
+| `text` | `string` |  |  | The key for the second line. |
+| `time` | `string` |  |  | The key for the time as shown. |
+| `datetime` | `string` |  |  | The key for the `<time datetime>` attribute. |
+| `href` | `string` |  |  | The key for the title link's `href` (http(s) URLs only). |
 
 ### `LiveFeedItemProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string | Html` |  | The item's first line. |
-| `text` | `string | Html` |  | A second line. |
-| `time` | `string` |  | When it happened, as shown ("2 min ago", "14:02"). |
-| `datetime` | `string` |  | The same moment, machine-readable (`<time datetime>`). |
-| `href` | `string` |  | Makes the title a link. |
-| `lead` | `Html` |  | Before the text: an avatar, an icon. |
-| `fields` | `"true" | LiveFeedFields` |  | Marks the parts a push fills, for an item passed as `LiveFeed`'s `template`: `true` reads `title`, `text`, `time`, `datetime` and `href` from the push's data, an object names other keys. The title is then an `<a>` that is only a link once a push supplies an http(s) URL. |
-| `attrs` | `Attrs` |  | Extra attributes on the root (a `class` is merged). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string \| Html` |  |  | The item's first line. |
+| `text` | `string \| Html` |  |  | A second line. |
+| `time` | `string` |  |  | When it happened, as shown ("2 min ago", "14:02"). |
+| `datetime` | `string` |  |  | The same moment, machine-readable (`<time datetime>`). |
+| `href` | `string` |  |  | Makes the title a link. |
+| `lead` | `Html` |  |  | Before the text: an avatar, an icon. |
+| `fields` | `true \| LiveFeedFields` |  |  | Marks the parts a push fills, for an item passed as `LiveFeed`'s `template`: `true` reads `title`, `text`, `time`, `datetime` and `href` from the push's data, an object names other keys. The title is then an `<a>` that is only a link once a push supplies an http(s) URL. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root (a `class` is merged). |
 
 ### `LiveFeedProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the log is `<id>-list` (the swap target in `action` mode), the button `<id>-new`. |
-| `channel` | `string` | yes | The rAPId channel (`app.channel(name)`) whose pushes become items. |
-| `ariaLabel` | `string` |  | Names the feed for assistive technology. @default `labels.name` ("Live updates") |
-| `labelledBy` | `string` |  | The id of a visible heading that names the feed, instead of `ariaLabel`. |
-| `items` | `Html[]` |  | The items the page starts with, in display order; each is one element. |
-| `action` | `string` |  | A route that renders one item. For every push live-feed.js asks rAPId to fetch it and insert the fragment (`window.rapid.swap`, one at a time). `{key}` in the URL is replaced by that key of the push's data, URL-encoded: `"/activity/{id}"`. The server renders the item, so nothing from the push reaches the page as markup. |
-| `template` | `Html` |  | One item, cloned for every push and filled from its data: an element with `data-field="key"` gets `data.key` as text — pass `LiveFeedItem({ fields: true })`, or markup of your own. Used when there is no `action`, or no rAPId runtime to fetch it. |
-| `mode` | `LiveFeedMode` |  | Default: "auto". |
-| `insert` | `LiveFeedInsert` |  | Default: "prepend". |
-| `max` | `number` |  | The most items kept; the oldest leave first. |
-| `empty` | `Html` |  | Shown while the feed has no items. |
-| `scroll` | `boolean` |  | Cap the feed's height (`--live-feed-max-height`) and scroll the items inside it. |
-| `labels` | `Partial` |  | The button and announcement text and the default name, any subset replaced (see {@link LiveFeedLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the root (a `class` is merged). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the log is `<id>-list` (the swap target in `action` mode), the button `<id>-new`. |
+| `channel` | `string` | yes |  | The rAPId channel (`app.channel(name)`) whose pushes become items. |
+| `ariaLabel` | `string` |  | `labels.name` ("Live updates") | Names the feed for assistive technology. |
+| `labelledBy` | `string` |  |  | The id of a visible heading that names the feed, instead of `ariaLabel`. |
+| `items` | `Html[]` |  |  | The items the page starts with, in display order; each is one element. |
+| `action` | `string` |  |  | A route that renders one item. For every push live-feed.js asks rAPId to fetch it and insert the fragment (`window.rapid.swap`, one at a time). `{key}` in the URL is replaced by that key of the push's data, URL-encoded: `"/activity/{id}"`. The server renders the item, so nothing from the push reaches the page as markup. |
+| `template` | `Html` |  |  | One item, cloned for every push and filled from its data: an element with `data-field="key"` gets `data.key` as text — pass `LiveFeedItem({ fields: true })`, or markup of your own. Used when there is no `action`, or no rAPId runtime to fetch it. |
+| `mode` | `LiveFeedMode` |  | `"auto"` |  |
+| `insert` | `LiveFeedInsert` |  | `"prepend"` |  |
+| `max` | `number` |  |  | The most items kept; the oldest leave first. |
+| `empty` | `Html` |  |  | Shown while the feed has no items. |
+| `scroll` | `boolean` |  |  | Cap the feed's height (`--live-feed-max-height`) and scroll the items inside it. |
+| `labels` | `Partial<LiveFeedLabels>` |  |  | The button and announcement text and the default name, any subset replaced (see [`LiveFeedLabels`](#livefeedlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root (a `class` is merged). |
 
 ## Constants
 
-- `LIVE_FEED_LABELS`: `LiveFeedLabels` — English defaults of {@link LiveFeedLabels}.
+- `LIVE_FEED_LABELS`: `LiveFeedLabels` — English defaults of [`LiveFeedLabels`](#livefeedlabels).
 
 ## Usage
 
@@ -155,7 +155,7 @@ LiveFeed({
 ```
 
 ```html
-<div class="live-feed" id="activity" data-live-feed="" data-live-feed-channel="activity" data-live-feed-mode="auto" data-live-feed-insert="prepend" data-live-feed-max="50" data-live-feed-action="/activity/{id}" data-label-show="Show {n} new" data-label-pending="New items waiting: {n}">
+<div class="live-feed" id="activity" data-live-feed="" data-live-channel="activity" data-live-feed-mode="auto" data-live-feed-insert="prepend" data-live-feed-max="50" data-live-feed-action="/activity/{id}" data-label-show="Show {n} new" data-label-pending="New items waiting: {n}">
   <div class="live-feed__slot">
     <button type="button" class="btn btn--accent btn--sm live-feed__new" data-live-feed-show="" hidden="" id="activity-new">
       <span data-live-feed-count></span>
@@ -191,7 +191,7 @@ LiveFeed({
 ```
 
 ```html
-<div class="live-feed" id="deploys" data-live-feed="" data-live-feed-channel="deploys" data-live-feed-mode="manual" data-live-feed-insert="prepend" data-label-show="Show {n} new" data-label-pending="New items waiting: {n}">
+<div class="live-feed" id="deploys" data-live-feed="" data-live-channel="deploys" data-live-feed-mode="manual" data-live-feed-insert="prepend" data-label-show="Show {n} new" data-label-pending="New items waiting: {n}">
   <div class="live-feed__slot">
     <button type="button" class="btn btn--accent btn--sm live-feed__new" data-live-feed-show="" hidden="" id="deploys-new">
       <span data-live-feed-count></span>
@@ -227,8 +227,13 @@ Classes defined by `components/live-feed/live-feed.css` — structural, token-dr
 
 ## Behaviour
 
-`components/live-feed/live-feed.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/live-feed/live-feed.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-label-pending`, `data-label-show`, `data-live-feed`, `data-live-feed-action`, `data-live-feed-channel`, `data-live-feed-count`, `data-live-feed-empty`, `data-live-feed-insert`, `data-live-feed-list`, `data-live-feed-max`, `data-live-feed-mode`, `data-live-feed-new`, `data-live-feed-show`, `data-live-feed-template`.
+Attributes it reads or writes: `data-label-pending`, `data-label-show`, `data-live-channel`, `data-live-feed`, `data-live-feed-action`, `data-live-feed-count`, `data-live-feed-empty`, `data-live-feed-insert`, `data-live-feed-list`, `data-live-feed-max`, `data-live-feed-mode`, `data-live-feed-new`, `data-live-feed-show`, `data-live-feed-template`.
 
-Events: `live-feed:add`, `live-feed:push`, `rapid:push`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `live-feed:add` |  | `count` | on the root when items have been added |
+| `live-feed:push` | yes | `channel`, `data` | on the root for a push on its channel, before an item is made of it |

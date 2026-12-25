@@ -1,6 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { Count } from "../badge/badge.ts";
 
 /**
@@ -30,8 +32,8 @@ export type TabsSize = "sm" | "md" | "lg";
 
 /** What a tab (in `Tabs`) and a tab link (in `TabLinks`) can carry beside its label. */
 type TabExtras = {
-  /** Before the label. */
-  icon?: Html;
+  /** Before the label: a kit icon by name, or markup. */
+  icon?: IconSlot;
   /** A number after the label: plain, or markup (a compact figure). */
   count?: number | string | Html;
   /** The exact figure as a tooltip when `count` is rounded. */
@@ -42,7 +44,7 @@ type TabExtras = {
 
 /** Icon, label, count and badge, in that order: one markup for both strips. */
 const tabContent = (item: TabExtras & { label: string | Html }): Html =>
-  html`${item.icon ? html`<span class="tabs__icon">${item.icon}</span>` : ""}${item.label}${
+  html`${item.icon ? html`<span class="tabs__icon">${iconOf(item.icon, 16)}</span>` : ""}${item.label}${
     item.count === undefined ? "" : html`
       ${Count({
         value: typeof item.count === "number" ? String(item.count) : item.count,
@@ -171,17 +173,11 @@ export type TabLink = TabExtras & {
   /** The page this tab is. */
   href: string;
   /** The page being shown. */
-  current?: boolean;
+  active?: boolean;
   /** Extra attributes on the link (`data-action` + `data-target` + `data-push` for a swap). */
   attrs?: Attrs;
 };
 
-/**
- * Tabs that are pages: the same strip, but each tab is a link to its own
- * URL and the content is whatever that page renders below — no panels,
- * no script. The current one carries `aria-current="page"`. Use `Tabs`
- * when the panels are all on this page.
- */
 /** The words a `TabLinks` prints of its own. */
 export type TabLinksLabels = {
   /** The `<nav>`'s accessible name when `ariaLabel` gives none. @default "Sections" */
@@ -219,8 +215,9 @@ export type TabLinksProps = {
 
 /**
  * Tabs that are pages: a `<nav>` of links in the tab strip's look, the
- * current one `aria-current="page"`. Needs no script; with it the
- * indicator glides and a long strip scrolls to the current link.
+ * current one `aria-current="page"`, the content whatever each page renders
+ * below. Use `Tabs` when the panels are all on this page. Needs no script;
+ * with it the indicator glides and a long strip scrolls to the current link.
  */
 export function TabLinks(props: TabLinksProps): Html {
   const l = resolveLabels(TAB_LINKS_LABELS, props.labels);
@@ -228,7 +225,7 @@ export function TabLinks(props: TabLinksProps): Html {
     html`<a${
       classAttrs(
         "tabs__tab",
-        mergeAttrs(item.attrs, { href: item.href, "aria-current": item.current ? "page" : undefined }),
+        mergeAttrs(item.attrs, { href: item.href, "aria-current": item.active ? "page" : undefined }),
       )
     }>${tabContent(item)}</a>`
   );

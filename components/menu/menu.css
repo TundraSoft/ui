@@ -4,7 +4,7 @@
  * `data-density` retunes it.
  *
  * The current page is drawn the same way across the navigation components
- * (Menu, Tree, ListGroup, ScrollSpy): `--nav-current-bg` (an accent tint),
+ * (Menu, Tree, ListGroup, RailLayout): `--nav-current-bg` (an accent tint),
  * `--nav-current-color` (the text) and `--nav-current-indicator` (a bar on
  * the inline-start edge), the `nav-current` mixin in styles/mixins.css.
  * Hover is a quieter, different step, and never repaints the current row.
@@ -59,11 +59,11 @@
 }
 
 .menu__link:hover:where(:not(:disabled, [aria-disabled="true"], [aria-current], .menu__link--active, .is-active)) {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 .menu__link:focus-visible {
-  @mixin focus-ring -2px;
+  @mixin focus-ring var(--ring-offset-inset);
 }
 
 /* The current page: tint, text and an inline-start bar. */
@@ -171,12 +171,12 @@
 }
 
 .menu__disclosure:hover {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
   color: var(--color-text);
 }
 
 .menu__disclosure:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
 /* A rule between groups. */
@@ -256,7 +256,12 @@
 /* A touch screen: every menu row, at any size, is at least 44px tall
    (--control-height-lg-base). */
 @media (pointer: coarse) {
-  .menu__list .menu__link {
+  .menu__list .menu__link,
+  .menu__disclosure {
     min-height: var(--control-height-lg-base);
+  }
+
+  .menu__disclosure {
+    min-width: var(--control-height-lg-base);
   }
 }

@@ -16,8 +16,10 @@ export const SPLIT_PANE_LABELS: SplitPaneLabels = { separator: "Resize panes" };
 export type SplitPaneOrientation = "horizontal" | "vertical";
 
 export type SplitPaneProps = {
-  /** Required: the separator's `aria-controls` and the storage key default derive from it. */
+  /** Required: the panes' ids and the separator's `aria-controls` derive from it. */
   id: string;
+  /** The divider's accessible name. @default `labels.separator` ("Resize panes") */
+  ariaLabel?: string;
   /** The first pane (left / top). */
   start: Html;
   /** The second pane (right / bottom). */
@@ -30,7 +32,7 @@ export type SplitPaneProps = {
   min?: number;
   /** Largest start share, in percent. @default 80 */
   max?: number;
-  /** Persist the position in localStorage under this key. */
+  /** Persist the position in localStorage under this key. Without it the position lasts for the page. */
   storageKey?: string;
   /** Built-in text; see `SplitPaneLabels`. */
   labels?: Partial<SplitPaneLabels>;
@@ -46,13 +48,13 @@ export type SplitPaneProps = {
  * Two panes with a draggable divider. The start pane's share is the
  * `--split-start` custom property, which split-pane.js sets from the
  * `data-split-initial` attribute, a stored value, a pointer drag, the
- * arrow keys (±2%), Home/End, or a double-click (reset). The divider is a
+ * arrow keys (±2%), Home/End, or Enter or a double-click (reset). The divider is a
  * `role="separator"` with `aria-valuenow`. Below 768px the panes stack and
- * the divider hides unless `keep`. Without the script the panes split at
- * `initial`.
+ * the divider hides unless `keep`. Without the script there is no divider
+ * and the panes share the box equally.
  */
 export function SplitPane(props: SplitPaneProps): Html {
-  const l = resolveLabels(SPLIT_PANE_LABELS, props.labels);
+  const l = resolveLabels(SPLIT_PANE_LABELS, props.labels, { separator: props.ariaLabel });
   const orientation = props.orientation ?? "horizontal";
   const initial = props.initial ?? 50;
   const min = props.min ?? 20;
@@ -72,7 +74,7 @@ export function SplitPane(props: SplitPaneProps): Html {
       "data-split-storage": props.storageKey,
     })}>
       <div class="split-pane__pane split-pane__pane--start" id="${props.id}-start">${props.start}</div>
-      <div${classAttrs("split-pane__separator", {
+      <div${classAttrs("split-pane__separator js-only", {
         role: "separator",
         tabindex: "0",
         "aria-orientation": orientation === "horizontal" ? "vertical" : "horizontal",

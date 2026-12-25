@@ -8,10 +8,12 @@ built so a rAPId app can drop it in as `ui.core` / `ui.layout` and get every com
 swap/live/history runtime with zero glue code.
 
 This file is the spec for rAPId's UI contract — what a component _must_, _must not_, and _may_ do to work seamlessly
-with rAPId. Tooling (bundler, CSS pipeline, package manager, test runner, publish target) is deliberately **not**
-specified here; that gets configured separately. Treat every claim below as verified against rAPId's actual source
-(`packages/rapid/ui/*.ts` and `packages/rapid/docs/Rapid-UI.md` in the TundraLibs monorepo) as of rAPId 0.4.0 —
-re-verify against that source before relying on anything here if rAPId has moved on since.
+with rAPId — followed by the project's history, round by round. A dated section records what was true when it was
+written: where a later section contradicts an earlier one, the later one holds. "Styling approach", "CSS rules" and
+"Tooling and distribution" are standing rules. The contract below was verified against rAPId's source
+(`packages/rapid/ui/*.ts` and `packages/rapid/docs/Rapid-UI.md` in the TundraLibs monorepo) at rAPId 0.4.0;
+`examples/tests/test-contract.ts` now holds every hook this library depends on against the installed version (the pin is
+in `deno.json`), so check there before relying on a claim here.
 
 ## The one rule that makes everything else possible
 
@@ -152,18 +154,12 @@ and use its component templates in routes — no adapter code in between.
 ## Component inventory (built)
 
 Each lives under `components/<name>/` as `<name>.css` (+ `<name>.ts`, + `<name>.js` where it needs behavior), wired into
-`styles/index.css`'s `components` layer:
+`styles/index.css`'s `components` layer and exported from `deno.json`.
 
-card, button, switch, choice (checkbox/radio), input (+ floating-label and prefix/suffix/dropdown-combo mutations via
-`InputGroup`), textarea, select, alert, form-field/form-grid/form-actions, form, menu (multi-level, recursive), navbar,
-sidebar (+ optional desktop "collapse to icons" mini-sidebar mode, see below), app-shell, auth-layout, grid (12-col,
-collapses to 1 col below md), tabs, collapsible/accordion, dropdown, wizard, pagination, modal (native `<dialog>`),
-toast, badge/chip, avatar, breadcrumb, tooltip (CSS-only), progress/spinner, timepicker, datetimepicker, chart
-(ApexCharts only — see "Charts" below), consent (analytics consent banner, 2026-10-19), explorer (2026-12-10). Added
-2026-12-02 (see "Additions round"): live-status, live-feed, presence, loading-bar, load-more, repeater, file-input,
-choice-card, monthpicker, sortable, inline-edit, chat, section, compare-table, logo-cloud. Added 2026-12-16 (see "Motion
-round"): effects, rolling-number, notification-bell, status-island, streaming-text, like-button, liquid-gauge. Added
-2026-12-17 (0.38): resend, uptime-bar. Added 2026-12-21 (see "Round 5"): theme-toggle, unlock, lock-screen.
+**The list is not kept here** (a hand-kept one had drifted to 75 of 119 folders): `examples/pages/site/nav.ts`
+(`COMPONENTS`, one line per component, grouped by `COMPONENT_TREE`) is the inventory, and the demo build fails when a
+catalogued component is missing from it. `test-templates.ts` fails on a component without a `deno.json` export or a
+stylesheet `styles/index.css` does not import. The dated sections below say when each batch arrived and why.
 
 **v2 additions (2026-09-14, migrated from a design-agent revamp):** data-table (dense, sticky header, selection + bulk
 bar, pinned/numeric/ mono columns), combobox (single/multi, server-swapped listbox, keyboard nav), datepicker
@@ -2165,11 +2161,96 @@ bundle); it stays on `window.rapid`. What it taught:
 - A sanitiser's whitelist lookup must be `Object.hasOwn`, not `in`: `<constructor title>` passed `tag in ALLOWED` and
   crashed the editor's paste.
 
+**Review round 3 (2026-12-25, branch `feat/review-consistency`): the whole kit reviewed, its contradictions fixed.** The
+owner asked for a review of the entire repository, for the inconsistencies to be fixed and for usability issues to be
+named. Eleven read-only reviewers (seven by component slice, four across: props, CSS, scripts, docs) filed 290 findings,
+most reproduced in Chrome. The fix round ran in four waves of builders in git worktrees, none committing: wave 0
+(kit-wide renames, the field contract, shared helpers, a CSS sweep), wave 1 (seven slices), wave 2 (docs, plus four
+reviewers of the merged change), wave 3 (two fix-up builders for what those reviewers found). Renames delete the old
+name, no alias (the owner's call again); **`docs/UI-Upgrading.md` is the old → new table** and must gain a row with
+every later rename. What is not fixed is in the review report (usability decisions, naming breaks, repo size). The rules
+that fell out:
+
+- **The field contract.** Every field control (27 of them, and each `Input` type) takes `invalid`, `describedBy`,
+  `labelledBy`, `required`, `requiredMessage`, `disabled` and, where it applies, `readonly`, and is named by its
+  `FormField` label (a part reads "Label Part"). `disabled` disables every part, so the field posts nothing.
+  `requiredMessage` is the text an empty required field shows (`messages.required` is gone). `test-templates.ts`
+  (`review3Fields`) holds a table with one row per field component: an exported field with no row fails.
+- **One vocabulary** (`shared/vocabulary.ts`): `Tone`, `IconSlot` (an icon name or `Html`, drawn through `iconOf()`),
+  `ControlSize`, `HeadingLevel`. A tone union that leaves values out says why in its JSDoc. Alert, Banner and Toast take
+  `tone` (was `variant`); `value` / `valueEnd` on the date and month pickers; `open` (was `defaultOpen`).
+- **Shared script helpers** (all `shared/js/`; reach for them, do not re-solve):
+  - `uiKeys.step / edge / move / typeahead / modified / rtl`: arrow keys follow the reading direction, Home and End go
+    through `edge`, a space joins a running type-ahead. A held key (`event.repeat`) never confirms or submits.
+  - `uiFocus` (`focus.js`): `list`, `first`, `to`, `leave`, `remember`, `isolate`. After a component removes, hides or
+    disables what had focus, focus goes somewhere sensible; it never falls to `<body>`.
+  - `uiScrollLock` (`scroll-lock.js`): the page behind a modal, sheet, lightbox, tour, lock screen or command palette
+    does not scroll.
+  - `uiLayer.transient(el, close, { trigger })`: something small that is open without being a panel (a tip, a swipe
+    row's actions, an avatar fan-out, a folded action strip). **Escape closes one thing**: the tip, then the strip, then
+    the popover, then the dialog. So a focused icon in an open strip takes two Escapes to fold it (the first hides its
+    tip); tests press twice.
+  - **`uiLive.announce` is the only way to speak.** The private status regions are gone (Combobox, Repeater, Sortable,
+    Kanban, Carousel, Lightbox, PullRefresh, CardStack). Two messages inside one beat are read as two sentences, and the
+    region empties after five seconds, so a test compares with `endsWith`, never `===`.
+  - **`validate:check`**: a composite control whose script knows when it was left (TimePicker, DateTimePicker) fires
+    this on its reporting control, and form.js marks it touched and checks it. Never a `change`: nothing was edited, and
+    a guarded form counts `change` as an edit.
+  - `uiReset` (`form-reset.js`): every control that keeps state outside a native field restores what it rendered with on
+    a form `reset`, and does nothing when the reset was cancelled. The catalogue's reset contract (`resetContract` in
+    `review3A`) changes every control on a page, resets, and compares what the form shows, reads and posts with the
+    first render. A new stateful control joins that list or says why its page cannot be walked.
+  - `uiFormat.fill / url / clamp / pad` in scripts, `fillLabel` in templates: no private `.replace("{n}", …)`.
+  - `header-offset.js` writes the measured header height to `--scroll-padding-top` on `<html>`, so a subheader or a
+    wrapped navbar no longer covers anchors and sticky columns. `--layout-header-room` is the room the header takes at
+    the top of the page (what a full-height hero and the error page subtract); a static header zeroes the first for the
+    content beside it and leaves the second.
+- **Wording.** Nothing found: "No matches." An empty list: "Nothing to show." A failure: "Could not <do the thing>. Try
+  again." The retry button: "Try again". Loading: "Loading…". A sentence ends with a full stop, a label or a status word
+  does not. A counted message has a `…One` key beside the plural.
+- **Behaviour that changed on purpose** (each is in the upgrade page): a Combobox opens for a press or Tab, not for a
+  script's focus; `combobox:change` fires for single fields too; six change events fire once per change; a destructive
+  row or menu action in every sample is a POST behind a confirm; ActivityHeatmap weeks start on Monday; a Modal without
+  a title still has its ×; the danger icon is `xCircle`; `ToastRegion({ notices })` toasts rAPId's `rapid:notice`; the
+  phone menu's toggle says "Open menu", the drawer's "Open navigation".
+- **New files a custom build must know**: `styles/chart-skin.css` (unlayered, beside `page.css`: the chart engine's own
+  classes), `shared/js/focus.js`, `scroll-lock.js`, `header-offset.js`.
+- **Docs are checked.** `deno task check` also runs `scripts/check-doc-snippets.ts`: every fenced `ts` block of the
+  guides and the README compiles against the library (155 today; `<!-- snippet: skip, why -->` opts one out).
+  `review3Docs` in `test-templates.ts` holds the reference tables, the recipes' HTML against a fresh render, and the
+  `@event` lines in script headers against what the scripts dispatch.
+- **Test infrastructure.** `CATALOGUE_BLOCK=<name>` runs any named block of `test-catalogue.ts` alone, old or new
+  (`CATALOGUE_GROUPS` narrows the pages). The admin suite's `deadControls()` walks every page panel by panel: what is on
+  show is pressed, then what that brought on show, until a pass presses nothing, then the next tab. Two of a kind per
+  container stand for the rest (a kind is the button's classes and attribute names), because a calendar draws new days
+  for every month it is sent to. The walk runs in the page by itself and the suite asks how far it got: one protocol
+  call cannot hold a page with three hundred buttons. It waits only on animations that end within the second (a chart or
+  a countdown is not "on its way out"), and skips `aria-disabled` buttons. Each page prints what was pressed.
+- **The accessibility pass also runs with a panel open** (`review3B`: a floating calendar on three pages, the time
+  list). Its first run found the time list was a scroll box no key could reach by Tab; it is `tabindex="0"` now. Select
+  and Combobox lists pass because their combobox names them with `aria-controls`. Other panels (dropdown, popover,
+  modal) are not yet scanned open.
+- **What the round taught:**
+  - Builders edited existing checks "by reading" and skipped the Chrome suites. The first full run after the merge had
+    about thirty failing checks; all but one family (the Combobox did not follow a form reset) were stale expectations,
+    each a behaviour another builder had changed on purpose. Read the check and the change before touching either.
+  - Reviewing the merged change found 26 more defects (2 high) that no builder's own block could see: a theme switch
+    that turned a chart's month labels into 1, 2, 3, and a full-height hero one header too tall under a static header,
+    because one custom property had two meanings. Budget that pass, and a reviewer for the tests themselves: a new check
+    that pressed 10 of 44 buttons had passed.
+  - A probe run with `deno run` or `deno info` inside a worktree writes `deno.lock`. Use `--no-lock`.
+  - A builder removed `_archive/` from the ignore lists because the folder is not in the repository. It exists in the
+    owner's checkout, ignored. Ask before dropping an ignore rule.
+  - `uiInit` runs after a suite's first read: a check that reads a script-set attribute waits for it.
+  - A check that passes when nothing happened is not a check: three new ones did (an unlock that was never refused, a
+    lightbox that never opened, an anchor that was measured and never asserted). Assert the precondition too.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
 `layouts/<name>/<name>.{css,ts}`, all exported from `layouts/mod.ts` and individually (`./layouts/sidebar` …), in their
-own cascade layer (`@layer tokens, reset, base, layouts, components` — a component always wins inside a slot):
+own cascade layer (the order is `tokens, reset, base, layouts, components, utilities, print`, declared in
+`styles/index.css` — a component always wins inside a slot):
 
 | Layout          | Frame                                   | mobile < 768                                                                                       | tablet 768–991                    | laptop 992–1399                        | wide ≥ 1400                                                              |
 | --------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------- | ------------------------------------------------------------------------ |
@@ -2216,9 +2297,10 @@ Rules that make them frames and keep them device-compatible:
 every component, `publish.exclude` drops everything else). Everything that _exercises_ the library lives under
 `examples/` and is never published:
 
-- `examples/themes/` — the six hand-authored sample themes. A theme is a downstream consumer, not a product of this repo
-  (see "Base vs. theme"), but a base/theme split is only proven by a real theme, and two of the worst bugs this project
-  has had (dark mode silently dead, `attrs.class` dropped) only showed _under_ one.
+- `examples/themes/` — the five hand-authored sample themes (admin, console, ledger, portal, sunset). A theme is a
+  downstream consumer, not a product of this repo (see "Base vs. theme"), but a base/theme split is only proven by a
+  real theme, and two of the worst bugs this project has had (dark mode silently dead, `attrs.class` dropped) only
+  showed _under_ one.
 - `examples/pages/` — the demo builders (`build-*.ts`, `sample-cards.ts`) that write `demo/` (gitignored output, safe to
   `rm -rf`).
 - `examples/tests/` — the Puppeteer suites and the perf audit; they drive the generated demo pages and are the only
@@ -2302,7 +2384,8 @@ computed-style dark-mode assertion. Run this one whenever a change touches `toke
 (e.g. admin) doesn't verify the others, as the 2026-09-11 session found out twice over: the dark-mode gap existed
 identically in `examples/themes/blog.css` and `sunset.css`, and two demo build scripts (`build-demo.ts`,
 `build-demo-themed.ts`) separately hardcoded a literal body background that no theme or dark-mode override could reach —
-caught only by running this sweep across every page, not just the one being actively worked on.
+caught only by running this sweep across every page, not just the one being actively worked on. (History: the blog
+theme, `build-demo-themed.ts` and the `app-shell` component are gone; the rule stands.)
 
 ## Base vs. theme, and custom partials
 
@@ -2324,9 +2407,10 @@ it ships — a component's look changes only through tokens, never by editing it
 Custom-partial support is designed in from the start via three rules:
 
 1. **Cascade layers give overrides a free ride.** The base declares its layer order up front
-   (`@layer tokens, reset, base, components;`) and keeps everything inside those layers. CSS written _outside_ any
-   `@layer` automatically wins over anything inside a layer, regardless of selector specificity — so a theme's custom
-   CSS overrides the base by simply not being layered, no `!important`, no specificity coordination with us.
+   (`@layer tokens, reset, base, layouts, components, utilities, print;`) and keeps everything inside those layers. CSS
+   written _outside_ any `@layer` automatically wins over anything inside a layer, regardless of selector specificity —
+   so a theme's custom CSS overrides the base by simply not being layered, no `!important`, no specificity coordination
+   with us.
 2. **Base TS templates are composable, not sealed.** Every component is a plain exported function; a custom partial can
    import and wrap a base one, or ignore it and write its own from scratch.
 3. **Base JS behavior keys off `data-*` attributes/selectors**, not hard-wired classes, so a theme's own custom
@@ -2420,8 +2504,9 @@ bind every new stylesheet and every change to an old one. Where a rule can be ch
 - the utilities file declares the ten helpers and nothing else (rule 4);
 - no selector list in the bundle mixes a `:has()` member with plain ones (rule 9);
 - no rule in the bundle only hides a `[hidden]` element (rule 8);
-- `FOCUS_RING_MIXINS`, the exact count of `@mixin focus-ring` in components and layouts, 41 today (rule 7). It fails
-  both ways: over means a ring was added where the default may do, under means lower the constant;
+- `FOCUS_RING_MIXINS`, the exact count of `@mixin focus-ring` in components and layouts (rule 7; the constant holds the
+  number, this file does not repeat it). It fails both ways: over means a ring was added where the default may do, under
+  means lower the constant;
 - `control-frame`, `float-surface`, `close-button` and `field-clear` are called only in `shared.css`
   (`SHARED_MIXIN_USES` lists the checkbox and radio), and `shared.css` holds no `:has()`, vendor pseudo-element or
   `:popover-open` (rule 6);
@@ -2429,7 +2514,8 @@ bind every new stylesheet and every change to an old one. Where a rule can be ch
   science; a mask's alpha and a `::backdrop` fallback pass);
 - a single-class variant does not set a property to the value its base already gives it (rule 2). `RESTATED` lists the
   one case where a rule between the two sets the property and the variant restores it on purpose;
-- `CSS_BUNDLE_CEILING`, 550,912 bytes: growth is a decision made in the same change, not a drift.
+- `CSS_BUNDLE_CEILING` (the constant holds the number): growth is a decision made in the same change, not a drift. Raise
+  it in 2 KB steps, to the first step above the new size.
 
 Earlier notes in this file that describe the utilities layer as "~200 Bootstrap-shaped classes", the `d-*` display
 classes or `.mt-1..4` are history: none of those classes exists any more.
@@ -2697,15 +2783,15 @@ out of it:
 agents built the batch in parallel against the same hard rules; what changed and the rules that came out of it:
 
 - **Grid per breakpoint + a utilities layer.** `GridCol({ span })` takes a number (`col-N`, from 768px as before) or a
-  mobile-first map `{ xs, sm, md, lg, xl }` → `col-xs-N … col-xl-N` (576/768/992/1400; `gridColClasses()` is the
-  helper); `Grid({ gap: "sm" | "md" | "lg" })`. Tracks are `minmax(0, 1fr)` — a bare `1fr` is `minmax(auto, 1fr)`, so
-  twelve tracks plus eleven gaps could never shrink below their content, and a `gap-lg` grid pushed a phone past the
-  viewport (the phone column gap also falls back to the default below 768). `styles/utilities.css` is a new `utilities`
-  cascade layer after `components` (~200 Bootstrap-shaped, token-driven classes: `d-*` with breakpoint variants, flex,
-  `gap-*`, logical `m*`/`p*` 0–8, text, sizing, position, borders, surfaces, `hide-*`/`hide-*-up`, `.stack`,
-  `.cluster`); `.mt-*`, `.stack` and `.hide-*` left base.css for it. Getting Started documents the grid, the utilities
-  and **custom builds** (import tokens + reset + base + chosen components through the same three PostCSS plugins;
-  concatenate enhance/motion/float first for JS).
+  mobile-first map `{ xs, sm, md, lg, xl }` → `col-xs-N … col-xl-N` (576/768/992/1400 then; since the UI review round
+  `xl` is 1200 and `xxl` 1400; `gridColClasses()` is the helper); `Grid({ gap: "sm" | "md" | "lg" })`. Tracks are
+  `minmax(0, 1fr)` — a bare `1fr` is `minmax(auto, 1fr)`, so twelve tracks plus eleven gaps could never shrink below
+  their content, and a `gap-lg` grid pushed a phone past the viewport (the phone column gap also falls back to the
+  default below 768). `styles/utilities.css` is a new `utilities` cascade layer after `components` (~200
+  Bootstrap-shaped, token-driven classes: `d-*` with breakpoint variants, flex, `gap-*`, logical `m*`/`p*` 0–8, text,
+  sizing, position, borders, surfaces, `hide-*`/`hide-*-up`, `.stack`, `.cluster`); `.mt-*`, `.stack` and `.hide-*` left
+  base.css for it. Getting Started documents the grid, the utilities and **custom builds** (import tokens + reset +
+  base + chosen components through the same three PostCSS plugins; concatenate enhance/motion/float first for JS).
 - **New components** (each `components/<name>/`, catalogued and with usage): list-group, toggle (+ ToggleGroup, hidden
   mirror input, `toggle:change`), kbd, rating (CSS-only star radios, DOM reversed so `~` fills "up to the checked one";
   rating.js remaps arrow keys to visual order), separator, ratio, figure, fab (`hideOnScroll`), scrollspy

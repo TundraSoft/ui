@@ -14,17 +14,11 @@ Releases are automatic; a maintainer merges a pull request.
 
 - **JSR**: create `@tundralibs/ui` on jsr.io and link it to the `TundraSoft/ui` GitHub repository, so `deno publish`
   from Actions authenticates with OIDC (no token).
-- **npm**: either enable trusted publishing for `@tundralibs/ui` with this repository and the `release-please.yml`
-  workflow (preferred, no secret), or add an `NPM_TOKEN` repository secret (an automation token with publish rights).
+- **npm**: enable trusted publishing for `@tundralibs/ui` with this repository and the `release-please.yml` workflow
+  (OIDC, no secret; the workflow reads no `NPM_TOKEN`).
 - **`RELEASE_PLEASE_TOKEN`** (optional): a fine-grained PAT with contents and pull-requests write, so the release PR
   triggers CI. Without it the workflow still works, but the PR's checks must be triggered by hand (close/reopen).
 - **Wiki**: create the wiki's first page once in the GitHub UI; `wiki-sync.yml` owns it from then on.
-
-## The first release
-
-The manifest starts at `0.0.0` and `initial-version` in the config pins the first cut to `0.1.0` (without it,
-release-please treats a repository with no release tag as a first release and proposes `1.0.0`). The first commit on
-`main` is `feat: initial release`; the docs already quote `@0.1.0` CDN URLs as the example pin.
 
 ## Manual fallback
 

@@ -14,6 +14,9 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/avatar.ht
 Avatar(props: AvatarProps): Html
 ```
 
+A person or a team as a small circle: a picture, else initials. Give
+both and the initials take over when the picture fails to load.
+
 ### `AvatarGroup`
 
 ```ts
@@ -43,40 +46,40 @@ Presence, shown as a dot on the avatar's corner.
 
 ### `AvatarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `src` | `string` |  |  |
-| `alt` | `string` |  |  |
-| `initials` | `string | Html` |  | Shown without `src`: initials, or markup (an icon for a pending invite, a removed person). |
-| `size` | `AvatarSize` |  |  |
-| `status` | `AvatarStatus` |  | A presence dot — green, amber, red or grey — with its name for screen readers. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link AvatarLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `src` | `string` |  |  |  |
+| `alt` | `string` |  |  | Whose picture it is; with initials it is what a screen reader hears instead of the letters. |
+| `initials` | `string \| Html` |  |  | Shown without `src`, and in place of a picture that does not load: initials, or markup (an icon for a pending invite, a removed person). |
+| `size` | `AvatarSize` |  |  |  |
+| `status` | `AvatarStatus` |  |  | A presence dot — green, amber, red or grey — with its name for screen readers. |
+| `labels` | `Partial<AvatarLabels>` |  |  | Built-in text, any subset replaced (see [`AvatarLabels`](#avatarlabels)). |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `AvatarLabels`
 
 The words an `Avatar` prints of its own: what a screen reader hears for each presence dot.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `online` | `string` | yes | Default: "Online". |
-| `away` | `string` | yes | Default: "Away". |
-| `busy` | `string` | yes | Default: "Busy". |
-| `offline` | `string` | yes | Default: "Offline". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `online` | `string` | yes | `"Online"` |  |
+| `away` | `string` | yes | `"Away"` |  |
+| `busy` | `string` | yes | `"Busy"` |  |
+| `offline` | `string` | yes | `"Offline"` |  |
 
 ### `AvatarGroupProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `avatars` | `Html[]` | yes |  |
-| `fanout` | `boolean` |  | Avatar fanout: on hover, keyboard focus or a tap the overlapped avatars spread apart one after another, each showing its name from `names` underneath. The group then takes focus (`tabindex="0"`). |
-| `names` | `string[]` |  | The people's names, in the order of `avatars` (a "+3" counter can be left without one). With `fanout` they show under the spread avatars; joined, they name the group for a screen reader unless `ariaLabel` does. |
-| `ariaLabel` | `string` |  | The group's accessible name ("Editing now: Ada, Grace and Linus"). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `avatars` | `Html[]` | yes |  | The avatars, in order. |
+| `fanout` | `boolean` |  |  | Avatar fanout: on hover, keyboard focus or a tap the overlapped avatars spread apart one after another, each showing its name from `names` underneath. The group then takes focus (`tabindex="0"`). |
+| `names` | `string[]` |  |  | The people's names, in the order of `avatars` (a "+3" counter can be left without one). With `fanout` they show under the spread avatars; joined, they name the group for a screen reader unless `ariaLabel` does. |
+| `ariaLabel` | `string` |  |  | The group's accessible name ("Editing now: Ada, Grace and Linus"). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `AVATAR_LABELS`: `AvatarLabels` — English defaults of {@link AvatarLabels}.
+- `AVATAR_LABELS`: `AvatarLabels` — English defaults of [`AvatarLabels`](#avatarlabels).
 
 ## Usage
 
@@ -162,6 +165,6 @@ Classes defined by `components/avatar/avatar.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/avatar/avatar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/avatar/avatar.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-avatar-fanout`.
+Attributes it reads or writes: `data-avatar-fallback`, `data-avatar-fanout`.

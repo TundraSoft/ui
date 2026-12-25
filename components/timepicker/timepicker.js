@@ -9,21 +9,25 @@
  *  - digits fill a segment and jump on (hours "2" waits for a second
  *    digit, "3"–"9" is complete); `:` / `.` / space jump to minutes;
  *    ↑/↓ step a segment (wrapping), PageUp/PageDown move the time by the
- *    slot step, Home/End go to the segment's ends, Backspace on an empty
+ *    slot step (never past min or max, nor around midnight), Home/End go to the segment's ends, Backspace on an empty
  *    minutes segment walks back; a pasted "9:30" / "0930" fills both
  *  - Alt+↓ or F4 (or the toggle) opens the slots with focus in the list,
  *    through the picker shell (uiPicker: flips above the field when
  *    there is no room below, fits the viewport, escapes a clipping box):
  *    ↑/↓/Home/End/PageUp/PageDown move, typed digits jump ("9" → 09:00,
  *    "14" → 14:00), Enter/Space pick, Escape closes and returns focus,
- *    Tab closes
+ *    Tab closes; after a tap on a slot focus goes to the toggle, not to a
+ *    segment (which would raise the phone's keyboard)
  *  - `hour12` (data-timepicker-hour12): the hours segment runs 1–12 and
  *    the AM/PM segment (data-segment="meridiem") is switched by A / P,
  *    ↑/↓ or a click; the value input stays 24-hour. Its words are the
  *    segment's data-label-am|pm.
  *  - `clearable` ([data-timepicker-clear]) empties both segments
  *  - every change rewrites the value input and fires `change` on it
- *    (what a wrapper such as the DateTimePicker listens to)
+ *    (what a wrapper such as the DateTimePicker listens to); one a person
+ *    made then fires `timepicker:change` (`detail: { value }`, "" while
+ *    the time is empty or half typed) on the root, never a reset or a
+ *    `timepicker:refresh`
  *  - validity: required / incomplete / min / max, messages from
  *    data-msg-<rule> on the hours segment (TimePicker `messages`), else
  *    its data-label-<rule> (`labels`); the minutes segment carries
@@ -36,9 +40,14 @@
  * message in data-timepicker-error, and dispatch `timepicker:refresh` on
  * the root (optionally with `detail: { value }`) to apply them. Delegated from
  * document; re-initialised after every rAPId swap.
+ *
+ * @event timepicker:change { value }: on the root when a person changes the
+ *   time; "" while it is incomplete
+ * @listens timepicker:refresh { value }: takes `detail.value` in when given,
+ *   and reads the bounds again
  */
 (() => {
-  const pad = (n) => String(n).padStart(2, "0");
+  const { pad, clamp } = globalThis.uiFormat;
   const toMin = (v) => {
     const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v || "");
     return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
@@ -72,6 +81,7 @@
     max: ["data-label-max", "Pick {max} or earlier."],
   };
 
+  const readonly = (root) => root.hasAttribute("data-timepicker-readonly");
   const twelve = (root) => root.hasAttribute("data-timepicker-hour12");
   /** `hour12`: the AM/PM segment's words. */
   const halves = (seg) => [seg?.getAttribute("data-label-am") || "AM", seg?.getAttribute("data-label-pm") || "PM"];
@@ -117,27 +127,29 @@
   function validity(root) {
     const { hour, minute } = parts(root);
     if (!hour) return;
+    // Read-only: nothing to correct, as the browser has it for a native field.
+    if (readonly(root)) return hour.setCustomValidity("");
     const t = current(root);
     const { lo, hi } = bounds(root);
     // This field's own wording, else the picker's label, else English
     // (hand-written markup that carries neither).
-    const say = (rule, token, value) => {
-      const text = hour.getAttribute(`data-msg-${rule}`) || hour.getAttribute(LABELS[rule][0]) || LABELS[rule][1];
-      return token ? text.replace(token, () => value) : text;
-    };
+    const say = (rule, t) =>
+      globalThis.uiFormat.fill(
+        hour.getAttribute(`data-msg-${rule}`) || hour.getAttribute(LABELS[rule][0]) || LABELS[rule][1],
+        t === undefined ? {} : { [rule]: shown(root, t) },
+      );
     let text = "";
     if (!hour.value && !minute.value) {
       if (root.hasAttribute("data-timepicker-required")) text = say("required");
     } else if (t === undefined) text = say("incomplete");
-    else if (lo !== undefined && t < lo) text = say("min", "{min}", shown(root, lo));
-    else if (hi !== undefined && t > hi) text = say("max", "{max}", shown(root, hi));
-    // A wrapper's complaint (the DateTimePicker's "Pick a date.") comes
-    // first: it names the half that is missing.
+    else if (lo !== undefined && t < lo) text = say("min", lo);
+    else if (hi !== undefined && t > hi) text = say("max", hi);
+    // A wrapper's own complaint comes first.
     hour.setCustomValidity(root.getAttribute("data-timepicker-error") || text);
   }
 
   /** Segments → value input, ARIA, list selection, validity. */
-  function commit(root, notify = true) {
+  function commit(root, { notify = true, byPerson = true } = {}) {
     const { hour, minute, meridiem, carrier, list } = parts(root);
     if (!hour || !minute || !carrier) return;
     // A 12-hour time with both numbers and no half yet is a morning one.
@@ -157,6 +169,12 @@
     if (carrier.value !== value) {
       carrier.value = value;
       if (notify) carrier.dispatchEvent(new Event("change", { bubbles: true }));
+      if (byPerson) root.dispatchEvent(new CustomEvent("timepicker:change", { bubbles: true, detail: { value } }));
+    }
+    // A message about the time goes as soon as the time is there, not on
+    // the next blur (the validator hears the hours segment alone).
+    if (byPerson && value && hour.dataset.touched !== undefined && hour.closest("form[data-validate]")) {
+      hour.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }
 
@@ -230,7 +248,7 @@
 
   function open(root) {
     const { list, toggle } = parts(root);
-    if (!list || toggle?.disabled) return;
+    if (!list || toggle?.disabled || readonly(root)) return;
     const { lo, hi } = bounds(root);
     root.querySelectorAll(".timepicker__slot").forEach((s) => {
       const t = toMin(s.getAttribute("data-value"));
@@ -257,11 +275,12 @@
     if (restoreFocus) focusSegment(hour);
   }
 
-  function pick(root, slot) {
+  function pick(root, slot, tapped = false) {
     const t = toMin(slot?.getAttribute("data-value"));
     if (t === undefined) return;
     setTime(root, t);
-    close(root, true);
+    close(root, !tapped);
+    if (tapped) parts(root).toggle?.focus({ preventScroll: true });
   }
 
   let typed = "";
@@ -315,7 +334,7 @@
 
   document.addEventListener("paste", (event) => {
     const seg = event.target;
-    if (!seg?.matches?.(".timepicker__segment")) return;
+    if (!seg?.matches?.(".timepicker__segment") || seg.readOnly) return;
     const text = event.clipboardData?.getData("text") ?? "";
     const m = /^\s*(\d{1,2})\s*[:.h]\s*(\d{2})\s*([ap])?\.?\s*m?\.?\s*$/i.exec(text) ??
       /^\s*(\d{1,2})(\d{2})\s*([ap])?\.?\s*m?\.?\s*$/i.exec(text);
@@ -346,16 +365,15 @@
         : /^Arrow(Up|Down)$/.test(event.key)
         ? 0
         : undefined;
-      if (event.altKey && event.key === "ArrowUp") {
-        // Alt+↑ closes the list, as the APG's combobox does.
-        event.preventDefault();
-        close(root, true);
-      } else if (to !== undefined) {
+      // (Alt+↑ closes the list: shared/js/picker.js.)
+      if (globalThis.uiKeys.modified(event)) return;
+      if (to !== undefined) {
         event.preventDefault();
         setActive(root, all[i < 0 && /Arrow/.test(event.key) ? 0 : to]);
       } else if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        if (active) pick(root, active);
+        // Held down since the press that opened the list: not a pick.
+        if (active && !event.repeat) pick(root, active);
       } else if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -370,6 +388,7 @@
     }
 
     if (!target.matches(".timepicker__segment")) return;
+    if (readonly(root) && event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     const { meridiem } = parts(root);
     if (target === meridiem) {
       if (event.key === "ArrowUp" || event.key === "ArrowDown") {
@@ -412,8 +431,9 @@
     } else if (event.key === "PageUp" || event.key === "PageDown") {
       event.preventDefault();
       const step = Number(list?.getAttribute("data-step")) || 15;
-      const t = (Number(hour.value) || 0) * 60 + (Number(minute.value) || 0);
-      setTime(root, t + (event.key === "PageUp" ? step : -step));
+      const t = current(root) ?? (Number(hour.value) || 0) * 60 + (Number(minute.value) || 0);
+      const { lo, hi } = bounds(root);
+      setTime(root, clamp(t + (event.key === "PageUp" ? step : -step), lo ?? 0, hi ?? 1439));
       target.select();
     } else if (target !== meridiem && (event.key === "Home" || event.key === "End")) {
       event.preventDefault();
@@ -457,10 +477,7 @@
     padSegments(root);
     if (isOpen(root)) close(root, false);
     const { hour } = parts(root);
-    if (hour?.closest("form[data-validate]")) {
-      hour.dataset.touched = "";
-      hour.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+    hour?.dispatchEvent(new Event("validate:check", { bubbles: true }));
   });
 
   document.addEventListener("click", (event) => {
@@ -486,10 +503,10 @@
       }
       const slot = target.closest(".timepicker__slot");
       if (slot) {
-        pick(root, slot);
+        pick(root, slot, globalThis.uiPointer.touch(event));
         return;
       }
-      if (target.matches("[data-segment='meridiem']") && !target.disabled && event.detail > 0) {
+      if (target.matches("[data-segment='meridiem']") && !target.disabled && !target.readOnly && event.detail > 0) {
         // A click on AM/PM switches it, like a native 12-hour field's.
         setHalf(target, !isPm(target));
         commit(root);
@@ -508,7 +525,7 @@
     if (!root) return;
     const value = event.detail?.value;
     if (typeof value === "string") fill(root, toMin(value) ?? null);
-    commit(root);
+    commit(root, { byPerson: false });
   });
 
   // A form reset. The browser does not put a hidden input back (its value
@@ -530,7 +547,7 @@
     carrier.type = "hidden";
     carrier.value = value;
     carrier.removeAttribute("aria-invalid");
-    commit(root, false);
+    commit(root, { notify: false, byPerson: false });
   }
   globalThis.uiInit("[data-timepicker]", init);
 })();

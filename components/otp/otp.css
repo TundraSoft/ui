@@ -22,6 +22,8 @@
 
 .otp__cells {
   position: relative;
+  /* A code reads left to right on a right-to-left page too. */
+  direction: ltr;
   display: none;
   align-self: flex-start;
   max-width: 100%;
@@ -62,7 +64,7 @@
 
 /* A focus ring is an outline (it survives forced colours; a shadow does not). */
 .otp__cell:focus-visible {
-  @mixin focus-ring 1px;
+  @mixin focus-ring var(--ring-offset-tight);
   border-color: var(--color-accent);
 }
 

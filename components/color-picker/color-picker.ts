@@ -42,7 +42,11 @@ export type ColorPickerProps = {
   /** Required: the trigger carries it (the root when `inline`); the panel is `<id>-panel`, the native input `<id>-native`. */
   id: string;
   name?: string;
-  /** Any CSS colour the script can parse: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`. @default "#3b82f6" */
+  /**
+   * Any CSS colour the script can parse: `#rgb`, `#rrggbb[aa]`, `rgb()`,
+   * `hsl()`. It is shown and posted as given until the colour is changed;
+   * a change is written in `format`. @default "#3b82f6"
+   */
   value?: string;
   /** @default "hex" */
   format?: ColorFormat;
@@ -55,21 +59,31 @@ export type ColorPickerProps = {
   presets?: string[];
   /** Draw the panel in the flow, always open, with no trigger. */
   inline?: boolean;
-  /** Accessible name of the trigger and the panel. @default `labels.label`, "Colour" */
+  /** Accessible name when no visible label names the picker; wins over `labelledBy`. @default `labels.label`, "Colour" */
   ariaLabel?: string;
   /**
-   * Id of the visible label that names the field (FormField passes it as
-   * `labelId`): the trigger and the no-script native input take it as
-   * `aria-labelledby`, which wins over `ariaLabel`.
+   * Id of the visible label that names the field (a FormField passes it):
+   * the trigger, which adds the colour shown ("Accent #3b82f6"), the
+   * panel and the no-script native input take it as `aria-labelledby`.
    */
-  labelId?: string;
+  labelledBy?: string;
   /** Id(s) of the text that describes the field (a `FormField`'s help or error): `aria-describedby` on the trigger and the native input. */
   describedBy?: string;
   /** Built-in text, any subset replaced (see {@link ColorPickerLabels}). */
   labels?: Partial<ColorPickerLabels>;
   disabled?: boolean;
+  /** Paint the error state (a server-side `RapidFormError` for this field). */
+  invalid?: boolean;
+  /**
+   * Goes on the native input, as on every other field. A colour field
+   * always holds a colour (HTML has no empty one), so it is always met.
+   */
+  required?: boolean;
+  /** Shown if `required` ever fails (a page that empties the field itself). */
+  requiredMessage?: string;
   /** The trigger's height and type, as `Input({ size })`. @default "md" */
   size?: InputSize;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -90,6 +104,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
   const value = props.value ?? "#3b82f6";
   const l = resolveLabels(COLOR_PICKER_LABELS, props.labels, { label: props.ariaLabel });
   const label = l.label;
+  const labelledBy = props.ariaLabel ? undefined : props.labelledBy;
   const scope = `${id}-search-scope`;
   const root = classAttrs(
     "color-picker",
@@ -113,8 +128,11 @@ export function ColorPicker(props: ColorPickerProps): Html {
       name: props.name,
       value: value.startsWith("#") && value.length === 7 ? value : undefined,
       disabled: props.disabled ? "" : undefined,
+      required: props.required ? "" : undefined,
+      "data-msg-required": props.required ? props.requiredMessage : undefined,
       "aria-label": label,
-      "aria-labelledby": props.labelId,
+      "aria-labelledby": labelledBy,
+      "aria-invalid": props.invalid ? "true" : undefined,
       "aria-describedby": props.describedBy,
     })
   }>`;
@@ -127,10 +145,12 @@ export function ColorPicker(props: ColorPickerProps): Html {
         "aria-expanded": "false",
         "aria-controls": `${id}-panel`,
         "aria-label": label,
-        "aria-labelledby": props.labelId,
+        // The name (the visible label, else its own aria-label), then the colour shown.
+        "aria-labelledby": `${labelledBy ?? id} ${id}-text`,
+        "aria-invalid": props.invalid ? "true" : undefined,
         "aria-describedby": props.describedBy,
         disabled: props.disabled ? "" : undefined,
-      })}><span class="color-picker__swatch" aria-hidden="true"></span><span class="color-picker__text" data-color-picker-text>${value}</span></button>
+      })}><span class="color-picker__swatch" aria-hidden="true"></span><span class="color-picker__text" id="${id}-text" data-color-picker-text>${value}</span></button>
   `;
   const alpha = props.alpha
     ? html`<label class="color-picker__slider"><span class="sr-only">${l.alpha}</span><input type="range" ${
@@ -140,6 +160,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
         max: "100",
         step: "1",
         value: "100",
+        disabled: props.disabled ? "" : undefined,
         form: scope,
         "data-validate-skip": "",
       })
@@ -152,6 +173,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
           classAttrs("color-picker__preset", {
             "data-color-picker-preset": "",
             "data-color": c,
+            disabled: props.disabled ? "" : undefined,
             "aria-label": c,
             title: c,
           })
@@ -164,14 +186,16 @@ export function ColorPicker(props: ColorPickerProps): Html {
       id: `${id}-panel`,
       role: props.inline ? "group" : "dialog",
       "aria-label": label,
+      "aria-labelledby": labelledBy,
       hidden: props.inline ? undefined : "",
     })
   }>
     <div ${
     classAttrs("color-picker__area", {
       "data-color-picker-area": "",
-      tabindex: "0",
+      tabindex: props.disabled ? undefined : "0",
       role: "slider",
+      "aria-disabled": props.disabled ? "true" : undefined,
       "aria-label": l.area,
       "aria-valuemin": "0",
       "aria-valuemax": "100",
@@ -186,6 +210,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
       max: "360",
       step: "1",
       value: "0",
+      disabled: props.disabled ? "" : undefined,
       form: scope,
       "data-validate-skip": "",
     })
@@ -197,6 +222,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
     classAttrs("input input--sm color-picker__field", {
       "data-color-picker-field": "",
       value,
+      disabled: props.disabled ? "" : undefined,
       form: scope,
       "data-validate-skip": "",
       "aria-label": l.value,

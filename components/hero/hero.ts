@@ -54,9 +54,10 @@ export type HeroProps = {
   /**
    * Fill the first screen: at least the small viewport's height (`svh`,
    * so a phone's collapsing toolbar never pushes the bottom off) minus
-   * `--hero-fill-offset` (default `--scroll-padding-top`, the sticky
-   * header's height), the text centred in the room. With a `footer`, hero
-   * and footer together are exactly that first screen.
+   * `--hero-fill-offset` (default: the room the layout's header takes,
+   * `--layout-header-room`, sticky or not; outside a layout,
+   * `--scroll-padding-top`), the text centred in the room. With a
+   * `footer`, hero and footer together are exactly that first screen.
    */
   fill?: boolean;
   /** A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. */

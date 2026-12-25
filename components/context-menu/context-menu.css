@@ -14,7 +14,7 @@
   padding: var(--space-2);
   /* The point it was opened at (context-menu.js), so it grows from the
      click even when it was flipped or pushed back from an edge. */
-  transform-origin: var(--context-menu-origin, top left);
+  transform-origin: var(--context-menu-origin, top var(--origin-start));
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }
 
@@ -24,7 +24,7 @@
 
 /* Opened upwards (no room below the pointer). */
 .context-menu[data-side="top"] {
-  transform-origin: var(--context-menu-origin, bottom left);
+  transform-origin: var(--context-menu-origin, bottom var(--origin-start));
   animation-name: ui-float-up-in;
 }
 

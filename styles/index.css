@@ -7,6 +7,7 @@
 @import "./typography.css" layer(base);
 @import "./motion.css" layer(base);
 @import "./page.css";
+@import "./chart-skin.css";
 @import "./utilities.css" layer(utilities);
 @import "./print.css" layer(print);
 

@@ -1,16 +1,24 @@
 /*
  * Carousel: drives a snapping scroll track (`[data-carousel-track]`).
  * Prev/next scroll one slide (smoothly; instantly under reduced motion),
- * dots jump to a slide, Left/Right on the focused track or region do the
- * same, and the active slide — the one most in view — is tracked with an
- * IntersectionObserver so the dots and the end-state of the buttons stay
- * right however the track was scrolled. `data-carousel-loop` wraps at the
- * ends; `data-carousel-autoplay="<ms>"` advances on a timer that pauses
- * while the region is hovered or holds focus, and while it is off screen.
- * Its `[data-carousel-rotate]` button stops it for good (the root gets
- * `data-carousel-stopped`; the button is renamed `data-label-start`) and
- * starts it again. A slide change is announced in `[data-carousel-status]`
- * (`data-label-position`) — never while the slides rotate by themselves.
+ * dots jump to a slide, Left/Right and Home/End on the focused track or on
+ * one of the carousel's own buttons do the same (keys pressed in a slide's
+ * content are that content's). The active slide is worked out from where
+ * the track stands, on every scroll and resize, so the dots and the
+ * end-state of the buttons stay right however it got there.
+ * `data-carousel-loop` wraps at the ends; `data-carousel-autoplay="<ms>"`
+ * advances on a timer that pauses while the region is hovered or holds
+ * focus, and while it is off screen. Its `[data-carousel-rotate]` button
+ * stops it for good (the root gets `data-carousel-stopped`; the button is
+ * renamed `data-label-start`) and starts it again: that start holds, with
+ * the pointer and focus still on the button, until either next enters the
+ * slides. A slide change is announced once the track settles (`uiLive`, in
+ * the words of `data-label-position`) — never while the slides rotate by
+ * themselves.
+ *
+ * While every slide fits there is nothing to go to: the root gets
+ * `data-carousel-fits` (the stylesheet hides the buttons and dots), and the
+ * track is no tab stop then, nor while it is stacked.
  *
  * A stacked carousel (`stack*`: the stylesheet turns the track into a
  * grid) is left alone — no keys, no autoplay. `data-carousel-scroll="page"`
@@ -32,8 +40,13 @@
   };
   const pinned = (root) => root.hasAttribute("data-carousel-pinned");
   /** The scrollLeft that brings a slide to the track's start edge. */
-  const targetOf = (track, slide) =>
-    slide.offsetLeft - track.offsetLeft - (parseFloat(getComputedStyle(track).paddingInlineStart) || 0);
+  function targetOf(track, slide) {
+    const css = getComputedStyle(track);
+    const pad = parseFloat(css.paddingInlineStart) || 0;
+    const t = track.getBoundingClientRect();
+    const r = slide.getBoundingClientRect();
+    return track.scrollLeft + (css.direction === "rtl" ? r.right - t.right + pad : r.left - t.left - pad);
+  }
 
   /* ----------------------------------------------------- side buttons */
   // Each side button goes outside the slides by its own size plus a gap
@@ -209,13 +222,9 @@
   // stays untransformed — it is the snap target, and snapping measures
   // transformed boxes. The slide nearest the middle is the active one.
   const depthy = (root) => root.classList.contains("carousel--depth");
-  function depth(root) {
-    const track = trackOf(root);
-    const slides = slidesOf(root);
-    if (!track) return;
-    let frame = 0;
-    const paint = () => {
-      frame = 0;
+  /** What to run on each scroll frame of a depth carousel. */
+  function depth(root, track, slides) {
+    return () => {
       if (stacked(root)) {
         slides.forEach((slide) => {
           slide.style.removeProperty("--carousel-p");
@@ -250,12 +259,37 @@
       });
       setActive(root, best);
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(paint);
-    };
-    track.addEventListener("scroll", schedule, { passive: true });
-    addEventListener("resize", schedule);
-    paint();
+  }
+
+  /* ----------------------------------------------------- where it stands */
+  /** The slide at the track's start edge; `active` is the last one once the track is at its end. */
+  function standing(track, slides) {
+    const max = track.scrollWidth - track.clientWidth;
+    const x = Math.abs(track.scrollLeft);
+    if (x <= 2) return { first: 0, active: 0 };
+    let first = 0;
+    let nearest = Infinity;
+    slides.forEach((slide, i) => {
+      const off = Math.abs(targetOf(track, slide) - track.scrollLeft);
+      if (off < nearest - 1) {
+        nearest = off;
+        first = i;
+      }
+    });
+    // With several slides per view the last ones never reach the start
+    // edge: the scroll end counts as the last slide, so the dots and the
+    // buttons agree with the track.
+    return { first, active: x >= max - 2 ? slides.length - 1 : first };
+  }
+
+  /** Whether there is anything to scroll to: the buttons, the dots and the tab stop follow. */
+  function fit(root, track) {
+    const list = stacked(root);
+    const fits = !list && !pinned(root) && track.scrollWidth - track.clientWidth <= 2;
+    root.toggleAttribute("data-carousel-fits", fits);
+    if (list || fits) track.removeAttribute("tabindex");
+    else track.setAttribute("tabindex", "0");
+    schedule(root);
   }
 
   function current(root) {
@@ -268,11 +302,19 @@
     return !!s?.autoplay && !root.hasAttribute("data-carousel-paused");
   };
 
-  function announce(root, index) {
-    const status = root.querySelector("[data-carousel-status]");
-    if (!status) return;
-    const text = root.getAttribute("data-label-position") || "{n} of {total}";
-    status.textContent = text.replace("{n}", String(index + 1)).replace("{total}", String(slidesOf(root).length));
+  // Said once the track has settled: a jump passes every slide between.
+  const SETTLE_MS = 250;
+  function announce(root) {
+    const s = state.get(root);
+    clearTimeout(s.saying);
+    s.saying = setTimeout(() => {
+      if (!root.isConnected) return;
+      s.asked = false;
+      const text = root.getAttribute("data-label-position") || "{n} of {total}";
+      globalThis.uiLive.announce(
+        globalThis.uiFormat.fill(text, { n: current(root) + 1, total: slidesOf(root).length }),
+      );
+    }, SETTLE_MS);
   }
 
   function setActive(root, index) {
@@ -282,7 +324,7 @@
     s.index = index;
     // The first pick is the page loading, not a change; a rotation nobody
     // asked for is not announced either.
-    if (!first && !rotating(root)) announce(root, index);
+    if (!first && (s.asked || !rotating(root))) announce(root);
     const slides = slidesOf(root);
     root.querySelectorAll("[data-carousel-to]").forEach((dot) => {
       if (Number(dot.getAttribute("data-carousel-to")) === index) dot.setAttribute("aria-current", "true");
@@ -291,8 +333,14 @@
     const loop = root.hasAttribute("data-carousel-loop") && !pinned(root);
     const prev = root.querySelector("[data-carousel-prev]");
     const next = root.querySelector("[data-carousel-next]");
-    if (prev) prev.disabled = !loop && index <= 0;
-    if (next) next.disabled = !loop && index >= slides.length - 1;
+    const off = [[prev, !loop && index <= 0], [next, !loop && index >= slides.length - 1]];
+    for (const [button, disabled] of off) {
+      if (!button) continue;
+      // A disabled button drops focus: the track takes it, where the arrows
+      // go on and another Enter does nothing.
+      if (disabled && button === document.activeElement) globalThis.uiFocus.to(trackOf(root));
+      button.disabled = disabled;
+    }
   }
 
   /* -------------------------------------------------------- autoplay */
@@ -300,12 +348,15 @@
     const s = state.get(root);
     if (!s || !s.autoplay) return;
     clearTimeout(s.timer);
-    if (s.stopped || s.hovered || s.focused || !s.visible || reduced() || stacked(root) || pinned(root)) {
+    const held = !s.started && (s.hovered || s.focused);
+    const still = reduced() || stacked(root) || pinned(root) || root.hasAttribute("data-carousel-fits");
+    if (s.stopped || held || !s.visible || still) {
       root.setAttribute("data-carousel-paused", "");
       return;
     }
     root.removeAttribute("data-carousel-paused");
     s.timer = setTimeout(() => {
+      s.asked = false;
       const n = slidesOf(root).length;
       const next = current(root) + 1;
       goTo(root, next >= n && !root.hasAttribute("data-carousel-loop") ? 0 : next);
@@ -322,38 +373,47 @@
       focused: false,
       visible: true,
       stopped: false,
+      started: false, // by hand, on the start button
+      asked: false, // the move under way was asked for
+      first: 0,
       timer: 0,
+      saying: 0,
     };
     state.set(root, s);
     const slides = slidesOf(root);
     const track = trackOf(root);
+    const pause = (key, on) => {
+      s[key] = on;
+      schedule(root);
+    };
     if (track) {
-      // The slide with the largest visible share is the active one.
-      const ratios = new Map();
-      const io = new IntersectionObserver((entries) => {
-        for (const e of entries) ratios.set(e.target, e.intersectionRatio);
-        // A pinned carousel's active slide follows the page (followPage),
-        // a depth one's the middle (depth).
-        if (pinned(root) || depthy(root)) return;
-        let best = 0;
-        let bestRatio = -1;
-        slides.forEach((slide, i) => {
-          const r = ratios.get(slide) ?? 0;
-          if (r > bestRatio + 0.01) {
-            bestRatio = r;
-            best = i;
-          }
+      // A pinned carousel's active slide follows the page (followPage), a
+      // depth one's the middle (depth).
+      const paint = depthy(root) ? depth(root, track, slides) : () => {
+        if (pinned(root)) return;
+        const at = standing(track, slides);
+        s.first = at.first;
+        setActive(root, at.active);
+      };
+      let frame = 0;
+      let resized = false;
+      const later = () => {
+        frame ||= requestAnimationFrame(() => {
+          frame = 0;
+          if (resized) fit(root, track);
+          resized = false;
+          paint();
         });
-        // With several slides per view the last ones can never be "most
-        // visible": the scroll end counts as the last slide, the start as
-        // the first, so the dots and the buttons agree with the track.
-        const max = track.scrollWidth - track.clientWidth;
-        const x = Math.abs(track.scrollLeft);
-        if (max > 2 && x >= max - 2) best = slides.length - 1;
-        else if (x <= 2) best = 0;
-        setActive(root, best);
-      }, { root: track, threshold: [0, 0.25, 0.5, 0.75, 1] });
-      slides.forEach((slide) => io.observe(slide));
+      };
+      track.addEventListener("scroll", later, { passive: true });
+      const box = new ResizeObserver(() => {
+        resized = true;
+        later();
+      });
+      [track, ...slides].forEach((el) => box.observe(el));
+      paint();
+      track.addEventListener("pointerenter", () => pause("started", false));
+      track.addEventListener("focusin", () => pause("started", false));
       const vis = new IntersectionObserver((entries) => {
         s.visible = entries.some((e) => e.isIntersecting);
         schedule(root);
@@ -362,10 +422,6 @@
     } else {
       setActive(root, 0);
     }
-    const pause = (key, on) => {
-      s[key] = on;
-      schedule(root);
-    };
     root.addEventListener("pointerenter", () => pause("hovered", true));
     root.addEventListener("pointerleave", () => pause("hovered", false));
     root.addEventListener("focusin", () => pause("focused", true));
@@ -380,8 +436,24 @@
       paged.add(root);
       layoutPage(root);
     }
-    if (depthy(root)) depth(root);
-    schedule(root);
+    if (track) fit(root, track);
+  }
+
+  /** A move someone asked for: announced even while the slides rotate. */
+  function ask(root, index) {
+    const s = state.get(root);
+    if (s) s.asked = true;
+    goTo(root, index);
+  }
+
+  /**
+   * One slide on or back. Back counts from the slide at the start edge: at
+   * the end of a row that shows several, the active slide is the last one
+   * and the one before it is on screen already.
+   */
+  function turn(root, by) {
+    const row = by < 0 && !pinned(root) && !depthy(root) && current(root) > 0;
+    ask(root, (row ? state.get(root).first : current(root)) + by);
   }
 
   /** The stop / start button: a person's stop holds whatever the pointer does next. */
@@ -389,6 +461,7 @@
     const s = state.get(root);
     if (!s) return;
     s.stopped = !s.stopped;
+    s.started = !s.stopped;
     root.toggleAttribute("data-carousel-stopped", s.stopped);
     const name = root.getAttribute(s.stopped ? "data-label-start" : "data-label-stop");
     if (name) button.setAttribute("aria-label", name);
@@ -407,19 +480,22 @@
     const dot = event.target.closest?.("[data-carousel-to]");
     const root = (prev ?? next ?? dot)?.closest("[data-carousel]");
     if (!root) return;
-    if (prev) goTo(root, current(root) - 1);
-    else if (next) goTo(root, current(root) + 1);
-    else goTo(root, Number(dot.getAttribute("data-carousel-to")));
+    if (dot) ask(root, Number(dot.getAttribute("data-carousel-to")));
+    else turn(root, prev ? -1 : 1);
   });
 
+  const OWN = "[data-carousel-track], [data-carousel-prev], [data-carousel-next], [data-carousel-to], " +
+    "[data-carousel-rotate]";
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const root = event.target.closest?.("[data-carousel]");
-    if (!root || event.target.closest("input, textarea, select, [contenteditable]") || stacked(root)) return;
-    const rtl = getComputedStyle(root).direction === "rtl";
-    const forward = (event.key === "ArrowRight") !== rtl;
+    if (!event.target.matches?.(OWN)) return;
+    const root = event.target.closest("[data-carousel]");
+    if (!root || stacked(root) || root.hasAttribute("data-carousel-fits")) return;
+    const edge = globalThis.uiKeys.edge(event);
+    const by = globalThis.uiKeys.step(event, { within: root });
+    if (!edge && !by) return;
     event.preventDefault();
-    goTo(root, current(root) + (forward ? 1 : -1));
+    if (by) turn(root, by);
+    else ask(root, edge === "first" ? 0 : slidesOf(root).length - 1);
   });
 
   globalThis.uiInit("[data-carousel]", init);

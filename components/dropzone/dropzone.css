@@ -16,7 +16,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-6) var(--space-4);
-  border: 1.5px dashed var(--color-border-strong);
+  border: var(--border-width-thick) dashed var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface-alt);
   text-align: center;
@@ -88,8 +88,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: var(--control-height-md);
+  height: var(--control-height-md);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
@@ -157,8 +157,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
   border-radius: var(--radius-sm);
   background: var(--color-surface-sunken);
   color: var(--color-text-muted);
@@ -279,10 +279,6 @@
 
   &:hover {
     color: var(--color-danger);
-  }
-
-  &:focus-visible {
-    outline-offset: 2px;
   }
 }
 

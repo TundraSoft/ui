@@ -131,6 +131,10 @@
   pointer-events: none;
 }
 
+.slider__input[aria-invalid="true"] ~ .slider__thumb {
+  border-color: var(--color-danger);
+}
+
 .slider__input:focus-visible ~ .slider__thumb {
   @mixin focus-ring var(--ring-offset);
 }
@@ -151,6 +155,10 @@
 .slider--stepped .slider__thumb {
   background: var(--color-accent);
   border-color: var(--color-accent);
+}
+
+.slider--stepped .slider__input[aria-invalid="true"] ~ .slider__thumb {
+  border-color: var(--color-danger);
 }
 
 /* Ticks are evenly spaced by flex, not positioned per-tick, so the

@@ -26,6 +26,9 @@
   max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
   z-index: var(--z-dropdown);
   padding: var(--space-2);
+  /* A hovered row sets this for its own buttons; a menu inside the row
+     keeps the menu's hover ground. */
+  --btn-ghost-hover-ground: initial;
   /* A long menu scrolls inside the panel, under a search box that stays. */
   display: flex;
   flex-direction: column;
@@ -118,7 +121,7 @@ html:not(.js) .dropdown__search {
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: var(--font-size-sm);
+  font-size: max(var(--field-font-size-min), var(--font-size-sm));
 
   &::placeholder {
     color: var(--color-text-subtle);

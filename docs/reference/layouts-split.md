@@ -14,25 +14,27 @@ Shown on its demo page (`deno task build:demos`, then `demo/layouts/split.html`)
 SplitLayout(props: SplitLayoutProps): Html
 ```
 
-Master/detail two-pane frame; one pane at a time on phones. A skip link
-aimed at `#<contentId>` (the detail) lets a keyboard pass a long list.
+Master/detail two-pane frame; one pane at a time on phones. Both panes
+sit in the page's `<main>`, so whichever a phone shows is in it. A skip
+link aimed at `#<contentId>` (the detail) lets a keyboard pass a long
+list; where only the list shows, the script takes it there instead.
 
 ## Types
 
 ### `SplitLayoutProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `header` | `Html` |  |  |
-| `subheader` | `Html` |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
-| `pane` | `Html` | yes | The master pane (a list). Gets a stable id so it can be swapped. |
-| `paneId` | `string` |  |  |
-| `content` | `Html` | yes | The detail. |
-| `contentId` | `string` |  |  |
-| `mobileView` | `"pane" | "detail"` |  | Which pane a phone shows — a route decision (e.g. `/inbox` → list, `/inbox/42` → detail). The detail should carry its own back link. |
-| `footer` | `Html` |  | Under both panes, the full width: a status line, legal links. The page scrolls to it past the panes. |
-| `stickyHeader` | `boolean` |  | Header is sticky by default. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `header` | `Html` |  |  |  |
+| `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
+| `pane` | `Html` | yes |  | The master pane (a list). Gets a stable id so it can be swapped. |
+| `paneId` | `string` |  |  |  |
+| `content` | `Html` | yes |  | The detail. |
+| `contentId` | `string` |  |  |  |
+| `mobileView` | `"pane" \| "detail"` |  |  | Which pane a phone shows — a route decision (e.g. `/inbox` → list, `/inbox/42` → detail). The detail should carry its own back link. |
+| `footer` | `Html` |  |  | Under both panes, the full width: a status line, legal links. The page scrolls to it past the panes. |
+| `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -62,12 +64,12 @@ SplitLayout({
 ```html
 <div class="layout layout--split layout--show-detail">
   <header class="layout__header">
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Site">
       <div class="navbar__brand">Acme</div>
       <div class="navbar__spacer"></div>
     </nav>
   </header>
-  <div class="layout__body">
+  <main class="layout__body">
     <section class="layout__pane" id="pane">
       <ul class="menu__list">
         <li>
@@ -82,11 +84,11 @@ SplitLayout({
         </li>
       </ul>
     </section>
-    <main class="layout__content" id="main-content">
+    <div class="layout__content" id="main-content">
       <h1>INV-2047</h1>
       <p>…</p>
-    </main>
-  </div>
+    </div>
+  </main>
 </div>
 ```
 

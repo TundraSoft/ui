@@ -1,13 +1,16 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 import { Resend, type ResendProps } from "../resend/resend.ts";
 
 /** The text `Otp` prints of its own. */
 export type OtpLabels = {
   /** Accessible name of each cell; `{n}` and `{total}` are filled. Default "Digit {n} of {total}". */
   cell: string;
+  /** The same for `mode: "alphanumeric"`. Default "Character {n} of {total}". */
+  cellAlphanumeric: string;
   /** The cell group's accessible name when neither `ariaLabel` nor a text `label` gives one. Default "One-time code". */
   name: string;
   /** Announced while the code is being checked. Default "Checking the code". */
@@ -21,6 +24,7 @@ export type OtpLabels = {
 /** English defaults of `OtpLabels`. */
 export const OTP_LABELS: OtpLabels = {
   cell: "Digit {n} of {total}",
+  cellAlphanumeric: "Character {n} of {total}",
   name: "One-time code",
   checking: "Checking the code",
   ok: "Code accepted",
@@ -34,10 +38,6 @@ export const OTP_LABELS: OtpLabels = {
  */
 export type OtpState = "checking" | "ok" | "bad";
 
-/** Fill the `{name}` placeholders of a label. */
-const fill = (text: string, values: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
-
 export type OtpProps = {
   /** Required: cells are `<id>-1 … <id>-N`, the label targets the first. */
   id: string;
@@ -50,11 +50,18 @@ export type OtpProps = {
   label?: string | Html;
   /**
    * Accessible name of the cell group when there is no visible `label`
-   * (or the label is markup). @default the text `label`, else `labels.name`
+   * (or the label is markup); wins over `labelledBy`.
+   * @default the text `label`, else `labels.name`
    */
   ariaLabel?: string;
-  /** Help text under the cells (`<id>-help`, FormField's name and id for it). */
-  help?: string | Html;
+  /**
+   * Id of the visible label that names the code (a FormField passes it):
+   * on the group and the field a page without the script shows, and before
+   * each cell's own name ("Code Digit 1 of 6").
+   */
+  labelledBy?: string;
+  /** Help text under the cells (`<id>-hint`). */
+  hint?: string | Html;
   /** Set from `RapidFormError.fields[name]` (§6). */
   error?: string;
   /**
@@ -79,7 +86,7 @@ export type OtpProps = {
   autofocus?: boolean;
   disabled?: boolean;
   /** Submit the surrounding form as soon as every cell is filled. */
-  autoSubmit?: boolean;
+  autosubmit?: boolean;
   /**
    * Render in a result state: a reply that swaps the Otp back in with
    * `state: "bad"` plays the refusal (shake, clear, focus the first cell)
@@ -116,9 +123,12 @@ export function Otp(props: OtpProps): Html {
   const length = Math.max(1, props.length ?? 6);
   const value = (props.value ?? "").slice(0, length);
   const numeric = props.mode !== "alphanumeric";
-  const own = props.error ? `${props.id}-error` : props.help ? `${props.id}-help` : undefined;
+  const own = props.error ? `${props.id}-error` : props.hint ? `${props.id}-hint` : undefined;
   const describedBy = [own, props.describedBy].filter(Boolean).join(" ") || undefined;
   const invalid = Boolean(props.error || props.invalid);
+
+  // The field's label from outside; the Otp's own `label` names it natively.
+  const labelledBy = props.ariaLabel ? undefined : props.labelledBy;
 
   const cells: Html[] = [];
   for (let i = 0; i < length; i++) {
@@ -127,7 +137,7 @@ export function Otp(props: OtpProps): Html {
     }
     cells.push(html`
       <input class="otp__cell" id="${props.id}-${i + 1}" type="text" value="${value[i] ?? ""}"
-        aria-label="${fill(l.cell, {
+        aria-label="${fillLabel(numeric ? l.cell : l.cellAlphanumeric, {
           n: i + 1,
           total: length,
         })}" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip
@@ -139,18 +149,27 @@ export function Otp(props: OtpProps): Html {
           autocomplete: i === 0 ? "one-time-code" : "off",
           autofocus: props.autofocus && i === 0 ? "" : undefined,
           disabled: props.disabled ? "" : undefined,
+          "aria-labelledby": labelledBy && `${labelledBy} ${props.id}-${i + 1}`,
           "aria-invalid": invalid ? "true" : undefined,
           "aria-describedby": describedBy,
+          // A click on a FormField's label focuses the first cell (label-control.js).
+          "data-field-control": i === 0 ? "" : undefined,
+          "data-field-named": i === 0 && props.ariaLabel ? "" : undefined,
         })}>
     `);
   }
 
   return html`
-    <div${classAttrs("otp", props.attrs, invalid && "otp--invalid", props.disabled && "otp--disabled")}
+    <div${classAttrs(
+      "otp",
+      mergeAttrs(props.attrs, { id: props.id }),
+      invalid && "otp--invalid",
+      props.disabled && "otp--disabled",
+    )}
       data-otp data-validate-field
       data-validate-group${renderAttrs({
         "data-otp-mode": numeric ? "numeric" : "alphanumeric",
-        "data-otp-submit": props.autoSubmit ? "" : undefined,
+        "data-otp-submit": props.autosubmit ? "" : undefined,
         "data-otp-state": props.state,
         ...labelAttrs({ checking: l.checking, ok: l.ok, bad: l.bad }),
       })}>${props.label &&
@@ -163,19 +182,21 @@ export function Otp(props: OtpProps): Html {
             disabled: props.disabled ? "" : undefined,
             required: props.required ? "" : undefined,
             "data-msg-required": props.requiredMessage,
+            ...nameAttrs({ ariaLabel: props.ariaLabel, labelledBy }),
             // The carrier is out of sight: its errors are reported on the first cell.
             "data-validate-proxy": `#${props.id}-1`,
             "aria-invalid": invalid ? "true" : undefined,
             "aria-describedby": describedBy,
           },
-        )}><div class="otp__cells" role="group" aria-label="${l
-        .name}">${cells}<span class="otp__done" aria-hidden="true">${Icon("check", {
+        )}><div class="otp__cells" role="group"${renderAttrs(
+          nameAttrs({ ariaLabel: labelledBy ? undefined : l.name, labelledBy }),
+        )}>${cells}<span class="otp__done" aria-hidden="true">${Icon("check", {
           size: 22,
         })}</span></div><span class="sr-only" aria-live="polite" data-otp-live>${props.state
         ? l[props.state]
         : ""}</span>${props.error
         ? html`<p class="form-field__error" id="${props.id}-error" role="alert">${props.error}</p>`
-        : props.help && html`<p class="form-field__help" id="${props.id}-help">${props.help}</p>`}${props.resend &&
+        : props.hint && html`<p class="form-field__help" id="${props.id}-hint">${props.hint}</p>`}${props.resend &&
         html`<div class="otp__resend">${Resend(props.resend)}</div>`}</div>
   `;
 }

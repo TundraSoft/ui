@@ -1,10 +1,11 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
 
-export type BannerVariant = "neutral" | "info" | "success" | "warning" | "danger" | "accent";
+export type BannerTone = Tone;
 
 /** The words a `Banner` prints of its own. */
 export type BannerLabels = {
@@ -31,7 +32,7 @@ export function bannerDismissed(cookieHeader: string | null | undefined, storage
 export type BannerProps = {
   id?: string;
   /** Colour. `accent` is the brand strip — a launch, a promotion. @default "neutral" */
-  variant?: BannerVariant;
+  tone?: BannerTone;
   /** The one line (two at most) the strip says. */
   body: string | Html;
   /**
@@ -51,24 +52,25 @@ export type BannerProps = {
    * last one.
    */
   storageKey?: string;
-  /** Leading icon; status variants get one by default. Pass `false` to suppress. */
-  icon?: Html | false;
+  /** Leading icon: an icon name or markup; status tones get one by default. Pass `false` to suppress. */
+  icon?: IconSlot | false;
   /** Stays at the top of the viewport while the page scrolls. */
   sticky?: boolean;
   /**
    * How a screen reader announces it: `alert` interrupts (an outage
    * notice swapped in), `status` waits its turn, `none` renders no live
    * role (a static strip that was on the page from the start). Defaults by
-   * variant, as `Alert` does: `alert` for warning and danger, `status` for
+   * tone, as `Alert` does: `alert` for warning and danger, `status` for
    * the rest.
    */
   role?: "status" | "alert" | "none";
   /** Built-in text, any subset replaced (see {@link BannerLabels}). */
   labels?: Partial<BannerLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
-const VARIANT_CLASS: Record<BannerVariant, string> = {
+const TONE_CLASS: Record<BannerTone, string> = {
   neutral: "",
   info: "banner--info",
   success: "banner--success",
@@ -77,13 +79,14 @@ const VARIANT_CLASS: Record<BannerVariant, string> = {
   accent: "banner--accent",
 };
 
-function defaultIcon(variant: BannerVariant): Html | undefined {
-  switch (variant) {
+function defaultIcon(tone: BannerTone): Html | undefined {
+  switch (tone) {
     case "success":
       return Icon("check", { size: 15 });
     case "warning":
-    case "danger":
       return Icon("warning", { size: 15 });
+    case "danger":
+      return Icon("xCircle", { size: 15 });
     case "info":
       return Icon("info", { size: 15 });
     default:
@@ -103,9 +106,9 @@ function defaultIcon(variant: BannerVariant): Html | undefined {
  */
 export function Banner(props: BannerProps): Html {
   const l = resolveLabels(BANNER_LABELS, props.labels);
-  const variant = props.variant ?? "neutral";
-  const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
-  const role = props.role ?? (variant === "warning" || variant === "danger" ? "alert" : "status");
+  const tone = props.tone ?? "neutral";
+  const icon = props.icon === false ? undefined : props.icon ? iconOf(props.icon, 15) : defaultIcon(tone);
+  const role = props.role ?? (tone === "warning" || tone === "danger" ? "alert" : "status");
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     role: role === "none" ? undefined : role,
@@ -115,7 +118,7 @@ export function Banner(props: BannerProps): Html {
   });
   const action = props.action;
   return html`
-    <div ${classAttrs(cx("banner", VARIANT_CLASS[variant], props.sticky && "banner--sticky"), attrs)}>
+    <div ${classAttrs(cx("banner", TONE_CLASS[tone], props.sticky && "banner--sticky"), attrs)}>
       <div class="banner__inner">${icon && html`
         <span class="banner__icon" aria-hidden="true">${icon}</span>
       `}<span class="banner__body">${props.body}</span>${action

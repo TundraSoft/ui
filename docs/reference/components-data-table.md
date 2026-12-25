@@ -15,7 +15,7 @@ RowActions(props: RowActionsProps): Html
 ```
 
 Row actions as an in-row strip (or, with `display: "menu"`, an anchored
-Dropdown — see {@link RowActionsDisplay}): the kebab
+Dropdown — see [`RowActionsDisplay`](#rowactionsdisplay)): the kebab
 opens a row-height ink strip of labelled buttons anchored at the row's
 end (it covers the row's values while open, nothing moves, nothing
 floats), with a close button; Escape and an outside click close it and
@@ -29,7 +29,7 @@ swapped with `target`) or are bare buttons; any may `confirm` first.
 ### `DataTableCellEditor`
 
 ```ts
-DataTableCellEditor<T>(props: DataTableProps, columnKey: string, row: T, options = …: DataTableCellEditorOptions): Html
+DataTableCellEditor<T>(props: DataTableProps<T>, columnKey: string, row: T, options?: DataTableCellEditorOptions): Html
 ```
 
 The editor of one editable cell (`DataTableColumn.edit`) — what the
@@ -42,7 +42,7 @@ The id is `<table id>-edit-<column key>-<row key>`.
 ### `DataTable`
 
 ```ts
-DataTable<T>(props: DataTableProps): Html
+DataTable<T>(props: DataTableProps<T>): Html
 ```
 
 The one table: sticky header, pinned / mono / numeric columns, sort
@@ -58,7 +58,7 @@ and Columns forms), so it must not itself sit inside a `<form>`.
 ### `DataTableRows`
 
 ```ts
-DataTableRows<T>(props: DataTableProps, rows: typeOperator): Html
+DataTableRows<T>(props: DataTableProps<T>, rows: readonly T[]): Html
 ```
 
 Rows of a table and nothing around them: the `<tr>`s (with their detail
@@ -82,10 +82,10 @@ The control a column filter renders: a text box (matches anywhere) or a select (
 
 One choice of a `select` column filter.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes | What is submitted (server mode) or compared with the cell's text (client mode, whole words: "Active" never keeps "Inactive"). |
-| `label` | `string` |  | What the list shows. @default the value |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  | What is submitted (server mode) or compared with the cell's text (client mode, whole words: "Active" never keeps "Inactive"). |
+| `label` | `string` |  | the value | What the list shows. |
 
 ### `DataTableFilter`
 
@@ -104,14 +104,14 @@ column's heading (sticky with it).
   (`<id>-filters`, a GET the runtime swaps into the table): Enter in a
   text filter and a pick in a select submit it.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | `DataTableFilterType` | yes |  |
-| `options` | `DataTableFilterOption[]` |  | `select`: the choices. A first "all" choice with an empty value is added for you. |
-| `value` | `string` |  | The current value: what the request carried (server mode), or a filter applied on load (client mode). |
-| `name` | `string` |  | Field name. @default the column key |
-| `placeholder` | `string` |  | `text`: the placeholder. `select`: the label of the empty "all" choice. |
-| `ariaLabel` | `string` |  | Accessible name of the control. @default "Filter <column label>" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `DataTableFilterType` | yes |  |  |
+| `options` | `DataTableFilterOption[]` |  |  | `select`: the choices. A first "all" choice with an empty value is added for you. |
+| `value` | `string` |  |  | The current value: what the request carried (server mode), or a filter applied on load (client mode). |
+| `name` | `string` |  | the column key | Field name. |
+| `placeholder` | `string` |  |  | `text`: the placeholder. `select`: the label of the empty "all" choice. |
+| `ariaLabel` | `string` |  | `"Filter <column label>"` | Accessible name of the control. |
 
 ### `DataTableFields`
 
@@ -119,7 +119,7 @@ Hidden fields a form of the table carries, by name. A list is one field
 per entry under the same name (the visible columns, `cols=a&cols=b`).
 
 ```ts
-type DataTableFields = Readonly
+type DataTableFields = Readonly<Record<string, string | readonly string[]>>
 ```
 
 ### `DataTableColumnToggle`
@@ -127,12 +127,12 @@ type DataTableFields = Readonly
 The Columns menu (`DataTable.columnToggle`). Every field is optional:
 `columnToggle: true` is the menu with the defaults.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `action` | `string` |  | Where the menu's form GETs on a page without the script (its Apply button only shows there). @default the current URL |
-| `name` | `string` |  | Field name of the checkboxes: one entry per visible column. @default "cols" |
-| `visible` | `typeOperator` |  | The request's entries for `name` (`url.searchParams.getAll("cols")`), passed straight through. With any entry, a hideable column is visible only when its key is listed, and that choice replaces the one the browser stored; with none (or `undefined`) each column's own `hidden` decides. The form always sends one empty entry, so a submit with every box unticked still reads as a choice. |
-| `fields` | `DataTableFields` |  | Hidden fields the form carries: the sort, the filters, the page. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `action` | `string` |  | the current URL | Where the menu's form GETs on a page without the script (its Apply button only shows there). |
+| `name` | `string` |  | `"cols"` | Field name of the checkboxes: one entry per visible column. |
+| `visible` | `readonly string[]` |  |  | The request's entries for `name` (`url.searchParams.getAll("cols")`), passed straight through. With any entry, a hideable column is visible only when its key is listed, and that choice replaces the one the browser stored; with none (or `undefined`) each column's own `hidden` decides. The form always sends one empty entry, so a submit with every box unticked still reads as a choice. |
+| `fields` | `DataTableFields` |  |  | Hidden fields the form carries: the sort, the filters, the page. |
 
 ### `DataTableLabels`
 
@@ -140,44 +140,44 @@ Every piece of text the table writes of its own: the selection column
 and the bulk bar, the empty state, the detail rows, the Columns menu and
 the column filters.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `selectAllRows` | `string` | yes | Accessible name of the header checkbox that ticks every row. @default "Select all rows" |
-| `selectRow` | `string` | yes | Accessible name of a row's checkbox; `{key}` is the row key. @default "Select row {key}" |
-| `actions` | `string` | yes | The row-actions column's heading, for assistive technology. @default "Actions" |
-| `countOne` | `string` | yes | The bulk bar's count with one row ticked (data-table.js writes it too). @default "1 row selected" |
-| `countOther` | `string` | yes | The bulk bar's count otherwise; `{n}` is the number. @default "{n} rows selected" |
-| `selectAll` | `string` | yes | The bulk bar's offer of every row the server matched (`selectAll`); `{n}` is the total. @default "Select all {n}" |
-| `allSelected` | `string` | yes | The bulk bar's count once that offer is taken; `{n}` is the total. @default "All {n} selected" |
-| `clearSelection` | `string` | yes | The offer's button once taken: back to the ticked rows. @default "Clear selection" |
-| `scroll` | `string` | yes | Accessible name of the scroll box (`pinEnd`) of a table with no `ariaLabel` and no `title`. @default "Table" |
-| `empty` | `string` | yes | Shown instead of the body when `rows` is empty and `empty` is not given. @default "Nothing to show." |
-| `expand` | `string` | yes | Accessible name of a row's detail toggle; `{row}` is `rowLabel(row)`. @default "Details for {row}" |
-| `expandColumn` | `string` | yes | The toggle column's heading, for assistive technology. @default "Details" |
-| `detailLink` | `string` | yes | The link to a lazy detail (`rowDetailAction`) where nothing can fetch it: no script, or no rAPId runtime. @default "Open details" |
-| `columns` | `string` | yes | The Columns menu's button. @default "Columns" |
-| `columnsApply` | `string` | yes | The Columns form's submit button (shown without the script). @default "Apply" |
-| `columnsSearch` | `string` | yes | Accessible name of the search box a Columns menu of more than eight columns gets. @default "Search columns" |
-| `filter` | `string` | yes | Accessible name of a column's filter; `{column}` is the column's label. @default "Filter {column}" |
-| `filterAny` | `string` | yes | A select filter's empty "all" choice. @default "All" |
-| `filterSearch` | `string` | yes | Accessible name of the search box a select filter of more than eight choices gets. @default "Search options" |
-| `filterApply` | `string` | yes | The filter form's submit button (shown without the script). @default "Apply filters" |
-| `searchPlaceholder` | `string` | yes | Placeholder of those two search boxes. @default "Search…" |
-| `searchEmpty` | `string` | yes | What they show when the search matches nothing. @default "No matches." |
-| `noMatches` | `string` | yes | Client-side filters: what shows when no row matches. @default "No matching rows." |
-| `groupCountOne` | `string` | yes | `groups.count`: a group heading's count with one row. @default "1 row" |
-| `groupCountOther` | `string` | yes | `groups.count` otherwise; `{n}` is the number. @default "{n} rows" |
-| `subtotal` | `string` | yes | `groups.subtotal`: the subtotal row's heading, in the first column. @default "Subtotal" |
-| `editCell` | `string` | yes | Accessible name of an editable cell (`DataTableColumn.edit`); `{column}` is the column's label, `{row}` is `rowLabel(row)`. @default "{column} of {row}" |
-| `chartSeries` | `string` | yes | What a `bars` chart reads out (`DataTableColumn.chart`); `{label}` is the series' name, `{values}` its values, comma-separated. @default "{label}: {values}" |
-| `liveAddedOne` | `string` | yes | `live`: announced when one pushed row lands (data-table.js). @default "1 new row" |
-| `liveAddedOther` | `string` | yes | `live`: announced when several land at once; `{n}` is the number. @default "{n} new rows" |
-| `liveUpdated` | `string` | yes | `live`: announced when a push replaced a row that was showing. @default "A row was updated" |
-| `resultsOne` | `string` | yes | Client-side filters: announced (politely, once typing pauses) when one row is left — shared/js/filter.js reads it. @default "1 result" |
-| `resultsOther` | `string` | yes | The same for any other count; `{n}` is the number. @default "{n} results" |
-| `total` | `string` | yes | `totals`: the footer row's heading, in the first column. @default "Total" |
-| `error` | `string` | yes | Shown in the table when one of its swaps fails (a sort, a page, a bulk operation, a filter: rAPId's `rapid:error` on the region). @default "The table could not be updated." |
-| `retry` | `string` | yes | The button beside that message: sends the failed request again. @default "Try again" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `selectAllRows` | `string` | yes | `"Select all rows"` | Accessible name of the header checkbox that ticks every row. |
+| `selectRow` | `string` | yes | `"Select row {row}"` | Accessible name of a row's checkbox; `{row}` is `rowLabel(row)`, `{key}` the row key. |
+| `actions` | `string` | yes | `"Actions"` | The row-actions column's heading, for assistive technology. |
+| `countOne` | `string` | yes | `"1 row selected"` | The bulk bar's count with one row ticked (data-table.js writes it too). |
+| `countOther` | `string` | yes | `"{n} rows selected"` | The bulk bar's count otherwise; `{n}` is the number. |
+| `selectAll` | `string` | yes | `"Select all {n} matching"` | The bulk bar's offer of every row the server matched (`selectAll`); `{n}` is the total. |
+| `allSelected` | `string` | yes | `"All {n} selected"` | The bulk bar's count once that offer is taken; `{n}` is the total. |
+| `clearSelection` | `string` | yes | `"Clear selection"` | The offer's button once taken: back to the ticked rows. |
+| `scroll` | `string` | yes | `"Table"` | Accessible name of the scroll box (`pinEnd`) of a table with no `ariaLabel` and no `title`. |
+| `empty` | `string` | yes | `"Nothing to show."` | Shown instead of the body when `rows` is empty and `empty` is not given. |
+| `expand` | `string` | yes | `"Details for {row}"` | Accessible name of a row's detail toggle; `{row}` is `rowLabel(row)`. |
+| `expandColumn` | `string` | yes | `"Details"` | The toggle column's heading, for assistive technology. |
+| `detailLink` | `string` | yes | `"Open details"` | The link to a lazy detail (`rowDetailAction`) where nothing can fetch it: no script, or no rAPId runtime. |
+| `columns` | `string` | yes | `"Columns"` | The Columns menu's button. |
+| `columnsApply` | `string` | yes | `"Apply"` | The Columns form's submit button (shown without the script). |
+| `columnsSearch` | `string` | yes | `"Search columns"` | Accessible name of the search box a Columns menu of more than eight columns gets. |
+| `filter` | `string` | yes | `"Filter {column}"` | Accessible name of a column's filter; `{column}` is the column's label. |
+| `filterAny` | `string` | yes | `"All"` | A select filter's empty "all" choice. |
+| `filterSearch` | `string` | yes | `"Search options"` | Accessible name of the search box a select filter of more than eight choices gets. |
+| `filterApply` | `string` | yes | `"Apply filters"` | The filter form's submit button (shown without the script). |
+| `searchPlaceholder` | `string` | yes | `"Search…"` | Placeholder of those two search boxes. |
+| `searchEmpty` | `string` | yes | `"No matches."` | What they show when the search matches nothing. |
+| `noMatches` | `string` | yes | `"No matches."` | Client-side filters: what shows when no row matches. |
+| `groupCountOne` | `string` | yes | `"1 row"` | `groups.count`: a group heading's count with one row. |
+| `groupCountOther` | `string` | yes | `"{n} rows"` | `groups.count` otherwise; `{n}` is the number. |
+| `subtotal` | `string` | yes | `"Subtotal"` | `groups.subtotal`: the subtotal row's heading, in the first column. |
+| `editCell` | `string` | yes | `"{column} of {row}"` | Accessible name of an editable cell (`DataTableColumn.edit`); `{column}` is the column's label, `{row}` is `rowLabel(row)`. |
+| `chartSeries` | `string` | yes | `"{label}: {values}"` | What a `bars` chart reads out (`DataTableColumn.chart`); `{label}` is the series' name, `{values}` its values, comma-separated. |
+| `liveAddedOne` | `string` | yes | `"1 new row"` | `live`: announced when one pushed row lands (data-table.js). |
+| `liveAddedOther` | `string` | yes | `"{n} new rows"` | `live`: announced when several land at once; `{n}` is the number. |
+| `liveUpdated` | `string` | yes | `"A row was updated."` | `live`: announced when a push replaced a row that was showing. |
+| `resultsOne` | `string` | yes | `"1 result"` | Client-side filters: announced (politely, once typing pauses) when one row is left — shared/js/filter.js reads it. |
+| `resultsOther` | `string` | yes | `"{n} results"` | The same for any other count; `{n}` is the number. |
+| `total` | `string` | yes | `"Total"` | `totals`: the footer row's heading, in the first column. |
+| `error` | `string` | yes | `"Could not update the table. Try again."` | Shown in the table when one of its swaps fails (a sort, a page, a bulk operation, a filter: rAPId's `rapid:error` on the region). |
+| `retry` | `string` | yes | `"Try again"` | The button beside that message: sends the failed request again. |
 
 ### `DataTableChartType`
 
@@ -199,13 +199,13 @@ lengths need no inline style (CSP) and no script; the colours are the
 technology: the value (`bar`) or the series (`bars`, visually hidden)
 is in the cell as text.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | `DataTableChartType` | yes |  |
-| `value` | `(row: T) => number | typeOperator` |  | The number (`bar`) or the series (`bars`). @default the row's value for the column key |
-| `max` | `number` |  | What a full bar stands for. @default `bar`: the largest value in the column on this page; `bars`: the largest value of the row's own series |
-| `format` | `(value: number) => string` |  | A value as text: beside a `bar`, read out for `bars`. @default the number with en-US grouping |
-| `label` | `string` |  | `bars`: the series' name, read before its values (`labels.chartSeries`). @default the column's label |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `DataTableChartType` | yes |  |  |
+| `value` | `(row: T) => number \| readonly number[]` |  | the row's value for the column key | The number (`bar`) or the series (`bars`). |
+| `max` | `number` |  | `bar`: the largest value in the column on this page; `bars`: the largest value of the row's own series | What a full bar stands for. |
+| `format` | `(value: number) => string` |  | the number with en-US grouping | A value as text: beside a `bar`, read out for `bars`. |
+| `label` | `string` |  | the column's label | `bars`: the series' name, read before its values (`labels.chartSeries`). |
 
 ### `DataTableCellEdit`
 
@@ -221,37 +221,37 @@ POST — answer that with a redirect (PRG). The CSRF field is the table's
 `csrfToken`. Validation is form.js's: `required`, `maxLength` and
 `inputAttrs` are native constraints.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `action` | `(row: T) => string` | yes | Where the cell's form posts: one URL per row (`/links/${row.id}`). |
-| `name` | `string` |  | The field's name. @default the column key |
-| `value` | `(row: T) => string` |  | The value in the field. @default the row's value for the column key, as text |
-| `editable` | `(row: T) => boolean` |  | Whether this row's cell can be edited; one that cannot shows its value as usual. @default every row |
-| `required` | `boolean` |  | Native constraint: the value cannot be empty. |
-| `maxLength` | `number` |  | Native constraint: the longest value, in characters. |
-| `requiredMessage` | `string` |  | Text for a missing `required` value. Default: the browser's own. |
-| `inputAttrs` | `Attrs` |  | Anything else for the field: `type`, `pattern`, `inputmode`, `data-msg-*`. |
-| `blur` | `InlineEditBlur` |  | What focus leaving an open editor does (`InlineEdit.blur`). @default "keep" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `action` | `(row: T) => string` | yes |  | Where the cell's form posts: one URL per row (`/links/${row.id}`). |
+| `name` | `string` |  | the column key | The field's name. |
+| `value` | `(row: T) => string` |  | the row's value for the column key, as text | The value in the field. |
+| `editable` | `(row: T) => boolean` |  | every row | Whether this row's cell can be edited; one that cannot shows its value as usual. |
+| `required` | `boolean` |  |  | Native constraint: the value cannot be empty. |
+| `maxLength` | `number` |  |  | Native constraint: the longest value, in characters. |
+| `requiredMessage` | `string` |  |  | Text for a missing `required` value. Default: the browser's own. |
+| `inputAttrs` | `Attrs` |  |  | Anything else for the field: `type`, `pattern`, `inputmode`, `data-msg-*`. |
+| `blur` | `InlineEditBlur` |  | `"keep"` | What focus leaving an open editor does (`InlineEdit.blur`). |
 
 ### `DataTableColumn`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `key` | `string` | yes |  |
-| `label` | `string` | yes |  |
-| `sortable` | `boolean` |  |  |
-| `numeric` | `boolean` |  | Right-aligns and applies tabular figures. |
-| `mono` | `boolean` |  | Monospace + smaller: use for ids, shas, codes. |
-| `pinned` | `boolean` |  | Sticky first column. Only set this on one column. |
-| `fill` | `boolean` |  | From 768px, the column takes the row's spare width and cuts its text short with an ellipsis instead of widening the table (a long URL, a description). A plain string value carries the whole text as the cell's `title`; with `render`, pass a `title` (or `tipAttrs()` on an element inside) through `cellAttrs`. One fill column per table; the phone layouts (sideways scroll, `cards`) are unchanged. |
-| `render` | `(row: T) => Html | string` |  |  |
-| `headAttrs` | `Attrs` |  | Extra attributes on this column's header cell (`data-*`, `title`…); a `class` merges with the cell's own. |
-| `cellAttrs` | `Attrs | ((row: T) => Attrs)` |  | Extra attributes on every body cell of this column — fixed, or worked out from the row (a responsive role, a tooltip, a state hook). A `class` merges with the cell's own. This is the hook for re-laying a table out at another width (cards on a phone) from CSS alone. |
-| `hideable` | `boolean` |  | With `columnToggle`: whether the Columns menu lists this column. Default: true, except for the first column (the row's identity) and the column `pinEnd` pins when there are no row actions. |
-| `hidden` | `boolean` |  | Render the column hidden (its cells carry the `hidden` attribute). With `columnToggle` this is the state the menu starts from. |
-| `filter` | `DataTableFilter` |  | A filter control under this column's heading — see {@link DataTableFilter}. |
-| `chart` | `DataTableChart` |  | Draw the column's number as a tiny chart in every row — see {@link DataTableChart}. Replaces `render`. |
-| `edit` | `DataTableCellEdit` |  | Edit the column's cells in place — see {@link DataTableCellEdit}. Replaces `render` in rows it can edit. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `key` | `string` | yes |  |  |
+| `label` | `string` | yes |  |  |
+| `sortable` | `boolean` |  |  |  |
+| `numeric` | `boolean` |  |  | Right-aligns and applies tabular figures. |
+| `mono` | `boolean` |  |  | Monospace + smaller: use for ids, shas, codes. |
+| `pinned` | `boolean` |  |  | Sticky first column. Only set this on one column. |
+| `fill` | `boolean` |  |  | From 768px, the column takes the row's spare width and cuts its text short with an ellipsis instead of widening the table (a long URL, a description). A plain string value carries the whole text as the cell's `title`; with `render`, pass a `title` (or `tipAttrs()` on an element inside) through `cellAttrs`. One fill column per table; the phone layouts (sideways scroll, `cards`) are unchanged. |
+| `render` | `(row: T) => Html \| string` |  |  |  |
+| `headAttrs` | `Attrs` |  |  | Extra attributes on this column's header cell (`data-*`, `title`…); a `class` merges with the cell's own. |
+| `cellAttrs` | `Attrs \| ((row: T) => Attrs)` |  |  | Extra attributes on every body cell of this column — fixed, or worked out from the row (a responsive role, a tooltip, a state hook). A `class` merges with the cell's own. This is the hook for re-laying a table out at another width (cards on a phone) from CSS alone. |
+| `hideable` | `boolean` |  | `true`, except for the first column (the row's identity) and the column `pinEnd` pins when there are no row actions | With `columnToggle`: whether the Columns menu lists this column. |
+| `hidden` | `boolean` |  |  | Render the column hidden (its cells carry the `hidden` attribute). With `columnToggle` this is the state the menu starts from. |
+| `filter` | `DataTableFilter` |  |  | A filter control under this column's heading — see [`DataTableFilter`](#datatablefilter). |
+| `chart` | `DataTableChart<T>` |  |  | Draw the column's number as a tiny chart in every row — see [`DataTableChart`](#datatablechart). Replaces `render`. |
+| `edit` | `DataTableCellEdit<T>` |  |  | Edit the column's cells in place — see [`DataTableCellEdit`](#datatablecelledit). Replaces `render` in rows it can edit. |
 
 ### `DataTableSelectAll`
 
@@ -262,10 +262,10 @@ Picking it sets a hidden `all=1` and the bar posts `fields` with it
 the page's checkboxes still post too. Unticking any row, or the same
 button again ("Clear selection"), goes back to the ticked rows.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `total` | `number` | yes | How many rows the server would act on (cap it yourself if it caps). |
-| `fields` | `Readonly` |  | Hidden fields the bulk form carries with `all=1` — the current filter. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `total` | `number` | yes |  | How many rows the server would act on (cap it yourself if it caps). |
+| `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields the bulk form carries with `all=1` — the current filter. |
 
 ### `DataTableResponsive`
 
@@ -273,7 +273,8 @@ How the table behaves on a phone: `scroll` (default) keeps the grid and
 scrolls it sideways, edge fades showing there is more; `cards` re-lays
 every row out as a card below 768px — each cell labelled with its column
 heading (`data-label`, CSS only), the first column as the card's title,
-numbers right-aligned, the checkbox and the actions at the corners. The
+every value at the start edge, the checkbox and the actions at the
+corners. The
 table's own frame goes, so the cards are not a box inside a box: they
 line up with the column and the toolbar and footer are plain rows. A
 flush table, a table in a flush `Card` body and a table in an `Explorer`
@@ -287,7 +288,7 @@ keep their inset from that frame.
 A subtotal row's values, by column key; a column with none keeps an empty cell.
 
 ```ts
-type DataTableSubtotal = Readonly
+type DataTableSubtotal = Readonly<Record<string, Html | string | number>>
 ```
 
 ### `DataTableGroups`
@@ -300,13 +301,13 @@ one label, as with `rowGroup` alone. A group's key — what `collapsed`
 and `subtotal` receive — is its label as text (an `Html` label: its
 markup).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `collapsible` | `boolean` |  | A button in each heading (`aria-expanded`, `aria-controls` naming the section) folds and unfolds the group's rows; data-table.js remembers what is folded per table id and re-applies it after a GET swap, and fires `data-table:group` (`detail: { group, collapsed }`). On a page without the script every group shows. |
-| `collapsed` | `(group: string, rows: typeOperator) => boolean` |  | The groups the server renders folded (`collapsible`). |
-| `sticky` | `boolean` |  | The heading of the group being read sticks under the column header while its rows scroll past (in a capped box, `maxHeight`; on a phone with `responsive: "cards"` under the page's sticky header). |
-| `count` | `boolean` |  | The group's row count beside its label (`labels.groupCountOne` / `groupCountOther`). |
-| `subtotal` | `((rows: typeOperator, group: string) => DataTableSubtotal) | Readonly` |  | A subtotal row closing each group, `labels.subtotal` in its first column: values by column key — worked out from the group's rows, or given per group key. A folded group keeps its subtotal in view; on a phone (`responsive: "cards"`) it sits under the heading, above the cards. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `collapsible` | `boolean` |  |  | A button in each heading (`aria-expanded`, `aria-controls` naming the section) folds and unfolds the group's rows; data-table.js remembers what is folded per table id and re-applies it after a GET swap, and fires `data-table:group` (`detail: { group, collapsed }`). On a page without the script every group shows. |
+| `collapsed` | `(group: string, rows: readonly T[]) => boolean` |  |  | The groups the server renders folded (`collapsible`). |
+| `sticky` | `boolean` |  |  | The heading of the group being read sticks under the column header while its rows scroll past (in a capped box, `maxHeight`; on a phone with `responsive: "cards"` under the page's sticky header). |
+| `count` | `boolean` |  |  | The group's row count beside its label (`labels.groupCountOne` / `groupCountOther`). |
+| `subtotal` | `((rows: readonly T[], group: string) => DataTableSubtotal) \| Readonly<Record<string, DataTableSubtotal>>` |  |  | A subtotal row closing each group, `labels.subtotal` in its first column: values by column key — worked out from the group's rows, or given per group key. A folded group keeps its subtotal in view; on a phone (`responsive: "cards"`) it sits under the heading, above the cards. |
 
 ### `DataTableLiveInsert`
 
@@ -328,94 +329,94 @@ other lands at the table's start or end (`insert`). Each glows briefly
 does not move) and the change is announced politely. Pushes are fetched
 one after another. Without the runtime nothing arrives.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `channel` | `string` | yes | The channel (`rapid:push` `detail.channel`). |
-| `action` | `string` | yes | The URL of one row's fragment: `{field}` is that field of the push's data, URL-encoded (`/links/row?id={key}`); a push missing one is skipped. |
-| `key` | `string` |  | The push field holding the row's key (`rowKey`). @default "key" |
-| `insert` | `DataTableLiveInsert` |  | Where a new row goes. @default "prepend" |
-| `max` | `number` |  | Keep at most this many rows: the oldest at the other end go. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `channel` | `string` | yes |  | The channel (`rapid:push` `detail.channel`). |
+| `action` | `string` | yes |  | The URL of one row's fragment: `{field}` is that field of the push's data, URL-encoded (`/links/row?id={key}`); a push missing one is skipped. |
+| `key` | `string` |  | `"key"` | The push field holding the row's key (`rowKey`). |
+| `insert` | `DataTableLiveInsert` |  | `"prepend"` | Where a new row goes. |
+| `max` | `number` |  |  | Keep at most this many rows: the oldest at the other end go. |
 
 ### `DataTableDensity`
 
-Row height and padding of a {@link DataTable}: `default` 34px rows, `compact` 28px.
+Row height and padding of a [`DataTable`](#datatable): `default` 34px rows, `compact` 28px.
 
 - `"default"`
 - `"compact"`
 
 ### `DataTableProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: history push refuses a region with no id. |
-| `responsive` | `DataTableResponsive` |  | Phone layout — see {@link DataTableResponsive}. @default "scroll" |
-| `title` | `string` |  | The visible heading in the toolbar. It also names the `<table>` for assistive technology (`aria-labelledby`), so a screen reader's list of tables says "Invoices", not "table"; `ariaLabel` overrides the name. |
-| `columns` | `DataTableColumn[]` | yes |  |
-| `rows` | `T[]` | yes |  |
-| `rowKey` | `(row: T) => string` | yes |  |
-| `selectable` | `boolean` |  |  |
-| `rowSelectable` | `(row: T) => boolean` |  | With `selectable`: whether this row gets a checkbox (default every row). A row no bulk operation can act on keeps an empty cell, so the columns stay aligned; when no row on the page is selectable the table draws no selection column and no bulk bar at all. |
-| `rowAttrs` | `(row: T) => Attrs` |  | Extra attributes on a row's `<tr>` (a class merges; `data-row-key` stays the table's). |
-| `rowHref` | `(row: T) => string | undefined` |  | The whole row is a way into the record: the first column's value becomes a real link to this URL (`a.data-table__row-link` — what the keyboard, a screen reader and a page without the script use), and data-table.js follows it on a click anywhere else in the row that is not a control of its own (a checkbox, a row action, a link, an editable cell) and not the end of a text selection; Ctrl/Cmd+click opens it in a new tab. Return `undefined` for a row that has no page. The first column's `render` must not return a link of its own (links cannot nest); a column with `edit` or `chart` is not wrapped. |
-| `rowGroup` | `(row: T) => string | Html | undefined` |  | Group heading rows: when this returns a label different from the previous row's, a full-width heading row (`.data-table__group`, a `<th scope="colgroup">`) is drawn before the row — days in a click log, sections in a settings list. Rows are drawn in the order given. |
-| `selected` | `string[]` |  |  |
-| `selectName` | `string` |  | Form field name the row checkboxes submit under (default "selected"). |
-| `sort` | `{ key: string; dir: "asc" | "desc" }` |  |  |
-| `buildSortHref` | `(key: string, dir: "asc" | "desc") => string` |  | Sort links are rAPId swaps (`outer` into `#<id>`, history push) — implement with `withQuery()` (§7) so other params survive. |
-| `bulkActions` | `Html` |  | Bulk actions, shown only when `selected` is non-empty. With `bulkAction` set, make each one a submit button that names the operation — `Button({ type: "submit", attrs: { name: "op", value: "archive" } })` — and the server receives `op` plus one `selectName` entry per checked row. |
-| `bulkAction` | `string` |  | URL the selection posts to. When set, the bulk bar sits in a `<form method="post" id="<id>-bulk">` carrying `data-action` (a rAPId swap that replaces this table, `outer` into `#<id>`; a plain navigation without the runtime — answer with a redirect, PRG), and every row checkbox joins it through its `form` attribute. The rows themselves are in no form, so a row action that posts keeps its own form, and a search box or a filter never submits the selection. Without it the bulk bar is a view concern only and its buttons need their own wiring. |
-| `swapTarget` | `string` |  | Where the table's own swaps put their reply: the sort links, the bulk form and the column-filter form. Set it when the table sits inside a larger region that the server re-renders whole (an `Explorer`), so the reply replaces that region instead of nesting it inside the table. Default: `#<id>`. |
-| `csrfToken` | `string` |  | `view.csrfToken`: a hidden CSRF field in the bulk form and in every editable cell's form, for a submit without the runtime (which sends the header). |
-| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
-| `selectAll` | `DataTableSelectAll` |  | Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. |
-| `toolbar` | `Html` |  |  |
-| `footer` | `Html` |  |  |
-| `totals` | `DataTableSubtotal` |  | A totals row at the foot of the table (`<tfoot>`, `.data-table__totals`): values by column key, `labels.total` in the first column when it has none, a column with none an empty cell. Numbers are grouped. It sits under the last row (sticky at the bottom of a capped box); on a phone with `responsive: "cards"` it is a line of label–value pairs under the cards. Group subtotals are `groups.subtotal`. |
-| `density` | `DataTableDensity` |  | Row height and cell padding. `compact` is 28px rows with tighter padding (a dashboard card, a side panel). @default "default" |
-| `flush` | `boolean` |  | No border, radius or ground of its own: the table is part of what holds it. A table that is a card's direct child (`Card({ content })`, beside its header and footer) is flush without this. @default false |
-| `rowActions` | `(row: T) => Html` |  |  |
-| `maxHeight` | `"sm" | "md" | "lg"` |  | Caps the scroll body (sm 15rem / md 24rem / lg 36rem, the kit's one `maxHeight` scale) so the sticky header has something to stick to. A step, not a length: it maps to `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme can retune the steps via `--data-table-max-height` on that class. |
-| `pinEnd` | `boolean` |  | From 768px, pin the last column (the row actions, or the last of `columns` when there are none) and its header to the box's end while the rest scrolls sideways inside the box. While it overflows, the box is a tab stop, so the keyboard can scroll it, and the pinned cell draws an edge. Below 768px nothing is pinned, so a phone layout is untouched. |
-| `ariaLabel` | `string` |  | Accessible name of the table — the `<table>` itself, and its scroll box when that is a named group (`pinEnd`, a capped `maxHeight`) — when the `title` is not the name it should have (or there is no title). Default: the `title` (by `aria-labelledby`), else none on the table and `labels.scroll` ("Table") on the scroll box. |
-| `empty` | `Html` |  | Shown instead of the body when `rows` is empty — an `Empty`, or anything (plain text: `labels.empty`). |
-| `rowDetail` | `(row: T) => Html | undefined` |  | A detail for a row, drawn in a row of its own under it and opened by a chevron button in a leading cell (`aria-expanded`, `aria-controls`). Return `undefined` for a row that has none: it keeps an empty cell, so the columns stay aligned. The detail row is `<tr class="data-table__detail" id="<id>-detail-<key>">` holding one cell that spans the table; it is no `data-table__row` and carries no `data-row-key`. On a page without the script every detail is shown. |
-| `rowDetailAction` | `(row: T) => string | undefined` |  | A detail the server renders when the row is first opened: the URL of its fragment. The detail holds a placeholder (`data-action`, a `Skeleton` inside) which the rAPId runtime replaces (`outer`) with the reply: data-table.js asks for it the first time the row opens, and a row rendered open (`expanded`) carries `data-load` as well, so the runtime fetches it on mount. With `rowDetail` too, that content is the placeholder instead of the skeleton. Where nothing can fetch it (no script, no runtime, a failed request) the placeholder shows a link to the URL, so answer a plain GET there with a page. |
-| `expanded` | `(row: T) => boolean` |  | Rows the server renders with their detail open. |
-| `rowLabel` | `(row: T) => string` |  | What a row is called in accessible names (the detail toggle). @default the row key |
-| `columnToggle` | `boolean | DataTableColumnToggle` |  | A "Columns" menu at the end of the toolbar listing every hideable column (`DataTableColumn.hideable`) as a checkbox. data-table.js hides a column by setting `hidden` on its cells (every cell carries `data-col="<key>"`), remembers the choice per table id in `localStorage`, re-applies it after a swap and fires `data-table:columns`. Without the script the menu is a small GET form (`<id>-columns-form`) with an Apply button: pass what it sent back as `visible` — see {@link DataTableColumnToggle}. |
-| `filterAction` | `string` |  | Makes the column filters (`DataTableColumn.filter`) server-driven: the URL their form GETs. The form (`<id>-filters`) is a rAPId swap that replaces this table (`outer` into `#<id>`, history push) and the controls join it through their `form` attribute, so it wraps nothing and never nests in the bulk form. Enter in a text filter and a pick in a select submit it; without the script its Apply button shows. Without `filterAction` the filters work on the rendered rows instead. |
-| `filterFields` | `DataTableFields` |  | Hidden fields the filter form carries: the sort, the visible columns, anything the URL must keep. |
-| `groups` | `DataTableGroups` |  | Sections for the `rowGroup` headings: groups that fold, a subtotal row per group, headings that stick — see {@link DataTableGroups}. |
-| `live` | `DataTableLive` |  | Rows the server pushes over rAPId's live bridge — see {@link DataTableLive}. |
-| `editLabels` | `Partial` |  | Built-in text of the `InlineEdit` an editable cell renders (`DataTableColumn.edit`). |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link DataTableLabels}. |
-| `selectLabels` | `indexedAccess` |  | Built-in text of the `Select` a `select` column filter renders, beyond the three strings `labels` already words for it (`filterSearch`, `searchPlaceholder`, `searchEmpty`, which win): its keyboard hints. |
-| `inputLabels` | `indexedAccess` |  | Built-in text of the `Input` a text column filter renders: its clear button (`InputLabels.clear`). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: history push refuses a region with no id. |
+| `responsive` | `DataTableResponsive` |  | `"scroll"` | Phone layout — see [`DataTableResponsive`](#datatableresponsive). |
+| `title` | `string` |  |  | The visible heading in the toolbar. It also names the `<table>` for assistive technology (`aria-labelledby`), so a screen reader's list of tables says "Invoices", not "table"; `ariaLabel` overrides the name. |
+| `columns` | `DataTableColumn<T>[]` | yes |  |  |
+| `rows` | `T[]` | yes |  |  |
+| `rowKey` | `(row: T) => string` | yes |  |  |
+| `selectable` | `boolean` |  |  |  |
+| `rowSelectable` | `(row: T) => boolean` |  |  | With `selectable`: whether this row gets a checkbox (default every row). A row no bulk operation can act on keeps an empty cell, so the columns stay aligned; when no row on the page is selectable the table draws no selection column and no bulk bar at all. |
+| `rowAttrs` | `(row: T) => Attrs` |  |  | Extra attributes on a row's `<tr>` (a class merges; `data-row-key` stays the table's). |
+| `rowHref` | `(row: T) => string \| undefined` |  |  | The whole row is a way into the record: the first column's value becomes a real link to this URL (`a.data-table__row-link` — what the keyboard, a screen reader and a page without the script use), and data-table.js follows it on a click anywhere else in the row that is not a control of its own (a checkbox, a row action, a link, an editable cell) and not the end of a text selection; Ctrl/Cmd+click opens it in a new tab. Return `undefined` for a row that has no page. The first column's `render` must not return a link of its own (links cannot nest); a column with `edit` or `chart` is not wrapped. |
+| `rowGroup` | `(row: T) => string \| Html \| undefined` |  |  | Group heading rows: when this returns a label different from the previous row's, a full-width heading row (`.data-table__group`, a `<th scope="colgroup">`) is drawn before the row — days in a click log, sections in a settings list. Rows are drawn in the order given. |
+| `selected` | `string[]` |  |  |  |
+| `selectName` | `string` |  |  | Form field name the row checkboxes submit under (default "selected"). |
+| `sort` | `{ key: string; dir: "asc" \| "desc" }` |  |  |  |
+| `buildSortHref` | `(key: string, dir: "asc" \| "desc") => string` |  |  | Sort links are rAPId swaps (`outer` into `#<id>`, history push) — implement with `withQuery()` (§7) so other params survive. |
+| `bulkActions` | `Html` |  |  | Bulk actions, shown only when `selected` is non-empty. With `bulkAction` set, make each one a submit button that names the operation — `Button({ type: "submit", attrs: { name: "op", value: "archive" } })` — and the server receives `op` plus one `selectName` entry per checked row. |
+| `bulkAction` | `string` |  |  | URL the selection posts to. When set, the bulk bar sits in a `<form method="post" id="<id>-bulk">` carrying `data-action` (a rAPId swap that replaces this table, `outer` into `#<id>`; a plain navigation without the runtime — answer with a redirect, PRG), and every row checkbox joins it through its `form` attribute. The rows themselves are in no form, so a row action that posts keeps its own form, and a search box or a filter never submits the selection. Without it the bulk bar is a view concern only and its buttons need their own wiring. |
+| `swapTarget` | `string` |  | `#<id>` | Where the table's own swaps put their reply: the sort links, the bulk form and the column-filter form. Set it when the table sits inside a larger region that the server re-renders whole (an `Explorer`), so the reply replaces that region instead of nesting it inside the table. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`: a hidden CSRF field in the bulk form and in every editable cell's form, for a submit without the runtime (which sends the header). |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `selectAll` | `DataTableSelectAll` |  |  | Offer every row the server matched, not just this page — see [`DataTableSelectAll`](#datatableselectall). |
+| `toolbar` | `Html` |  |  |  |
+| `footer` | `Html` |  |  |  |
+| `totals` | `DataTableSubtotal` |  |  | A totals row at the foot of the table (`<tfoot>`, `.data-table__totals`): values by column key, `labels.total` in the first column when it has none, a column with none an empty cell. Numbers are grouped. It sits under the last row (sticky at the bottom of a capped box); on a phone with `responsive: "cards"` it is a line of label–value pairs under the cards. Group subtotals are `groups.subtotal`. |
+| `density` | `DataTableDensity` |  | `"default"` | Row height and cell padding. `compact` is 28px rows with tighter padding (a dashboard card, a side panel). |
+| `flush` | `boolean` |  | `false` | No border, radius or ground of its own: the table is part of what holds it. A table that is a card's direct child (`Card({ content })`, beside its header and footer) is flush without this. |
+| `rowActions` | `(row: T) => Html` |  |  |  |
+| `maxHeight` | `"sm" \| "md" \| "lg"` |  |  | Caps the scroll body (sm 15rem / md 24rem / lg 36rem, the kit's one `maxHeight` scale) so the sticky header has something to stick to. A step, not a length: it maps to `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme can retune the steps via `--data-table-max-height` on that class. |
+| `pinEnd` | `boolean` |  |  | From 768px, pin the last column (the row actions, or the last of `columns` when there are none) and its header to the box's end while the rest scrolls sideways inside the box. While it overflows, the box is a tab stop, so the keyboard can scroll it, and the pinned cell draws an edge. Below 768px nothing is pinned, so a phone layout is untouched. |
+| `ariaLabel` | `string` |  | the `title` (by `aria-labelledby`), else none on the table and `labels.scroll` ("Table") on the scroll box | Accessible name of the table — the `<table>` itself, and its scroll box when that is a named group (`pinEnd`, a capped `maxHeight`) — when the `title` is not the name it should have (or there is no title). |
+| `empty` | `Html` |  |  | Shown instead of the body when `rows` is empty — an `Empty`, or anything (plain text: `labels.empty`). |
+| `rowDetail` | `(row: T) => Html \| undefined` |  |  | A detail for a row, drawn in a row of its own under it and opened by a chevron button in a leading cell (`aria-expanded`, `aria-controls`). Return `undefined` for a row that has none: it keeps an empty cell, so the columns stay aligned. The detail row is `<tr class="data-table__detail" id="<id>-detail-<key>">` holding one cell that spans the table; it is no `data-table__row` and carries no `data-row-key`. On a page without the script every detail is shown. |
+| `rowDetailAction` | `(row: T) => string \| undefined` |  |  | A detail the server renders when the row is first opened: the URL of its fragment. The detail holds a placeholder (`data-action`, a `Skeleton` inside) which the rAPId runtime replaces (`outer`) with the reply: data-table.js asks for it the first time the row opens, and a row rendered open (`expanded`) carries `data-load` as well, so the runtime fetches it on mount. With `rowDetail` too, that content is the placeholder instead of the skeleton. Where nothing can fetch it (no script, no runtime, a failed request) the placeholder shows a link to the URL, so answer a plain GET there with a page. |
+| `expanded` | `(row: T) => boolean` |  |  | Rows the server renders with their detail open. |
+| `rowLabel` | `(row: T) => string` |  | the row key | What a row is called in accessible names: its checkbox, its detail toggle, its editable cells. |
+| `columnToggle` | `boolean \| DataTableColumnToggle` |  |  | A "Columns" menu at the end of the toolbar listing every hideable column (`DataTableColumn.hideable`) as a checkbox. data-table.js hides a column by setting `hidden` on its cells (every cell carries `data-col="<key>"`), remembers the choice per table id in `localStorage`, re-applies it after a swap and fires `data-table:columns`. Without the script the menu is a small GET form (`<id>-columns-form`) with an Apply button: pass what it sent back as `visible` — see [`DataTableColumnToggle`](#datatablecolumntoggle). |
+| `filterAction` | `string` |  |  | Makes the column filters (`DataTableColumn.filter`) server-driven: the URL their form GETs. The form (`<id>-filters`) is a rAPId swap that replaces this table (`outer` into `#<id>`, history push) and the controls join it through their `form` attribute, so it wraps nothing and never nests in the bulk form. Enter in a text filter and a pick in a select submit it; without the script its Apply button shows. Without `filterAction` the filters work on the rendered rows instead. |
+| `filterFields` | `DataTableFields` |  |  | Hidden fields the filter form carries: the sort, the visible columns, anything the URL must keep. |
+| `groups` | `DataTableGroups<T>` |  |  | Sections for the `rowGroup` headings: groups that fold, a subtotal row per group, headings that stick — see [`DataTableGroups`](#datatablegroups). |
+| `live` | `DataTableLive` |  |  | Rows the server pushes over rAPId's live bridge — see [`DataTableLive`](#datatablelive). |
+| `editLabels` | `Partial<InlineEditLabels>` |  |  | Built-in text of the `InlineEdit` an editable cell renders (`DataTableColumn.edit`). |
+| `labels` | `Partial<DataTableLabels>` |  |  | Built-in text, any subset replaced — see [`DataTableLabels`](#datatablelabels). |
+| `selectLabels` | `SelectProps["labels"]` |  |  | Built-in text of the `Select` a `select` column filter renders, beyond the three strings `labels` already words for it (`filterSearch`, `searchPlaceholder`, `searchEmpty`, which win): its keyboard hints. |
+| `inputLabels` | `InputProps["labels"]` |  |  | Built-in text of the `Input` a text column filter renders: its clear button (`InputLabels.clear`). |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `RowAction`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes |  |
-| `href` | `string` |  | A link (GET). Without it (and without `post`) the item is a `<button>` — give it `attrs`. |
-| `post` | `string` |  | POST to this URL instead: the item is a submit button in its own small form, carrying the CSRF field (`RowActionsProps.csrfToken`) and `fields`. A plain POST (answer with a redirect, PRG) unless `target` makes it a rAPId swap. A destructive action is a POST, never a link. Because it is a form, the table must not itself sit inside a `<form>` (HTML has no nested forms); a DataTable's own bulk form is built so that it does not wrap the rows. |
-| `fields` | `Readonly` |  | Hidden fields the POST carries (`op: "lock"`, `next: "list"`). |
-| `target` | `string` |  | With `post`: swap the reply `outer` into this selector (usually the table, `#<id>`) instead of navigating. |
-| `confirm` | `string` |  | Ask first: the question a confirmation dialog shows (modal.js, using the page's `ConfirmModal`; the browser's own `confirm()` without one). |
-| `confirmTitle` | `string` |  | With `confirm`: the dialog's heading for this action ("Delete invoice?"), instead of the page dialog's own. |
-| `confirmLabel` | `string` |  | With `confirm`: the OK button. @default the action's own label |
-| `confirmType` | `string` |  | With `confirm`: OK stays off until this word is typed (an id, a name). |
-| `confirmHold` | `boolean | number` |  | With `confirm`: OK must be held — `true` for 1.2 s, or the time in ms. |
-| `danger` | `boolean` |  | The destructive one — rendered last, after a separator, in the danger colour. |
-| `icon` | `IconName | Html` |  | `display: "icons"`: the icon button's glyph. Without one the item shows its label. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  |  |
+| `href` | `string` |  |  | A link (GET). Without it (and without `post`) the item is a `<button>` — give it `attrs`. |
+| `post` | `string` |  |  | POST to this URL instead: the item is a submit button in its own small form, carrying the CSRF field (`RowActionsProps.csrfToken`) and `fields`. A plain POST (answer with a redirect, PRG) unless `target` makes it a rAPId swap. A destructive action is a POST, never a link. Because it is a form, the table must not itself sit inside a `<form>` (HTML has no nested forms); a DataTable's own bulk form is built so that it does not wrap the rows. |
+| `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields the POST carries (`op: "lock"`, `next: "list"`). |
+| `target` | `string` |  |  | With `post`: swap the reply `outer` into this selector (usually the table, `#<id>`) instead of navigating. |
+| `confirm` | `string` |  |  | Ask first: the question a confirmation dialog shows (modal.js, using the page's `ConfirmModal`; the browser's own `confirm()` without one). |
+| `confirmTitle` | `string` |  |  | With `confirm`: the dialog's heading for this action ("Delete invoice?"), instead of the page dialog's own. |
+| `confirmLabel` | `string` |  | the action's own label | With `confirm`: the OK button. |
+| `confirmType` | `string` |  |  | With `confirm`: OK stays off until this word is typed (an id, a name). |
+| `confirmHold` | `boolean \| number` |  |  | With `confirm`: OK must be held — `true` for 1.2 s, or the time in ms. |
+| `danger` | `boolean` |  |  | The destructive one — rendered last, after a separator, in the danger colour. |
+| `icon` | `IconSlot` |  |  | `display: "icons"`: the icon button's glyph. Without one the item shows its label. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `RowActionsDisplay`
 
 How a row's actions open. `strip`: an in-row strip over the row's
 values. `menu`: a Dropdown anchored to the kebab, over the rows below.
-`icons`: an {@link ActionStrip} — icon buttons in the row from 768px,
+`icons`: an [`ActionStrip`](components-action-strip.md#actionstrip) — icon buttons in the row from 768px,
 one kebab opening the page's ActionSheet below it.
 
 - `"strip"`
@@ -426,38 +427,39 @@ one kebab opening the page's ActionSheet below it.
 
 The text `RowActions` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `actions` | `string` | yes | Accessible name of the kebab and the group when neither `ariaLabel` nor `label` is given. @default "Actions" |
-| `close` | `string` | yes | Accessible name of the strip's close button. @default "Close actions" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `actions` | `string` | yes | `"Actions"` | Accessible name of the kebab and the group when `ariaLabel` is not given. |
+| `close` | `string` | yes | `"Close actions"` | Accessible name of the strip's close button. |
 
 ### `RowActionsProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Base id. Derive it from the row key (§4). The strip is `<id>-strip`; the menu is the Dropdown `<id>-menu`, its panel `<id>-menu-panel`. |
-| `display` | `RowActionsDisplay` |  | Default: "strip" — see {@link RowActionsDisplay}.. |
-| `collapse` | `boolean | ActionStripCollapse` |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the row's cells — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). Below 768 the ⋮ opens the ActionSheet as before. |
-| `ariaLabel` | `string` |  | Accessible name of the kebab and of the group it opens, e.g. "Actions for INV-2048" — say which row. @default `labels.actions` |
-| `items` | `RowAction[]` | yes |  |
-| `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
-| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link RowActionsLabels}. |
-| `dropdownLabels` | `Partial` |  | `display: "menu"`: built-in text of the `Dropdown` the menu is. (As rendered here it has no search box, so today it prints none.) |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Base id. Derive it from the row key (§4). The strip is `<id>-strip`; the menu is the Dropdown `<id>-menu`, its panel `<id>-menu-panel`. |
+| `display` | `RowActionsDisplay` |  | `"strip"` | see [`RowActionsDisplay`](#rowactionsdisplay). |
+| `collapse` | `boolean \| ActionStripCollapse` |  |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the row's cells — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). Below 768 the ⋮ opens the ActionSheet as before. |
+| `ariaLabel` | `string` |  | `labels.actions` | Accessible name of the kebab and of the group it opens, e.g. "Actions for INV-2048" — say which row. |
+| `items` | `RowAction[]` | yes |  | The actions, in order. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for the items that `post`. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `labels` | `Partial<RowActionsLabels>` |  |  | Built-in text, any subset replaced — see [`RowActionsLabels`](#rowactionslabels). |
+| `dropdownLabels` | `Partial<DropdownLabels>` |  |  | `display: "menu"`: built-in text of the `Dropdown` the menu is. (As rendered here it has no search box, so today it prints none.) |
+| `attrs` | `Attrs` |  |  | Extra attributes on the element that holds the actions: the strip, the Dropdown or the ActionStrip, by `display`. A `class` merges. |
 
 ### `DataTableCellEditorOptions`
 
-Options of {@link DataTableCellEditor}: the server's verdict on a rejected value.
+Options of [`DataTableCellEditor`](#datatablecelleditor): the server's verdict on a rejected value.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `error` | `string` |  | The server's message: the editor renders open with it under the field. |
-| `value` | `string` |  | With `error`: the rejected value, shown in the field (the row's value is what Cancel goes back to). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `error` | `string` |  |  | The server's message: the editor renders open with it under the field. |
+| `value` | `string` |  |  | With `error`: the rejected value, shown in the field (the row's value is what Cancel goes back to). |
 
 ## Constants
 
-- `DATA_TABLE_LABELS`: `DataTableLabels` — English defaults of {@link DataTableLabels}.
-- `ROW_ACTIONS_LABELS`: `RowActionsLabels` — English defaults of {@link RowActionsLabels}.
+- `DATA_TABLE_LABELS`: `DataTableLabels` — English defaults of [`DataTableLabels`](#datatablelabels).
+- `ROW_ACTIONS_LABELS`: `RowActionsLabels` — English defaults of [`RowActionsLabels`](#rowactionslabels).
 
 ## Usage
 
@@ -500,18 +502,18 @@ DataTable<Invoice>({
 <div class="data-table data-table--cards data-table--selectable" id="members">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
   <div class="data-table__scroll">
     <form class="data-table__form" id="members-bulk" method="post" action="/members/bulk" data-action="/members/bulk" data-target="#members" data-swap="outer">
       <div class="data-table__bulk" hidden data-bulk-bar>
-        <span class="data-table__bulk-count" data-bulk-count data-one="1 member selected" data-other="{n} members selected">0 members selected</span>
+        <span class="data-table__bulk-count" data-bulk-count data-label-count-one="1 member selected" data-label-count-other="{n} members selected">0 members selected</span>
         <span class="data-table__bulk-all">
           <input type="hidden" name="all" value="" data-bulk-all>
           <input type="hidden" name="q" value="north">
-          <button type="button" class="data-table__bulk-all-button" data-bulk-select-all data-total="312" data-label="Select all 312" data-selected="All 312 selected" data-clear="Clear selection" hidden>Select all 312</button>
+          <button type="button" class="data-table__bulk-all-button" data-bulk-select-all data-total="312" data-label-select-all="Select all 312 matching" data-label-all-selected="All 312 selected" data-label-clear-selection="Clear selection" hidden>Select all 312 matching</button>
         </span>
         <span class="data-table__bulk-sep"></span>
         <button type="submit" class="btn btn--sm" name="op" value="remove">Remove</button>
@@ -520,15 +522,15 @@ DataTable<Invoice>({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="data-table__select">
+          <th class="data-table__select" scope="col">
             <label class="data-table__select-hit">
               <input type="checkbox" id="members-select-all" aria-label="Select all rows" data-select-all>
               <span class="data-table__select-all-text" aria-hidden="true">Select all rows</span>
             </label>
           </th>
-          <th class="">Name</th>
-          <th class="data-table__num">Seats</th>
-          <th class="data-table__actions">
+          <th class="" scope="col">Name</th>
+          <th class="data-table__num" scope="col">Seats</th>
+          <th class="data-table__actions" scope="col">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
@@ -544,7 +546,7 @@ DataTable<Invoice>({
           <td class="data-table__num" data-label="Seats" data-card="meta">$12,400.00</td>
           <td class="data-table__actions">
             <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#members-INV-2048-strip" aria-expanded="false" aria-controls="members-INV-2048-strip">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
               <span class="sr-only">Actions for Northwind Traders</span>
             </button>
             <div class="data-table__row-actions" id="members-INV-2048-strip" role="group" aria-label="Actions for Northwind Traders" hidden>
@@ -561,15 +563,15 @@ DataTable<Invoice>({
                   </form>
                 </div>
                 <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
                 <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
               </div>
               <span class="data-table__row-actions-sep"></span>
               <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </div>
           </td>
@@ -584,7 +586,7 @@ DataTable<Invoice>({
           <td class="data-table__num" data-label="Seats" data-card="meta">$3,120.00</td>
           <td class="data-table__actions">
             <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#members-INV-2047-strip" aria-expanded="false" aria-controls="members-INV-2047-strip">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
               <span class="sr-only">Actions for Contoso Ltd</span>
             </button>
             <div class="data-table__row-actions" id="members-INV-2047-strip" role="group" aria-label="Actions for Contoso Ltd" hidden>
@@ -601,15 +603,15 @@ DataTable<Invoice>({
                   </form>
                 </div>
                 <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
                 <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
               </div>
               <span class="data-table__row-actions-sep"></span>
               <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </div>
           </td>
@@ -652,7 +654,7 @@ DataTable<Invoice>({
   </div>
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -660,10 +662,10 @@ DataTable<Invoice>({
     <table class="data-table__table" aria-labelledby="ledger-title">
       <thead>
         <tr>
-          <th class="">Invoice</th>
-          <th class="">Client</th>
-          <th class="data-table__num">Total</th>
-          <th class="data-table__actions">
+          <th class="" scope="col">Invoice</th>
+          <th class="" scope="col">Client</th>
+          <th class="data-table__num" scope="col">Total</th>
+          <th class="data-table__actions" scope="col">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
@@ -675,7 +677,7 @@ DataTable<Invoice>({
           <td class="data-table__num">$12,400.00</td>
           <td class="data-table__actions">
             <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#ledger-INV-2048-strip" aria-expanded="false" aria-controls="ledger-INV-2048-strip">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
               <span class="sr-only">Actions for Northwind Traders</span>
             </button>
             <div class="data-table__row-actions" id="ledger-INV-2048-strip" role="group" aria-label="Actions for Northwind Traders" hidden>
@@ -684,15 +686,15 @@ DataTable<Invoice>({
                   <a class="btn btn--sm" href="/invoices/INV-2048">Open</a>
                 </div>
                 <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
                 <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
               </div>
               <span class="data-table__row-actions-sep"></span>
               <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </div>
           </td>
@@ -703,7 +705,7 @@ DataTable<Invoice>({
           <td class="data-table__num">$3,120.00</td>
           <td class="data-table__actions">
             <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#ledger-INV-2047-strip" aria-expanded="false" aria-controls="ledger-INV-2047-strip">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
               <span class="sr-only">Actions for Contoso Ltd</span>
             </button>
             <div class="data-table__row-actions" id="ledger-INV-2047-strip" role="group" aria-label="Actions for Contoso Ltd" hidden>
@@ -712,15 +714,15 @@ DataTable<Invoice>({
                   <a class="btn btn--sm" href="/invoices/INV-2047">Open</a>
                 </div>
                 <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
                 <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
               </div>
               <span class="data-table__row-actions-sep"></span>
               <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </div>
           </td>
@@ -784,7 +786,7 @@ DataTable<Invoice>({
   </div>
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -800,26 +802,26 @@ DataTable<Invoice>({
     <table class="data-table__table" aria-labelledby="invoices-title">
       <thead>
         <tr>
-          <th class="data-table__select">
+          <th class="data-table__select" scope="col">
             <label class="data-table__select-hit">
               <input type="checkbox" id="invoices-select-all" aria-label="Select all rows" data-select-all>
               <span class="data-table__select-all-text" aria-hidden="true">Select all rows</span>
             </label>
           </th>
-          <th class="data-table__cell--pinned" aria-sort="descending">
+          <th class="data-table__cell--pinned" scope="col" aria-sort="descending">
             <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
               Invoice
-              <svg width="11" height="11" width="2" …>…</svg>
+              <svg width="11" height="11" …>…</svg>
             </a>
           </th>
-          <th class="">
+          <th class="" scope="col">
             <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
               Client
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
-          <th class="data-table__num">Total</th>
-          <th class="data-table__actions">
+          <th class="data-table__num" scope="col">Total</th>
+          <th class="data-table__actions" scope="col">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
@@ -836,7 +838,7 @@ DataTable<Invoice>({
           <td class="data-table__num">$12,400.00</td>
           <td class="data-table__actions">
             <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2048-strip" aria-expanded="false" aria-controls="inv-INV-2048-strip">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
               <span class="sr-only">Actions for INV-2048</span>
             </button>
             <div class="data-table__row-actions" id="inv-INV-2048-strip" role="group" aria-label="Actions for INV-2048" hidden>
@@ -847,15 +849,15 @@ DataTable<Invoice>({
                   <button type="button" class="btn btn--sm btn--danger" data-action="/invoices/INV-2048/archive" data-method="post" data-target="#invoices" data-swap="outer">Archive</button>
                 </div>
                 <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
                 <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
               </div>
               <span class="data-table__row-actions-sep"></span>
               <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </div>
           </td>
@@ -871,7 +873,7 @@ DataTable<Invoice>({
           <td class="data-table__num">$3,120.00</td>
           <td class="data-table__actions">
             <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2047-strip" aria-expanded="false" aria-controls="inv-INV-2047-strip">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
               <span class="sr-only">Actions for INV-2047</span>
             </button>
             <div class="data-table__row-actions" id="inv-INV-2047-strip" role="group" aria-label="Actions for INV-2047" hidden>
@@ -882,15 +884,15 @@ DataTable<Invoice>({
                   <button type="button" class="btn btn--sm btn--danger" data-action="/invoices/INV-2047/archive" data-method="post" data-target="#invoices" data-swap="outer">Archive</button>
                 </div>
                 <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
                 <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </span>
               </div>
               <span class="data-table__row-actions-sep"></span>
               <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </div>
           </td>
@@ -903,7 +905,7 @@ DataTable<Invoice>({
       <ul class="pagination">
         <li class="pagination__item pagination__item--nav">
           <span class="pagination__link pagination__link--disabled" role="link" aria-disabled="true">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
             <span class="sr-only">Previous page</span>
           </span>
         </li>
@@ -922,7 +924,7 @@ DataTable<Invoice>({
         <li class="pagination__status">Page 1 of 4</li>
         <li class="pagination__item pagination__item--nav">
           <a href="/invoices?page=2" class="pagination__link" id="invoices-pagination-next" rel="next" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
             <span class="sr-only">Next page</span>
           </a>
         </li>
@@ -959,7 +961,7 @@ DataTable<Invoice>({
 <div class="data-table" id="invoices">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -967,9 +969,9 @@ DataTable<Invoice>({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">Invoice</th>
-          <th class="">Client</th>
-          <th class="data-table__actions">
+          <th class="" scope="col">Invoice</th>
+          <th class="" scope="col">Client</th>
+          <th class="data-table__actions" scope="col">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
@@ -981,7 +983,7 @@ DataTable<Invoice>({
           <td class="data-table__actions">
             <div class="dropdown data-table__row-menu-root" id="inv-INV-2048-menu">
               <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#inv-INV-2048-menu-panel" aria-expanded="false" aria-controls="inv-INV-2048-menu-panel" data-row-actions="#inv-INV-2048-menu-panel">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
                 <span class="sr-only">Actions for INV-2048</span>
               </button>
               <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="inv-INV-2048-menu-panel" role="group" aria-label="Actions for INV-2048" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
@@ -1008,7 +1010,7 @@ DataTable<Invoice>({
           <td class="data-table__actions">
             <div class="dropdown data-table__row-menu-root" id="inv-INV-2047-menu">
               <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#inv-INV-2047-menu-panel" aria-expanded="false" aria-controls="inv-INV-2047-menu-panel" data-row-actions="#inv-INV-2047-menu-panel">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
                 <span class="sr-only">Actions for INV-2047</span>
               </button>
               <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="inv-INV-2047-menu-panel" role="group" aria-label="Actions for INV-2047" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
@@ -1058,7 +1060,7 @@ DataTable<Invoice>({
 <div class="data-table data-table--expandable" id="invoices">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -1066,19 +1068,19 @@ DataTable<Invoice>({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="data-table__expand">
+          <th class="data-table__expand" scope="col">
             <span class="sr-only">Details</span>
           </th>
-          <th class="">Invoice</th>
-          <th class="">Client</th>
-          <th class="data-table__num">Total</th>
+          <th class="" scope="col">Invoice</th>
+          <th class="" scope="col">Client</th>
+          <th class="data-table__num" scope="col">Total</th>
         </tr>
       </thead>
       <tbody>
         <tr class="data-table__row" data-row-key="INV-2048">
           <td class="data-table__expand">
             <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2048" aria-label="Details for INV-2048, Northwind Traders">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </button>
           </td>
           <td class="data-table__mono">INV-2048</td>
@@ -1106,7 +1108,7 @@ DataTable<Invoice>({
         <tr class="data-table__row" data-row-key="INV-2047">
           <td class="data-table__expand">
             <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2047" aria-label="Details for INV-2047, Contoso Ltd">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </button>
           </td>
           <td class="data-table__mono">INV-2047</td>
@@ -1186,9 +1188,9 @@ return DataTable<Invoice>({
     <span class="data-table__title" id="invoices-title">Invoices</span>
     <div class="dropdown data-table__columns" id="invoices-columns">
       <button type="button" class="dropdown__trigger btn btn--outline btn--sm" data-toggle="#invoices-columns-panel" aria-expanded="false" aria-controls="invoices-columns-panel">
-        <svg width="14" height="14" width="2" width="18" height="16" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
         Columns
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
       <div class="dropdown__panel dropdown__panel--end" id="invoices-columns-panel" data-noscript-open="" data-toggle-panel hidden>
         <div class="dropdown__body">
@@ -1235,7 +1237,7 @@ return DataTable<Invoice>({
   </div>
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -1251,20 +1253,20 @@ return DataTable<Invoice>({
     <table class="data-table__table" aria-labelledby="invoices-title">
       <thead>
         <tr>
-          <th class="" aria-sort="descending" data-col="id">
+          <th class="" scope="col" aria-sort="descending" data-col="id">
             <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
               Invoice
-              <svg width="11" height="11" width="2" …>…</svg>
+              <svg width="11" height="11" …>…</svg>
             </a>
           </th>
-          <th class="" data-col="client">
+          <th class="" scope="col" data-col="client">
             <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
               Client
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
-          <th class="" data-col="status">Status</th>
-          <th class="data-table__num" data-col="total" hidden="">Total</th>
+          <th class="" scope="col" data-col="status">Status</th>
+          <th class="data-table__num" scope="col" data-col="total" hidden="">Total</th>
         </tr>
         <tr class="data-table__filters">
           <td class="data-table__filter" data-col="id"></td>
@@ -1287,11 +1289,11 @@ return DataTable<Invoice>({
                       <span class="select__text" data-select-text>Open</span>
                     </button>
                     <span class="combobox__caret">
-                      <svg width="15" height="15" width="2" …>…</svg>
+                      <svg width="15" height="15" …>…</svg>
                     </span>
                   </div>
                   <div class="combobox__list combobox__list--popup" id="invoices-filter-status-list" hidden>
-                    <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-combobox-empty="No matches.">
+                    <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-label-empty="No matches.">
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-0" aria-selected="false" data-value="">
                         <span class="combobox__option-label">All</span>
                         <span class="combobox__check" aria-hidden="true"></span>
@@ -1378,14 +1380,14 @@ DataTable<Invoice>({
     <span class="input-clear" data-input-clear>
       <input type="search" class="input input--sm" data-table-search="" placeholder="Search">
       <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
     </span>
     <div class="dropdown data-table__columns" id="invoices-columns">
       <button type="button" class="dropdown__trigger btn btn--outline btn--sm" data-toggle="#invoices-columns-panel" aria-expanded="false" aria-controls="invoices-columns-panel">
-        <svg width="14" height="14" width="2" width="18" height="16" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
         Columns
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
       <div class="dropdown__panel dropdown__panel--end" id="invoices-columns-panel" data-noscript-open="" data-toggle-panel hidden>
         <div class="dropdown__body">
@@ -1428,7 +1430,7 @@ DataTable<Invoice>({
   </div>
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -1436,13 +1438,13 @@ DataTable<Invoice>({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="data-table__expand">
+          <th class="data-table__expand" scope="col">
             <span class="sr-only">Details</span>
           </th>
-          <th class="" data-col="id">Invoice</th>
-          <th class="" data-col="client">Client</th>
-          <th class="" data-col="status">Status</th>
-          <th class="data-table__num" data-col="total" hidden="">Total</th>
+          <th class="" scope="col" data-col="id">Invoice</th>
+          <th class="" scope="col" data-col="client">Client</th>
+          <th class="" scope="col" data-col="status">Status</th>
+          <th class="data-table__num" scope="col" data-col="total" hidden="">Total</th>
         </tr>
         <tr class="data-table__filters data-table__filters--client">
           <td class="data-table__expand"></td>
@@ -1451,7 +1453,7 @@ DataTable<Invoice>({
             <span class="input-clear" data-input-clear>
               <input type="search" class="input input--sm" aria-label="Filter Client" data-col-filter="client" data-table-search="" data-filter-col="client" id="invoices-filter-client" name="client" placeholder="Any client">
               <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="invoices-filter-client" aria-label="Clear" hidden>
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </button>
             </span>
           </td>
@@ -1470,11 +1472,11 @@ DataTable<Invoice>({
                       <span class="select__text" data-select-text>All</span>
                     </button>
                     <span class="combobox__caret">
-                      <svg width="15" height="15" width="2" …>…</svg>
+                      <svg width="15" height="15" …>…</svg>
                     </span>
                   </div>
                   <div class="combobox__list combobox__list--popup" id="invoices-filter-status-list" hidden>
-                    <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-combobox-empty="No matches.">
+                    <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-label-empty="No matches.">
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-0" aria-selected="false" data-value="">
                         <span class="combobox__option-label">All</span>
                         <span class="combobox__check" aria-hidden="true"></span>
@@ -1511,7 +1513,7 @@ DataTable<Invoice>({
         <tr class="data-table__row" data-row-key="INV-2048">
           <td class="data-table__expand">
             <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2048" aria-label="Details for INV-2048">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </button>
           </td>
           <td class="data-table__mono" data-col="id">INV-2048</td>
@@ -1533,7 +1535,7 @@ DataTable<Invoice>({
         <tr class="data-table__row" data-row-key="INV-2047">
           <td class="data-table__expand">
             <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2047" aria-label="Details for INV-2047">
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </button>
           </td>
           <td class="data-table__mono" data-col="id">INV-2047</td>
@@ -1554,7 +1556,7 @@ DataTable<Invoice>({
         </tr>
       </tbody>
     </table>
-    <div class="data-table__empty" data-filter-empty hidden>No matching rows.</div>
+    <div class="data-table__empty" data-filter-empty hidden>No matches.</div>
   </div>
 </div>
 ```
@@ -1575,7 +1577,7 @@ DataTable<Invoice>({
 <div class="data-table" id="invoices">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -1583,8 +1585,8 @@ DataTable<Invoice>({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">Invoice</th>
-          <th class="">Client</th>
+          <th class="" scope="col">Invoice</th>
+          <th class="" scope="col">Client</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -1592,7 +1594,7 @@ DataTable<Invoice>({
     <div class="data-table__empty">
       <div class="empty empty--inline">
         <span class="empty__icon">
-          <svg width="16" height="16" width="2" …>…</svg>
+          <svg width="16" height="16" …>…</svg>
         </span>
         <span class="empty__body">
           <span class="empty__title">No invoices yet</span>
@@ -1639,7 +1641,7 @@ return DataTable<Link>({
 <div class="data-table data-table--cards data-table--groups data-table--sticky-groups" id="links">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -1647,16 +1649,16 @@ return DataTable<Link>({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">Link</th>
-          <th class="">Last 7 days</th>
-          <th class="data-table__num">Clicks</th>
+          <th class="" scope="col">Link</th>
+          <th class="" scope="col">Last 7 days</th>
+          <th class="data-table__num" scope="col">Clicks</th>
         </tr>
       </thead>
       <tbody class="data-table__section" id="links-group-0" data-group="Marketing">
         <tr class="data-table__group" data-filter-skip>
           <th scope="rowgroup" colspan="3">
             <button type="button" class="data-table__group-toggle" aria-expanded="true" aria-controls="links-group-0" data-group-toggle>
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
               <span class="data-table__group-label">Marketing</span>
               <span class="data-table__group-count">2 rows</span>
             </button>
@@ -1666,13 +1668,13 @@ return DataTable<Link>({
           <td class="" data-label="Link">Spring launch</td>
           <td class="data-table__cell--chart" data-label="Last 7 days">
             <span class="data-table__chart data-table__chart--bars">
-              <svg width="8" height="6" width="8" height="10" width="8" height="8" width="8" height="16" width="8" height="18" width="8" height="14" width="8" height="20" …>…</svg>
+              <svg …>…</svg>
               <span class="sr-only">Last 7 days: 3, 5, 4, 8, 9, 7, 10</span>
             </span>
           </td>
           <td class="data-table__num data-table__cell--chart" data-label="Clicks">
             <span class="data-table__chart data-table__chart--bar">
-              <svg width="100" height="10" height="10" …>…</svg>
+              <svg …>…</svg>
               <span class="data-table__chart-value">4,812</span>
             </span>
           </td>
@@ -1681,13 +1683,13 @@ return DataTable<Link>({
           <td class="" data-label="Link">Newsletter #42</td>
           <td class="data-table__cell--chart" data-label="Last 7 days">
             <span class="data-table__chart data-table__chart--bars">
-              <svg width="8" height="20" width="8" width="8" width="8" width="8" width="8" width="8" …>…</svg>
+              <svg …>…</svg>
               <span class="sr-only">Last 7 days: 9, 7, 6, 4, 3, 3, 2</span>
             </span>
           </td>
           <td class="data-table__num data-table__cell--chart" data-label="Clicks">
             <span class="data-table__chart data-table__chart--bar">
-              <svg width="100" height="10" height="10" …>…</svg>
+              <svg …>…</svg>
               <span class="data-table__chart-value">1,930</span>
             </span>
           </td>
@@ -1702,7 +1704,7 @@ return DataTable<Link>({
         <tr class="data-table__group" data-filter-skip>
           <th scope="rowgroup" colspan="3">
             <button type="button" class="data-table__group-toggle" aria-expanded="true" aria-controls="links-group-1" data-group-toggle>
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
               <span class="data-table__group-label">Product</span>
               <span class="data-table__group-count">1 row</span>
             </button>
@@ -1712,13 +1714,13 @@ return DataTable<Link>({
           <td class="" data-label="Link">Docs home</td>
           <td class="data-table__cell--chart" data-label="Last 7 days">
             <span class="data-table__chart data-table__chart--bars">
-              <svg width="8" width="8" width="8" width="8" width="8" width="8" width="8" height="20" …>…</svg>
+              <svg …>…</svg>
               <span class="sr-only">Last 7 days: 6, 6, 7, 7, 8, 8, 9</span>
             </span>
           </td>
           <td class="data-table__num data-table__cell--chart" data-label="Clicks">
             <span class="data-table__chart data-table__chart--bar">
-              <svg width="100" height="10" width="100" height="10" …>…</svg>
+              <svg …>…</svg>
               <span class="data-table__chart-value">6,105</span>
             </span>
           </td>
@@ -1763,10 +1765,10 @@ return html`
 ```
 
 ```html
-<div class="data-table data-table--live" id="live-links" data-live-channel="links" data-live-action="/links/row?key={key}" data-live-key="key" data-live-insert="prepend" data-live-max="50" data-label-live-one="1 new row" data-label-live-other="{n} new rows" data-label-live-updated="A row was updated">
+<div class="data-table data-table--live" id="live-links" data-live-channel="links" data-live-action="/links/row?key={key}" data-live-key="key" data-live-insert="prepend" data-live-max="50" data-label-live-one="1 new row" data-label-live-other="{n} new rows" data-label-live-updated="A row was updated.">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -1774,8 +1776,8 @@ return html`
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">Name</th>
-          <th class="data-table__num">Clicks</th>
+          <th class="" scope="col">Name</th>
+          <th class="data-table__num" scope="col">Clicks</th>
         </tr>
       </thead>
       <tbody>
@@ -1788,16 +1790,16 @@ return html`
                   <span class="sr-only">Edit Name of spring:</span>
                   <span class="inline-edit__value" data-inline-edit-value="">Spring launch</span>
                   <span class="inline-edit__icon" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
+                    <svg width="14" height="14" …>…</svg>
                   </span>
                 </button>
                 <input class="input inline-edit__input input--sm" type="text" id="live-links-edit-name-spring-input" name="name" aria-label="Name of spring" required="" autocomplete="off" data-inline-edit-input="" value="Spring launch">
                 <span class="inline-edit__actions">
                   <button type="submit" class="btn inline-edit__save btn--sm btn--icon" id="live-links-edit-name-spring-save" data-inline-edit-save="" aria-label="Save" title="Save">
-                    <svg width="16" height="16" width="2" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                   </button>
                   <button type="button" class="btn btn--ghost inline-edit__cancel js-only btn--sm btn--icon" data-inline-edit-cancel="" aria-label="Cancel" title="Cancel">
-                    <svg width="16" height="16" width="2" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                   </button>
                 </span>
               </div>
@@ -1816,16 +1818,16 @@ return html`
       <span class="sr-only">Edit Name of spring:</span>
       <span class="inline-edit__value" data-inline-edit-value="" data-empty=""></span>
       <span class="inline-edit__icon" aria-hidden="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </button>
     <input class="input inline-edit__input input--sm input--invalid" type="text" id="live-links-edit-name-spring-input" name="name" aria-label="Name of spring" required="" autocomplete="off" data-inline-edit-input="" aria-invalid="true" aria-describedby="live-links-edit-name-spring-input-error" value="">
     <span class="inline-edit__actions">
       <button type="submit" class="btn inline-edit__save btn--sm btn--icon" id="live-links-edit-name-spring-save" data-inline-edit-save="" aria-label="Save" title="Save">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
       <button type="button" class="btn btn--ghost inline-edit__cancel js-only btn--sm btn--icon" data-inline-edit-cancel="" aria-label="Cancel" title="Cancel">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
     </span>
     <p class="form-field__error" id="live-links-edit-name-spring-input-error" role="alert">A link needs a name.</p>
@@ -1842,16 +1844,16 @@ return html`
               <span class="sr-only">Edit Name of n1:</span>
               <span class="inline-edit__value" data-inline-edit-value="">New link</span>
               <span class="inline-edit__icon" aria-hidden="true">
-                <svg width="14" height="14" width="2" …>…</svg>
+                <svg width="14" height="14" …>…</svg>
               </span>
             </button>
             <input class="input inline-edit__input input--sm" type="text" id="live-links-edit-name-n1-input" name="name" aria-label="Name of n1" required="" autocomplete="off" data-inline-edit-input="" value="New link">
             <span class="inline-edit__actions">
               <button type="submit" class="btn inline-edit__save btn--sm btn--icon" id="live-links-edit-name-n1-save" data-inline-edit-save="" aria-label="Save" title="Save">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
               </button>
               <button type="button" class="btn btn--ghost inline-edit__cancel js-only btn--sm btn--icon" data-inline-edit-cancel="" aria-label="Cancel" title="Cancel">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
               </button>
             </span>
           </div>
@@ -1867,12 +1869,18 @@ return html`
 
 Classes defined by `components/data-table/data-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.card__body--flush`, `.card__footer`, `.card__header`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--compact`, `.data-table--filters`, `.data-table--flush`, `.data-table--pin-end`, `.data-table--sticky-groups`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__chart`, `.data-table__chart--bars`, `.data-table__chart-fill`, `.data-table__chart-svg`, `.data-table__chart-track`, `.data-table__chart-value`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__error`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__group-count`, `.data-table__group-label`, `.data-table__group-toggle`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--arrived`, `.data-table__row--expanded`, `.data-table__row--link`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-link`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__section`, `.data-table__select`, `.data-table__select-all-text`, `.data-table__select-hit`, `.data-table__sort`, `.data-table__sort-hint`, `.data-table__subtotal`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.data-table__totals`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.explorer`, `.explorer--flat`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.select`, `.table`
+`.btn`, `.card__body--flush`, `.card__footer`, `.card__header`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--compact`, `.data-table--filters`, `.data-table--flush`, `.data-table--pin-end`, `.data-table--sticky-groups`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__chart`, `.data-table__chart--bars`, `.data-table__chart-fill`, `.data-table__chart-svg`, `.data-table__chart-track`, `.data-table__chart-value`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__error`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__group-count`, `.data-table__group-label`, `.data-table__group-toggle`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--arrived`, `.data-table__row--expanded`, `.data-table__row--link`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-link`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__section`, `.data-table__select`, `.data-table__select-all-text`, `.data-table__select-hit`, `.data-table__sort`, `.data-table__sort-hint`, `.data-table__subtotal`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.data-table__totals`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.explorer`, `.explorer--flat`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.select`
 
 ## Behaviour
 
-`components/data-table/data-table.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/data-table/data-table.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-clear`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-toggle`, `data-inline-edit`, `data-inline-edit-open`, `data-label`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-one`, `data-open`, `data-other`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-key`, `data-row-link`, `data-select-all`, `data-select-row`, `data-selected`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-error`, `data-table-error-template`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-retry`, `data-table-view-width`, `data-total`.
+Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-toggle`, `data-inline-edit`, `data-inline-edit-open`, `data-label-all-selected`, `data-label-clear-selection`, `data-label-count-one`, `data-label-count-other`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-label-select-all`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-open`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-key`, `data-row-link`, `data-select-all`, `data-select-row`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-error`, `data-table-error-template`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-retry`, `data-table-view-width`, `data-total`.
 
-Events: `data-table:columns`, `data-table:expand`, `data-table:group`, `filter:applied`, `rapid:error`, `rapid:push`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `data-table:columns` |  | `hidden`, `visible` | on the table when a person shows or hides a column |
+| `data-table:expand` |  | `key`, `expanded` | on a row when its details open or close |
+| `data-table:group` |  | `group`, `collapsed` | on a group's section when it folds or unfolds |

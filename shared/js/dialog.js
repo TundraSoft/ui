@@ -8,7 +8,10 @@
  *   uiDialog.close(dialog, { force })
  *                                   plays its exit (uiMotion.exit: the
  *                                   component's `.is-closing` rule), closes
- *                                   it, and returns focus to the opener. A
+ *                                   it, and returns focus to the opener — or,
+ *                                   when that is gone from view (an item of a
+ *                                   menu that closed), to the trigger of the
+ *                                   panel that held it. A
  *                                   guarded dialog holding unsaved input
  *                                   asks first (below); `force` skips that.
  *   uiDialog.manage(selector, { name })
@@ -33,8 +36,10 @@
  *                                   (`data-label-guard-*` word it). A valid
  *                                   submit or a reset clears the mark, and a
  *                                   `form[data-dirty]` inside counts too.
- *   data-dialog-reset-on-close /    the forms inside are reset whenever it
- *   data-modal-reset-on-close       closes, however it closed.
+ *   data-dialog-reset-on-close      the forms inside are reset whenever it
+ *                                   closes, however it closed.
+ *
+ * While one is open the page behind it does not scroll (uiScrollLock).
  *
  * Live regions: a modal dialog makes the rest of the page inert, live
  * regions included, so a toast, the status island or a LiveStatus behind
@@ -45,9 +50,15 @@
  *
  * A component keeps its own triggers (data-modal-open, data-sheet-open,
  * data-lightbox) and calls these.
+ *
+ * @event modal:open, sheet:open, lightbox:open { opener }: on the dialog once
+ *   it is open
+ * @event modal:close, sheet:close, lightbox:close: on the dialog once it has
+ *   closed
  */
 (() => {
   const openers = new WeakMap();
+  const chains = new WeakMap(); // dialog → the triggers of the panels its opener sat in
   const managed = [];
   const stack = [];
   const asking = new WeakSet();
@@ -72,17 +83,28 @@
     if (name) dialog.dispatchEvent(new CustomEvent(`${name}:${what}`, { bubbles: true, detail }));
   }
 
+  /** The triggers of the panels around the opener, inside out: read now, while it is in the document. */
+  function chainOf(opener) {
+    const chain = [];
+    for (let t = globalThis.uiLayer.triggerOf(opener); t && !chain.includes(t); t = globalThis.uiLayer.triggerOf(t)) {
+      chain.push(t);
+    }
+    return chain;
+  }
+
   function open(dialog, opener) {
     if (!(dialog instanceof HTMLDialogElement)) return false;
     globalThis.uiMotion.cancelExit(dialog);
     const from = opener ?? document.activeElement;
     if (from instanceof HTMLElement && from !== document.body && !dialog.contains(from)) openers.set(dialog, from);
+    chains.set(dialog, chainOf(openers.get(dialog)));
     if (!dialog.open) {
       globalThis.uiLive.prepare(dialog);
       dialog.removeAttribute("data-dialog-dirty");
       dialog.showModal();
       unstack(dialog);
       stack.push(dialog);
+      globalThis.uiScrollLock.hold(dialog);
       emit(dialog, "open", { opener: openers.get(dialog) ?? null });
     }
     return true;
@@ -93,7 +115,7 @@
   /** Ask before a guarded dialog with unsaved input closes: the page's ConfirmModal, else confirm(). */
   function confirmDiscard(dialog) {
     const words = (name, fallback) => dialog.getAttribute(name) || fallback;
-    const question = words("data-label-guard-text", "What you entered will be lost.");
+    const question = words("data-label-guard-text", "What you entered here will be lost.");
     const ask = globalThis.uiConfirm?.ask;
     if (typeof ask !== "function") return Promise.resolve(globalThis.confirm(question));
     const focused = dialog.contains(document.activeElement) ? document.activeElement : dialog;
@@ -122,7 +144,10 @@
       dialog.close();
       const opener = openers.get(dialog);
       openers.delete(dialog);
-      if (opener?.isConnected) opener.focus();
+      globalThis.uiScrollLock.release(dialog);
+      // A swap may have drawn the opener again meanwhile: the new one, by its id.
+      const back = opener?.isConnected || !opener?.id ? opener : document.getElementById(opener.id);
+      globalThis.uiFocus.to(back, ...(chains.get(dialog) ?? []));
     };
     globalThis.uiMotion.exit(dialog, done);
   }
@@ -170,9 +195,13 @@
   document.addEventListener("close", (event) => {
     const dialog = event.target;
     if (!(dialog instanceof HTMLDialogElement)) return;
-    unstack(dialog);
+    // Opened again before this event came (it is queued): still in use.
+    if (!dialog.open) {
+      unstack(dialog);
+      globalThis.uiScrollLock.release(dialog);
+    }
     dialog.removeAttribute("data-dialog-dirty");
-    if (dialog.matches("[data-dialog-reset-on-close], [data-modal-reset-on-close]")) {
+    if (dialog.matches("[data-dialog-reset-on-close]")) {
       dialog.querySelectorAll("form").forEach((form) => form.reset());
     }
     if (isManaged(dialog)) emit(dialog, "close", {});
@@ -187,7 +216,10 @@
   document.addEventListener("change", mark);
   // A submit that got this far passed validation (form.js stops an
   // invalid one in the capture phase); a reset puts the values back.
-  const clean = (event) => event.target.closest?.("dialog[data-dialog-guard]")?.removeAttribute("data-dialog-dirty");
+  const clean = (event) => {
+    if (event.type === "reset" && event.defaultPrevented) return;
+    event.target.closest?.("dialog[data-dialog-guard]")?.removeAttribute("data-dialog-dirty");
+  };
   document.addEventListener("submit", clean);
   document.addEventListener("reset", clean);
 

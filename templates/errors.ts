@@ -1,7 +1,7 @@
 import { html, type RapidTemplate, template } from "@tundralibs/rapid/ui";
 import { Button } from "../components/button/button.ts";
 import { Empty } from "../components/empty/empty.ts";
-import { resolveLabels } from "../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../shared/labels.ts";
 
 /** The text the error page prints of its own. */
 export type ErrorLabels = {
@@ -11,7 +11,7 @@ export type ErrorLabels = {
   serverError: string;
   /** Heading of any other status. Default "That request didn't work". */
   clientError: string;
-  /** The link back to the start of the site. Default "Go back". */
+  /** The link to the start of the site (`homeHref`). Default "Go to the home page". */
   back: string;
   /** The request-id line under the page; `{id}` is filled. Default "request {id}". */
   requestId: string;
@@ -22,13 +22,15 @@ export const ERROR_LABELS: ErrorLabels = {
   notFound: "Not found",
   serverError: "Something went wrong",
   clientError: "That request didn't work",
-  back: "Go back",
+  back: "Go to the home page",
   requestId: "request {id}",
 };
 
 export type ErrorTemplateOptions = {
   /** Built-in text; see `ErrorLabels`. */
   labels?: Partial<ErrorLabels>;
+  /** Where the page's one link goes. @default "/" */
+  homeHref?: string;
 };
 
 /** Mirrors rAPId's own internal `ErrorData` shape (ui/errorPage.ts) — not
@@ -55,7 +57,7 @@ function detailRows(record: Record<string, unknown>) {
   return Object.entries(record).map(([key, value]) =>
     html`
       <tr>
-        <th>${key}</th>
+        <th scope="row">${key}</th>
         <td>${typeof value === "string" ? value : JSON.stringify(value)}</td>
       </tr>
     `
@@ -71,7 +73,7 @@ function detailRows(record: Record<string, unknown>) {
  */
 export function createErrorTemplate(options: ErrorTemplateOptions = {}): RapidTemplate<Record<string, unknown>> {
   const l = resolveLabels(ERROR_LABELS, options.labels);
-  return template<ErrorData>((e) => errorPage(e, l), "error");
+  return template<ErrorData>((e) => errorPage(e, l, options.homeHref ?? "/"), "error");
 }
 
 /** `{ default, "4xx", "5xx" }` for `ui.errorTemplates`, all one `createErrorTemplate`. */
@@ -82,11 +84,11 @@ export function createErrorTemplates(
   return { default: page, "4xx": page, "5xx": page };
 }
 
-function errorPage(e: ErrorData, l: ErrorLabels) {
+function errorPage(e: ErrorData, l: ErrorLabels, homeHref: string) {
   const status = typeof e.status === "number" ? e.status : 500;
 
   // A composed part: a compact notice inside its tile — no <main>, no
-  // second <h1>, no "go back" (the page is still there).
+  // second <h1>, no link home (the page is still there).
   if (typeof e.part === "string") {
     return Empty({
       variant: "inline",
@@ -112,10 +114,10 @@ function errorPage(e: ErrorData, l: ErrorLabels) {
           JSON.stringify(e.debug, null, 2)
         }</pre>`}<div class="error-page__actions">${Button({
           label: l.back,
-          href: "/",
+          href: homeHref,
           variant: "outline",
         })}</div>${e.requestId &&
-        html`<p class="error-page__request-id">${l.requestId.replace("{id}", () => e.requestId ?? "")}</p>`}</main>
+        html`<p class="error-page__request-id">${fillLabel(l.requestId, { id: e.requestId })}</p>`}</main>
   `;
 }
 

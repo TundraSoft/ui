@@ -1,8 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
 import { shortcutAttrs } from "../shortcuts/shortcuts.ts";
 
 /** The text `Toast` prints of its own. */
@@ -14,14 +15,11 @@ export type ToastLabels = {
 /** English defaults of `ToastLabels`. */
 export const TOAST_LABELS: ToastLabels = { dismiss: "Dismiss" };
 
-export type ToastVariant =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "danger"
-  | "info"
-  /** Inverse surface — for undo-able bulk actions. */
-  | "ink";
+/** The status a toast speaks in: its icon and the icon's colour. No `accent`: a toast reports an outcome. */
+export type ToastTone = Exclude<Tone, "accent">;
+
+/** A toast's look: `"ink"` is the inverse surface, for undo-able bulk actions. */
+export type ToastVariant = "ink";
 
 /** The ring counts whole seconds up to 99; a longer wait shows the ring alone. */
 const ringSeconds = (ms: number): string => {
@@ -34,12 +32,15 @@ export type ToastCountdown = "bar" | "ring";
 
 export type ToastProps = {
   id?: string;
+  /** The status it reports: the default icon and its colour. @default "neutral" */
+  tone?: ToastTone;
+  /** `"ink"`: the inverse surface, for undo-able bulk actions. */
   variant?: ToastVariant;
   body: string | Html;
   /** Second line, e.g. the record the action touched. */
   meta?: string | Html;
-  /** Leading icon; status variants get a check/x by default. Pass `false` to suppress. */
-  icon?: Html | false;
+  /** Leading icon, by name or markup; a status tone brings its own. Pass `false` to suppress. */
+  icon?: IconSlot | false;
   /** Inline action such as "Undo" — give it `data-action`/`data-target` to swap. */
   action?: { label: string; attrs?: Attrs };
   /** A × that removes it. @default true (an `Alert` and a `Banner` default to false) */
@@ -64,21 +65,20 @@ export type ToastProps = {
   attrs?: Attrs;
 };
 
-const VARIANT_CLASS: Record<ToastVariant, string> = {
+const TONE_CLASS: Record<ToastTone, string> = {
   neutral: "",
   success: "toast--success",
   warning: "toast--warning",
   danger: "toast--danger",
   info: "toast--info",
-  ink: "toast--ink",
 };
 
-function defaultIcon(variant: ToastVariant): Html | undefined {
-  switch (variant) {
+function defaultIcon(tone: ToastTone): Html | undefined {
+  switch (tone) {
     case "success":
       return Icon("check", { size: 13 });
     case "danger":
-      return Icon("x", { size: 13 });
+      return Icon("xCircle", { size: 13 });
     case "warning":
       return Icon("warning", { size: 13 });
     case "info":
@@ -95,10 +95,15 @@ function defaultIcon(variant: ToastVariant): Html | undefined {
  */
 export function Toast(props: ToastProps): Html {
   const l = resolveLabels(TOAST_LABELS, props.labels);
-  const variant = props.variant ?? "neutral";
+  const tone = props.tone ?? "neutral";
   const timed = Boolean(props.countdown && props.autoDismissMs);
   const ring = timed && props.countdown === "ring";
-  const className = cx("toast", VARIANT_CLASS[variant], timed && (ring ? "toast--ring" : "toast--countdown"));
+  const className = cx(
+    "toast",
+    TONE_CLASS[tone],
+    props.variant === "ink" && "toast--ink",
+    timed && (ring ? "toast--ring" : "toast--countdown"),
+  );
   const icon = ring
     ? html`
       <span class="toast__ring"
@@ -108,7 +113,9 @@ export function Toast(props: ToastProps): Html {
     `
     : props.icon === false
     ? undefined
-    : props.icon ?? defaultIcon(variant);
+    : props.icon
+    ? iconOf(props.icon, 13)
+    : defaultIcon(tone);
 
   // No role="status" here: the ToastRegion is already aria-live, and a
   // live region inside a live region announces twice.
@@ -156,12 +163,16 @@ export type UndoToastProps = {
    * from the keyboard). @default 10000
    */
   ms?: number;
-  /** @default "ink" */
+  /** A status tone, on the plain surface unless `variant` says otherwise. Left out, the toast is ink. */
+  tone?: ToastTone;
+  /** @default "ink", unless `tone` is given */
   variant?: ToastVariant;
   /** @default "ring" */
   countdown?: ToastCountdown;
   /** Built-in text, any subset replaced (see {@link UndoToastLabels}). */
   labels?: Partial<UndoToastLabels>;
+  /** Extra attributes on the toast it shows; a `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -174,12 +185,14 @@ export function UndoToast(props: UndoToastProps): Html {
   const l = resolveLabels(UNDO_TOAST_LABELS, props.labels);
   return html`<template ${renderAttrs({ id: props.id })}>${
     Toast({
-      variant: props.variant ?? "ink",
+      tone: props.tone,
+      variant: props.variant ?? (props.tone ? undefined : "ink"),
       body: html`<span data-undo-text></span>`,
       action: { label: l.undo, attrs: { "data-undo-restore": "" } },
       countdown: props.countdown ?? "ring",
       autoDismissMs: props.ms ?? 10000,
       labels: { dismiss: l.dismiss },
+      attrs: props.attrs,
     })
   }</template>`;
 }
@@ -236,6 +249,8 @@ export type ToastRegionLabels = {
   shortcut: string;
   /** Said after a toast that holds an action; `{key}` is the hotkey. @default "Press {key} to reach it." */
   reach: string;
+  /** The × of a notice's toast (`notices`). @default "Dismiss" */
+  dismiss: string;
 };
 
 /** English defaults of `ToastRegionLabels`. */
@@ -243,6 +258,7 @@ export const TOAST_REGION_LABELS: ToastRegionLabels = {
   name: "Notifications",
   shortcut: "Go to the newest notification",
   reach: "Press {key} to reach it.",
+  dismiss: TOAST_LABELS.dismiss,
 };
 
 export type ToastRegionProps = {
@@ -269,12 +285,27 @@ export type ToastRegionProps = {
    * out into a list. Without the script they list as usual.
    */
   stack?: boolean;
+  /**
+   * Show a reply's notice as a toast: rAPId's `rapid:notice` (`{ text,
+   * kind }`, from a reply's notice header) is answered with a toast in the
+   * tone of its kind (`error` is `danger`), with nothing to write in the
+   * page. The region renders one `<template>` per kind for it; warnings and
+   * errors stay twice as long. `false` for none. @default true
+   */
+  notices?: boolean;
+  /** Extra attributes on the region; a `class` merges. */
+  attrs?: Attrs;
 };
+
+/** rAPId's notice kinds and the tone each one's toast takes. */
+const NOTICES: Record<string, ToastTone> = { success: "success", info: "info", warning: "warning", error: "danger" };
 
 export type ToastTemplateProps = {
   /** For `[data-toast-open="#<id>"]`. */
   id?: string;
   /** @default "neutral" */
+  tone?: ToastTone;
+  /** `"ink"`: the inverse surface. */
   variant?: ToastVariant;
   /** The text, unless the trigger (`data-toast-body`) or the event (`detail.message`) gives its own. */
   body?: string;
@@ -293,6 +324,8 @@ export type ToastTemplateProps = {
   ms?: number;
   /** Built-in text; see `ToastLabels`. */
   labels?: Partial<ToastLabels>;
+  /** Extra attributes on the toast it shows; a `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -306,7 +339,6 @@ export type ToastTemplateProps = {
  * `[data-toast-meta]` (removed when empty); toast.js sets text only.
  */
 export function ToastTemplate(props: ToastTemplateProps): Html {
-  const variant = props.variant ?? "neutral";
   return html`<template${
     renderAttrs({
       id: props.id,
@@ -315,11 +347,13 @@ export function ToastTemplate(props: ToastTemplateProps): Html {
     })
   }>${
     Toast({
-      variant,
+      tone: props.tone,
+      variant: props.variant,
       body: html`<span data-toast-text>${props.body ?? ""}</span>`,
       meta: html`<span data-toast-meta>${props.meta ?? ""}</span>`,
       autoDismissMs: props.ms ?? 5000,
       labels: props.labels,
+      attrs: props.attrs,
     })
   }</template>`;
 }
@@ -345,25 +379,38 @@ export function ToastRegion(props: ToastRegionProps = {}): Html {
   const position = props.position ?? "bottom-end";
   const l = resolveLabels(TOAST_REGION_LABELS, props.labels);
   const hotkey = props.hotkey === false ? undefined : props.hotkey ?? "Alt+T";
+  const notices = props.notices === false
+    ? ""
+    : Object.entries(NOTICES).map(([kind, tone]) =>
+      html`<template data-toast-notice="${kind}">${
+        Toast({
+          tone,
+          body: html`<span data-toast-text></span>`,
+          autoDismissMs: tone === "success" || tone === "info" ? 5000 : 10000,
+          labels: { dismiss: l.dismiss },
+        })
+      }</template>`
+    );
   return html`
-    <div ${renderAttrs({
-      class: cx(
-        "toast-region",
-        position !== "bottom-end" && `toast-region--${position}`,
-        props.stack && "toast-region--stack",
-      ),
-      id: props.id ?? "toast-region",
-      role: "status",
-      "aria-live": "polite",
-      "aria-atomic": "false",
-      "aria-label": hotkey ? `${l.name} (${hotkey})` : l.name,
-      "data-toast-max": props.max ? String(props.max) : undefined,
-      "data-toast-position": position,
-      "data-toast-stack": props.stack ? "" : undefined,
-      "data-toast-hotkey": hotkey,
-      ...(hotkey ? shortcutAttrs({ keys: hotkey, label: l.shortcut }) : {}),
-      "aria-keyshortcuts": hotkey,
-      ...labelAttrs({ reach: hotkey ? l.reach : undefined }),
-    })}>${props.toasts ?? []}</div>
+    <div ${classAttrs(
+      "toast-region",
+      mergeAttrs(props.attrs, {
+        id: props.id ?? "toast-region",
+        role: "status",
+        "aria-live": "polite",
+        "aria-atomic": "false",
+        "aria-label": hotkey ? `${l.name} (${hotkey})` : l.name,
+        "data-toast-max": props.max ? String(props.max) : undefined,
+        "data-toast-position": position,
+        "data-toast-stack": props.stack ? "" : undefined,
+        "data-toast-hotkey": hotkey,
+        ...(hotkey ? shortcutAttrs({ keys: hotkey, label: l.shortcut }) : {}),
+        "aria-keyshortcuts": hotkey,
+        ...labelAttrs({ reach: hotkey ? l.reach : undefined }),
+      }),
+      position !== "bottom-end" && `toast-region--${position}`,
+      props.stack && "toast-region--stack",
+    )}>${notices}${props
+      .toasts ?? []}</div>
   `;
 }

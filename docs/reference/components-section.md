@@ -78,31 +78,31 @@ none (the content runs edge to edge; the header keeps the page column).
 The title's heading level: 2–6 as on every kit component that prints a
 title, plus 1 for a section that is the page's opening band.
 
-- `"1"`
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `1`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `SectionProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The section's id — what an anchor link (`#pricing`) points at. The title's id is derived from it (`<id>-title`), and the `<section>` is labelled by that title. |
-| `eyebrow` | `string | Html` |  | A short line above the title — a category, a step. |
-| `title` | `string | Html` |  | The section's heading. |
-| `headingLevel` | `SectionHeadingLevel` |  | The title's heading level; its size follows the level, a step under the page's `Hero` (5 and 6 are set like 4). @default 2 |
-| `lead` | `string | Html` |  | A sentence or two under the title. |
-| `actions` | `Html` |  | Buttons or links: beside the title from 768px when `align` is `start`, under the lead otherwise. |
-| `content` | `Html` |  | What the section holds: a grid, a table, prose. |
-| `align` | `SectionAlign` |  | Default: "start". |
-| `spacing` | `SectionSpacing` |  | Default: "md". |
-| `ground` | `SectionGround` |  | Default: "default". |
-| `width` | `SectionWidth` |  | Default: "default". |
-| `divider` | `boolean` |  | A hairline along the section's top edge. |
-| `titleId` | `string` |  | The title's id, when it should not be `<id>-title` (or when the section has no `id` and still needs its accessible name). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The section's id — what an anchor link (`#pricing`) points at. The title's id is derived from it (`<id>-title`), and the `<section>` is labelled by that title. |
+| `eyebrow` | `string \| Html` |  |  | A short line above the title — a category, a step. |
+| `title` | `string \| Html` |  |  | The section's heading. |
+| `headingLevel` | `SectionHeadingLevel` |  | `2` | The title's heading level; its size follows the level, a step under the page's `Hero` (5 and 6 are set like 4). |
+| `lead` | `string \| Html` |  |  | A sentence or two under the title. |
+| `actions` | `Html` |  |  | Buttons or links: beside the title from 768px when `align` is `start`, under the lead otherwise. |
+| `content` | `Html` |  |  | What the section holds: a grid, a table, prose. |
+| `align` | `SectionAlign` |  | `"start"` |  |
+| `spacing` | `SectionSpacing` |  | `"md"` |  |
+| `ground` | `SectionGround` |  | `"default"` |  |
+| `width` | `SectionWidth` |  | `"default"` |  |
+| `divider` | `boolean` |  |  | A hairline along the section's top edge. |
+| `titleId` | `string` |  |  | The title's id, when it should not be `<id>-title` (or when the section has no `id` and still needs its accessible name). |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 
@@ -235,6 +235,6 @@ Section({
 
 ## CSS hooks
 
-Classes defined by `components/section/section.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/section/section.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
 `.section`, `.section--accent`, `.section--bleed`, `.section--center`, `.section--divider`, `.section--inverse`, `.section--lg`, `.section--narrow`, `.section--sm`, `.section--sunken`, `.section--wide`, `.section__actions`, `.section__content`, `.section__eyebrow`, `.section__header`, `.section__heading`, `.section__inner`, `.section__lead`, `.section__title`

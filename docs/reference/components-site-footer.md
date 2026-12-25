@@ -24,18 +24,18 @@ so the page ends quietly.
 
 ### `SiteFooterColumn`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | yes |  |
-| `links` | `{ label: string; href: string }[]` | yes |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` | yes |  |  |
+| `links` | `{ label: string; href: string }[]` | yes |  |  |
 
 ### `SiteFooterSocial`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `ariaLabel` | `string` | yes | The link's accessible name — "Acme on GitHub". The link shows only its icon, so it is required. |
-| `href` | `string` | yes |  |
-| `icon` | `Html` | yes |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `ariaLabel` | `string` | yes |  | The link's accessible name — "Acme on GitHub". The link shows only its icon, so it is required. |
+| `href` | `string` | yes |  |  |
+| `icon` | `IconSlot` | yes |  | An icon's name, or markup of your own (a brand's logo). |
 
 ### `SiteFooterTag`
 
@@ -58,36 +58,36 @@ inverse Section does, so a newsletter form inside follows).
 
 The heading level of the columns' titles.
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `SiteFooterLabels`
 
 The text `SiteFooter` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `nav` | `string` | yes | Accessible name of the one navigation landmark around the link columns. Default "Footer". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `nav` | `string` | yes | `"Footer"` | Accessible name of the one navigation landmark around the link columns. |
 
 ### `SiteFooterProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The footer's id; the columns' titles derive theirs from it (`<id>-col-<n>`; `attrs.id` serves too). @default "site-footer" |
-| `brand` | `Html` |  | The mark and name, first column. |
-| `tagline` | `string | Html` |  | A line under the brand. |
-| `columns` | `SiteFooterColumn[]` | yes |  |
-| `bottom` | `Html` |  | The legal line in the bottom bar — "© 2026 Acme". |
-| `social` | `SiteFooterSocial[]` |  | Icon links in the bottom bar. |
-| `newsletter` | `Html` |  | A form slot beside the brand — a newsletter sign-up. |
-| `tag` | `SiteFooterTag` |  | Pass `"div"` in a layout's `footer` slot: the layout already wraps it in a `<footer>`, and one may not hold another. @default "footer" |
-| `ground` | `SiteFooterGround` |  | Default: "default". |
-| `headingLevel` | `SiteFooterHeadingLevel` |  | The columns' titles' heading level. @default 3 |
-| `labels` | `Partial` |  | Built-in text; see `SiteFooterLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"site-footer"` | The footer's id; the columns' titles derive theirs from it (`<id>-col-<n>`; `attrs.id` serves too). |
+| `brand` | `Html` |  |  | The mark and name, first column. |
+| `tagline` | `string \| Html` |  |  | A line under the brand. |
+| `columns` | `SiteFooterColumn[]` | yes |  |  |
+| `bottom` | `Html` |  |  | The legal line in the bottom bar — "© 2026 Acme". |
+| `social` | `SiteFooterSocial[]` |  |  | Icon links in the bottom bar. |
+| `newsletter` | `Html` |  |  | A form slot beside the brand — a newsletter sign-up. |
+| `tag` | `SiteFooterTag` |  | `"footer"` | Pass `"div"` in a layout's `footer` slot: the layout already wraps it in a `<footer>`, and one may not hold another. |
+| `ground` | `SiteFooterGround` |  | `"default"` |  |
+| `headingLevel` | `SiteFooterHeadingLevel` |  | `3` | The columns' titles' heading level. |
+| `labels` | `Partial<SiteFooterLabels>` |  |  | Built-in text; see `SiteFooterLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -201,7 +201,7 @@ SiteFooter({
       <ul class="site-footer__social">
         <li>
           <a class="site-footer__social-link" href="mailto:hello@acme.example" aria-label="Email Acme">
-            <svg width="16" height="16" width="2" width="18" height="14" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
           </a>
         </li>
       </ul>

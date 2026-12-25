@@ -66,7 +66,7 @@
   width: auto;
   min-width: 0;
   max-width: var(--inline-edit-width);
-  font-size: var(--inline-edit-font-size);
+  font-size: max(var(--field-font-size-min), var(--inline-edit-font-size));
   font-weight: var(--inline-edit-font-weight);
 }
 
@@ -114,7 +114,8 @@ html:not(.js) .inline-edit__cancel {
 }
 
 .inline-edit__text:disabled {
-  cursor: default;
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
 }
 
 .inline-edit__value {

@@ -51,7 +51,7 @@ html:not(.js) .datepicker--client .datepicker__panel {
 .datepicker--end .datepicker__panel {
   inset-inline-start: auto;
   inset-inline-end: 0;
-  transform-origin: top right;
+  transform-origin: top var(--origin-end);
 }
 
 .datepicker:not(.datepicker--inline) .datepicker__panel.is-closing {
@@ -65,7 +65,7 @@ html:not(.js) .datepicker--client .datepicker__panel {
 }
 
 .datepicker--above.datepicker--end:not(.datepicker--inline) .datepicker__panel {
-  transform-origin: bottom right;
+  transform-origin: bottom var(--origin-end);
 }
 
 .datepicker__trigger {
@@ -96,34 +96,25 @@ html:not(.js) .datepicker--client .datepicker__panel {
   font-size: var(--font-size-lg);
 }
 
-/* `clearable`: the × sits inside the trigger's end, over its padding. */
-.datepicker--clearable {
-  --datepicker-clear-size: var(--space-6);
-}
-
+/* `clearable`: the × (24px, the shared clear button) sits inside the
+   trigger's end, over its padding. */
 .datepicker--clearable .datepicker__trigger {
-  padding-inline-end: calc(var(--space-2) + var(--datepicker-clear-size));
+  padding-inline-end: calc(2 * var(--space-2) + 24px);
 }
 
 .datepicker__clear {
   position: absolute;
-  inset-block-start: calc((var(--control-height-md) - var(--datepicker-clear-size)) / 2);
+  inset-block-start: calc((var(--control-height-md) - 24px) / 2);
   inset-inline-start: auto;
-  inset-inline-end: var(--space-1);
-  width: var(--datepicker-clear-size);
-  height: var(--datepicker-clear-size);
-
-  &:focus-visible {
-    outline-offset: 1px;
-  }
+  inset-inline-end: var(--space-2);
 }
 
 .datepicker--sm .datepicker__clear {
-  inset-block-start: calc((var(--control-height-sm) - var(--datepicker-clear-size)) / 2);
+  inset-block-start: calc((var(--control-height-sm) - 24px) / 2);
 }
 
 .datepicker--lg .datepicker__clear {
-  inset-block-start: calc((var(--control-height-lg) - var(--datepicker-clear-size)) / 2);
+  inset-block-start: calc((var(--control-height-lg) - 24px) / 2);
 }
 
 html:not(.js) .datepicker__clear {
@@ -131,6 +122,14 @@ html:not(.js) .datepicker__clear {
 }
 .datepicker__trigger[aria-expanded="true"] {
   border-color: var(--color-primary);
+}
+
+/* `readonly` (the month and time pickers too): Input's read-only look. */
+.datepicker--readonly .datepicker__trigger {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  box-shadow: none;
+  cursor: default;
 }
 
 /* A server-rendered error (`invalid`) and the validator's (it adds the
@@ -150,7 +149,7 @@ html:not(.js) .datepicker__clear {
   top: calc(100% + var(--space-1));
   inset-inline-start: 0;
   z-index: var(--z-popover);
-  transform-origin: top left;
+  transform-origin: top var(--origin-start);
   animation: ui-float-in var(--duration-enter) var(--ease-out);
   /* The picker shell nudges a panel that would run off the viewport
      sideways (uiFloat.fit writes --float-shift-x); `translate`, because the
@@ -193,11 +192,18 @@ html:not(.js) .datepicker__clear {
   }
 
   &:focus-visible {
-    outline-offset: 1px;
+    outline-offset: var(--ring-offset-tight);
   }
   transition: scale var(--duration-fast) var(--ease-out);
 
   @mixin press 0.9;
+}
+
+/* Nothing to pick that way: the button stays focusable, and says so. */
+.datepicker__nav[aria-disabled="true"],
+.datepicker__nav:disabled {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
 }
 
 .datepicker__month {
@@ -210,10 +216,26 @@ html:not(.js) .datepicker__clear {
 }
 
 .datepicker__weekdays,
-.datepicker__days {
+.datepicker__row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+}
+
+.datepicker__weekdays,
+.datepicker__days,
+.datepicker__row {
   gap: 2px;
+}
+
+.datepicker__days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The day's button fills its cell. */
+.datepicker__cell {
+  display: grid;
+  min-width: 0;
 }
 
 .datepicker__weekdays {
@@ -259,7 +281,7 @@ html:not(.js) .datepicker__clear {
 }
 
 .datepicker__day:focus-visible {
-  @mixin focus-ring -1px;
+  @mixin focus-ring var(--ring-offset-inset);
 }
 
 /* Adjacent-month days are still clickable, so they keep readable
@@ -312,10 +334,6 @@ html:not(.js) .datepicker__clear {
  * whole row — the row is what gets picked — and the picked row is drawn
  * with the range modifiers, Monday to Sunday.
  */
-.datepicker--week .datepicker__days {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .datepicker--week .datepicker__weekdays,
 .datepicker__week {
   display: grid;
@@ -364,6 +382,10 @@ html:not(.js) .datepicker__clear {
    the picked row are both backgrounds: outline them instead. A picked day
    (a range's ends) keeps a Highlight fill of its own. */
 @media (forced-colors: active) {
+  .datepicker__nav[aria-disabled="true"] {
+    color: GrayText;
+  }
+
   .datepicker__day--start,
   .datepicker__day--end {
     forced-color-adjust: none;
@@ -407,8 +429,11 @@ html:not(.js) .datepicker__clear {
   background: var(--color-surface-alt);
 }
 
+/* A one-click value: here a link, in a DateTimePicker a button. */
 .datepicker__preset {
-  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
   padding-inline: var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -422,20 +447,19 @@ html:not(.js) .datepicker__clear {
     border-color: var(--color-primary);
     color: var(--color-text);
   }
+
+  &:focus-visible {
+    outline-offset: var(--ring-offset-tight);
+  }
+
+  &:disabled {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+  }
 }
 
 .datepicker__apply {
   margin-inline-start: auto;
-  height: 28px;
-  padding-inline: var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
-  font: inherit;
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
 }
 
 /* Right to left the header runs the other way, so "previous" sits at the
@@ -443,4 +467,13 @@ html:not(.js) .datepicker__clear {
    nav buttons). */
 [dir="rtl"] .datepicker__nav > svg {
   transform: scaleX(-1);
+}
+
+/* A touch screen: the footer's buttons may wrap, so they grow themselves
+   instead of reaching over the next row. */
+@media (pointer: coarse) {
+  .datepicker__preset,
+  .datepicker__apply {
+    min-height: var(--control-height-lg-base);
+  }
 }

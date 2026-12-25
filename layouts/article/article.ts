@@ -19,6 +19,7 @@ export type ArticleLayoutProps = {
   measure?: "reading" | "wide";
   stickyHeader?: boolean;
   contentId?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

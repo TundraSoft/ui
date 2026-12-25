@@ -19,9 +19,19 @@ fixes it. An icon alone is not an empty state.
 
 ## Types
 
+### `EmptyVariant`
+
+Where it stands: a card of its own, a line inside a list or table, or a whole route.
+
+- `"card"`
+- `"inline"`
+- `"page"`
+
 ### `EmptyTone`
 
-An empty state's tone: `neutral` (nothing here yet) or `danger` (something failed — with a `code`).
+An empty state's tone: `neutral` (nothing here yet) or `danger`
+(something failed, with a `code`). There is no other reason for a region
+to be empty, so the kit's other tones are left out.
 
 - `"neutral"`
 - `"danger"`
@@ -30,25 +40,25 @@ An empty state's tone: `neutral` (nothing here yet) or `danger` (something faile
 
 The heading level an empty state's title can take.
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+```ts
+type EmptyHeadingLevel = HeadingLevel
+```
 
 ### `EmptyProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | yes |  |
-| `headingLevel` | `EmptyHeadingLevel` |  | Render the title as `<h2>`…`<h6>` so heading navigation finds the empty state and it sits in the page outline (pick the level under the region's own heading). Without it the title is a `<span>`: an empty state inside a list or a table is rarely a section of its own, and a default heading would add one to every page that shows one. |
-| `text` | `string | Html` |  |  |
-| `details` | `Html` |  | Between the text and the actions: a plan line, a note, a small list. |
-| `icon` | `IconName | Html` |  | One of the library's icons by name, or your own markup (another icon set). |
-| `actions` | `Html` |  |  |
-| `variant` | `"card" | "inline" | "page"` |  | inline = inside a list/table region; page = a whole route. |
-| `tone` | `EmptyTone` |  | Default: "neutral". |
-| `code` | `string` |  | Request id / status, shown monospaced. Danger tone only. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `title` | `string` | yes |  |  |
+| `headingLevel` | `EmptyHeadingLevel` |  |  | Render the title as `<h2>`…`<h6>` so heading navigation finds the empty state and it sits in the page outline (pick the level under the region's own heading). Without it the title is a `<span>`: an empty state inside a list or a table is rarely a section of its own, and a default heading would add one to every page that shows one. |
+| `text` | `string \| Html` |  |  |  |
+| `details` | `Html` |  |  | Between the text and the actions: a plan line, a note, a small list. |
+| `icon` | `IconSlot` |  |  | One of the library's icons by name, or your own markup (another icon set). |
+| `actions` | `Html` |  |  |  |
+| `variant` | `EmptyVariant` |  | `"card"` |  |
+| `tone` | `EmptyTone` |  | `"neutral"` |  |
+| `code` | `string` |  |  | Request id / status, shown monospaced. Danger tone only. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -68,7 +78,7 @@ Empty({
 ```html
 <div class="empty">
   <span class="empty__icon">
-    <svg width="21" height="21" width="2" …>…</svg>
+    <svg width="21" height="21" …>…</svg>
   </span>
   <span class="empty__title">No invoices yet</span>
   <span class="empty__text">Create the first one and it will show up here.</span>

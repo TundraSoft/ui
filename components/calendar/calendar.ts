@@ -2,14 +2,18 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { MONTH_NAMES, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, MONTH_NAMES, resolveLabels } from "../../shared/labels.ts";
 
-export type CalendarTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+import type { Tone } from "../../shared/vocabulary.ts";
+
+/** What an event means, as its chip's colour: the kit's {@link Tone}. */
+export type CalendarTone = Tone;
 
 /** Which day begins the week. */
 export type CalendarWeekStart = "sunday" | "monday";
 
 export type CalendarEvent = {
+  /** Yours: on each of its chips as `data-event-id` (a multi-day event has one chip a day). */
   id: string;
   /** ISO day (`2026-10-14`). */
   date: string;
@@ -30,6 +34,10 @@ export type CalendarLabels = {
   today: string;
   /** The button that unfolds a day's hidden events; `{n}` is how many. @default "+{n} more" */
   more: string;
+  /** The same button once the day is unfolded. @default "Show less" */
+  less: string;
+  /** Below 768px, in place of the list of days, when the month has no events. @default "No events this month." */
+  none: string;
   /** Accessible name of the previous-month link. @default "Previous month" */
   prev: string;
   /** Accessible name of the next-month link. @default "Next month" */
@@ -42,7 +50,7 @@ export type CalendarLabels = {
   weekdayNames: readonly string[];
   /** The heading: `{month}` is a name from `months`, `{year}` the year. @default "{month} {year}" */
   title: string;
-  /** Accessible name of a day number: `{weekday}` (from `weekdayNames`), `{day}`, `{month}` (from `months`), `{year}`. @default "{weekday} {day} {month} {year}" */
+  /** A day number in words, for a screen reader: `{weekday}` (from `weekdayNames`), `{day}`, `{month}` (from `months`), `{year}`. @default "{weekday} {day} {month} {year}" */
   day: string;
 };
 
@@ -50,6 +58,8 @@ export type CalendarLabels = {
 export const CALENDAR_LABELS: CalendarLabels = {
   today: "Today",
   more: "+{n} more",
+  less: "Show less",
+  none: "No events this month.",
   prev: "Previous month",
   next: "Next month",
   months: MONTH_NAMES,
@@ -89,17 +99,13 @@ export type CalendarProps = {
   attrs?: Attrs;
 };
 
-/** `{key}` placeholders of a label replaced by their values. */
-const fill = (text: string, values: Record<string, string | number>) =>
-  text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
-
 /**
- * A month of events: a 7-column grid with a weekday header, leading and
+ * A month of events: a table of 7 columns with a weekday header, leading and
  * trailing days from the neighbouring months muted, today ringed
  * (`aria-current="date"`), events as tone-coloured chips stacked in their
  * day (multi-day events fill each day), the overflow folded into a
- * "+N more" button calendar.js unfolds. Below 768px the grid becomes a
- * list of the days that have events. Month navigation is links the
+ * "+N more" button calendar.js folds out and back. Below 768px it becomes
+ * a list of the days that have events. Month navigation is links the
  * server answers (a rAPId swap with `target`), so the whole thing works
  * without JS.
  */
@@ -162,13 +168,14 @@ export function Calendar(props: CalendarProps): Html {
     );
     return event.href
       ? html`
-        <a class="${cls}" href="${event.href}">${body}</a>
+        <a class="${cls}" href="${event.href}" data-event-id="${event.id}">${body}</a>
       `
       : html`
-        <span class="${cls}">${body}</span>
+        <span class="${cls}" data-event-id="${event.id}">${body}</span>
       `;
   };
 
+  let anyEvent = false; // in the month itself: the phone's list skips the neighbours' days
   const cells: Html[] = [];
   for (let i = 0; i < total; i++) {
     const offset = i - lead;
@@ -176,12 +183,14 @@ export function Calendar(props: CalendarProps): Html {
     const key = date.toISOString().slice(0, 10);
     const inMonth = offset >= 0 && offset < daysInMonth;
     const events = byDay.get(key) ?? [];
+    if (inMonth && events.length) anyEvent = true;
     const isToday = props.today === key;
     const shown = events.slice(0, maxEvents);
     const rest = events.slice(maxEvents);
+    const moreText = fillLabel(labels.more, { n: rest.length });
     const dayNo = date.getUTCDate();
     const weekday = (date.getUTCDay() + 6) % 7;
-    const dayLabel = fill(labels.day, {
+    const dayLabel = fillLabel(labels.day, {
       weekday: labels.weekdayNames[weekday] ?? "",
       day: dayNo,
       month: MONTHS[date.getUTCMonth()] ?? "",
@@ -192,7 +201,8 @@ export function Calendar(props: CalendarProps): Html {
         <a class="calendar__day-number" href="${props.buildDayHref(key)}" aria-label="${dayLabel}">${dayNo}</a>
       `
       : html`
-        <span class="calendar__day-number" aria-label="${dayLabel}">${dayNo}</span>
+        <span
+          class="calendar__day-number"><span aria-hidden="true">${dayNo}</span><span class="sr-only">${dayLabel}</span></span>
       `;
     cells.push(html`
       <div class="${cx(
@@ -200,7 +210,7 @@ export function Calendar(props: CalendarProps): Html {
         !inMonth && "calendar__day--outside",
         isToday && "calendar__day--today",
         events.length === 0 && "calendar__day--empty",
-      )}" role="gridcell" data-date="${key}" ${renderAttrs({ "aria-current": isToday ? "date" : undefined })}>
+      )}" role="cell" data-date="${key}" ${renderAttrs({ "aria-current": isToday ? "date" : undefined })}>
         <div
           class="calendar__day-head"><span class="calendar__day-weekday" aria-hidden="true">${DAYS[weekday] ??
             ""}</span>${number}${isToday &&
@@ -209,16 +219,16 @@ export function Calendar(props: CalendarProps): Html {
             `}</div>
         <div class="calendar__events">${shown.map((e) => chip(e, false))}${rest.map((e) => chip(e, true))}${rest.length
           ? html`
-            <button type="button" class="calendar__more" data-calendar-more aria-expanded="false">${fill(labels.more, {
-              n: rest.length,
-            })}</button>
+            <button type="button" class="calendar__more" data-calendar-more aria-expanded="false" ${renderAttrs(
+              labelAttrs({ more: moreText, less: labels.less }),
+            )}>${moreText}</button>
           `
           : ""}</div>
       </div>
     `);
   }
 
-  // Rows of seven: a grid's cells must sit in role=row parents.
+  // Rows of seven: a table's cells must sit in role=row parents.
   const weeks: Html[] = [];
   for (let i = 0; i < cells.length; i += 7) {
     weeks.push(html`
@@ -229,9 +239,13 @@ export function Calendar(props: CalendarProps): Html {
   const titleId = `${props.id}-title`;
   const level = props.headingLevel ?? 2;
   return html`
-    <div ${classAttrs("calendar", mergeAttrs(props.attrs, { id: props.id }))} data-calendar>
+    <div ${classAttrs(
+      "calendar",
+      mergeAttrs(props.attrs, { id: props.id }),
+      !anyEvent && "calendar--none",
+    )} data-calendar>
       <div class="calendar__header">
-        <h${level} class="calendar__title" id="${titleId}">${fill(labels.title, {
+        <h${level} class="calendar__title" id="${titleId}">${fillLabel(labels.title, {
           month: MONTHS[month] ?? "",
           year,
         })}</h${level}>
@@ -241,14 +255,14 @@ export function Calendar(props: CalendarProps): Html {
           "chevronRight",
         )}</div>
       </div>
-      <div class="calendar__grid" role="grid" aria-labelledby="${titleId}">
+      <div class="calendar__grid" role="table" aria-labelledby="${titleId}">
         <div class="calendar__weekdays" role="row">${dayNames.map((d) =>
           html`
             <div class="calendar__weekday" role="columnheader">${d}</div>
           `
         )}</div>
-        <div class="calendar__days">${weeks}</div>
-      </div>
+        <div class="calendar__days" role="rowgroup">${weeks}</div>
+      </div>${anyEvent ? "" : html`<p class="calendar__none">${labels.none}</p>`}
     </div>
   `;
 }

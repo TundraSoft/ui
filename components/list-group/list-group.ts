@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { type IconName, iconOf } from "../../shared/icons.ts";
+import { iconOf } from "../../shared/icons.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { type SwipeLabels, SwipeRow } from "../effects/effects.ts";
 
 /** `flush` drops the outer border and radius — for a list inside a card. */
@@ -26,7 +27,7 @@ export type ListGroupItem = {
   /** Muted and inert (`aria-disabled`; a link loses its href). */
   disabled?: boolean;
   /** Leading icon: markup, or an icon by name (built in or registered, drawn at 16px). */
-  icon?: Html | IconName;
+  icon?: IconSlot;
   /** Trailing badge (a `Badge`, a count). */
   badge?: Html;
   /** Small muted text at the end of the row — a time, a size. */
@@ -71,8 +72,11 @@ export type ListGroupProps = {
   dismissible?: boolean;
   /** The CSRF token for the rows' `dismissAction` forms. */
   csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
   /** Built-in text of dismissible rows (see `SwipeLabels`). */
   labels?: Partial<SwipeLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -145,6 +149,7 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
       focusable: !item.href && !item.action,
       action: item.dismissAction,
       csrfToken: list.csrfToken,
+      csrfField: list.csrfField,
       labels: list.labels,
     });
   }

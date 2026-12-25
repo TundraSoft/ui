@@ -1,5 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Button, type ButtonSize, type ButtonVariant } from "../button/button.ts";
 
@@ -14,29 +14,39 @@ export type PopoverProps = {
   trigger?: Html;
   /** Panel contents. Omit and pass `loadFrom` to fetch on first open. */
   content?: Html;
+  /** Which edge of the trigger the panel lines up with. @default "center" */
   align?: "center" | "start" | "end";
+  /** Rendered open. @default false */
   open?: boolean;
   /** Lazy-load the panel body on mount (rAPId `data-action` + `data-load`, GET only). */
   loadFrom?: string;
-  /** Accessible name for the dialog panel. */
+  /** The panel's accessible name (it is a `role="dialog"`). @default the trigger's own words (popover.js) */
   ariaLabel?: string;
   /**
    * Extra attributes on the panel, after its own (which they cannot
    * replace: `id`, `role`, `hidden`, the lazy-load pair); a `class` merges.
    */
   panelAttrs?: Attrs;
+  /** Extra attributes on the root (the box around trigger and panel); a `class` merges. */
+  attrs?: Attrs;
 };
 
+/**
+ * A small panel of rich content (`role="dialog"`) beside the control that
+ * opens it. It flips and shifts to stay on screen, and closes on Escape or a
+ * press outside.
+ */
 export function Popover(props: PopoverProps): Html {
   const { class: panelClass, ...panelRest } = props.panelAttrs ?? {};
   for (const own of ["id", "role", "hidden", "data-action", "data-load"]) delete panelRest[own];
   const extra = props.panelAttrs ? renderAttrs(panelRest) : "";
   return html`
-    <div class="${cx(
+    <div${classAttrs(
       "popover",
+      mergeAttrs(props.attrs, { "data-popover": "" }),
       props.align === "start" && "popover--start",
       props.align === "end" && "popover--end",
-    )}" data-popover>
+    )}>
       ${props.trigger ?? ""}<div class="${cx("popover__panel", panelClass)}" id="${props
         .id}" role="dialog" ${renderAttrs({
           "aria-label": props.ariaLabel,
@@ -52,8 +62,11 @@ export function Popover(props: PopoverProps): Html {
 }
 
 export type PopoverTriggerProps = {
+  /** The panel's id (`Popover({ id })`). */
   controls: string;
+  /** The words on the button. */
   label: string;
+  /** The panel is rendered open: `aria-expanded` starts true. @default false */
   open?: boolean;
   /** @default "outline" */
   variant?: ButtonVariant;
@@ -73,6 +86,7 @@ export function PopoverTrigger(props: PopoverTriggerProps): Html {
   const own: Attrs = {
     "aria-expanded": props.open ? "true" : "false",
     "aria-controls": props.controls,
+    "aria-haspopup": "dialog",
     "data-popover-trigger": props.detached ? `#${props.controls}` : "",
   };
   return Button({

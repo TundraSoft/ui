@@ -21,11 +21,11 @@
 }
 
 .pagination__link:hover:where(:not([aria-current="page"], [aria-disabled="true"])) {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 .pagination__link:focus-visible {
-  @mixin focus-ring -2px;
+  @mixin focus-ring var(--ring-offset-inset);
 }
 
 .pagination__link[aria-current="page"] {
@@ -35,7 +35,7 @@
 
 .pagination__link--disabled {
   color: var(--color-disabled-text);
-  cursor: default;
+  cursor: not-allowed;
 }
 
 /* The chevrons point the way the row reads. */

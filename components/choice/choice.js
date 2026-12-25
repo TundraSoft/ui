@@ -18,6 +18,9 @@
  *
  * A box a person checks pops once (`.is-popping`, uiMotion.beat); one
  * rendered checked, or checked by its select-all parent, does not.
+ *
+ * @event choice:change { checked, count, total }: on a select-all checkbox when
+ *   it or one of its boxes changes
  */
 (() => {
   const PARENT = "input[type=checkbox][data-choice-parent]";
@@ -78,10 +81,7 @@
   }, true);
 
   // A reset puts every box back; the parents follow once it has.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    setTimeout(() => form.querySelectorAll?.(PARENT).forEach((parent) => reflect(parent, false)), 0);
-  });
+  globalThis.uiReset(PARENT, (parent) => reflect(parent, false));
 
   globalThis.uiInit("input[type=checkbox][data-indeterminate]", (box) => {
     box.indeterminate = true;

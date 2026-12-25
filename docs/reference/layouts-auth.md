@@ -25,20 +25,20 @@ Centred auth card, optionally split with a narrative panel, optionally inside an
 layout's own).
 
 ```ts
-type AuthSequence = Omit
+type AuthSequence = Omit<UnlockSequenceProps, "content" | "brand">
 ```
 
 ### `AuthLayoutProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `brand` | `string | Html` |  |  |
-| `content` | `Html` | yes | The card / form. |
-| `narrative` | `Html` |  | Marketing copy, testimonial, checklist — shown beside the form on laptop+ when `split` is set; hidden on smaller screens. |
-| `split` | `boolean` |  |  |
-| `sequence` | `AuthSequence` |  | Play an unlock sequence around the card (`UnlockSequence`): doors, vanish, disintegrate or fold, driven by the form's rAPId post and its reply. The frame fills the content region (the form half with `split`); the brand sits above it. Off by default: the card stands still. |
-| `contentId` | `string` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `brand` | `string \| Html` |  |  |  |
+| `content` | `Html` | yes |  | The card / form. |
+| `narrative` | `Html` |  |  | Marketing copy, testimonial, checklist — shown beside the form on laptop+ when `split` is set; hidden on smaller screens. |
+| `split` | `boolean` |  |  |  |
+| `sequence` | `AuthSequence` |  |  | Play an unlock sequence around the card (`UnlockSequence`): doors, vanish, disintegrate or fold, driven by the form's rAPId post and its reply. The frame fills the content region (the form half with `split`); the brand sits above it. Off by default: the card stands still. |
+| `contentId` | `string` |  |  |  |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 

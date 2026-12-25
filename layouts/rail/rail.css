@@ -24,9 +24,12 @@
   border-inline-end: var(--border-width) solid var(--color-border);
 }
 
-.layout--rail .layout__header ~ .layout__body .layout__rail {
-  top: var(--scroll-padding-top);
-  height: calc(100vh - var(--scroll-padding-top));
+/* Not on a phone, where the bar is pinned to the bottom. */
+@media screen and (min-width: 768px) {
+  .layout--rail .layout__header ~ .layout__body .layout__rail {
+    top: var(--scroll-padding-top);
+    height: calc(100vh - var(--scroll-padding-top));
+  }
 }
 
 .layout__rail-brand {
@@ -70,9 +73,15 @@
 }
 
 .layout__rail-link[aria-current="page"],
-.layout__rail-more.is-current {
-  background: var(--color-surface-sunken);
-  color: var(--color-primary);
+.layout__rail-more.is-current,
+.layout__rail-more-link[aria-current="page"] {
+  @mixin nav-current;
+}
+
+[dir="rtl"] .layout__rail-link[aria-current="page"],
+[dir="rtl"] .layout__rail-more.is-current,
+[dir="rtl"] .layout__rail-more-link[aria-current="page"] {
+  @mixin nav-current-rtl;
 }
 
 .layout__rail-end {
@@ -100,14 +109,8 @@
     background: var(--color-surface-sunken);
   }
 
-  &[aria-current="page"] {
-    background: var(--color-surface-sunken);
-    color: var(--color-primary);
-    font-weight: var(--font-weight-semibold);
-  }
-
   &:focus-visible {
-    outline-offset: calc(-1 * var(--ring-width));
+    outline-offset: var(--ring-offset-inset);
   }
 }
 
@@ -153,6 +156,12 @@
   .layout__rail-link {
     width: 44px;
     height: 44px;
+  }
+
+  /* On the bar the current tab's mark runs along its top. */
+  .layout--rail .layout__rail-link[aria-current="page"],
+  .layout--rail .layout__rail-more.is-current {
+    box-shadow: inset 0 var(--border-width-thick) 0 0 var(--nav-current-indicator, var(--color-accent));
   }
 
   /* Labelled tabs share the bar evenly: icon over a one-line label. */

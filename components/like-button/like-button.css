@@ -34,7 +34,6 @@
   --like-mark-size: 1.125rem;
   min-height: var(--control-height-sm);
   padding-inline: var(--space-1);
-  font-size: var(--font-size-xs);
 }
 
 .like--lg {
@@ -106,31 +105,31 @@
 }
 
 .like--liquid[data-like-live] .liquid__level {
-  transition: transform 900ms cubic-bezier(0.55, 0, 0.35, 1);
+  transition: transform var(--liquid-fall);
 }
 
 .like--liquid[data-like-live][aria-pressed="true"] .liquid__level {
-  transition: transform 1300ms cubic-bezier(0.22, 1.45, 0.45, 1);
+  transition: transform var(--liquid-rise);
 }
 
 .like--liquid[aria-pressed="true"] .liquid__wave--back {
-  animation: liquid-wave-back 3.2s linear infinite;
+  animation: var(--liquid-wave-back);
 }
 
 .like--liquid[aria-pressed="true"] .liquid__wave--front {
-  animation: liquid-wave-front 2s linear infinite;
+  animation: var(--liquid-wave-front);
 }
 
 .like--liquid[data-like-live][aria-pressed="true"] .liquid__slosh {
-  animation: liquid-slosh 2s ease-out both;
+  animation: var(--liquid-slosh) both;
 }
 
 .like--liquid[data-like-live][aria-pressed="true"] .liquid__stream {
-  animation: liquid-pour 1100ms var(--ease-in-out) both;
+  animation: var(--liquid-pour) both;
 }
 
 .like--liquid[data-like-live][aria-pressed="true"] .liquid__bubble {
-  animation: liquid-bubble 1300ms ease-out 350ms both;
+  animation: var(--liquid-bubble) 350ms both;
 }
 
 /* A last little wobble once the liquid has settled. */

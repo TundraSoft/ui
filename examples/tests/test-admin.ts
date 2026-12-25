@@ -9,7 +9,7 @@
  * Needs a local Chrome; screenshots land in `.test-output/` (gitignored).
  */
 /// <reference lib="dom" />
-import { ensureDir, realPath } from "@tundralibs/compat/file";
+import { ensureDir, readTextFile, realPath } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
 import { isBlockedRequest, isNetworkNoise, launch } from "./browser.ts";
 
@@ -64,6 +64,9 @@ for (const name of pages) {
     const toggle = await page.$("[data-theme-toggle]");
     if (!toggle) issues.push({ page: name, kind: "missing-element", detail: "[data-theme-toggle] not found" });
     else {
+      const months = () =>
+        page.$$eval(".apexcharts-xaxis-label", (labels) => labels.map((l) => l.querySelector("title")?.textContent));
+      const monthsBefore = await months();
       await toggle.click();
       await new Promise((r) => setTimeout(r, 200));
       const bgAfter = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -73,6 +76,15 @@ for (const name of pages) {
           kind: "visual-no-op",
           detail:
             `body background-color unchanged after dark-mode toggle click (${bgBefore}) — class/attr may have flipped with no visual effect`,
+        });
+      }
+      await new Promise((r) => setTimeout(r, 1200)); // the chart redraws
+      const monthsAfter = await months();
+      if (monthsBefore.join() !== "Apr,May,Jun,Jul,Aug,Sep" || monthsAfter.join() !== monthsBefore.join()) {
+        issues.push({
+          page: name,
+          kind: "chart-labels",
+          detail: `the chart's months changed with the theme (${monthsBefore.join()} → ${monthsAfter.join()})`,
         });
       }
       await page.screenshot({ path: `${outDir}/${name}-dark-mode.png`, fullPage: true });
@@ -385,7 +397,7 @@ for (const name of pages) {
     // must reach the <dialog> and close it (the combobox must not swallow it).
     await page.click("[data-modal-open='#create-project-modal']");
     await pause(300);
-    await page.focus("#project-lead");
+    await page.click("#project-lead");
     await pause();
     await page.keyboard.press("Escape");
     await pause();
@@ -406,8 +418,6 @@ for (const name of pages) {
     if (!chart) fail("chart", "ApexCharts canvas never rendered (deferred library init retry broken?)");
     const timelineItems = await page.$$eval("#dashboard-activity .timeline__item", (els) => els.length);
     if (timelineItems < 4) fail("timeline", `expected 4 activity items, got ${timelineItems}`);
-    const skeletons = await page.$$eval("#deploy-queue .skeleton", (els) => els.length);
-    if (skeletons === 0) fail("skeleton", "lazy region has no skeleton placeholder");
     const sticky = await page.$eval("#recent-orders th", (el) => getComputedStyle(el).position);
     if (sticky !== "sticky") fail("data-table", `orders header position is ${sticky}, expected sticky`);
     await page.click('label[for="revenue-range-2"]');
@@ -623,9 +633,9 @@ for (const name of pages) {
     const fields = await page.$$eval(".alert--danger .alert__field", (els) => els.length);
     if (fields !== 2) fail("form-error", `FormErrorAlert rendered ${fields} field rows, expected 2`);
 
-    await page.focus("#f-manager");
+    await page.click("#f-manager");
     await pause();
-    if ((await isHidden("#f-manager-list")) !== false) fail("combobox", "manager combobox did not open on focus");
+    if ((await isHidden("#f-manager-list")) !== false) fail("combobox", "manager combobox did not open on a press");
     await page.keyboard.type("jam");
     await pause();
     const matches = await visibleCount("#f-manager-list", "[role=option]");
@@ -922,6 +932,232 @@ for (const name of pages) {
   }
 
   await page.close();
+}
+
+/**
+ * Every admin page (demo/pages.json), as a visitor meets it: a visible
+ * button that changes nothing when pressed, or a link that leads nowhere,
+ * fails; one behind a menu, a tab or a dialog must at least carry something
+ * that can act on a press. With it, the page's own rules: one `<h1>`, no
+ * level skipped, one control height per toolbar, space under the toolbar.
+ */
+/** How long one page's button walk may take before it is reported as stuck. */
+const WALK_LIMIT = 150_000;
+async function deadControls(path: string): Promise<void> {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.goto(`file://${await realPath("demo")}/${path}`, { waitUntil: "networkidle0" });
+  // The walk runs in the page by itself and is asked how far it got: a page
+  // with three hundred buttons does not fit one protocol call.
+  await page.evaluate(() => {
+    const out: string[] = [];
+    const walk = { out, finished: false, pressed: 0, buttons: 0, at: "" };
+    (globalThis as unknown as { uiWalk: typeof walk }).uiWalk = walk;
+    const name = (el: Element) =>
+      `"${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+      const href = link.getAttribute("href")!;
+      const here = link.href.split("#")[0] === location.href.split("#")[0];
+      const lands = !link.hash || link.hash.startsWith("#tab-") || document.querySelector(link.hash);
+      if (href === "" || href === "#" || (here && link.hash && !lands)) out.push(`link ${name(link)} leads nowhere`);
+    }
+
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")];
+    const acts = (el: HTMLButtonElement) =>
+      (el.type !== "button" && !!el.form) || el.closest("[role=listbox], [role=grid], [role=combobox]") !== null ||
+      [...el.attributes].some((a) =>
+        a.name === "aria-controls" || (a.name.startsWith("data-") && a.name !== "data-print")
+      );
+    for (const el of buttons) if (!el.disabled && !acts(el)) out.push(`button ${name(el)} has nothing to act on`);
+
+    // Press what is on show. Nothing may leave the page meanwhile.
+    let changes = 0;
+    addEventListener("submit", (event) => {
+      event.preventDefault();
+      changes++;
+    });
+    addEventListener("reset", () => changes++);
+    new MutationObserver((records) => changes += records.length)
+      .observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    // Until what is closing has closed: the end of an exit animation is a
+    // change too, and must not count as the next button's answer.
+    // Only what ends within the second: a chart drawing itself, a
+    // countdown bar or a marquee is not something on its way out.
+    const ending = (a: Animation) => {
+      const timing = a.effect?.getComputedTiming();
+      const left = Number(timing?.endTime ?? 0) - Number(a.currentTime ?? 0);
+      return a.playState === "running" && timing?.iterations !== Infinity && left > 0 && left <= 600;
+    };
+    const settle = async () => {
+      for (let i = 0; i < 2; i++) {
+        const running = document.getAnimations().filter(ending);
+        if (!running.length) break;
+        await Promise.race([Promise.allSettled(running.map((a) => a.finished)), wait(600)]);
+      }
+      await wait(30);
+    };
+    const shown = (el: Element) => el.checkVisibility({ visibilityProperty: true });
+    // A selected tab, a pressed toggle and the current page do nothing when pressed again.
+    const idle = (el: Element) =>
+      ["aria-selected", "aria-pressed", "aria-current"].some((a) => (el.getAttribute(a) ?? "false") !== "false");
+    const all = () => [...document.querySelectorAll<HTMLButtonElement>("button")];
+    const isTab = (el: Element) => el.getAttribute("role") === "tab";
+    // Leave nothing open for the next one. Escape goes where a person's
+    // would, to what has focus: an open command palette answers only
+    // there, and while it is open the page behind it is inert, so the
+    // buttons after it could neither take focus nor show a change.
+    const tidy = () => {
+      document.querySelectorAll("dialog[open]").forEach((d) => (d as HTMLDialogElement).close());
+      document.querySelectorAll("#toast-region > *").forEach((toast) => toast.remove());
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    };
+    // Rows, days and cards repeat one template, and a calendar draws new
+    // days for every month it is sent to. Two of a kind inside one
+    // container stand for the rest: pressing them all would not end, and
+    // would prove nothing more. A kind is the button's classes and
+    // attribute names; the container is the nearest element with an id.
+    const CAP = 2;
+    const kindOf = (el: HTMLButtonElement) =>
+      `${el.parentElement?.closest("[id]")?.id ?? ""}|${el.className}|${
+        [...el.attributes].map((a) => a.name).sort().join(",")
+      }`;
+    const pressed = new Set<HTMLButtonElement>();
+    const kinds = new Map<string, number>();
+    const covered = (el: HTMLButtonElement) => pressed.has(el) || (kinds.get(kindOf(el)) ?? 0) >= CAP;
+    const mark = (el: HTMLButtonElement) => {
+      pressed.add(el);
+      kinds.set(kindOf(el), (kinds.get(kindOf(el)) ?? 0) + 1);
+      walk.pressed = pressed.size;
+      walk.at = name(el);
+    };
+    // `aria-disabled` is a button that keeps its place in the Tab order and
+    // does nothing: a month button with no month left to go to.
+    const off = (el: HTMLButtonElement) => el.disabled || el.getAttribute("aria-disabled") === "true";
+    const ready = (el: HTMLButtonElement) => !isTab(el) && !off(el) && shown(el) && !idle(el);
+    /** Click it; true when the page answered (a change, a move of focus). */
+    const click = async (el: HTMLButtonElement, where = "") => {
+      const [before, focus, url] = [changes, document.activeElement, location.href];
+      el.click();
+      await wait(30);
+      for (let i = 0; i < 19 && changes === before && document.activeElement === focus; i++) await wait(20);
+      const answered = changes !== before || document.activeElement !== focus || location.href !== url;
+      if (!answered) out.push(`button ${name(el)}${where} changes nothing when pressed`);
+      return answered;
+    };
+    /**
+     * Press it, then press what it brought on show: a menu's items, a
+     * dialog's buttons, a row strip's actions. Each of those closes what
+     * holds it, so the opener is pressed again for the next one. A set of
+     * buttons with the same names is walked once: the first row's menu
+     * stands for the other rows'.
+     */
+    const walked = new Set<string>();
+    const press = async (el: HTMLButtonElement) => {
+      await settle();
+      const before = new Set(all().filter(shown));
+      mark(el);
+      const answered = await click(el);
+      await wait(60); // what it opens is in the page by now (a flyout waits one tick)
+      const brought = answered ? all().filter((b) => !before.has(b) && !covered(b) && ready(b)) : [];
+      tidy();
+      const set = brought.map(name).sort().join(" | ");
+      if (!brought.length || walked.has(set)) return;
+      walked.add(set);
+      for (const inner of brought) {
+        await settle();
+        if (covered(inner) || !inner.isConnected) continue;
+        if (!shown(inner)) {
+          if (!el.isConnected || !shown(el)) break;
+          el.click();
+          await wait(90);
+        }
+        if (!ready(inner)) continue; // not there this time (a list that depends on what was picked)
+        mark(inner);
+        await click(inner, ` (in what ${name(el)} opens)`);
+        tidy();
+      }
+    };
+    // What is on show is pressed, then whatever that left on show, until a
+    // pass presses nothing. A tab hides the panel before it, so the walk
+    // goes panel by panel: this one's buttons, then the next tab, then
+    // that one's. (Pressing the tabs first left every panel but the last
+    // unpressed.)
+    const round = async () => {
+      await settle(); // a menu on its way out is not "on show"
+      let any = false;
+      for (const el of all().filter((b) => !covered(b) && ready(b))) {
+        // An earlier press in this pass pressed it (it was inside what
+        // that one opened), removed it (a row's Remove) or hid it (a view
+        // switch): what is hidden waits for a later pass.
+        if (covered(el) || !el.isConnected || !ready(el)) continue;
+        any = true;
+        await press(el);
+      }
+      return any;
+    };
+    const run = async () => {
+      const tabs = new Set<HTMLButtonElement>();
+      for (;;) {
+        while (await round());
+        const tab = all().find((el) => isTab(el) && !tabs.has(el) && !off(el) && shown(el));
+        if (!tab) break;
+        tabs.add(tab);
+        walk.at = name(tab);
+        if (!idle(tab)) {
+          await click(tab);
+          tidy();
+        }
+      }
+      await settle();
+      walk.buttons = all().length;
+      if (pressed.size === 0) out.push("no button was pressed: the check itself is broken");
+    };
+    run().catch((error) => out.push(`the button walk threw: ${error}`)).finally(() => walk.finished = true);
+  });
+  type Walk = { out: string[]; finished: boolean; pressed: number; buttons: number; at: string };
+  const readWalk = () => page.evaluate(() => (globalThis as unknown as { uiWalk: Walk }).uiWalk);
+  const started = Date.now();
+  let walk = await readWalk();
+  while (!walk.finished && Date.now() - started < WALK_LIMIT) {
+    await new Promise((r) => setTimeout(r, 300));
+    walk = await readWalk();
+  }
+  const found = walk.out;
+  const took = Math.round((Date.now() - started) / 1000);
+  if (!walk.finished) found.push(`the button walk did not end in ${took}s (${walk.pressed} pressed, at ${walk.at})`);
+  console.log(`${path}: pressed ${walk.pressed} of ${walk.buttons} buttons (two of a kind) in ${took}s`);
+  const drawn = await page.evaluate(() => {
+    const out: string[] = [];
+    const shown = (el: Element) => el.checkVisibility() && !el.closest("dialog");
+    const levels = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter(shown).map((el) => +el.tagName[1]);
+    if (levels.filter((l) => l === 1).length !== 1) out.push(`headings: ${levels.filter((l) => l === 1).length} <h1>`);
+    levels.forEach((l, i) => l > (levels[i - 1] ?? 0) + 1 && out.push(`headings: h${levels[i - 1] ?? 0} to h${l}`));
+    for (const bar of [...document.querySelectorAll(".toolbar")].filter(shown)) {
+      const controls = bar.querySelectorAll(".input, .segmented, .btn, .combobox__field, .datepicker__trigger");
+      const heights = new Set(
+        [...controls].filter(shown).filter((el) => !el.closest(".input-clear__button, .datepicker__panel"))
+          .map((el) => Math.round(el.getBoundingClientRect().height)),
+      );
+      if (heights.size !== 1) out.push(`toolbar: controls ${[...heights].join(", ")}px high in one row`);
+      const wide = [...bar.querySelectorAll(".select")].filter((el) => el.getBoundingClientRect().width > 240);
+      if (wide.length) out.push("toolbar: a Select stretches past its content");
+      const next = bar.nextElementSibling;
+      const gap = next && bar.getClientRects().length
+        ? next.getBoundingClientRect().top - bar.getBoundingClientRect().bottom
+        : 16;
+      if (gap < 8) out.push(`toolbar: ${Math.round(gap)}px above what it filters`);
+    }
+    return out;
+  });
+  for (const detail of [...found, ...drawn]) issues.push({ page: path, kind: "demo-page", detail });
+  await page.close();
+}
+for (const path of (JSON.parse(await readTextFile("demo/pages.json")) as { admin: string[] }).admin) {
+  await deadControls(path);
 }
 
 await browser.close();

@@ -15,6 +15,9 @@
  * second the end. Same classes and ARIA as the server-rendered panel.
  * Client mode's value inputs are native date fields (the no-JS control),
  * turned into hidden inputs here on init and after every swap.
+ * A pick (or the ×) that changes the value fires `change` on the value
+ * input, then `datepicker:change` (`detail: { value, valueEnd }`; the end
+ * only for a range) on the root; a form reset and a refresh do not.
  * `datepicker:refresh` on the root repaints after a wrapper changed the
  * bounds or (with `detail: { value }`) the date.
  *
@@ -47,9 +50,14 @@
  * declares another language: then dates, the heading and the weekday
  * initials are written by Intl in that language, on load and from then
  * on. Markup with no names at all gets Intl's English ones.
+ *
+ * @event datepicker:change { value, valueEnd }: on the root when a date is
+ *   picked; `valueEnd` is there for a range only
+ * @listens datepicker:refresh { value }: takes `detail.value` in when given,
+ *   then draws the calendar again
  */
 (() => {
-  const pad = (n) => String(n).padStart(2, "0");
+  const { fill, pad } = globalThis.uiFormat;
   const iso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
   /** A day (yyyy-mm-dd), `days` later, as a UTC date. */
   const dateOf = (key, days = 0) => {
@@ -61,7 +69,6 @@
   const monthOf = (key) => [Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1];
   /** "2026-8" (a view, a nav button's data-month) as [year, month]. */
   const viewOf = (text) => text.split("-").map(Number);
-  const { fill } = globalThis.uiFormat;
   /** A label the template rendered on the picker; the English is for markup that left it out. */
   const label = (dp, name, fallback) => dp.getAttribute(name) || fallback;
 
@@ -154,7 +161,7 @@
     at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7) + 3);
     const year = at.getUTCFullYear();
     const week = Math.floor((at.getTime() - Date.UTC(year, 0, 1)) / (7 * DAY)) + 1;
-    return `${String(year).padStart(4, "0")}-W${pad(week)}`;
+    return `${pad(year, 4)}-W${pad(week)}`;
   }
   /** The seven days (yyyy-mm-dd, Monday first) of a week; null for anything that is not one. */
   function weekDays(week) {
@@ -170,7 +177,7 @@
     const m = WEEK.exec(week ?? "");
     if (!m) return "";
     const template = dp.getAttribute("data-label-week");
-    return template ? template.replace("{week}", String(Number(m[2]))).replace("{year}", m[1]) : week;
+    return template ? fill(template, { week: Number(m[2]), year: m[1] }) : week;
   }
 
   /** The tab stop of the day grid: the day the arrow keys start from. */
@@ -236,22 +243,30 @@
     return !s.offDays.has(String(dateOf(key).getUTCDay()));
   }
 
-  /** An empty day cell: the one the template rendered, else built here (hand-written markup). */
+  const box = (className, role) => {
+    const el = document.createElement("div");
+    el.className = className;
+    el.setAttribute("role", role);
+    return el;
+  };
+
+  /** An empty day cell, its button inside: the one the template rendered, else built here (hand-written markup). */
   function blankDay(dp) {
-    const made = dp.querySelector("template[data-datepicker-day]")?.content?.querySelector("[data-day]");
+    const made = dp.querySelector("template[data-datepicker-day]")?.content?.querySelector(".datepicker__cell");
     if (made) return made.cloneNode(true);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "datepicker__day";
-    return btn;
+    const cell = box("datepicker__cell", "gridcell");
+    cell.append(btn);
+    return cell;
   }
 
   /** An empty week row, its number cell first: the template's, else built here. */
   function blankWeek(dp) {
     const made = dp.querySelector("template[data-datepicker-week]")?.content?.querySelector("[data-week]");
     if (made) return made.cloneNode(true);
-    const row = document.createElement("div");
-    row.className = "datepicker__week";
+    const row = box("datepicker__week", "row");
     const number = document.createElement("span");
     number.className = "datepicker__weeknumber";
     number.setAttribute("aria-hidden", "true");
@@ -289,7 +304,12 @@
       const at = new Date(Date.UTC(year, month, i - lead + 1));
       const y = at.getUTCFullYear(), m = at.getUTCMonth(), d = at.getUTCDate();
       const key = iso(y, m, d);
-      const btn = cell.cloneNode(true);
+      const day = cell.cloneNode(true);
+      const btn = day.querySelector("button");
+      if (!s.week && i % 7 === 0) {
+        row = box("datepicker__row", "row");
+        days.append(row);
+      }
       if (m !== month) btn.classList.add("datepicker__day--outside");
       if (key === s.today) {
         btn.classList.add("datepicker__day--today");
@@ -327,7 +347,8 @@
       btn.setAttribute("data-day", key);
       btn.setAttribute("aria-label", name);
       btn.textContent = String(d);
-      row.append(btn);
+      day.setAttribute("aria-selected", String(btn.hasAttribute("aria-pressed")));
+      row.append(day);
     }
     // The buttons are new: the day that had focus gets it back.
     if (focused) {
@@ -338,8 +359,16 @@
     if (dp.classList.contains("datepicker--open")) globalThis.uiPicker.place(dp);
   }
 
-  /* Every nav button's target moves with the view. */
+  /** Does this month lie wholly before min (`back`) or after max? */
+  function beyond(s, y, m, back) {
+    const edge = back ? iso(y, m, new Date(y, m + 1, 0).getDate()) : iso(y, m, 1);
+    const at = s.week ? weekOf(edge) : edge;
+    return back ? !!s.min && at < s.min : !!s.max && at > s.max;
+  }
+
+  /* Every nav button's target moves with the view; one with nothing to pick there says so. */
   function retarget(dp, y, m) {
+    const s = state(dp);
     const targets = {
       "prev-year": [y - 1, m],
       prev: m === 0 ? [y - 1, 11] : [y, m - 1],
@@ -347,8 +376,12 @@
       "next-year": [y + 1, m],
     };
     dp.querySelectorAll("button[data-month][data-nav]").forEach((btn) => {
-      const t = targets[btn.getAttribute("data-nav")];
-      if (t) btn.setAttribute("data-month", `${t[0]}-${t[1]}`);
+      const nav = btn.getAttribute("data-nav");
+      const t = targets[nav];
+      if (!t) return;
+      btn.setAttribute("data-month", `${t[0]}-${t[1]}`);
+      if (beyond(s, t[0], t[1], nav.startsWith("prev"))) btn.setAttribute("aria-disabled", "true");
+      else btn.removeAttribute("aria-disabled");
     });
   }
 
@@ -364,7 +397,9 @@
     const s = state(dp);
     // Week mode: the month the picked week is shown in, its Thursday's.
     const thursday = s.week ? weekDays(s.start)?.[3] : s.start;
-    return monthOf(thursday || s.today);
+    // With nothing picked: today, or the nearest day that is allowed.
+    const near = s.week ? s.today : s.max && s.today > s.max ? s.max : s.today < s.min ? s.min : s.today;
+    return monthOf(thursday || near);
   }
 
   // A required range with a start and no end is not an answer: the
@@ -406,11 +441,16 @@
   function commit(dp, start, end) {
     const startInput = dp.querySelector("[data-datepicker-start]");
     const endInput = dp.querySelector("[data-datepicker-end]");
+    const moved = startInput?.value !== start || (!!endInput && endInput.value !== end);
     if (startInput) startInput.value = start;
     if (endInput) endInput.value = end;
     relabel(dp);
     completeness(dp);
     startInput?.dispatchEvent(new Event("change", { bubbles: true }));
+    if (moved) {
+      const detail = endInput ? { value: start, valueEnd: end } : { value: start };
+      dp.dispatchEvent(new CustomEvent("datepicker:change", { bubbles: true, detail }));
+    }
     const [y, m] = currentView(dp);
     renderDays(dp, y, m);
   }
@@ -422,7 +462,11 @@
     dp.querySelector("[data-datepicker-trigger]")?.focus({ preventScroll: true });
   }
 
+  /** Read-only: the date stays, the calendar does not open and takes no pick. */
+  const readonly = (dp) => dp.hasAttribute("data-datepicker-readonly");
+
   function pick(dp, key) {
+    if (readonly(dp)) return;
     const s = state(dp);
     let start = key, end = "";
     if (s.week) start = weekOf(key);
@@ -442,7 +486,7 @@
       const panel = dp?.querySelector(".datepicker__panel");
       // Opening moves focus to the day the arrow keys start from (a press
       // and Enter alike), so the grid is one Tab stop, not forty.
-      if (panel) setOpen(dp, panel.hidden, true, panel.hidden);
+      if (panel && !readonly(dp)) setOpen(dp, panel.hidden, true, panel.hidden);
       return;
     }
     const clear = event.target.closest?.("[data-datepicker-clear]");
@@ -468,6 +512,7 @@
       }
       const nav = event.target.closest("button[data-month]");
       if (nav) {
+        if (nav.getAttribute("aria-disabled") === "true") return;
         const [y, m] = viewOf(nav.getAttribute("data-month"));
         turn(dp, y, m);
         return;
@@ -613,7 +658,7 @@
     const trigger = event.target.closest?.("[data-datepicker-trigger]");
     if (trigger && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       const dp = trigger.closest("[data-datepicker]");
-      if (dp && !trigger.disabled) {
+      if (dp && !trigger.disabled && !readonly(dp)) {
         event.preventDefault();
         if (dp.classList.contains("datepicker--open")) stopDay(dp)?.focus({ preventScroll: true });
         else setOpen(dp, true, false, true);
@@ -633,7 +678,7 @@
       const el = dp.querySelector(`.datepicker__days [data-day="${key}"]`);
       return !!el && !el.disabled && el.getAttribute("aria-disabled") !== "true";
     };
-    const rtl = getComputedStyle(dp).direction === "rtl";
+    const rtl = globalThis.uiKeys.rtl(dp);
     const by = STEPS.get(event.key);
     let target = null;
     if (by) {
@@ -650,12 +695,7 @@
         if (!client && !dp.querySelector(`.datepicker__days [data-day="${key}"]`)) break;
       }
     } else if (event.key === "Home" || event.key === "End") {
-      const weekRow = day.parentElement?.matches("[data-week]");
-      const cells = [
-        ...(weekRow ? day.parentElement : dp.querySelector(".datepicker__days")).querySelectorAll("[data-day]"),
-      ];
-      const i = cells.indexOf(day);
-      const row = weekRow ? cells : cells.slice(i - (i % 7), i - (i % 7) + 7);
+      const row = [...(day.closest('[role="row"]')?.querySelectorAll("[data-day]") ?? [day])];
       const order = event.key === "Home" ? row : [...row].reverse();
       target = order.map((el) => el.getAttribute("data-day")).find(can) ?? null;
     } else if (client) {

@@ -21,12 +21,17 @@
  * - `[data-consent-open]` (value: a selector, default the first banner)
  *   shows it again with focus on its first button; after a choice focus
  *   goes back to that opener. Escape closes a reopened banner, the choice
- *   standing.
+ *   standing. The first choice made from the keyboard has no opener:
+ *   focus goes to the nearest control instead of the top of the page.
  * - Every choice dispatches `consent:change` (`detail: { state, key }`),
  *   bubbling from the banner.
  *
  * Without localStorage (private mode, blocked storage) the choice holds
- * for the page only and the banner asks again on the next one. */
+ * for the page only and the banner asks again on the next one.
+ *
+ * @event consent:change { state, key }: on the banner after a choice; `state`
+ *   is "granted" or "denied"
+ */
 (() => {
   const DEFAULT_KEY = "ui-consent";
   const DEFAULT_COOKIES = ["_ga*", "_gid", "_gat*", "_clck", "_clsk"];
@@ -136,20 +141,20 @@
     }
   }
 
-  function close(root) {
+  function close(root, keyboard) {
+    const opener = openers.get(root);
+    openers.delete(root);
+    if (opener || keyboard) globalThis.uiFocus.leave(root, { to: opener });
     root.hidden = true;
     const card = root.querySelector(".consent__card");
     if (card) sizing?.unobserve(card);
     publish();
-    const opener = openers.get(root);
-    openers.delete(root);
-    if (opener?.isConnected && root.contains(document.activeElement)) opener.focus();
   }
 
-  function choose(root, state) {
+  function choose(root, state, keyboard) {
     const key = keyOf(root);
     write(key, state);
-    close(root);
+    close(root, keyboard);
     if (state === "granted") {
       signal(true);
       load(root);
@@ -176,7 +181,7 @@
     const pick = target.closest("[data-consent-accept], [data-consent-reject]");
     if (pick) {
       const root = pick.closest("[data-consent]");
-      if (root) choose(root, pick.hasAttribute("data-consent-accept") ? "granted" : "denied");
+      if (root) choose(root, pick.hasAttribute("data-consent-accept") ? "granted" : "denied", event.detail === 0);
       return;
     }
     const opener = target.closest("[data-consent-open]");

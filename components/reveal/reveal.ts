@@ -90,6 +90,7 @@ export type RevealGroupProps = {
   hide?: boolean;
   /** The group element. @default "div" */
   tag?: "div" | "ul";
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -160,6 +161,7 @@ export type LazySectionProps = {
   placeholder: Html;
   /** How far ahead of the viewport to fetch. @default "200px 0px" */
   rootMargin?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -242,9 +244,16 @@ export type CountUpProps = {
   duration?: CountUpDuration;
   /** @default "number" */
   format?: CountUpFormat;
-  /** `Intl` locale for grouping and currency; the page's `lang` when unset. */
+  /**
+   * `Intl` locale for grouping and currency, in the markup and (as
+   * `data-count-locale`) while it counts. @default "en"
+   */
   locale?: string;
-  /** Decimal places; inferred from the value when unset. */
+  /**
+   * Decimal places. Unset, the figure shows the ones it has, two at most:
+   * 4.8 as "4.8", a percent of 0.42 as "42%", and money that is not whole
+   * with its cents.
+   */
   decimals?: number;
   /** @default "span" */
   tag?: CountUpTag;
@@ -252,6 +261,15 @@ export type CountUpProps = {
 };
 
 const COUNT_MS: Record<CountUpDuration, string> = { fast: "600", base: "1200", slow: "2000" };
+
+/** The decimal places a figure shows when `decimals` is unset. */
+function decimalsOf(value: number, format: CountUpFormat): number {
+  if (format === "integer") return 0;
+  const style = typeof format === "object" ? format.intl?.style : format.split(":")[0];
+  const shown = Number((style === "percent" ? value * 100 : value).toFixed(2));
+  if (Number.isInteger(shown)) return 0;
+  return style === "currency" || !Number.isInteger(Number((shown * 10).toFixed(2))) ? 2 : 1;
+}
 
 /** `Intl.NumberFormat` options for a format (reveal.js builds the same). */
 function intlOptions(format: CountUpFormat, decimals: number): Intl.NumberFormatOptions {
@@ -293,17 +311,18 @@ function intlOptions(format: CountUpFormat, decimals: number): Intl.NumberFormat
  */
 export function CountUp(props: CountUpProps): Html {
   const format = props.format ?? "number";
-  const decimals = props.decimals ?? (format === "integer" || Number.isInteger(props.value) ? 0 : 2);
+  const decimals = props.decimals ?? decimalsOf(props.value, format);
   const affix = typeof format === "object" ? format : undefined;
+  const locale = props.locale ?? "en";
   const text = `${affix?.prefix ?? ""}${
-    new Intl.NumberFormat(props.locale ?? "en", intlOptions(format, decimals)).format(props.value)
+    new Intl.NumberFormat(locale, intlOptions(format, decimals)).format(props.value)
   }${affix?.suffix ?? ""}`;
   const attrs = mergeAttrs(props.attrs, {
     "data-count-up": String(props.value),
     "data-count-from": props.from === undefined ? undefined : String(props.from),
     "data-count-duration": COUNT_MS[props.duration ?? "base"],
     "data-count-format": format === "number" ? undefined : typeof format === "object" ? JSON.stringify(format) : format,
-    "data-count-locale": props.locale,
+    "data-count-locale": locale,
     "data-count-decimals": String(decimals),
   });
   switch (props.tag) {
@@ -358,11 +377,6 @@ export type ScrollStepsProps = {
   stage?: "start" | "end";
   /** Accessible name of the step list. @default `labels.name` ("Steps") */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text; see `ScrollStepsLabels`. */
   labels?: Partial<ScrollStepsLabels>;
   /**
@@ -372,6 +386,7 @@ export type ScrollStepsProps = {
   dim?: boolean;
   /** How the stage changes picture. See {@link ScrollStepsTransition}. @default "crossfade" */
   transition?: ScrollStepsTransition;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -432,7 +447,7 @@ function withIdPrefix(media: Html, prefix: string): Html {
  * focus inside a picture moves to the new picture as the step changes.
  */
 export function ScrollSteps(props: ScrollStepsProps): Html {
-  const l = resolveLabels(SCROLL_STEPS_LABELS, props.labels, { name: props.ariaLabel ?? props.label });
+  const l = resolveLabels(SCROLL_STEPS_LABELS, props.labels, { name: props.ariaLabel });
   const attrs = mergeAttrs(props.attrs, { id: props.id, "data-scroll-steps": "" });
   const cls = cx(
     "scroll-steps",

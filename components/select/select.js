@@ -1,7 +1,9 @@
 /* Select: keeps the native <select> (the submitted value) and the
  * combobox UI (what the user sees) in step. A pick in the UI sets the
- * native value and fires `change` on it, so anything listening to the
- * native control (filter.js, a form's own script) sees a normal select;
+ * native value and fires `input` and `change` on it, so anything listening
+ * to the native control (filter.js, a form's own script) sees a normal
+ * select, then `select:change` (`detail: { value }`) on the root — also
+ * when the × empties the field, never for a form reset or a refresh;
  * a programmatic/autofill change on the native control repaints the UI.
  * Typing on the button starts a search: it opens the list and sends the
  * keys to its search box (combobox.js filters). With `searchable: false`
@@ -18,14 +20,22 @@
  * field) dispatches the same event: when the options differ from the
  * list's, the list is rebuilt from them (value, label, disabled, optgroup
  * headings) by cloning the Select's own <template data-select-option>, and
- * an option that keeps its value keeps its lead. */
+ * an option that keeps its value keeps its lead.
+ *
+ * @event select:change { value }: on the root when a person picks an option
+ * @listens select:refresh: sent to the native `<select>` after a script changed
+ *   its value, options or `disabled`; the button and list follow
+ */
 (() => {
   const NATIVE = ".select__native";
   const labelOf = (o) => (o.querySelector(".combobox__option-label")?.textContent ?? o.textContent).trim();
   /** What a pick on the native control tells its listeners. */
   function fire(native) {
-    native.dispatchEvent(new Event("change", { bubbles: true }));
     native.dispatchEvent(new Event("input", { bubbles: true }));
+    native.dispatchEvent(new Event("change", { bubbles: true }));
+    native.closest("[data-select]")?.dispatchEvent(
+      new CustomEvent("select:change", { bubbles: true, detail: { value: native.value } }),
+    );
   }
   /** An open list is closed (the button's own click toggles it). */
   function shut(u) {
@@ -144,7 +154,7 @@
     const was = new Map(u.options.map((o) => [o.getAttribute("data-value"), o]));
     const base = u.input?.id ?? native.id.replace(/-native$/, "");
     const emptyText = listbox.querySelector(".combobox__empty:not([data-combobox-note])")?.textContent ??
-      listbox.getAttribute("data-combobox-empty") ?? "No matches.";
+      listbox.getAttribute("data-label-empty") ?? "No matches.";
     listbox.querySelectorAll(
       ".combobox__option:not(.combobox__option--create), .combobox__group, .combobox__empty",
     ).forEach((el) => el.remove());
@@ -187,9 +197,10 @@
     const count = listbox.querySelector(".combobox__count");
     if (count && !count.hasAttribute("data-combobox-total")) {
       const n = rows.length;
-      count.textContent = (n === 1
+      const text = n === 1
         ? count.getAttribute("data-label-match-one") ?? "{n} match"
-        : count.getAttribute("data-label-match-other") ?? "{n} matches").replace("{n}", String(n));
+        : count.getAttribute("data-label-match-other") ?? "{n} matches";
+      count.textContent = globalThis.uiFormat.fill(text, { n });
     }
     return true;
   }
@@ -215,18 +226,12 @@
   });
 
   // A form reset puts the native control back without a `change`.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      for (const control of form.elements) if (control.matches?.(NATIVE)) mirror(control);
-    }, 0);
+  globalThis.uiReset("[data-select]", (select) => {
+    const native = select.querySelector(NATIVE);
+    if (native) mirror(native);
   });
 
   // Type-ahead on the read-only field.
-  let buffer = "";
-  let lastKey = 0;
   document.addEventListener("keydown", (event) => {
     const input = event.target;
     if (!input.matches?.("[data-select-ui] [role='combobox']")) return;
@@ -243,17 +248,16 @@
       search.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }
-    const now = Date.now();
-    // A space starts nothing: it opens the list (the button's own click).
-    if (event.key === " " && now - lastKey > 600) return;
-    buffer = now - lastKey > 600 ? event.key : buffer + event.key;
-    lastKey = now;
-    const select = input.closest("[data-select]");
-    const u = ui(select);
-    const hit = u?.options.find((o) =>
-      o.getAttribute("aria-disabled") !== "true" && labelOf(o).toLowerCase().startsWith(buffer.toLowerCase())
-    );
-    if (hit) hit.click();
+    const options = ui(input.closest("[data-select]"))?.options.filter((o) =>
+      o.getAttribute("aria-disabled") !== "true"
+    ) ?? [];
+    const hit = globalThis.uiKeys.typeahead(event, options, {
+      label: labelOf,
+      within: input,
+      current: options.find((o) => o.getAttribute("aria-selected") === "true"),
+    });
+    if (hit === undefined) return; // Space opens the list (the button's own click)
     event.preventDefault();
+    hit?.click();
   });
 })();

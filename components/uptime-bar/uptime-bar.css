@@ -80,7 +80,8 @@
   color: var(--color-text-subtle);
 }
 
-.uptime__start-phone {
+.uptime__start-phone,
+.uptime__name-phone {
   display: none;
 }
 
@@ -155,7 +156,12 @@
     display: none;
   }
 
-  .uptime__start-phone {
+  .uptime__name-wide {
+    display: none;
+  }
+
+  .uptime__start-phone,
+  .uptime__name-phone {
     display: inline;
   }
 }

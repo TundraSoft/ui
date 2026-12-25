@@ -2,8 +2,10 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
-import { COMBOBOX_LABELS, ComboboxList, type ComboboxTone, toneDot } from "../combobox/combobox.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { Tone } from "../../shared/vocabulary.ts";
+import { COMBOBOX_LABELS, ComboboxList, toneDot } from "../combobox/combobox.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 import type { InputSize } from "../input/input.ts";
 
 /**
@@ -53,19 +55,24 @@ export type SelectOption = {
    */
   lead?: Html;
   /** A dot in this tone before the label, in the list and beside the closed value (see `ComboboxOption.tone`). */
-  tone?: ComboboxTone;
+  tone?: Tone;
 };
 
 export type SelectProps = {
   /** Goes on the visible control (so a label's `for` reaches it). */
   id?: string;
+  /** The form field the native `<select>` submits as. */
   name?: string;
+  /** The selected option's value. @default the first enabled option, when there is no `placeholder` */
   value?: string;
+  /** Shown while nothing is selected; with it the field can start empty. */
   placeholder?: string;
+  /** The choices, in order. */
   options: SelectOption[];
   /**
-   * Accessible name when no `<label for>` points at the control — a
-   * toolbar filter. It names the visible button and the native select.
+   * Accessible name when nothing visible names the control — a toolbar
+   * filter. It names the visible button and the native select, and wins
+   * over `labelledBy`.
    */
   ariaLabel?: string;
   /**
@@ -75,12 +82,14 @@ export type SelectProps = {
    */
   describedBy?: string;
   /**
-   * Id of the visible label that names the field (FormField passes it as
-   * `labelId`). Its `<label for>` reaches the button; this names the native
-   * select a page without the script shows (`aria-labelledby`).
+   * Id of the visible label that names the field (a FormField passes it):
+   * `aria-labelledby` on the button and on the native select a page
+   * without the script shows.
    */
-  labelId?: string;
+  labelledBy?: string;
+  /** Cannot be opened, and is left out of the submit. */
   disabled?: boolean;
+  /** Native constraint: something must be picked. */
   required?: boolean;
   /**
    * The message for a missing required value (`data-msg-required`).
@@ -89,6 +98,7 @@ export type SelectProps = {
    * hidden native control. @default the browser's text
    */
   requiredMessage?: string;
+  /** Paint the error state (a server-side `RapidFormError` for this field): the danger frame and `aria-invalid`. */
   invalid?: boolean;
   /** Control height and type size, matching `Input({ size })`. @default "md" */
   size?: InputSize;
@@ -119,7 +129,9 @@ export type SelectProps = {
   clearable?: boolean;
   /** Built-in text; see `SelectLabels`. */
   labels?: Partial<SelectLabels>;
+  /** Extra classes on the native `<select>`. */
   extraClass?: string;
+  /** Extra attributes on the native `<select>` (the control that submits); a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -130,7 +142,9 @@ export type SelectProps = {
  * form's implicit submission (Enter in a search box beside it submits). Two
  * controls, one value: a native `<select>` carries `name` and submits
  * (and is what a no-JS page shows); the combobox UI is what an enhanced
- * page shows, and select.js keeps the two in step both ways. Give it an
+ * page shows, and select.js keeps the two in step both ways. A pick fires
+ * `input` and `change` on the native select, then `select:change`
+ * (`detail.value`) on the root. Give it an
  * `id` or `name` so the list and options get stable ids. The open list
  * caps at `--dropdown-max-height` and scrolls, with a search box on top
  * unless `searchable: false`.
@@ -178,8 +192,7 @@ export function Select(props: SelectProps): Html {
     "data-msg-required": props.requiredMessage,
     // Hidden behind the UI, so its errors are reported on the button.
     "data-validate-proxy": `#${base}`,
-    "aria-label": props.ariaLabel,
-    "aria-labelledby": props.labelId,
+    ...nameAttrs(props, props.attrs),
     "aria-describedby": props.describedBy,
   });
 
@@ -248,9 +261,8 @@ export function Select(props: SelectProps): Html {
             disabled: props.disabled ? "" : undefined,
             "aria-invalid": props.invalid ? "true" : undefined,
             "aria-required": props.required ? "true" : undefined,
-            // A label given through attrs names the visible control too.
-            "aria-label": props.ariaLabel ?? props.attrs?.["aria-label"],
-            "aria-labelledby": props.attrs?.["aria-labelledby"],
+            // A name given through attrs names the visible control too.
+            ...nameAttrs(props, props.attrs),
             "aria-describedby": props.describedBy,
             "data-placeholder": props.placeholder,
           },
@@ -265,7 +277,7 @@ export function Select(props: SelectProps): Html {
         : ""}<span class="combobox__caret">${Icon("chevronDown", {
           size: 15,
         })}</span></div><div class="combobox__list combobox__list--popup" id="${listId}" hidden>${search}<div class="combobox__options" id="${listboxId}" role="listbox"${renderAttrs(
-          { "data-combobox-empty": emptyOverride },
+          labelAttrs({ empty: emptyOverride }),
         )}>${ComboboxList({
           id: base,
           options: props.options,

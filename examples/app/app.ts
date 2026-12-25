@@ -186,7 +186,11 @@ const Home = template<{ assets: CoreAssets }>((data) =>
           label: "Show toast",
           attrs: { "data-action": "/fragments/toast", "data-target": "#toast-region", "data-swap": "append" },
         },
-      )}</p></section></div>
+      )} ${Button({
+        label: "Save with a notice",
+        variant: "outline",
+        attrs: { "data-action": "/fragments/notice", "data-target": "#home-notice" },
+      })} <span id="home-notice"></span></p></section></div>
   `, "Home");
 
 const Static = (name: string, body: Html) => template<Record<never, never>>(() => body, name);
@@ -472,7 +476,7 @@ const SignupView = template<SignupState>(
     state.state === "added"
       ? html`<div id="signup" class="stack">${
         Alert({
-          variant: "success",
+          tone: "success",
           title: `Welcome, ${state.values.name}!`,
           body: `We sent a confirmation to ${state.values.email}.`,
         })
@@ -480,6 +484,7 @@ const SignupView = template<SignupState>(
         Timeline({
           items: [{ title: "Account created", status: "done" }, { title: "Confirm your email", status: "current" }, {
             title: "Invite your team",
+            status: "pending",
           }],
         })
       }<p>${Button({ label: "Start over", variant: "outline", href: "/forms" })}</p></div>`
@@ -582,7 +587,7 @@ let toasts = 0;
 const ToastFragment = template<{ n: number }>(
   (d) =>
     Toast({
-      variant: "success",
+      tone: "success",
       body: `Toast #${d.n} from the server`,
       meta: new Date().toLocaleTimeString("en-GB"),
       autoDismissMs: 4000,
@@ -1056,6 +1061,11 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   });
   app.get("/fragments/stats", { template: StatsFragment }, () => ({ content: {} }));
   app.get("/fragments/toast", { template: ToastFragment }, () => ({ content: { n: ++toasts } }));
+  // The reply's `notice` shows as a toast (toast.js, `rapid:notice`): no toast markup here.
+  app.get("/fragments/notice", { template: Static("NoticeFragment", html`Saved.`) }, () => ({
+    content: {},
+    notice: { text: "Settings saved", kind: "success" },
+  }));
   app.get("/fragments/profile", { template: ProfileFragment }, () => ({ content: {} }));
   // LoadMore: a swap gets the page's items followed by the next LoadMore (rAPId's
   // outer swap takes the whole fragment); a plain visit — no script — gets the

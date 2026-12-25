@@ -63,6 +63,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
   return {
     name: "logo-cloud",
     cases: [
+      caseOf("the title as a heading", LogoCloud({ title: "Trusted by", headingLevel: 3, logos: images.slice(0, 3) })),
       caseOf(
         "columns 5 · tone default · linked images (#cat-logos-grid)",
         LogoCloud({

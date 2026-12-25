@@ -32,7 +32,7 @@
  *      `rapid.refresh` re-fetches only a region the runtime swapped in
  *      itself; when it resolves false without a request ever starting,
  *      the refresh continues as if there were no runtime.
- *   2. Otherwise a cancelable `pullrefresh:refresh` event on the root,
+ *   2. Otherwise a cancelable `pull-refresh:refresh` event on the root,
  *      `detail: { target, done(ok?) }`: a page that calls preventDefault()
  *      refreshes the content itself and calls done() (done(false) on a
  *      failure); the cue waits for it (15 s at most).
@@ -42,14 +42,23 @@
  *      settles back and a console warning names the region. It never
  *      reloads the page on its own: a reload would throw away scroll,
  *      form state and everything else the author did not ask to lose.
- * "Refreshing…" and then "Updated" (or "Couldn't refresh") are announced
- * through the root's polite status line.
+ * "Refreshing…" and then "Updated" (or "Could not refresh. Try again.") are
+ * announced (uiLive). A failure's words stay in the held cue (state
+ * `failed`) for two seconds, or until the next pull, before the content
+ * settles back; a success settles at once, its new content says it. Every Refresh button of the region
+ * shows its loading look while the request runs.
  *
  * Reduced motion: the content does not travel; the cue fades in over the
  * top edge with the pull and fades out when it is done.
+ *
+ * @event pull-refresh:refresh (can be cancelled) { target, done }: on the root
+ *   when rAPId cannot fetch the target (no runtime, or nothing to fetch it
+ *   from); cancel it, do the work, then call `done(ok)`
  */
 (() => {
   const TIMEOUT = 15000;
+  /* How long a failure's words stay, in ms. */
+  const HOLD = 2000;
   const LOCK = 5;
   const FIELDS = "input, select, textarea, [contenteditable]";
   const MOUSE_SKIP = "a, button, label, summary, input, select, textarea, [contenteditable], [role=button]";
@@ -65,6 +74,13 @@
   const scrollTop = (root) =>
     isPage(root) ? (document.scrollingElement || document.documentElement).scrollTop : viewportOf(root)?.scrollTop ?? 0;
   const atTop = (root) => scrollTop(root) <= 0;
+
+  /** The region a Refresh button is for: the one it names, else the one it sits in. */
+  function rootOf(button) {
+    const selector = button.getAttribute("data-pull-refresh-for");
+    const root = selector ? globalThis.uiFind(selector) : button.closest("[data-pull-refresh]");
+    return root?.matches("[data-pull-refresh]") ? root : null;
+  }
 
   /** The region a refresh replaces. */
   const targetOf = (root) => {
@@ -86,14 +102,26 @@
     if (text) text.textContent = word(root, attr, fallback);
   }
 
-  /** The cue's words, also announced through the status line. */
-  function tell(root, attr, fallback) {
+  /** The cue's words, also announced. */
+  function tell(root, attr, fallback, options) {
     setText(root, attr, fallback);
-    const status = root.querySelector("[data-pull-refresh-status]");
-    if (!status) return;
-    status.textContent = "";
-    // A fresh text node on the next frame is announced even when the words repeat.
-    requestAnimationFrame(() => (status.textContent = word(root, attr, fallback)));
+    globalThis.uiLive.announce(word(root, attr, fallback), options);
+  }
+
+  const buttonsOf = (root) =>
+    [...document.querySelectorAll("[data-pull-refresh-button], [data-pull-refresh-for]")].filter((b) =>
+      rootOf(b) === root
+    );
+
+  /** The Refresh buttons' loading look; they keep their focus, and button.js stops a press on them. */
+  function setBusy(root, busy) {
+    for (const button of buttonsOf(root)) {
+      button.classList.toggle("btn--loading", busy);
+      for (const name of ["aria-busy", "aria-disabled"]) {
+        if (busy) button.setAttribute(name, "true");
+        else button.removeAttribute(name);
+      }
+    }
   }
 
   function setState(root, state) {
@@ -138,6 +166,7 @@
     clearTimeout(s.settleTimer);
     setState(root, "refreshing");
     place(root, holdHeight(root), 1);
+    setBusy(root, true);
     tell(root, "data-label-refreshing", "Refreshing…");
 
     const target = targetOf(root);
@@ -153,9 +182,15 @@
       clearTimeout(timer);
       cleanups.forEach((fn) => fn());
       s.finish = null;
-      if (ok) tell(root, "data-label-updated", "Updated");
-      else if (ok === false) tell(root, "data-label-failed", "Couldn't refresh");
-      settle(root);
+      setBusy(root, false);
+      if (ok === null) return settle(root);
+      if (ok) {
+        tell(root, "data-label-updated", "Updated");
+        return settle(root);
+      }
+      tell(root, "data-label-failed", "Could not refresh. Try again.", { assertive: true });
+      setState(root, "failed");
+      s.settleTimer = setTimeout(() => settle(root), HOLD);
     };
     s.finish = finish;
     timer = setTimeout(() => finish(false), TIMEOUT);
@@ -171,7 +206,7 @@
     });
 
     const withoutRuntime = () => {
-      const event = new CustomEvent("pullrefresh:refresh", {
+      const event = new CustomEvent("pull-refresh:refresh", {
         bubbles: true,
         cancelable: true,
         detail: { target, done: (ok) => finish(ok !== false) },
@@ -188,7 +223,7 @@
         console.info(
           `@tundralibs/ui: pull-refresh${
             root.id ? ` #${root.id}` : ""
-          } has nothing to refresh with (no rAPId runtime, no action, no pullrefresh:refresh handler)`,
+          } has nothing to refresh with (no rAPId runtime, no action, no pull-refresh:refresh handler)`,
         );
       }
       finish(null);
@@ -237,7 +272,8 @@
     const viewport = viewportOf(root);
 
     const begin = (pull) => {
-      if (s.state !== "idle" || !atTop(root)) return;
+      // A failure's words are still up: a new pull may start under them.
+      if ((s.state !== "idle" && s.state !== "failed") || !atTop(root)) return;
       s.pull = pull;
     };
 
@@ -261,11 +297,14 @@
         }
         pull.live = true;
         pull.y0 = y;
+        pull.from = s.y; // held open by the last failure: the pull goes on from there
+        clearTimeout(s.settleTimer);
         setState(root, "pulling");
+        setText(root, "data-label-pull", "Pull to refresh");
         pull.onLive?.();
       }
       const t = threshold(root);
-      const px = travel(Math.max(0, y - pull.y0));
+      const px = Math.max(pull.from, travel(Math.max(0, y - pull.y0)));
       place(root, px, Math.min(1, px / t));
       const armed = px >= t;
       if (armed !== (s.state === "armed")) {
@@ -369,9 +408,8 @@
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-pull-refresh-button], [data-pull-refresh-for]");
     if (!button) return;
-    const forSel = button.getAttribute("data-pull-refresh-for");
-    const root = forSel ? globalThis.uiFind(forSel) : button.closest("[data-pull-refresh]");
-    if (!root || !root.matches("[data-pull-refresh]")) return;
+    const root = rootOf(button);
+    if (!root) return;
     event.preventDefault();
     refresh(root);
   });

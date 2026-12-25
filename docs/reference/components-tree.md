@@ -14,6 +14,17 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/tree.html
 Tree(props: TreeProps): Html
 ```
 
+A WAI-ARIA tree view: nested `<ul>`s of `role="treeitem"` rows, each
+parent with a chevron toggle (pointer only, hidden from assistive
+technology: the item's `aria-expanded` says it). tree.js collapses the
+parents not marked `expanded` on init (so without JS every branch is
+visible), toggles them on click, loads lazy branches (`action`) on first
+expand, and walks the tree from the keyboard (Arrow keys, Home/End,
+Enter/Space, type-ahead). Ids derive from `id` and the index path —
+stable across renders and swaps. Two events bubble from an item:
+`tree:select` (`detail: { id, href }`) and `tree:toggle` (`detail: { id,
+expanded }`).
+
 ### `TreeBranch`
 
 ```ts
@@ -22,22 +33,24 @@ TreeBranch(props: TreeBranchProps): Html
 
 A lazy branch's children alone — what a `TreeNode.action` route returns
 for the swap into `#<parentId>-group`. Ids continue the parent's path.
+A fragment of `<li>`s without an element of its own, so it takes no
+`attrs`: `TreeNode.attrs` reach an item.
 
 ## Types
 
 ### `TreeNode`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `href` | `string` |  | A link — the row navigates. Without one the row only selects / toggles. |
-| `icon` | `Html` |  | Leading icon (`Icon("folder")`); any `Html`. |
-| `children` | `TreeNode[]` |  |  |
-| `expanded` | `boolean` |  | Render this parent open. Without JS every parent is open. |
-| `selected` | `boolean` |  | The current item (`aria-selected`, `aria-current` on a link). |
-| `badge` | `string | number | Html` |  | At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). |
-| `action` | `string` |  | A lazy branch: a parent whose children the server sends on first expand. tree.js fetches this URL through `rapid.swap()` into the branch's group (`<item id>-group`, inner HTML) and the route answers `TreeBranch({ parentId, level, items })`. Leave `children` unset. Without the runtime (or the script) the branch cannot open — give the node an `href` to a page that lists it too. |
-| `attrs` | `Attrs` |  | Extra attributes on the `<li>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `href` | `string` |  |  | A link — the row navigates. Without one the row only selects / toggles. |
+| `icon` | `IconSlot` |  |  | Leading icon: a kit icon by name (`"folder"`), or any `Html`. |
+| `children` | `TreeNode[]` |  |  |  |
+| `expanded` | `boolean` |  |  | Render this parent open. Without JS every parent is open. |
+| `selected` | `boolean` |  |  | The current item (`aria-selected`, `aria-current` on a link). |
+| `badge` | `string \| number \| Html` |  |  | At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). |
+| `action` | `string` |  |  | A lazy branch: a parent whose children the server sends on first expand. tree.js fetches this URL through `rapid.swap()` into the branch's group (`<item id>-group`, inner HTML) and the route answers `TreeBranch({ parentId, level, items })`. Leave `children` unset. Without the runtime (or the script) the branch cannot open — give the node an `href` to a page that lists it too. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<li>`; a `class` merges. |
 
 ### `TreeSize`
 
@@ -51,34 +64,34 @@ Row height of a `Tree`: `--control-height-sm|md|lg`, so `data-density` retunes i
 
 The words a `Tree` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `loading` | `string` | yes | In a lazy branch while its children load. @default "Loading…" |
-| `failed` | `string` | yes | In a lazy branch whose children could not be loaded. @default "Could not load this folder." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `loading` | `string` | yes | `"Loading…"` | In a lazy branch while its children load. |
+| `failed` | `string` | yes | `"Could not load this folder. Close it and open it again to retry."` | In a lazy branch whose children could not be loaded. |
 
 ### `TreeProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: item ids derive from it (`<id>-0-2`). |
-| `ariaLabel` | `string` | yes | Accessible name of the tree. |
-| `items` | `TreeNode[]` | yes |  |
-| `size` | `TreeSize` |  | Row height. @default "sm" |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link TreeLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the root `<ul>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: item ids derive from it (`<id>-0-2`). |
+| `ariaLabel` | `string` | yes |  | Accessible name of the tree. |
+| `items` | `TreeNode[]` | yes |  | The top level; a node's `children` nest. |
+| `size` | `TreeSize` |  | `"sm"` | Row height. |
+| `labels` | `Partial<TreeLabels>` |  |  | Built-in text, any subset replaced (see [`TreeLabels`](#treelabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root `<ul>`; a `class` merges. |
 
 ### `TreeBranchProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `parentId` | `string` | yes | The id of the treeitem whose branch this fills (`<tree id>-0-2`). |
-| `level` | `number` | yes | That item's `aria-level`; the children are one deeper. |
-| `items` | `TreeNode[]` | yes |  |
-| `labels` | `Partial` |  | Built-in text (see {@link TreeLabels}). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `parentId` | `string` | yes |  | The id of the treeitem whose branch this fills (`<tree id>-0-2`). |
+| `level` | `number` | yes |  | That item's `aria-level`; the children are one deeper. |
+| `items` | `TreeNode[]` | yes |  | The branch's children. |
+| `labels` | `Partial<TreeLabels>` |  |  | Built-in text (see [`TreeLabels`](#treelabels)). |
 
 ## Constants
 
-- `TREE_LABELS`: `TreeLabels` — English defaults of {@link TreeLabels}.
+- `TREE_LABELS`: `TreeLabels` — English defaults of [`TreeLabels`](#treelabels).
 
 ## Usage
 
@@ -110,12 +123,12 @@ Tree({
   <li class="tree__item tree__item--parent" id="files-0" role="treeitem" aria-level="1" aria-setsize="2" aria-posinset="1" aria-selected="false" aria-expanded="true" tabindex="-1" data-tree-expanded="">
     <div class="tree__row">
       <button type="button" class="tree__toggle" tabindex="-1" aria-hidden="true" aria-controls="files-0-group" data-tree-toggle>
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
       <span class="tree__link">
         <span class="tree__label">
           <span class="tree__icon">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
           </span>
           <span class="tree__text">src</span>
         </span>
@@ -128,7 +141,7 @@ Tree({
           <a class="tree__link" href="/files/src/app.ts" tabindex="-1" aria-current="page">
             <span class="tree__label">
               <span class="tree__icon">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
               </span>
               <span class="tree__text">app.ts</span>
             </span>
@@ -141,7 +154,7 @@ Tree({
           <a class="tree__link" href="/files/src/routes.ts" tabindex="-1">
             <span class="tree__label">
               <span class="tree__icon">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
               </span>
               <span class="tree__text">routes.ts</span>
             </span>
@@ -156,7 +169,7 @@ Tree({
       <a class="tree__link" href="/files/README.md" tabindex="-1">
         <span class="tree__label">
           <span class="tree__icon">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
           </span>
           <span class="tree__text">README.md</span>
         </span>
@@ -174,6 +187,13 @@ Classes defined by `components/tree/tree.css` — structural, token-driven; over
 
 ## Behaviour
 
-`components/tree/tree.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/tree/tree.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-label-failed`, `data-tree`, `data-tree-action`, `data-tree-expanded`, `data-tree-loading`, `data-tree-ready`, `data-tree-toggle`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `tree:select` |  | `id`, `href` | on an item when it is selected |
+| `tree:toggle` |  | `id`, `expanded` | on an item when its branch opens or closes |

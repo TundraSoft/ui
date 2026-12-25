@@ -3,7 +3,7 @@
  * Native first: the rules are the browser's own constraint attributes
  * (required, type, minlength, maxlength, pattern, min, max, step) plus
  * two the browser has no attribute for — data-match="#other" (a confirm
- * field) and a password strength floor (password.js sets a custom
+ * field) and a password strength floor (input.js sets a custom
  * validity). The browser's bubble is replaced (novalidate) by the same
  * message rendered inline in the field's error slot — the markup
  * FormField renders for a server error, so both look alike.
@@ -15,7 +15,10 @@
  * the first invalid field gets focus. Messages: data-msg-<rule> on the
  * control (Input({ messages })), else data-msg, else the browser's
  * localized text. A server-rendered error is left alone until the user
- * edits that field. Without JS: native validation, unchanged. The one
+ * edits that field. A press outside the field blurs it first: a message
+ * that came or went at once would move the button being pressed from under
+ * the pointer and lose the click, so while a pointer is down the check
+ * waits for the press to end. Without JS: native validation, unchanged. The one
  * message with no browser text, a confirm field that differs, is the
  * control's data-msg-match, else the form's data-label-mismatch
  * (Form({ labels })), else English for hand-written markup.
@@ -23,6 +26,8 @@
  * Composite controls: data-validate-skip keeps a part out of the checks
  * (the TimePicker's minutes segment, a Select's or Dropdown's search
  * box), and focus moving inside a [data-validate-group] is not a blur.
+ * A control whose script knows when it was left fires `validate:check` on
+ * itself: that is its blur, with no edit announced.
  * One error slot has one owner (`data-for`, the id the error is reported
  * on): the parts of a composite field (an email local part and its
  * domain Select) never clear each other's message, and the help text
@@ -88,7 +93,7 @@
 
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
-  const { uiFind, uiMotion, uiPointer, uiInit, uiNet, uiRequests } = globalThis;
+  const { uiFind, uiMotion, uiPointer, uiInit, uiNet, uiRequests, uiLive, uiFocus } = globalThis;
   const formOf = (el) => el.closest?.("form[data-validate]");
   /** The visible element a hidden control reports on, if it has one. */
   const proxyOf = (control) => uiFind(control.getAttribute?.("data-validate-proxy"));
@@ -111,12 +116,12 @@
   function message(control) {
     const match = control.getAttribute("data-match");
     if (match) {
-      const other = document.querySelector(match);
+      const other = uiFind(match);
       const differs = other && control.value !== "" && control.value !== other.value;
       control.setCustomValidity(
         differs
           ? control.getAttribute("data-msg-match") || control.form?.getAttribute("data-label-mismatch") ||
-            "Does not match"
+            "Does not match."
           : "",
       );
     }
@@ -287,6 +292,35 @@
   const staying = (group, event) =>
     group.contains(event.relatedTarget) || (!event.relatedTarget && !!uiPointer.pressedIn(group));
 
+  // A press that takes focus out of a field ends on whatever it began on
+  // only if nothing moves meanwhile: a check a press sets off runs once its
+  // click is out (at once from the keyboard). A finger's focus change comes
+  // after its pointerup, just before the click, hence the wait there.
+  let pressing = 0; // the press now under way, 0 for none
+  let presses = 0;
+  const held = [];
+  const settled = (run) => (pressing ? held.push(run) : run());
+  const release = (wait) => {
+    const press = pressing;
+    if (press) {
+      setTimeout(() => {
+        if (press !== pressing) return;
+        pressing = 0;
+        held.splice(0).forEach((run) => run());
+      }, wait);
+    }
+  };
+  // Only the primary button: a right-click's pointerup goes to the menu it opens.
+  document.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) pressing = ++presses;
+  }, true);
+  document.addEventListener("pointerup", (event) => release(event.pointerType === "touch" ? 350 : 0), true);
+  document.addEventListener("pointercancel", () => release(0), true);
+  document.addEventListener("click", () => release(0), true);
+  // A press whose end this page never hears: a long press's menu, a switch to another window.
+  document.addEventListener("contextmenu", () => release(0), true);
+  addEventListener("blur", () => release(0));
+
   // First blur marks the field; from then on it is live.
   document.addEventListener("focusout", (event) => {
     const control = event.target;
@@ -297,7 +331,7 @@
     if (group && staying(group, event)) return;
     if (picking(control, event.relatedTarget)) return;
     control.dataset.touched = "";
-    check(control);
+    settled(() => check(control));
   });
 
   // A proxied control blurs when focus leaves its group (a Select: the
@@ -308,8 +342,18 @@
     if (picking(event.target, event.relatedTarget)) return;
     group.querySelectorAll("[data-validate-proxy]").forEach((control) => {
       control.dataset.touched = "";
-      check(control);
+      settled(() => check(control));
     });
+  });
+
+  // A control that knows better when it was left (a TimePicker, whose parts
+  // share one validity) asks for its check. Not a `change`: nothing was
+  // edited, so a guarded form stays clean.
+  document.addEventListener("validate:check", (event) => {
+    const control = event.target;
+    if (!control?.matches?.(CONTROLS) || !formOf(control)) return;
+    control.dataset.touched = "";
+    settled(() => check(control));
   });
 
   // A plain form: the browser's own check reaches a hidden control it cannot
@@ -361,7 +405,7 @@
     const control = event.target;
     if (!control?.matches?.(CONTROLS) || control.dataset.touched === undefined) return;
     // A proxied control reported in a plain form clears the same way.
-    if (formOf(control) || (proxyOf(control) && control.dataset.validated)) check(control);
+    if (formOf(control) || (proxyOf(control) && control.dataset.validated)) settled(() => check(control));
   });
 
   /* -------------------------------------------- async validation */
@@ -385,9 +429,12 @@
       if (control.value !== value) return; // stale
       control.setCustomValidity(text);
       control.dataset.remoteValue = value;
-      render(control, text);
-      // An empty reply is a pass; `data-msg-valid` says so ("Available").
-      if (!text && res.ok) renderValid(control, control.getAttribute("data-msg-valid"));
+      settled(() => {
+        if (control.dataset.remoteValue !== value) return; // edited or reset meanwhile
+        render(control, text);
+        // An empty reply is a pass; `data-msg-valid` says so ("Available").
+        if (!text && res.ok) renderValid(control, control.getAttribute("data-msg-valid"));
+      });
     } catch {
       // network / aborted: say nothing, the server decides on submit
     } finally {
@@ -399,7 +446,7 @@
   }
   document.addEventListener("focusout", (event) => {
     const control = event.target;
-    if (control?.matches?.("[data-validate-action]") && formOf(control)) remoteCheck(control);
+    if (control?.matches?.("[data-validate-action]") && formOf(control)) settled(() => remoteCheck(control));
   });
   document.addEventListener("input", (event) => {
     const control = event.target;
@@ -598,19 +645,15 @@
 
   /* ----------------------------------------------------- save bar */
   // Form({ saveBar }): CSS shows the bar off `data-dirty` / `data-saving`.
-  // The script announces it once when it appears (a polite live region,
-  // emptied again so a reading cursor does not meet the words twice), and
-  // keeps it up, Save loading, while a swapped submit's request runs.
+  // The script announces it once when it appears, and keeps it up, Save
+  // loading, while a swapped submit's request runs.
   const announced = new WeakMap();
   function announce(form) {
-    const live = form.querySelector(":scope > [data-form-savebar] [data-form-savebar-live]");
-    if (!live) return;
     const dirty = form.hasAttribute("data-dirty");
     if (dirty === (announced.get(form) ?? false)) return;
     announced.set(form, dirty);
-    if (!dirty) return;
-    live.textContent = form.querySelector(":scope > [data-form-savebar] .form-savebar__text")?.textContent ?? "";
-    setTimeout(() => (live.textContent = ""), 1500);
+    const text = dirty && form.querySelector(":scope > [data-form-savebar] .form-savebar__text")?.textContent;
+    if (text) uiLive.announce(text);
   }
   new MutationObserver((records) => {
     for (const record of records) {
@@ -654,13 +697,11 @@
     // ISO value): the summary links to the control a person uses instead.
     if (found.type === "hidden" || !shown(found)) {
       const root = found.closest("[data-validate-group], .combobox, .datepicker, .datetimepicker, .form-field");
-      const stand = root && [...root.querySelectorAll(STAND_IN)].find((el) => el !== found && shown(el));
+      const stand = uiFocus.list(root).find((el) => el !== found);
       if (stand) return stand;
     }
     return found;
   }
-  const STAND_IN =
-    "[data-field-control], [role='combobox'], input:not([type='hidden']), select, textarea, button, [tabindex]:not([tabindex='-1'])";
   /** What a person sees as the field's name. */
   function labelOf(control) {
     const field = control.closest(".form-field, fieldset");

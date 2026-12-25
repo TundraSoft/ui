@@ -187,7 +187,7 @@ export function LiveFeed(props: LiveFeedProps): Html {
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
     "data-live-feed": "",
-    "data-live-feed-channel": props.channel,
+    "data-live-channel": props.channel,
     "data-live-feed-mode": props.mode ?? "auto",
     "data-live-feed-insert": insert,
     "data-live-feed-max": props.max ? String(props.max) : undefined,

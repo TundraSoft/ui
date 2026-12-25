@@ -264,7 +264,7 @@ export function inviteForm(routes: DemoRoutes, result?: InviteResult): Html {
     content: html`${
       result
         ? Alert({
-          variant: "success",
+          tone: "success",
           title: "Received",
           body: html`<code>${result.email}</code> · <code>${result.phone}</code> · <code>${result.website}</code>`,
           id: "cat-invite-result",
@@ -285,7 +285,8 @@ export function inviteForm(routes: DemoRoutes, result?: InviteResult): Html {
                 type: "email",
                 required: true,
                 domains: ["acme.com", "acme.io", "acme.dev"],
-                messages: { required: "Enter the part before the @.", pattern: "Just the part before the @." },
+                requiredMessage: "Enter the part before the @.",
+                messages: { pattern: "Just the part before the @." },
                 attrs: { "aria-describedby": a.describedBy },
               }),
           }),
@@ -390,7 +391,13 @@ export function invoicesTable(
     bulkActions: html`${
       Button({ label: "Assign", size: "sm", type: "submit", attrs: { name: "op", value: "assign" } })
     }${
-      Button({ label: "Delete", size: "sm", variant: "danger", type: "submit", attrs: { name: "op", value: "delete" } })
+      Button({
+        label: "Delete",
+        size: "sm",
+        variant: "danger",
+        type: "submit",
+        attrs: { name: "op", value: "delete", "data-confirm": "Delete the selected invoices?" },
+      })
     }${Button({ label: "Clear", size: "sm", attrs: { "data-bulk-clear": "" } })}`,
     rowActions: (row) =>
       RowActions({
@@ -402,8 +409,11 @@ export function invoicesTable(
           { label: "Send reminder", href: "#" },
           {
             label: "Delete",
-            href: "#",
+            post: routes.invoiceBulk(sort),
+            fields: { op: "delete", selected: row.id },
+            target: "#invoices",
             danger: true,
+            confirm: `Delete ${row.id}?`,
           },
         ],
       }),
@@ -596,8 +606,8 @@ export function periodPicker(routes: DemoRoutes, state: PeriodState = {}): DateP
     id: "period",
     name: "period",
     range: true,
-    start: state.start ?? "2026-09-14",
-    end: state.end ?? "2026-09-22",
+    value: state.start ?? "2026-09-14",
+    valueEnd: state.end ?? "2026-09-22",
     year: state.year,
     month: state.month,
     today: "2026-09-14",

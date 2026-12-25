@@ -8,6 +8,7 @@ export type FocusLayoutProps = {
   footer?: Html;
   width?: "narrow" | "wide";
   contentId?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

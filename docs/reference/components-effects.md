@@ -63,20 +63,20 @@ its `attrs`, or hand-written markup. All of them are decoration: the
 element works the same without the script, under reduced motion (where
 every one of them stands still) and in forced colours.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `ripple` | `boolean` |  | A ripple spreads from where the element is pressed (from its middle for Enter or Space). |
-| `magnetic` | `boolean | number` |  | The element leans towards a pointer that comes near, and springs back when it leaves. A number is the pull, as a fraction of the pointer's distance from the middle. @default 0.3 |
-| `tilt` | `boolean | number` |  | The element tilts with the pointer's speed across it and a soft shine follows the pointer. A number is the largest tilt in degrees. @default 12 |
-| `spotlight` | `boolean` |  | On a container: every child (or every `[data-spotlight-item]` inside) gets a glow on its border and ground that follows the pointer across the whole group. |
-| `burst` | `boolean | "click"` |  | Confetti from the element. `true` (`"swap"`): when the request it started — a `[data-action]` click, or the submit of a `form[data-action]` it belongs to — comes back with a 2xx and is swapped in. `"click"`: on every click (a like, a done tick). Scripts call `uiEffects.burst(el)`. |
-| `focusGlide` | `boolean` |  | On a container (or `<body>`): one focus ring travels from control to control instead of each control drawing its own, reshaping to each. It takes the danger colour on an `aria-invalid` control. Forced colours keep the controls' own rings. |
-| `morph` | `string` |  | A shared-element name: when a rAPId swap (which rides a View Transition) replaces an element carrying it with another carrying the same name — a card in a list and the hero of its detail — the one grows into the other instead of cross-fading. Names are made safe for CSS; give each element on a page its own (`card-42`, `card-42-title`). Browsers without View Transitions just swap. |
-| `shimmer` | `boolean | "busy"` |  | A soft band of light crosses the text, then pauses: "working", without a spinner and without hiding the words. `"busy"` shimmers only while the element, or a region around it, has `aria-busy="true"` — the attribute the work already sets — and rests the moment it goes. The resting text is `--color-text-muted`; under reduced motion it stays there, and forced colours show plain text. CSS only. |
-| `beam` | `boolean | { speed?: BeamSpeed }` |  | A short light travels around the element's border, to point at one thing (the recommended plan, a new feature). It follows the border's radius, only paints, and holds still under reduced motion. Where the browser cannot animate a registered angle (`CSS.registerProperty`, checked by effects.js) the border is simply accent-coloured, as it is without the script; forced colours keep the plain border. One per screen. |
-| `dock` | `boolean | number` |  | On a flex row of items (a launcher): each item grows by how close a mouse pointer is (up to 1.75×, or the number given), from the row's bottom edge, and its neighbours move aside to make room — `scale` and `translate` only. effects.js writes `--dock-spread` (px each side) on the row and widens its ground by that much. Never on touch, without a hovering fine pointer, or under reduced motion; keyboard focus only shows an item's tip (`tipAttrs`). Decoration for a playful launcher, not a working toolbar. |
-| `decode` | `boolean | "hover"` |  | The text scrambles through random characters and settles left to right, when it first scrolls into view (so also when a swap brings it in). `"hover"`: again each time a pointer comes onto it. For short text — a heading, a figure's caption, a status word: links and emphasis inside are set aside while it plays. Screen readers read the plain text throughout. Scripts call `uiEffects.decode(el)`. |
-| `fold` | `boolean | string` |  | Delete collapse: on a delete trigger — a `[data-action]` button, a `form[data-action]` or its submit button — the row the delete removes folds away as soon as the request leaves (its height closes while it fades), so the reply has nothing left to jump; a failed request opens it again and shakes it. `true`: the row is the request's swap target (`data-target`), else the closest `[data-fold-row]`, `<tr>` or `<li>`; a string names it as a selector. Without the runtime the delete is a plain post. For a delete that can be undone, use `undoAttrs` instead. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `ripple` | `boolean` |  |  | A ripple spreads from where the element is pressed (from its middle for Enter or Space). |
+| `magnetic` | `boolean \| number` |  | `0.3` | The element leans towards a pointer that comes near, and springs back when it leaves. A number is the pull, as a fraction of the pointer's distance from the middle. |
+| `tilt` | `boolean \| number` |  | `12` | The element tilts with the pointer's speed across it and a soft shine follows the pointer. A number is the largest tilt in degrees. |
+| `spotlight` | `boolean` |  |  | On a container: every child (or every `[data-spotlight-item]` inside) gets a glow on its border and ground that follows the pointer across the whole group. |
+| `burst` | `boolean \| "click"` |  |  | Confetti from the element. `true` (`"swap"`): when the request it started — a `[data-action]` click, or the submit of a `form[data-action]` it belongs to — comes back with a 2xx and is swapped in. `"click"`: on every click (a like, a done tick). Scripts call `uiEffects.burst(el)`. |
+| `focusGlide` | `boolean` |  |  | On a container (or `<body>`): one focus ring travels from control to control instead of each control drawing its own, reshaping to each. It takes the danger colour on an `aria-invalid` control. Forced colours keep the controls' own rings. |
+| `morph` | `string` |  |  | A shared-element name: when a rAPId swap (which rides a View Transition) replaces an element carrying it with another carrying the same name — a card in a list and the hero of its detail — the one grows into the other instead of cross-fading. Names are made safe for CSS; give each element on a page its own (`card-42`, `card-42-title`). Browsers without View Transitions just swap. |
+| `shimmer` | `boolean \| "busy"` |  |  | A soft band of light crosses the text, then pauses: "working", without a spinner and without hiding the words. `"busy"` shimmers only while the element, or a region around it, has `aria-busy="true"` — the attribute the work already sets — and rests the moment it goes. The resting text is `--color-text-muted`; under reduced motion it stays there, and forced colours show plain text. CSS only. |
+| `beam` | `boolean \| { speed?: BeamSpeed }` |  |  | A short light travels around the element's border, to point at one thing (the recommended plan, a new feature). It follows the border's radius, only paints, and holds still under reduced motion. Where the browser cannot animate a registered angle (`CSS.registerProperty`, checked by effects.js) the border is simply accent-coloured, as it is without the script; forced colours keep the plain border. One per screen. |
+| `dock` | `boolean \| number` |  |  | On a flex row of items (a launcher): each item grows by how close a mouse pointer is (up to 1.75×, or the number given), from the row's bottom edge, and its neighbours move aside to make room — `scale` and `translate` only. effects.js writes `--dock-spread` (px each side) on the row and widens its ground by that much. Never on touch, without a hovering fine pointer, or under reduced motion; keyboard focus only shows an item's tip (`tipAttrs`). Decoration for a playful launcher, not a working toolbar. |
+| `decode` | `boolean \| "hover"` |  |  | The text scrambles through random characters and settles left to right, when it first scrolls into view (so also when a swap brings it in). `"hover"`: again each time a pointer comes onto it. For short text — a heading, a figure's caption, a status word: links and emphasis inside are set aside while it plays. Screen readers read the plain text throughout. Scripts call `uiEffects.decode(el)`. |
+| `fold` | `boolean \| string` |  |  | Delete collapse: on a delete trigger — a `[data-action]` button, a `form[data-action]` or its submit button — the row the delete removes folds away as soon as the request leaves (its height closes while it fades), so the reply has nothing left to jump; a failed request opens it again and shakes it. `true`: the row is the request's swap target (`data-target`), else the closest `[data-fold-row]`, `<tr>` or `<li>`; a string names it as a selector. Without the runtime the delete is a plain post. For a delete that can be undone, use `undoAttrs` instead. |
 
 ### `BeamSpeed`
 
@@ -90,58 +90,58 @@ How long the border beam takes to go once round: 3 s, 6 s or 10 s.
 
 The words a `SwipeRow` shows or names of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `dismiss` | `string` | yes | The hint on the layer behind a row while it is dragged, and the × button's name without `item`. @default "Dismiss" |
-| `dismissItem` | `string` | yes | The × button's accessible name when the row names its `item`. @default "Dismiss {item}" |
-| `release` | `string` | yes | The hint once letting go would dismiss the row. @default "Release to dismiss" |
-| `actions` | `string` | yes | The ⋮ button that opens a row of swipe actions without a swipe, without `item`. @default "Actions" |
-| `actionsItem` | `string` | yes | The same, when the row names its `item`. @default "Actions for {item}" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `dismiss` | `string` | yes | `"Dismiss"` | The hint on the layer behind a row while it is dragged, and the × button's name without `item`. |
+| `dismissItem` | `string` | yes | `"Dismiss {item}"` | The × button's accessible name when the row names its `item`. |
+| `release` | `string` | yes | `"Release to dismiss"` | The hint once letting go would dismiss the row. |
+| `actions` | `string` | yes | `"Actions"` | The ⋮ button that opens a row of swipe actions without a swipe, without `item`. |
+| `actionsItem` | `string` | yes | `"Actions for {item}"` | The same, when the row names its `item`. |
 
 ### `SwipeActionTone`
 
 The colour of a swipe action.
 
-- `"neutral"`
-- `"accent"`
-- `"success"`
-- `"warning"`
-- `"danger"`
+```ts
+type SwipeActionTone = Tone
+```
 
 ### `SwipeAction`
 
 One button a swipe uncovers (`SwipeRow({ actions })`).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | The visible word, under the icon. |
-| `icon` | `Html` |  |  |
-| `tone` | `SwipeActionTone` |  | Default: "neutral". |
-| `href` | `string` |  | A link: the action navigates. |
-| `action` | `string` |  | Where the action posts: the button is a submit in a small `<form method="post" data-action>` of its own (with the row's CSRF field and `fields`), whose reply replaces `#<row id>` (`outer`). Add `effectAttrs({ fold: true })` to its `attrs` and a delete folds the row away as it leaves. Without `href` or `action` it is a plain button: listen for `swipe:action` (`detail: { action }`, the button). |
-| `fields` | `Readonly` |  | Hidden fields posted with `action`. |
-| `attrs` | `Attrs` |  | Attributes on the button or link. |
+Extends `ActionConfirm`.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  | The visible word, under the icon. |
+| `icon` | `IconSlot` |  |  |  |
+| `tone` | `SwipeActionTone` |  | `"neutral"` |  |
+| `href` | `string` |  |  | A link: the action navigates. |
+| `post` | `string` |  |  | Where the action posts: the button is a submit in a small `<form method="post" data-action>` of its own (with the row's CSRF field and `fields`), whose reply replaces `#<row id>` (`outer`). Add `effectAttrs({ fold: true })` to its `attrs` and a delete folds the row away as it leaves. `confirm` asks first. Without `href` or `post` it is a plain button: listen for `swipe:action` (`detail: { action }`, the button). |
+| `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields posted with `post`. |
+| `attrs` | `Attrs` |  |  | Attributes on the button or link. |
 
 ### `SwipeRowProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `Html` | yes | What the row shows. It is the part that moves with the drag. |
-| `id` | `string` |  | The row's id — needed with `action`, whose reply replaces `#id`. |
-| `tag` | `"li" | "div"` |  | Default: "li". |
-| `item` | `string` |  | What the row is, for the × button's name ("Dismiss {item}"). |
-| `focusable` | `boolean` |  | The row itself takes focus (`tabindex="0"`), so Delete reaches it. Pass `false` when `content` is a link or button that takes the focus instead (Delete on it works the same). @default true |
-| `action` | `string` |  | Where a dismissal is posted. The × is then a real submit button in a `<form method="post" data-action data-target="#id" data-swap="outer">`: without the script it posts (the server redirects back), with the runtime the row folds away first and the reply (usually empty) replaces it. Without `action` the dismissal stays in the browser: the row is removed and `swipe:dismiss` tells the page; the × is then shown only once the script runs. |
-| `csrfToken` | `string` |  | The CSRF token for the `action` form. |
-| `csrfField` | `string` |  | Default: "_csrf". |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link SwipeLabels}). |
-| `actions` | `{ start?: SwipeAction[]; end?: SwipeAction[] }` |  | Swipe actions instead of dismissal: the buttons a sideways drag (a finger or a mouse) uncovers under the row — `start` on the inline-start side, revealed by dragging towards the end, `end` on the other. The row stays open on its buttons; a tap elsewhere, Escape or dragging back closes it. Without the script the buttons sit in the row, visible. |
-| `fullSwipe` | `boolean` |  | With `actions`: dragging past half the row runs the outermost action of that side (the edge one: `start[0]`, the last of `end`), the way a mail list archives or deletes on a long swipe. |
-| `attrs` | `Attrs` |  | Attributes on the row (the element that folds away). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `Html` | yes |  | What the row shows. It is the part that moves with the drag. |
+| `id` | `string` |  |  | The row's id — needed with `action`, whose reply replaces `#id`. |
+| `tag` | `"li" \| "div"` |  | `"li"` |  |
+| `item` | `string` |  |  | What the row is, for the × button's name ("Dismiss {item}"). |
+| `focusable` | `boolean` |  | `true` | The row itself takes focus (`tabindex="0"`), so Delete reaches it. Pass `false` when `content` is a link or button that takes the focus instead (Delete on it works the same). |
+| `action` | `string` |  |  | Where a dismissal is posted. The × is then a real submit button in a `<form method="post" data-action data-target="#id" data-swap="outer">`: without the script it posts (the server redirects back), with the runtime the row folds away first and the reply (usually empty) replaces it. Without `action` the dismissal stays in the browser: the row is removed and `swipe:dismiss` tells the page; the × is then shown only once the script runs. |
+| `csrfToken` | `string` |  |  | The CSRF token for the `action` form. |
+| `csrfField` | `string` |  | `"_csrf"` |  |
+| `labels` | `Partial<SwipeLabels>` |  |  | Built-in text, any subset replaced (see [`SwipeLabels`](#swipelabels)). |
+| `actions` | `{ start?: SwipeAction[]; end?: SwipeAction[] }` |  |  | Swipe actions instead of dismissal: the buttons a sideways drag (a finger or a mouse) uncovers under the row — `start` on the inline-start side, revealed by dragging towards the end, `end` on the other. The row stays open on its buttons; a tap elsewhere, Escape or dragging back closes it. Without the script the buttons sit in the row, visible. |
+| `fullSwipe` | `boolean` |  |  | With `actions`: dragging past half the row runs the outermost action of that side (the edge one: `start[0]`, the last of `end`), the way a mail list archives or deletes on a long swipe. |
+| `attrs` | `Attrs` |  |  | Attributes on the row (the element that folds away). |
 
 ## Constants
 
-- `SWIPE_LABELS`: `SwipeLabels` — English defaults of {@link SwipeLabels}.
+- `SWIPE_LABELS`: `SwipeLabels` — English defaults of [`SwipeLabels`](#swipelabels).
 
 ## Usage
 
@@ -253,17 +253,17 @@ html`<ul class="launcher" ${renderAttrs(effectAttrs({ dock: true }))}>${
 <ul class="launcher" data-dock="">
   <li>
     <a href="/" aria-label="Home" data-tip="Home">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </a>
   </li>
   <li>
     <a href="/links" aria-label="Links" data-tip="Links">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </a>
   </li>
   <li>
     <a href="/inbox" aria-label="Inbox" data-tip="Inbox">
-      <svg width="20" height="20" width="2" width="18" height="14" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
     </a>
   </li>
 </ul>
@@ -318,8 +318,8 @@ html`<ul class="stack">${
     actions: {
       start: [{ label: "Pin", tone: "accent" }],
       end: [
-        { label: "Archive", tone: "warning", action: "/mail/12/archive" },
-        { label: "Delete", tone: "danger", action: "/mail/12/delete", attrs: effectAttrs({ fold: true }) },
+        { label: "Archive", tone: "warning", post: "/mail/12/archive" },
+        { label: "Delete", tone: "danger", post: "/mail/12/delete", attrs: effectAttrs({ fold: true }) },
       ],
     },
   })
@@ -343,7 +343,7 @@ html`<ul class="stack">${
         </div>
       </div>
       <button type="button" class="swipe-row__toggle js-only" data-swipe-toggle aria-expanded="false" tabindex="-1" aria-label="Actions">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
     </div>
     <div class="swipe-row__actions swipe-row__actions--start" data-swipe-actions-side="start">
@@ -398,7 +398,7 @@ html`<ul class="stack">${
   <li class="swipe-row" id="draft-3" data-swipe-row="">
     <div class="swipe-row__under" aria-hidden="true">
       <span class="swipe-row__hint">
-        <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span data-swipe-hint>Dismiss</span>
       </span>
     </div>
@@ -416,7 +416,7 @@ html`<ul class="stack">${
         </div>
       </div>
       <button type="button" class="swipe-row__close js-only" data-swipe-close aria-label="Dismiss Draft saved" title="Dismiss Draft saved">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
     </div>
   </li>
@@ -427,10 +427,10 @@ html`<ul class="stack">${
 
 Classes defined by `components/effects/effects.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-beam`, `.effect-burst`, `.effect-burst__bit`, `.effect-decode__glyphs`, `.effect-decode__rest`, `.effect-decode__text`, `.effect-dock`, `.effect-dock-item`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-beam`, `.has-ripple`, `.input`, `.input--invalid`, `.is-decoding`, `.is-dock-entering`, `.is-dock-settling`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row--actions`, `.swipe-row__action`, `.swipe-row__action--accent`, `.swipe-row__action--danger`, `.swipe-row__action--success`, `.swipe-row__action--warning`, `.swipe-row__actions`, `.swipe-row__actions--end`, `.swipe-row__actions--start`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__toggle`, `.swipe-row__under`, `.toast`
+`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-beam`, `.effect-burst`, `.effect-burst__bit`, `.effect-decode__glyphs`, `.effect-decode__rest`, `.effect-decode__text`, `.effect-dock`, `.effect-dock-item`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-beam`, `.has-ripple`, `.input`, `.input--invalid`, `.is-decoding`, `.is-dock-entering`, `.is-dock-settling`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row--actions`, `.swipe-row__action`, `.swipe-row__action--accent`, `.swipe-row__action--danger`, `.swipe-row__action--info`, `.swipe-row__action--success`, `.swipe-row__action--warning`, `.swipe-row__actions`, `.swipe-row__actions--end`, `.swipe-row__actions--start`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__toggle`, `.swipe-row__under`, `.toast`
 
 ## Behaviour
 
-`components/effects/effects.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/effects/effects.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-beam`, `data-burst`, `data-decode`, `data-dock`, `data-dock-item`, `data-focus-glide`, `data-fold`, `data-fold-row`, `data-magnetic`, `data-morph`, `data-ripple`, `data-shimmer`, `data-spotlight`, `data-spotlight-item`, `data-target`, `data-tilt`, `data-tip`.

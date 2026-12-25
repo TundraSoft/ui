@@ -33,7 +33,7 @@ changes, and the next page loads at once.
 ### `UnlockOpen`
 
 ```ts
-UnlockOpen(props = …: UnlockOpenProps): Html
+UnlockOpen(props?: UnlockOpenProps): Html
 ```
 
 The 2xx reply that opens an `UnlockSequence`: what the route answers a
@@ -86,51 +86,51 @@ The frame's state, on `data-unlock`: unlock.js moves it on a submit and its repl
 
 The text an `UnlockSequence` prints of its own (the status pill, the fallback error).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `locked` | `string` | yes | The pill while shut. @default "Locked" |
-| `verifying` | `string` | yes | The pill while the reply is awaited. @default "Verifying…" |
-| `unlocked` | `string` | yes | The pill once the reply opened it. @default "Unlocked" |
-| `error` | `string` | yes | The pill after a refusal. @default "Still locked" |
-| `failed` | `string` | yes | The alert above the card when the request failed without a reply of its own (no connection, a server error). A refusal the server rendered says why in the form instead. @default "That didn’t go through. Try again." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `locked` | `string` | yes | `"Locked"` | The pill while shut. |
+| `verifying` | `string` | yes | `"Verifying…"` | The pill while the reply is awaited. |
+| `unlocked` | `string` | yes | `"Unlocked"` | The pill once the reply opened it. |
+| `error` | `string` | yes | `"Still locked"` | The pill after a refusal. |
+| `failed` | `string` | yes | `"Could not unlock. Try again."` | The alert above the card when the request failed without a reply of its own (no connection, a server error). A refusal the server rendered says why in the form instead. |
 
 ### `UnlockSequenceProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The frame's id; the card is `<id>-card`, the status pill `<id>-status`. Default: "unlock". |
-| `content` | `Html` | yes | The card: the sign-in or unlock form, usually in a `Card`. Its form posts through rAPId (`unlockFormAttrs()`): see the component docs for the reply contract. |
-| `effect` | `UnlockEffect` |  | Default: "doors". |
-| `mark` | `Html | "false"` |  | The seal above the card. Strokes marked `pathLength="1"` draw themselves on arrival. `false` leaves only the pill. Default: a padlock drawn from primitives. |
-| `brand` | `Html` |  | A brand above the frame (a logo and name). Over the doors it reads on their ground. |
-| `foot` | `Html` |  | Under the card: fine print, a sign-out form. |
-| `state` | `UnlockState` |  | The state to render: `"error"` for a refusal the server rendered as a whole page (no JS), so the pill already says "Still locked". Default: "locked". |
-| `arrive` | `boolean` |  | Play the arrival on load: the doors close in from the sides, the mark draws itself and the card rises. Off for a page that is already shut (a sign-in page); on for a lock that just happened. |
-| `verifyMin` | `number` |  | The shortest time the frame stays `verifying`, in ms, so the motion reads even when the reply is quick. Skipped under reduced motion. Default: 560. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link UnlockLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"unlock"` | The frame's id; the card is `<id>-card`, the status pill `<id>-status`. |
+| `content` | `Html` | yes |  | The card: the sign-in or unlock form, usually in a `Card`. Its form posts through rAPId (`unlockFormAttrs()`): see the component docs for the reply contract. |
+| `effect` | `UnlockEffect` |  | `"doors"` |  |
+| `mark` | `Html \| false` |  | a padlock drawn from primitives | The seal above the card. Strokes marked `pathLength="1"` draw themselves on arrival. `false` leaves only the pill. |
+| `brand` | `Html` |  |  | A brand above the frame (a logo and name). Over the doors it reads on their ground. |
+| `foot` | `Html` |  |  | Under the card: fine print, a sign-out form. |
+| `state` | `UnlockState` |  | `"locked"` | The state to render: `"error"` for a refusal the server rendered as a whole page (no JS), so the pill already says "Still locked". |
+| `arrive` | `boolean` |  |  | Play the arrival on load: the doors close in from the sides, the mark draws itself and the card rises. Off for a page that is already shut (a sign-in page); on for a lock that just happened. |
+| `verifyMin` | `number` |  | `560` | The shortest time the frame stays `verifying`, in ms, so the motion reads even when the reply is quick. Skipped under reduced motion. |
+| `labels` | `Partial<UnlockLabels>` |  |  | Built-in text, any subset replaced (see [`UnlockLabels`](#unlocklabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `UnlockOpenProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `next` | `string` |  | Where to go once the doors are open: a same-origin path. Without it the frame fires `unlock:open` and stays (a `LockScreen` closes). |
-| `message` | `string | Html` |  | Shown in the card while it opens (it is usually hidden by the effect); else `labels.unlocked`. |
-| `labels` | `Partial` |  | Built-in text: `unlocked` is the default message. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `next` | `string` |  |  | Where to go once the doors are open: a same-origin path. Without it the frame fires `unlock:open` and stays (a `LockScreen` closes). |
+| `message` | `string \| Html` |  |  | Shown in the card while it opens (it is usually hidden by the effect); else `labels.unlocked`. |
+| `labels` | `Partial<Pick<UnlockLabels, "unlocked">>` |  |  | Built-in text: `unlocked` is the default message. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `UnlockFormOptions`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `action` | `string` | yes | The route that checks the form; it also gets the no-JS post. |
-| `target` | `string` | yes | What the reply replaces (`data-target`), e.g. `"#signin"` (the form) or `"#unlock-card"`. |
-| `swap` | `"outer"` |  | `"outer"` when the target is the form itself and the reply re-renders it. |
-| `swapStatus` | `string` |  | The refusal statuses rAPId swaps like a 2xx. @default "422" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `action` | `string` | yes |  | The route that checks the form; it also gets the no-JS post. |
+| `target` | `string` | yes |  | What the reply replaces (`data-target`), e.g. `"#signin"` (the form) or `"#unlock-card"`. |
+| `swap` | `"outer"` |  |  | `"outer"` when the target is the form itself and the reply re-renders it. |
+| `swapStatus` | `string` |  | `"422"` | The refusal statuses rAPId swaps like a 2xx. |
 
 ## Constants
 
-- `UNLOCK_LABELS`: `UnlockLabels` — English defaults of {@link UnlockLabels}.
+- `UNLOCK_LABELS`: `UnlockLabels` — English defaults of [`UnlockLabels`](#unlocklabels).
 
 ## Usage
 
@@ -177,7 +177,7 @@ AuthLayout({
     <div class="unlock__stage">
       <div class="unlock__seal" tabindex="-1">
         <span class="unlock__mark">
-          <svg width="40" height="40" width="28" height="18" …>…</svg>
+          <svg width="40" height="40" …>…</svg>
         </span>
         <span class="badge badge--neutral badge--lg unlock__pill" id="unlock-status" role="status">
           <span class="badge__dot" aria-hidden="true"></span>
@@ -187,11 +187,11 @@ AuthLayout({
       <div class="unlock__alert" data-unlock-alert hidden>
         <div class="alert alert--danger" role="alert">
           <span class="alert__icon">
-            <svg width="17" height="17" width="2" …>…</svg>
+            <svg width="17" height="17" …>…</svg>
           </span>
           <div class="alert__body">
             <div class="alert__text">
-              <span data-unlock-alert-text>That didn’t go through. Try again.</span>
+              <span data-unlock-alert-text>Could not unlock. Try again.</span>
             </div>
           </div>
         </div>
@@ -214,13 +214,13 @@ AuthLayout({
                   <label class="form-field__label" for="signin-password" id="signin-password-label">Password</label>
                   <div class="password" data-password data-strength-level="0">
                     <div class="password__field">
-                      <input type="password" class="input password__input" id="signin-password" name="password" autocomplete="current-password">
+                      <input type="password" class="input password__input" autocapitalize="none" spellcheck="false" id="signin-password" name="password" autocomplete="current-password">
                       <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="signin-password" data-label-show="Show password" data-label-hide="Hide password">
                         <span class="password__reveal-icon" data-icon-show>
-                          <svg width="16" height="16" width="2" …>…</svg>
+                          <svg width="16" height="16" …>…</svg>
                         </span>
                         <span class="password__reveal-icon" data-icon-hide hidden>
-                          <svg width="16" height="16" width="2" …>…</svg>
+                          <svg width="16" height="16" …>…</svg>
                         </span>
                         <span class="sr-only" data-password-reveal-label>Show password</span>
                       </button>
@@ -280,11 +280,11 @@ UnlockSequence({
     <div class="unlock__alert" data-unlock-alert hidden>
       <div class="alert alert--danger" role="alert">
         <span class="alert__icon">
-          <svg width="17" height="17" width="2" …>…</svg>
+          <svg width="17" height="17" …>…</svg>
         </span>
         <div class="alert__body">
           <div class="alert__text">
-            <span data-unlock-alert-text>That didn’t go through. Try again.</span>
+            <span data-unlock-alert-text>Could not unlock. Try again.</span>
           </div>
         </div>
       </div>
@@ -332,8 +332,13 @@ Classes defined by `components/unlock/unlock.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/unlock/unlock.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/unlock/unlock.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-busy`, `data-label-`, `data-load`, `data-unlock`, `data-unlock-alert`, `data-unlock-effect`, `data-unlock-min`, `data-unlock-next`, `data-unlock-open`, `data-unlock-say`.
+Attributes it reads or writes: `data-action`, `data-busy`, `data-label`, `data-load`, `data-unlock`, `data-unlock-alert`, `data-unlock-effect`, `data-unlock-min`, `data-unlock-next`, `data-unlock-open`, `data-unlock-say`.
 
-Events: `rapid:error`, `rapid:request`, `rapid:swapped`, `unlock:open`, `unlock:state`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `unlock:open` | yes | `next` | on the frame when the opening has played, before `next` is loaded |
+| `unlock:state` |  | `state` | on the frame at each state it enters |

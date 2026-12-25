@@ -58,7 +58,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               { id: "cat-shortcuts-dialog" },
             )}${ToastTemplate({
               id: "cat-shortcuts-toast",
-              on: "shortcut:activate",
+              on: "shortcuts:activate",
               from: "#cat-shortcuts-demo",
             })}</div>
         `,

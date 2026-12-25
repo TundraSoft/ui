@@ -125,8 +125,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--space-6);
+  height: var(--space-6);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   transition: color var(--transition-fast), background var(--transition-fast);
@@ -158,5 +158,10 @@
     display: inline-flex;
     align-items: center;
     min-height: var(--control-height-lg-base);
+  }
+
+  .site-footer__social-link {
+    width: var(--control-height-lg-base);
+    height: var(--control-height-lg-base);
   }
 }

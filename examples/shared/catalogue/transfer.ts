@@ -1,10 +1,10 @@
 /** Catalogue cases for components/transfer — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
-import { Transfer, type TransferOption, type TransferSize } from "../../../components/transfer/transfer.ts";
+import { Transfer, type TransferMaxHeight, type TransferOption } from "../../../components/transfer/transfer.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
-const sizes: TransferSize[] = ["sm", "md", "lg"];
+const heights: TransferMaxHeight[] = ["sm", "md", "lg"];
 
 const people: TransferOption[] = [
   { value: "ada", label: "Ada Lovelace", selected: true },
@@ -26,18 +26,18 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         Transfer({ id: "cat-transfer-1", name: "members", options: people }),
       ),
       caseOf(
-        "size sm / lg, custom titles, searchable: false, required",
+        "maxHeight md / lg (sm is the default), custom titles, searchable: false, required",
         html`
-          <div class="stack">${sizes.filter((s) => s !== "md").map((size) =>
+          <div class="stack">${heights.filter((h) => h !== "sm").map((maxHeight) =>
             Transfer({
-              id: `cat-transfer-${size}`,
-              name: `members-${size}`,
-              size,
+              id: `cat-transfer-${maxHeight}`,
+              name: `members-${maxHeight}`,
+              maxHeight,
               options: people.slice(0, 4),
               sourceTitle: "Everyone",
               targetTitle: "On the team",
               searchable: false,
-              required: size === "lg",
+              required: maxHeight === "lg",
               requiredMessage: "Pick at least one person.",
             })
           )}</div>

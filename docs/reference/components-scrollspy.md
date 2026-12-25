@@ -26,31 +26,31 @@ table of contents does. Without the script it is a plain list of links.
 
 The text `ScrollSpy` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The nav's accessible name when `ariaLabel` is not given. Default "On this page". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"On this page"` | The nav's accessible name when `ariaLabel` is not given. |
 
 ### `ScrollSpyItem`
 
 One link of the spy; `href` is a hash to a section on the page.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `href` | `string` | yes | `"#section-id"` — the element the link follows and the spy watches. |
-| `children` | `ScrollSpyItem[]` |  | Sub-sections, drawn as a nested list. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `href` | `string` | yes |  | `"#section-id"` — the element the link follows and the spy watches. |
+| `children` | `ScrollSpyItem[]` |  |  | Sub-sections, drawn as a nested list. |
 
 ### `ScrollSpyProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `items` | `ScrollSpyItem[]` | yes |  |
-| `ariaLabel` | `string` |  | The nav's accessible name. @default `labels.name` ("On this page") |
-| `labels` | `Partial` |  | Built-in text; see `ScrollSpyLabels`. |
-| `offset` | `number` |  | Pixels under a sticky header where a section counts as "current". Default: the `--scroll-padding-top` token (the sticky navbar's height). |
-| `sticky` | `boolean` |  | Stick to the top of the viewport (under the sticky header) while its column scrolls. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `items` | `ScrollSpyItem[]` | yes |  |  |
+| `ariaLabel` | `string` |  | `labels.name` ("On this page") | The nav's accessible name. |
+| `labels` | `Partial<ScrollSpyLabels>` |  |  | Built-in text; see `ScrollSpyLabels`. |
+| `offset` | `number` |  | the `--scroll-padding-top` token (the sticky navbar's height) | Pixels under a sticky header where a section counts as "current". |
+| `sticky` | `boolean` |  |  | Stick to the top of the viewport (under the sticky header) while its column scrolls. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -131,8 +131,6 @@ Classes defined by `components/scrollspy/scrollspy.css` — structural, token-dr
 
 ## Behaviour
 
-`components/scrollspy/scrollspy.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/scrollspy/scrollspy.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-scrollspy`, `data-scrollspy-offset`.
-
-Events: `html:focus-within`, `rapid:swapped`.

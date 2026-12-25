@@ -41,43 +41,43 @@ rendered.
 
 One person: what the server renders, and what a push carries.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Stable per person: a `leave` names it, a second `join` with it updates. |
-| `name` | `string` | yes | Shown as a tooltip, read out, and the source of the initials. |
-| `avatar` | `string` |  | A picture's URL. From a push, only http(s) URLs are used. |
-| `initials` | `string` |  | Shown without a picture. @default the first letters of the first and last word of `name` |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Stable per person: a `leave` names it, a second `join` with it updates. |
+| `name` | `string` | yes |  | Shown as a tooltip, read out, and the source of the initials. |
+| `avatar` | `string` |  |  | A picture's URL. From a push, only http(s) URLs are used. |
+| `initials` | `string` |  | the first letters of the first and last word of `name` | Shown without a picture. |
 
 ### `PresenceLabels`
 
 Presence's own words; `{n}` is a count, `{name}` a person. presence.js rewrites each as people come and go.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `count` | `string` | yes | The screen-reader summary for two or more. @default "{n} people here" |
-| `one` | `string` | yes | The summary for exactly one. @default "1 person here" |
-| `none` | `string` | yes | Shown, and the summary, when nobody is there. @default "Nobody else is here" |
-| `more` | `string` | yes | What the "+N" chip says to a screen reader, before the names it stands for. @default "and {n} more" |
-| `joined` | `string` | yes | Announced when a `join` push adds someone. @default "{name} joined" |
-| `left` | `string` | yes | Announced when a `leave` push removes someone. @default "{name} left" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `count` | `string` | yes | `"{n} people here"` | The screen-reader summary for two or more. |
+| `one` | `string` | yes | `"1 person here"` | The summary for exactly one. |
+| `none` | `string` | yes | `"Nobody else is here"` | Shown, and the summary, when nobody is there. |
+| `more` | `string` | yes | `"and {n} more"` | What the "+N" chip says to a screen reader, before the names it stands for. |
+| `joined` | `string` | yes | `"{name} joined"` | Announced when a `join` push adds someone. |
+| `left` | `string` | yes | `"{name} left"` | Announced when a `leave` push removes someone. |
 
 ### `PresenceProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the summary is `<id>-count`, which names the group. |
-| `channel` | `string` | yes | The rAPId channel (`app.channel(name)`) that carries the pushes below. |
-| `users` | `typeOperator` |  | Who is here as the page renders. |
-| `max` | `number` |  | Avatars shown before the rest fold into "+N". @default 5 |
-| `size` | `AvatarSize` |  | Default: "md". |
-| `ariaLabel` | `string` |  | Names the group instead of its own "N people here" summary. |
-| `announce` | `boolean` |  | Say joins and leaves to a screen reader. @default true |
-| `labels` | `Partial` |  | The words used, any subset replaced (see {@link PresenceLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the root (a `class` is merged). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the summary is `<id>-count`, which names the group. |
+| `channel` | `string` | yes |  | The rAPId channel (`app.channel(name)`) that carries the pushes below. |
+| `users` | `readonly PresenceUser[]` |  |  | Who is here as the page renders. |
+| `max` | `number` |  | `5` | Avatars shown before the rest fold into "+N". |
+| `size` | `AvatarSize` |  | `"md"` |  |
+| `ariaLabel` | `string` |  |  | Names the group instead of its own "N people here" summary. |
+| `announce` | `boolean` |  | `true` | Say joins and leaves to a screen reader. |
+| `labels` | `Partial<PresenceLabels>` |  |  | The words used, any subset replaced (see [`PresenceLabels`](#presencelabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root (a `class` is merged). |
 
 ## Constants
 
-- `PRESENCE_LABELS`: `PresenceLabels` — English defaults of {@link PresenceLabels}.
+- `PRESENCE_LABELS`: `PresenceLabels` — English defaults of [`PresenceLabels`](#presencelabels).
 
 ## Usage
 
@@ -102,7 +102,7 @@ Presence({
 ```
 
 ```html
-<div class="presence" id="editors" role="group" aria-labelledby="editors-count" data-presence="" data-presence-channel="doc-42-presence" data-presence-max="3" data-label-count="{n} people here" data-label-one="1 person here" data-label-none="Nobody else is here" data-label-more="and {n} more" data-label-joined="{name} joined" data-label-left="{name} left">
+<div class="presence" id="editors" role="group" aria-labelledby="editors-count" data-presence="" data-live-channel="doc-42-presence" data-presence-max="3" data-label-count="{n} people here" data-label-one="1 person here" data-label-none="Nobody else is here" data-label-more="and {n} more" data-label-joined="{name} joined" data-label-left="{name} left">
   <span class="sr-only" id="editors-count" data-presence-count>4 people here</span>
   <div class="avatar-group presence__stack" role="list" data-presence-stack="">
     <span class="avatar presence__user" role="listitem" title="Ada Lovelace" data-presence-user="u1">
@@ -111,6 +111,10 @@ Presence({
     </span>
     <span class="avatar presence__user" role="listitem" title="Grace Hopper" data-presence-user="u2">
       <img src="/avatars/u2.png" alt="Grace Hopper">
+      <span data-avatar-fallback hidden>
+        <span aria-hidden="true">GH</span>
+        <span class="sr-only">Grace Hopper</span>
+      </span>
     </span>
     <span class="avatar presence__user" role="listitem" title="Alan Turing" data-presence-user="u3">
       <span aria-hidden="true">AT</span>
@@ -129,8 +133,10 @@ Presence({
   <template data-presence-template>
     <span class="avatar presence__user" role="listitem" data-presence-user="">
       <img alt="" data-presence-img hidden>
-      <span aria-hidden="true" data-presence-initials></span>
-      <span class="sr-only" data-presence-name></span>
+      <span data-avatar-fallback>
+        <span aria-hidden="true" data-presence-initials></span>
+        <span class="sr-only" data-presence-name></span>
+      </span>
     </span>
   </template>
 </div>
@@ -149,7 +155,7 @@ Presence({
 ```
 
 ```html
-<div class="presence" id="viewers" role="group" aria-labelledby="viewers-count" data-presence="" data-presence-channel="board-7-presence" data-presence-max="5" data-presence-quiet="" data-label-count="{n} viewing" data-label-one="1 viewing" data-label-none="Just you" data-label-more="and {n} more" data-label-joined="{name} joined" data-label-left="{name} left">
+<div class="presence" id="viewers" role="group" aria-labelledby="viewers-count" data-presence="" data-live-channel="board-7-presence" data-presence-max="5" data-presence-quiet="" data-label-count="{n} viewing" data-label-one="1 viewing" data-label-none="Just you" data-label-more="and {n} more" data-label-joined="{name} joined" data-label-left="{name} left">
   <span class="sr-only" id="viewers-count" data-presence-count>Just you</span>
   <div class="avatar-group presence__stack" role="list" data-presence-stack="" hidden="">
     <span class="avatar avatar--sm presence__more" role="listitem" data-presence-more="" hidden="">
@@ -161,8 +167,10 @@ Presence({
   <template data-presence-template>
     <span class="avatar avatar--sm presence__user" role="listitem" data-presence-user="">
       <img alt="" data-presence-img hidden>
-      <span aria-hidden="true" data-presence-initials></span>
-      <span class="sr-only" data-presence-name></span>
+      <span data-avatar-fallback>
+        <span aria-hidden="true" data-presence-initials></span>
+        <span class="sr-only" data-presence-name></span>
+      </span>
     </span>
   </template>
 </div>
@@ -176,8 +184,12 @@ Classes defined by `components/presence/presence.css` — structural, token-driv
 
 ## Behaviour
 
-`components/presence/presence.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/presence/presence.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-label-count`, `data-label-joined`, `data-label-left`, `data-label-more`, `data-label-none`, `data-label-one`, `data-presence`, `data-presence-channel`, `data-presence-count`, `data-presence-img`, `data-presence-initials`, `data-presence-leaving`, `data-presence-max`, `data-presence-more`, `data-presence-more-count`, `data-presence-more-label`, `data-presence-name`, `data-presence-new`, `data-presence-none`, `data-presence-quiet`, `data-presence-stack`, `data-presence-template`, `data-presence-user`.
+Attributes it reads or writes: `data-avatar-fallback`, `data-label-count`, `data-label-joined`, `data-label-left`, `data-label-more`, `data-label-none`, `data-label-one`, `data-live-channel`, `data-presence`, `data-presence-count`, `data-presence-img`, `data-presence-initials`, `data-presence-leaving`, `data-presence-max`, `data-presence-more`, `data-presence-more-count`, `data-presence-more-label`, `data-presence-name`, `data-presence-new`, `data-presence-none`, `data-presence-quiet`, `data-presence-stack`, `data-presence-template`, `data-presence-user`.
 
-Events: `presence:change`, `rapid:push`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `presence:change` |  | `count` | on the group when someone joins or leaves |
