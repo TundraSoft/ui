@@ -44,7 +44,7 @@ Where the document shell loads `ui.css` / `ui.js` from.
   URL goes through `view.asset()` for cache-busting (§8).
 
 - `"cdn"`
-- `'/${string}'`
+- `/${string}`
 
 ### `DocumentAttrs`
 

@@ -111,8 +111,8 @@ Anything that is not a number (a category name) is shown as it is.
 - `"integer"`
 - `"compact"`
 - `"percent"`
-- `'currency:${string}'`
-- `'unit:${string}'`
+- `currency:${string}`
+- `unit:${string}`
 - `ChartFormatOptions`
 
 ### `ChartFormatOptions`

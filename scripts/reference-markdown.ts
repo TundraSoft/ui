@@ -150,8 +150,10 @@ export function typeRepr(t?: TsType): string {
   if (t.kind === "parenthesized") return `(${typeRepr(t.value as TsType)})`;
   if (t.kind === "typeQuery") return `typeof ${t.repr ?? String(t.value)}`;
   if (t.kind === "literal" && t.repr !== undefined) {
-    const kind = (t.value as { kind?: string } | undefined)?.kind;
-    return kind === "string" ? JSON.stringify(t.repr) : kind === "template" ? `\`${t.repr}\`` : t.repr;
+    // A template literal reads as its pattern, unquoted. `deno doc` colours the
+    // pattern's parts unless NO_COLOR is set, and the line above then returns
+    // the same text: the page must not depend on which way it was generated.
+    return (t.value as { kind?: string } | undefined)?.kind === "string" ? JSON.stringify(t.repr) : t.repr;
   }
   if (t.repr) return t.repr;
   return t.kind ?? "unknown";

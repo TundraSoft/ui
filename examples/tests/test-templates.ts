@@ -8907,7 +8907,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
  * `await import(…)` inside the block: the import header stays as it is.
  * ------------------------------------------------------------------------- */
 {
-  const { mdTable, checkTables } = await import("../../scripts/reference-markdown.ts");
+  const { mdTable, checkTables, typeRepr } = await import("../../scripts/reference-markdown.ts");
   const { eventDocs, firedNames } = await import("../docs/js-hooks.ts");
   const { withRecipeHtml } = await import("../docs/recipe-html.ts");
   const { readDir } = await import("@tundralibs/compat/file");
@@ -8922,6 +8922,14 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     refused = true;
   }
   check(refused, "checkTables accepts a row with more cells than its head");
+
+  // A reference page is the same bytes whether `deno doc` coloured its output or not (NO_COLOR, a terminal, CI).
+  const pattern = { kind: "literal", value: { kind: "template" } };
+  check(
+    typeRepr({ ...pattern, repr: "currency:${string}" }) === "currency:${string}" &&
+      typeRepr({ ...pattern, repr: "currency:${\u001b[0m\u001b[36mstring\u001b[0m}" }) === "currency:${string}",
+    "typeRepr renders a template literal differently when `deno doc` colours it: the reference drifts on CI",
+  );
 
   // The HTML in the recipes guide is the recipes' own render.
   const guide = await readTextFile("docs/UI-Recipes.md");
