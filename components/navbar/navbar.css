@@ -15,6 +15,11 @@
   z-index: var(--z-sticky);
 }
 
+/* The layout's header draws the line, under its toggle and subheader too. */
+.layout__header > .navbar {
+  border-bottom: 0;
+}
+
 .navbar__brand {
   display: flex;
   align-items: center;
@@ -590,7 +595,7 @@
    and the actions. A zero basis keeps the nav from wrapping as a whole (its
    content wraps inside it instead), and the spacer steps aside so the nav
    has the free space to itself. */
-@media (scripting: none) and (min-width: 768px) {
+@media screen and (scripting: none) and (min-width: 768px) {
   .navbar[data-navbar] .navbar__nav {
     order: 0;
     flex: 1 1 0;

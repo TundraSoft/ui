@@ -9,7 +9,7 @@ Import: `import { createCoreTemplate } from "@tundralibs/ui/templates/core"`
 ### `createCoreTemplate`
 
 ```ts
-createCoreTemplate(options = …: CoreOptions): RapidTemplate
+createCoreTemplate(options?: CoreOptions): RapidTemplate<RapidCoreData>
 ```
 
 Builds the document shell — `Application.initialize({ ui: { core:
@@ -28,9 +28,9 @@ bring theirs: pass a `ConfirmModal`'s through `confirmDialog`, a
 `LoadingBar`'s through `loadingBar`, a `ConsentBanner`'s through
 `consent`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `skipLink` | `string` | yes | The skip link, the first thing on every page (it jumps to `#main-content`). @default "Skip to content" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `skipLink` | `string` | yes | `"Skip to content"` | The skip link, the first thing on every page (it jumps to `#main-content`). |
 
 ### `CoreAssets`
 
@@ -68,29 +68,29 @@ nothing. Build it with `html` like any template (values stay escaped).
 
 ### `CoreOptions`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `assets` | `CoreAssets` |  |  |
-| `lang` | `string` |  | `<html lang>`. @default "en" |
-| `stylesheets` | `typeOperator` |  | Extra stylesheets after ui.css — a theme override file, fonts. A path starting with `/` is passed through `view.asset()`; anything else (a full URL) is used verbatim. |
-| `scripts` | `typeOperator` |  | Extra scripts after ui.js, same path rules as `stylesheets`. An object form carries a subresource-integrity hash for a third-party CDN script (e.g. `APEXCHARTS` from `@tundralibs/ui/chart`). |
-| `head` | `DocumentSlot` |  | Extra `<head>` markup for every page (preconnects, icons, analytics), fixed or per request; see {@link DocumentSlot}. It follows this library's stylesheets, and a route's own `head` (rAPId's route `template` option, `RapidCoreData.head`) follows it. |
-| `bodyEnd` | `DocumentSlot` |  | Markup just before `</body>` for every page, after every script the core loads — embeds, deferred third-party tags — fixed or per request; see {@link DocumentSlot}. A route's own `bodyEnd` (`RapidCoreData.bodyEnd`) follows it. |
-| `toastRegion` | `boolean | ToastRegionProps` |  | The shared `ToastRegion` every page gets: `false` for none, or its props (`position`, `stack`, `hotkey`, `labels`…). @default true |
-| `history` | `boolean` |  | Also load rAPId's opt-in history module (`/__rapid/history.js`) — pair with `ui: { history: true }`. @default false |
-| `live` | `boolean` |  | Also load rAPId's live bridge (`/__rapid/live.js`) — pair with `ui: { live: true }`. @default false |
-| `viewport` | `string` |  | The viewport meta's content — `"width=device-width, initial-scale=1, viewport-fit=cover"` for a layout that reads `env(safe-area-inset-*)`. Default: "width=device-width, initial-scale=1". |
-| `htmlAttrs` | `DocumentAttrs` |  | Attributes on `<html>` (besides `lang`), see {@link DocumentAttrs}. |
-| `bodyAttrs` | `DocumentAttrs` |  | Attributes on `<body>`, see {@link DocumentAttrs}. |
-| `confirmDialog` | `boolean | ConfirmModalProps` |  | Render the page's `ConfirmModal`, which every `data-confirm` trigger asks in (without it modal.js uses the browser's `confirm()`). Its props instead of `true` word it: `{ labels: { title, confirm, cancel, close } }`. @default true |
-| `actionSheet` | `boolean | ActionSheetProps` |  | Render the page's `ActionSheet`, which every `ActionStrip`'s phone kebab opens (without it the kebab shows the icons in place). Its props instead of `true` word it. @default false |
-| `shortcutsDialog` | `boolean | ShortcutsDialogProps` |  | Render the page's `ShortcutsDialog`, which `?` opens to list every `data-shortcut` the page declares (`shortcutAttrs()`). Its props instead of `true` word it. @default false |
-| `lockScreen` | `LockScreenProps | ((data: RapidCoreData, view: RapidView) => LockScreenProps | undefined)` |  | Render a `LockScreen` on every page: it covers the app in place after `idle` minutes without input, on a `[data-lock-now]` click, or at once when the server says the session is locked (`locked: true`). Its props name who is signed in and carry the unlock form, so it is usually a function of the request; return `undefined` for a page without one (signed out). Off by default. |
-| `consent` | `ConsentBannerProps` |  | Render a `ConsentBanner` on every page (hidden until consent.js finds no stored choice) — the analytics loaders run only after Accept. |
-| `loadingBar` | `boolean | LoadingBarProps` |  | Render a `LoadingBar`: a thin bar across the top of the page while a rAPId swap has been in flight for more than a moment. Its props instead of `true` set its name and delay. @default false |
-| `labels` | `Partial` |  | Built-in text of the shell itself, any subset replaced — see {@link CoreLabels}. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `assets` | `CoreAssets` |  |  |  |
+| `lang` | `string` |  | `"en"` | `<html lang>`. |
+| `stylesheets` | `readonly string[]` |  |  | Extra stylesheets after ui.css — a theme override file, fonts. A path starting with `/` is passed through `view.asset()`; anything else (a full URL) is used verbatim. |
+| `scripts` | `readonly (string \| { src: string; integrity?: string })[]` |  |  | Extra scripts after ui.js, same path rules as `stylesheets`. An object form carries a subresource-integrity hash for a third-party CDN script (e.g. `APEXCHARTS` from `@tundralibs/ui/chart`). |
+| `head` | `DocumentSlot` |  |  | Extra `<head>` markup for every page (preconnects, icons, analytics), fixed or per request; see [`DocumentSlot`](#documentslot). It follows this library's stylesheets, and a route's own `head` (rAPId's route `template` option, `RapidCoreData.head`) follows it. |
+| `bodyEnd` | `DocumentSlot` |  |  | Markup just before `</body>` for every page, after every script the core loads — embeds, deferred third-party tags — fixed or per request; see [`DocumentSlot`](#documentslot). A route's own `bodyEnd` (`RapidCoreData.bodyEnd`) follows it. |
+| `toastRegion` | `boolean \| ToastRegionProps` |  | `true` | The shared `ToastRegion` every page gets: `false` for none, or its props (`position`, `stack`, `hotkey`, `labels`…). |
+| `history` | `boolean` |  | `false` | Also load rAPId's opt-in history module (`/__rapid/history.js`) — pair with `ui: { history: true }`. |
+| `live` | `boolean` |  | `false` | Also load rAPId's live bridge (`/__rapid/live.js`) — pair with `ui: { live: true }`. |
+| `viewport` | `string` |  | `"width=device-width, initial-scale=1"` | The viewport meta's content — `"width=device-width, initial-scale=1, viewport-fit=cover"` for a layout that reads `env(safe-area-inset-*)`. |
+| `htmlAttrs` | `DocumentAttrs` |  |  | Attributes on `<html>` (besides `lang`), see [`DocumentAttrs`](#documentattrs). |
+| `bodyAttrs` | `DocumentAttrs` |  |  | Attributes on `<body>`, see [`DocumentAttrs`](#documentattrs). |
+| `confirmDialog` | `boolean \| ConfirmModalProps` |  | `true` | Render the page's `ConfirmModal`, which every `data-confirm` trigger asks in (without it modal.js uses the browser's `confirm()`). Its props instead of `true` word it: `{ labels: { title, confirm, cancel, close } }`. |
+| `actionSheet` | `boolean \| ActionSheetProps` |  | `false` | Render the page's `ActionSheet`, which every `ActionStrip`'s phone kebab opens (without it the kebab shows the icons in place). Its props instead of `true` word it. |
+| `shortcutsDialog` | `boolean \| ShortcutsDialogProps` |  | `false` | Render the page's `ShortcutsDialog`, which `?` opens to list every `data-shortcut` the page declares (`shortcutAttrs()`). Its props instead of `true` word it. |
+| `lockScreen` | `LockScreenProps \| ((data: RapidCoreData, view: RapidView) => LockScreenProps \| undefined)` |  |  | Render a `LockScreen` on every page: it covers the app in place after `idle` minutes without input, on a `[data-lock-now]` click, or at once when the server says the session is locked (`locked: true`). Its props name who is signed in and carry the unlock form, so it is usually a function of the request; return `undefined` for a page without one (signed out). Off by default. |
+| `consent` | `ConsentBannerProps` |  |  | Render a `ConsentBanner` on every page (hidden until consent.js finds no stored choice) — the analytics loaders run only after Accept. |
+| `loadingBar` | `boolean \| LoadingBarProps` |  | `false` | Render a `LoadingBar`: a thin bar across the top of the page while a rAPId swap has been in flight for more than a moment. Its props instead of `true` set its name and delay. |
+| `labels` | `Partial<CoreLabels>` |  |  | Built-in text of the shell itself, any subset replaced — see [`CoreLabels`](#corelabels). |
 
 ## Constants
 
-- `CORE_LABELS`: `CoreLabels` — English defaults of {@link CoreLabels}.
-- `CoreTemplate`: `RapidTemplate` — The zero-config shell: assets from the versioned CDN.
+- `CORE_LABELS`: `CoreLabels` — English defaults of [`CoreLabels`](#corelabels).
+- `CoreTemplate`: `RapidTemplate<RapidCoreData>` — The zero-config shell: assets from the versioned CDN.

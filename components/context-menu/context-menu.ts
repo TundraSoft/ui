@@ -19,6 +19,7 @@ export type ContextMenuProps = {
   csrfField?: string;
   /** Accessible name of the menu. */
   ariaLabel?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

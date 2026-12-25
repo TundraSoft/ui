@@ -34,47 +34,44 @@ before the title; the current step is `aria-current="step"`).
 
 The words a `Timeline` says of its own: an item's status, read before its title.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `done` | `string` | yes | Default: "Done:". |
-| `current` | `string` | yes | Default: "Current step:". |
-| `pending` | `string` | yes | Default: "Upcoming:". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `done` | `string` | yes | `"Done:"` |  |
+| `current` | `string` | yes | `"Current step:"` |  |
+| `pending` | `string` | yes | `"Upcoming:"` |  |
 
 ### `TimelineTone`
 
 A marker's colour, over what `status` would give it.
 
-- `"neutral"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
-- `"accent"`
+```ts
+type TimelineTone = Tone
+```
 
 ### `TimelineItem`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string | Html` | yes |  |
-| `meta` | `string | Html` |  |  |
-| `text` | `string | Html` |  | A line or two under the title — what happened, what happens next. |
-| `status` | `TimelineStatus` |  | The item's place in a sequence (a status timeline). Leave it unset in an activity feed: the item then reads as plain history, with no status words. |
-| `icon` | `Html` |  | The marker's glyph (12–14px), over the status's own (a check when done). |
-| `tone` | `TimelineTone` |  | The marker's colour only, over the status's: the status still decides the glyph and what a screen reader hears. |
-| `attrs` | `Attrs` |  | Attributes on this item's `<li>` (a class merges). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string \| Html` | yes |  |  |
+| `meta` | `string \| Html` |  |  |  |
+| `text` | `string \| Html` |  |  | A line or two under the title — what happened, what happens next. |
+| `status` | `TimelineStatus` |  |  | The item's place in a sequence (a status timeline). Leave it unset in an activity feed: the item then reads as plain history, a solid neutral marker and no status words. A step that is not done yet is `"pending"`. |
+| `icon` | `IconSlot` |  |  | The marker's glyph, over the status's own (a check when done): a kit icon by name, or markup (12–14px). |
+| `tone` | `TimelineTone` |  |  | The marker's colour only, over the status's: the status still decides the glyph and what a screen reader hears. |
+| `attrs` | `Attrs` |  |  | Attributes on this item's `<li>` (a class merges). |
 
 ### `TimelineProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `items` | `TimelineItem[]` | yes |  |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link TimelineLabels}). |
-| `attrs` | `Attrs` |  | Attributes on the `<ol>` (a class merges). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `items` | `TimelineItem[]` | yes |  |  |
+| `labels` | `Partial<TimelineLabels>` |  |  | Built-in text, any subset replaced (see [`TimelineLabels`](#timelinelabels)). |
+| `attrs` | `Attrs` |  |  | Attributes on the `<ol>` (a class merges). |
 
 ## Constants
 
-- `TIMELINE_LABELS`: `TimelineLabels` — English defaults of {@link TimelineLabels}.
+- `TIMELINE_LABELS`: `TimelineLabels` — English defaults of [`TimelineLabels`](#timelinelabels).
 
 ## Usage
 
@@ -97,7 +94,7 @@ Timeline({
   <li class="timeline__item timeline__item--done">
     <span class="timeline__rail">
       <span class="timeline__marker">
-        <svg width="12" height="12" width="2" …>…</svg>
+        <svg width="12" height="12" …>…</svg>
       </span>
       <span class="timeline__line"></span>
     </span>
@@ -112,7 +109,7 @@ Timeline({
   <li class="timeline__item timeline__item--done">
     <span class="timeline__rail">
       <span class="timeline__marker">
-        <svg width="12" height="12" width="2" …>…</svg>
+        <svg width="12" height="12" …>…</svg>
       </span>
       <span class="timeline__line"></span>
     </span>

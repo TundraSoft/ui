@@ -75,9 +75,4 @@
     align-self: flex-start;
     height: calc(100vh - var(--scroll-padding-top));
   }
-
-  .layout--static-header .layout__body > .sidebar {
-    top: 0;
-    height: 100vh;
-  }
 }

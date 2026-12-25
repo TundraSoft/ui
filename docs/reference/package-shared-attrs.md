@@ -26,7 +26,7 @@ renderAttrs(attrs: Attrs): Html
 ### `classAttrs`
 
 ```ts
-classAttrs(className: string | "false" | undefined, attrs: Attrs | undefined, arg: (string | "false" | undefined)[]): Html
+classAttrs(className: string | false | undefined, attrs: Attrs | undefined, arg: (string | false | undefined)[]): Html
 ```
 
 Merge a caller's `attrs.class` into a component's own class list and
@@ -43,5 +43,5 @@ through `html`; `undefined` entries are dropped (so optional props can
 flow straight in without callers filtering them out first).
 
 ```ts
-type Attrs = Record
+type Attrs = Record<string, string | undefined>
 ```

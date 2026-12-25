@@ -5,7 +5,7 @@ HTML + CSS + JS component and layout library, and the first-class UI layer for
 rAPId app gets typed, escaped-by-default templates for every component and layout, plus a document shell and error pages
 that plug straight into `Application.initialize`.
 
-- **Components** (108): buttons (hold to confirm, upload progress, resend with a countdown), toggles, a like button,
+- **Components** (118): buttons (hold to confirm, upload progress, resend with a countdown), toggles, a like button,
   inputs (with masks), forms, a markdown/WYSIWYG editor, data table (cards on a phone), file explorer, combobox,
   transfer list, colour picker, rating, command palette, date picker, calendar, OTP, uptime bars, modal, sheet, toasts
   (stacked, swipe to dismiss), banner, tour, tabs, menus, menubar, context menu, tree, list group, scroll spy, split
@@ -81,6 +81,7 @@ Also browsable on the [wiki](https://github.com/TundraSoft/ui/wiki), synced from
 - [rAPId integration](docs/UI-Rapid.md) — the shell, swaps, forms, history, the example app.
 - [Theming](docs/UI-Theming.md) — tokens, dark mode, cascade layers, custom partials.
 - [Charts](docs/UI-Charts.md).
+- [Upgrading](docs/UI-Upgrading.md) — what changed between versions, old name to new.
 - [Reference](docs/Reference.md) — every export, generated from the sources.
 
 ## Development
@@ -90,6 +91,8 @@ deno task build        # dist/ui.css, dist/ui.js, version.ts
 deno task build:demos  # static demo pages under demo/ — open demo/index.html
 deno task test         # every browser suite (needs Chrome; CHROME_PATH)
 deno task app          # the rAPId example app on :8010
+deno task check        # types, including every TypeScript example in docs/
+deno task docs         # docs/reference/ and the HTML in docs/UI-Recipes.md
 ```
 
 `demo/` is a site built from the library itself. Its collapsible sidebar is the only navigation: groups → sections →
@@ -98,8 +101,8 @@ motion, themes and dark mode, the theme builder), one page per component (every 
 plus usage code and its CSS/JS hooks; CI fails if a component or variant is missing), the eight layouts previewed at
 phone, tablet and desktop widths, the rAPId integration and error pages, and the admin example app.
 
-The same tooling runs on Node (`npm run …` via tsx) and Bun (`bun run bun:…`). See `CLAUDE.md` for the full contract and
-conventions.
+The same tooling runs on Node (`npm run …` via tsx) and Bun (`bun run bun:…`); `fmt`, `lint`, `check` and `docs` need
+Deno. See `CLAUDE.md` for the full contract and conventions.
 
 ## License
 

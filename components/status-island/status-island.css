@@ -92,7 +92,7 @@
   border: var(--border-width-thick) solid currentColor;
   border-inline-end-color: transparent;
   border-radius: var(--radius-full);
-  animation: ui-spin 700ms linear infinite;
+  animation: ui-spin var(--duration-spin) linear infinite;
 }
 
 .status-island__text {

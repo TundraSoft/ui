@@ -78,6 +78,12 @@ html:not(.js) .carousel__bar {
   display: none;
 }
 
+/* Every slide is on screen (carousel.js measures it): nothing to go to. */
+.carousel[data-carousel-fits] .carousel__bar,
+.carousel[data-carousel-fits] .carousel__controls {
+  display: none;
+}
+
 .carousel__dots {
   display: flex;
   align-items: center;
@@ -114,7 +120,7 @@ html:not(.js) .carousel__bar {
 }
 
 .carousel__dot:focus-visible {
-  outline-offset: 1px;
+  outline-offset: var(--ring-offset-tight);
 }
 
 .carousel__controls {

@@ -1,9 +1,10 @@
 /**
  * The recipes in docs/UI-Recipes.md as real code, so the guide's TypeScript
  * keeps type-checking against the library (`deno task check` covers this
- * file). Run it directly to render each recipe's standalone HTML into a
- * directory (`deno run -A examples/docs/recipes.ts <dir>`) — that render,
- * trimmed, is what the guide's HTML blocks show. Keep the two in step.
+ * file). The guide's HTML blocks are printed from this file's render by
+ * `deno task docs` (recipe-html.ts), and a test fails when they lag; its
+ * TypeScript blocks are kept in step by hand. Run it directly to write each
+ * recipe's HTML into a directory (`deno run -A examples/docs/recipes.ts <dir>`).
  */
 import { type Html, html, type RapidFormError, render, template } from "@tundralibs/rapid/ui";
 import { ensureDir, writeTextFile } from "@tundralibs/compat/file";
@@ -40,6 +41,7 @@ import { Alert } from "../../components/alert/alert.ts";
 // The demos draw a few by hand instead, through exactly that helper.
 import { flags, sampleCountries } from "../shared/flags.ts";
 import { Icon } from "../../shared/icons.ts";
+import { ThemeToggle } from "../../components/theme-toggle/theme-toggle.ts";
 
 const out: Record<string, Html> = {};
 
@@ -49,7 +51,7 @@ const frame = (body: Html) =>
     sidebarId: "nav",
     header: Navbar({
       brand: "Acme",
-      actions: html`${Button({ label: "Dark", size: "sm", variant: "outline", attrs: { "data-theme-toggle": "" } })}`,
+      actions: ThemeToggle(),
     }),
     sidebar: Sidebar({
       id: "nav",
@@ -69,11 +71,13 @@ out.shell = frame(
 
 /* ------------------------------------------------ 2. sign in */
 type SignIn = { state: "clean" } | RapidFormError;
-const signInForm = (s: SignIn) =>
+const signInForm = (s: SignIn, csrfToken?: string) =>
   Form({
     id: "signin",
     action: "/signin",
     error: s.state === "error" ? s : undefined,
+    fieldLabels: { email: "Email", password: "Password" },
+    csrfToken,
     attrs: { "data-action": "/signin", "data-target": "#signin", "data-swap": "outer" },
     content: html`${
       FormGrid({
@@ -85,12 +89,11 @@ const signInForm = (s: SignIn) =>
             error: s.state === "error" ? s.fields.email : undefined,
             control: (a) =>
               Input({
-                id: a.id,
+                ...a,
                 name: "email",
                 type: "email",
                 value: s.state === "error" ? s.values.email : undefined,
-                invalid: a.invalid,
-                attrs: { "aria-describedby": a.describedBy, autocomplete: "email" },
+                autocomplete: "email",
               }),
           }),
           FormField({
@@ -98,30 +101,25 @@ const signInForm = (s: SignIn) =>
             label: "Password",
             required: true,
             error: s.state === "error" ? s.fields.password : undefined,
-            control: (a) =>
-              Input({
-                id: a.id,
-                name: "password",
-                type: "password",
-                invalid: a.invalid,
-                attrs: { "aria-describedby": a.describedBy, autocomplete: "current-password" },
-              }),
+            control: (a) => Input({ ...a, name: "password", type: "password", autocomplete: "current-password" }),
           }),
           Switch({ label: "Keep me signed in", name: "remember" }),
         ],
       })
     }${FormActions({ content: Button({ label: "Sign in", type: "submit", block: true }) })}`,
   });
-export const SignInPage = template<SignIn>((s) =>
-  AuthLayout({
+export const SignInPage = template<{ form: SignIn; fragment?: boolean }>((d, view) => {
+  const form = signInForm(d.form, view.csrfToken);
+  return d.fragment ? form : AuthLayout({
     brand: "Acme",
     split: true,
     narrative: html`
       <h2>Welcome back</h2>
       <p>Invoices, payments and reports in one place.</p>
     `,
-    content: signInForm(s),
-  }), "SignInPage");
+    content: form,
+  });
+}, "SignInPage");
 out.signin = signInForm({ state: "clean" });
 out.signinError = signInForm({
   state: "error",
@@ -187,14 +185,16 @@ out.stats = statsRow({ revenue: "$48,200", open: 12, overdue: 3 });
 /* ------------------------------------------------ 4. invoices table */
 type Invoice = { id: string; client: string; status: string; total: string };
 type Sort = { key: string; dir: "asc" | "desc" };
-const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: number) =>
+type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
+const invoicesTable = (d: Omit<InvoicesData, "fragment">, csrfToken?: string) =>
   DataTable<Invoice>({
     id: "invoices",
     title: "Invoices",
     selectable: true,
-    sort,
+    csrfToken,
+    sort: d.sort,
     buildSortHref: (key, dir) => `/invoices?sort=${key}&dir=${dir}`,
-    bulkAction: `/invoices/bulk?sort=${sort.key}&dir=${sort.dir}`,
+    bulkAction: `/invoices/bulk?sort=${d.sort.key}&dir=${d.sort.dir}`,
     columns: [
       { key: "id", label: "Invoice", pinned: true, mono: true, sortable: true },
       { key: "client", label: "Client", sortable: true },
@@ -210,7 +210,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
       },
       { key: "total", label: "Total", numeric: true, sortable: true },
     ],
-    rows,
+    rows: d.rows,
     rowKey: (r) => r.id,
     bulkActions: html`${
       Button({ label: "Send reminders", size: "sm", type: "submit", attrs: { name: "op", value: "remind" } })
@@ -227,26 +227,17 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
       RowActions({
         id: `inv-${r.id}`,
         ariaLabel: `Actions for ${r.id}`,
+        csrfToken,
         items: [
           { label: "View", href: `/invoices/${r.id}` },
-          {
-            label: "Duplicate",
-            attrs: {
-              "data-action": `/invoices/${r.id}/duplicate`,
-              "data-method": "post",
-              "data-target": "#invoices",
-              "data-swap": "outer",
-            },
-          },
+          { label: "Duplicate", post: `/invoices/${r.id}/duplicate`, target: "#invoices" },
           {
             label: "Archive",
             danger: true,
-            attrs: {
-              "data-action": `/invoices/${r.id}/archive`,
-              "data-method": "post",
-              "data-target": "#invoices",
-              "data-swap": "outer",
-            },
+            post: `/invoices/${r.id}/archive`,
+            target: "#invoices",
+            confirm: `${r.id} leaves the list. You can restore it from the archive.`,
+            confirmTitle: "Archive this invoice?",
           },
         ],
       }),
@@ -254,44 +245,52 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
       type: "search",
       size: "sm",
       placeholder: "Filter this page",
-      attrs: { "data-table-search": "", "aria-label": "Filter invoices" },
+      ariaLabel: "Filter invoices",
+      attrs: { "data-table-search": "" },
     }),
     footer: Pagination({
-      page,
-      totalPages,
-      buildHref: (p) => `/invoices?page=${p}&sort=${sort.key}&dir=${sort.dir}`,
+      page: d.page,
+      totalPages: d.totalPages,
+      buildHref: (p) => `/invoices?page=${p}&sort=${d.sort.key}&dir=${d.sort.dir}`,
       target: "#invoices",
     }),
     empty: Empty({ variant: "inline", title: "No invoices yet", icon: "invoice" }),
     attrs: { "data-filter-scope": "" },
   });
-type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 export const InvoicesPage = template<InvoicesData>(
-  (d) =>
-    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`<div class="stack stack--lg">${
+  (d, view) =>
+    d.fragment ? invoicesTable(d, view.csrfToken) : html`<div class="stack stack--lg">${
       PageHeader({
         title: "Invoices",
         actions: Button({ label: "New invoice", href: "/invoices/new" }),
       })
-    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}</div>`,
+    }${invoicesTable(d, view.csrfToken)}</div>`,
   "InvoicesPage",
 );
 out.invoices = invoicesTable(
-  [
-    { id: "INV-2048", client: "Northwind Traders", status: "Paid", total: "$12,400.00" },
-    { id: "INV-2047", client: "Contoso Ltd", status: "Open", total: "$3,120.00" },
-  ],
-  { key: "id", dir: "desc" },
-  1,
-  4,
+  {
+    rows: [
+      { id: "INV-2048", client: "Northwind Traders", status: "Paid", total: "$12,400.00" },
+      { id: "INV-2047", client: "Contoso Ltd", status: "Open", total: "$3,120.00" },
+    ],
+    sort: { key: "id", dir: "desc" },
+    page: 1,
+    totalPages: 4,
+  },
 );
 
 /* ------------------------------------------------ 5. upload */
-const uploadForm = (files: DropzoneFile[]) =>
+const uploadForm = (files: DropzoneFile[], csrfToken?: string) =>
   Form({
     id: "attach",
     action: "/invoices/INV-2048/attachments",
-    attrs: { "data-action": "/invoices/INV-2048/attachments", "data-target": "#attachments", "data-swap": "outer" },
+    csrfToken,
+    attrs: {
+      enctype: "multipart/form-data",
+      "data-action": "/invoices/INV-2048/attachments",
+      "data-target": "#attachments",
+      "data-swap": "outer",
+    },
     content: html`${
       Dropzone({
         id: "attachments",
@@ -364,7 +363,7 @@ out.search = html`${reviewer}${
 
 /* ------------------------------------------------ 7. notifications */
 export const ReminderToast = template<{ client: string }>(
-  (d) => Toast({ variant: "success", body: `Reminder sent to ${d.client}`, dismissible: true, autoDismissMs: 6000 }),
+  (d) => Toast({ tone: "success", body: `Reminder sent to ${d.client}`, dismissible: true, autoDismissMs: 6000 }),
   "ReminderToast",
 );
 out.toastButton = Button({
@@ -377,23 +376,24 @@ out.toastButton = Button({
     "data-swap": "append",
   },
 });
-out.toast = Toast({ variant: "success", body: "Reminder sent to Contoso Ltd", dismissible: true, autoDismissMs: 6000 });
+out.toast = Toast({ tone: "success", body: "Reminder sent to Contoso Ltd", dismissible: true, autoDismissMs: 6000 });
 
 /* ------------------------------- 8. international contact form */
 type Contact = { email: string; phone: string; website: string; market: string };
 
-const contactForm = (received?: Contact) =>
+const contactForm = (received?: Contact, csrfToken?: string) =>
   Form({
     id: "contact",
     action: "/contact",
     validate: true,
     guard: true,
+    csrfToken,
     attrs: { "data-action": "/contact", "data-target": "#contact", "data-swap": "outer" },
     content: html`${
       received
         ? Alert({
           id: "contact-received",
-          variant: "success",
+          tone: "success",
           title: "Received",
           body:
             html`<code>${received.email}</code> · <code>${received.phone}</code> · <code>${received.website}</code> · ${received.market}`,
@@ -410,27 +410,25 @@ const contactForm = (received?: Contact) =>
             span: 6,
             control: (a) =>
               Input({
-                id: a.id,
+                ...a,
                 name: "email",
                 type: "email",
-                required: true,
                 domains: ["acme.com", "acme.io"],
-                messages: { required: "Enter the part before the @.", pattern: "Just the part before the @." },
-                attrs: { "aria-describedby": a.describedBy },
+                requiredMessage: "Enter the part before the @.",
+                messages: { pattern: "Just the part before the @." },
               }),
           }),
           FormField({
             id: "c-phone",
             label: "Phone",
             span: 6,
-            control: (a) => Input({ id: a.id, name: "phone", type: "tel", countries: sampleCountries }),
+            control: (a) => Input({ ...a, name: "phone", type: "tel", countries: sampleCountries }),
           }),
           FormField({
             id: "c-website",
             label: "Website",
             span: 6,
-            control: (a) =>
-              Input({ id: a.id, name: "website", type: "url", scheme: "https://", placeholder: "acme.com" }),
+            control: (a) => Input({ ...a, name: "website", type: "url", scheme: "https://", placeholder: "acme.com" }),
           }),
           FormField({
             id: "c-market",
@@ -438,7 +436,7 @@ const contactForm = (received?: Contact) =>
             span: 6,
             control: (a) =>
               Select({
-                id: a.id,
+                ...a,
                 name: "market",
                 value: "de",
                 options: [
@@ -454,7 +452,10 @@ const contactForm = (received?: Contact) =>
     }${FormActions({ content: Button({ label: "Send", type: "submit" }) })}`,
   });
 
-export const ContactPage = template<{ received?: Contact }>((d) => contactForm(d.received), "ContactPage");
+export const ContactPage = template<{ received?: Contact }>(
+  (d, view) => contactForm(d.received, view.csrfToken),
+  "ContactPage",
+);
 out.contact = contactForm();
 out.contactReceived = contactForm({
   email: "grace@acme.io",

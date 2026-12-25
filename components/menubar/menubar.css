@@ -43,11 +43,11 @@
 
 .menubar__button:hover,
 .menubar__button[aria-expanded="true"] {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 .menubar__button:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
 .menubar__button--disabled {
@@ -70,13 +70,13 @@
   max-height: var(--dropdown-max-height);
   overflow-y: auto;
   padding: var(--space-2);
-  transform-origin: top left;
+  transform-origin: top var(--origin-start);
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }
 
 /* Opened upwards (a bar at the bottom of the screen). */
 .menubar__panel[data-side="top"] {
-  transform-origin: bottom left;
+  transform-origin: bottom var(--origin-start);
   animation-name: ui-float-up-in;
 }
 
@@ -106,5 +106,12 @@
     position: static;
     box-shadow: none;
     animation: none;
+  }
+}
+
+/* A touch screen: a 44px-tall target, as a menu's own rows have. */
+@media (pointer: coarse) {
+  .menubar__button {
+    height: var(--control-height-lg-base);
   }
 }

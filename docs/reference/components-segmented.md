@@ -31,16 +31,16 @@ the form's submit, not clicks on the radios (which it would cancel).
 
 ### `SegmentedOption`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes |  |
-| `label` | `string | Html` |  | Text, or markup (an icon and words); escaped like any `Html`. |
-| `icon` | `Html` |  | Icon-only: `ariaLabel` then becomes required. |
-| `ariaLabel` | `string` |  |  |
-| `disabled` | `boolean` |  |  |
-| `count` | `number | string | Html` |  | A number after the label: plain, or markup (a compact figure). |
-| `countTitle` | `string` |  | The exact figure as a tooltip when `count` is rounded ("48.2k" → "48,213"). |
-| `alert` | `boolean` |  | Paint `count` in the danger tone (a queue that needs attention). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  |  |
+| `label` | `string \| Html` |  |  | Text, or markup (an icon and words); escaped like any `Html`. |
+| `icon` | `IconSlot` |  |  | A kit icon's name, or any markup. Alone (no `label`) it needs an `ariaLabel`. |
+| `ariaLabel` | `string` |  |  |  |
+| `disabled` | `boolean` |  |  |  |
+| `count` | `number \| string \| Html` |  |  | A number after the label (how many rows the option would show): plain, or markup (a compact figure). |
+| `countTitle` | `string` |  |  | The exact figure as a tooltip when `count` is rounded ("48.2k" → "48,213"). |
+| `alert` | `boolean` |  |  | Paint `count` in the danger tone (a queue that needs attention). |
 
 ### `SegmentedIndicator`
 
@@ -55,22 +55,24 @@ without the script both look the same and the radios still submit).
 
 ### `SegmentedProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `name` | `string` | yes |  |
-| `options` | `SegmentedOption[]` | yes |  |
-| `value` | `string` |  |  |
-| `size` | `InputSize` |  | The control's height, as `Input({ size })`: exactly `--control-height-<size>`. @default "md" |
-| `block` | `boolean` |  |  |
-| `required` | `boolean` |  | One option must be picked: every radio carries `required`, so the browser (or `Form({ validate: true })`) reports an empty group. Give the group no `value` for it to mean anything. |
-| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
-| `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge and `aria-invalid`. |
-| `describedBy` | `string` |  | Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. |
-| `indicator` | `SegmentedIndicator` |  | Default: "glide". |
-| `ariaLabel` | `string` |  | The group's accessible name when no visible label names it. |
-| `inputAttrs` | `Attrs` |  | Extra attributes on every radio, e.g. `data-table-filter` for filter.js or `data-view-target` for view-switch.js. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `name` | `string` | yes |  |  |
+| `options` | `SegmentedOption[]` | yes |  |  |
+| `value` | `string` |  |  |  |
+| `size` | `InputSize` |  | `"md"` | The control's height, as `Input({ size })`: exactly `--control-height-<size>`. |
+| `block` | `boolean` |  |  |  |
+| `required` | `boolean` |  |  | One option must be picked: every radio carries `required`, so the browser (or `Form({ validate: true })`) reports an empty group. Give the group no `value` for it to mean anything. |
+| `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge and `aria-invalid`. |
+| `describedBy` | `string` |  |  | Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. |
+| `indicator` | `SegmentedIndicator` |  | `"glide"` |  |
+| `ariaLabel` | `string` |  |  | The group's accessible name when no visible label names it; wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
+| `disabled` | `boolean` |  |  | Disables every option: nothing can be picked and nothing is posted. |
+| `inputAttrs` | `Attrs` |  |  | Extra attributes on every radio, e.g. `data-table-filter` for filter.js or `data-view-target` for view-switch.js. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 
@@ -92,17 +94,17 @@ Segmented({
 ```
 
 ```html
-<div class="segmented" role="radiogroup" id="status" data-segmented aria-label="Status">
+<div class="segmented" role="radiogroup" id="status" data-segmented="" aria-label="Status">
   <span class="segmented__item">
-    <input class="segmented__input" type="radio" id="status-0" name="status" value="" data-table-filter="" checked="">
+    <input class="segmented__input" data-table-filter="" type="radio" id="status-0" name="status" value="" checked="">
     <label class="segmented__label" for="status-0">All</label>
   </span>
   <span class="segmented__item">
-    <input class="segmented__input" type="radio" id="status-1" name="status" value="open" data-table-filter="">
+    <input class="segmented__input" data-table-filter="" type="radio" id="status-1" name="status" value="open">
     <label class="segmented__label" for="status-1">Open</label>
   </span>
   <span class="segmented__item">
-    <input class="segmented__input" type="radio" id="status-2" name="status" value="paid" data-table-filter="">
+    <input class="segmented__input" data-table-filter="" type="radio" id="status-2" name="status" value="paid">
     <label class="segmented__label" for="status-2">Paid</label>
   </span>
 </div>
@@ -127,7 +129,7 @@ Segmented({
 ```
 
 ```html
-<div class="segmented segmented--clip" role="radiogroup" id="period" data-segmented aria-label="Period">
+<div class="segmented segmented--clip" role="radiogroup" id="period" data-segmented="" aria-label="Period">
   <span class="segmented__item">
     <input class="segmented__input" type="radio" id="period-0" name="period" value="day">
     <label class="segmented__label" for="period-0">Day</label>
@@ -151,8 +153,6 @@ Classes defined by `components/segmented/segmented.css` — structural, token-dr
 
 ## Behaviour
 
-`components/segmented/segmented.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/segmented/segmented.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-segmented`, `data-segmented-clip`, `data-segmented-ready`.
-
-Events: `rapid:swapped`.

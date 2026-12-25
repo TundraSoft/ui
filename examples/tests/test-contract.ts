@@ -28,6 +28,7 @@ const runtime: Expectation[] = [
   // Events this library's scripts listen for.
   { needle: "'rapid:swapped'", usedBy: "every component script's re-init, busy.js, data-table.js" },
   { needle: "'rapid:error'", usedBy: "busy.js, dropzone.js, loading-bar.js, load-more.js" },
+  { needle: "'rapid:notice'", usedBy: "toast.js (the ToastRegion's notices)" },
   { needle: "'rapid:progress'", usedBy: "dropzone.js upload rows" },
   // Form submission semantics.
   { needle: "new FormData(form, submitter)", usedBy: "DataTable bulk buttons (name=op)" },

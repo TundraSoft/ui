@@ -17,7 +17,7 @@ LiquidGauge(props: LiquidGaugeProps): Html
 A meter drawn as a vessel of liquid — storage used, a goal reached, a
 battery. The surface rolls gently; a new value pours in with an
 overshoot or drains, and the percentage rolls to match. It changes when
-its `data-value` changes, through `uiGauge.set(el, value)`, a push on
+its `data-value` changes, through `uiGauge.set(el, value, valueText?)`, a push on
 `channel`, or a swap that keeps its `id` (it pours from the old level).
 It is a `role="meter"`; without the script it is drawn at its level.
 
@@ -43,19 +43,19 @@ The vessel a `LiquidGauge` fills.
 
 ### `LiquidGaugeProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Needed: the liquid's clip path is `<id>-liquid-clip`. |
-| `value` | `number` | yes | How full, 0–`max`. |
-| `max` | `number` |  | Default: 100. |
-| `label` | `string` | yes | What it measures: the visible caption and the meter's name ("Storage used"). |
-| `detail` | `string | Html` |  | A second line under the label ("6.4 of 10 GB"). |
-| `valueText` | `string` |  | The meter's spoken value. @default the percentage |
-| `shape` | `LiquidGaugeShape` |  | Default: "circle". |
-| `size` | `LiquidGaugeSize` |  | Default: "md". |
-| `hideValue` | `boolean` |  | Hide the big percentage (the label still shows). |
-| `channel` | `string` |  | Follow a live channel: a `rapid:push` on it whose data has a numeric `value` (and optionally `detail` as text) moves the level. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Needed: the liquid's clip path is `<id>-liquid-clip`. |
+| `value` | `number` | yes |  | How full, 0–`max`. |
+| `max` | `number` |  | `100` |  |
+| `label` | `string` | yes |  | What it measures: the visible caption and the meter's name ("Storage used"). |
+| `detail` | `string \| Html` |  |  | A second line under the label ("6.4 of 10 GB"). |
+| `valueText` | `string` |  | the percentage | The meter's spoken value ("6.4 of 10 GB"). It describes `value`: when a script or a push moves the level, send the new words with it (`uiGauge.set(el, value, valueText)`, or `valueText` in the push), or the percentage is spoken. |
+| `shape` | `LiquidGaugeShape` |  | `"circle"` |  |
+| `size` | `LiquidGaugeSize` |  | `"md"` |  |
+| `hideValue` | `boolean` |  |  | Hide the big percentage (the label still shows). |
+| `channel` | `string` |  |  | Follow a live channel: a `rapid:push` on it whose data has a numeric `value` (and optionally `detail` and `valueText` as text) moves the level. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 
@@ -75,13 +75,13 @@ LiquidGauge({
 ```
 
 ```html
-<div class="liquid-gauge liquid-gauge--md liquid-gauge--circle" id="storage" role="meter" aria-valuenow="6.4" aria-valuemin="0" aria-valuemax="10" aria-valuetext="6.4 of 10 GB" aria-labelledby="storage-label" data-liquid-gauge="" data-value="6.4" data-max="10" data-value-text="">
+<div class="liquid-gauge liquid-gauge--md liquid-gauge--circle" id="storage" role="meter" aria-valuenow="6.4" aria-valuemin="0" aria-valuemax="10" aria-valuetext="6.4 of 10 GB" aria-labelledby="storage-label" data-liquid-gauge="" data-value="6.4" data-max="10">
   <span class="liquid-gauge__vessel" aria-hidden="true">
-    <svg height="52" width="192" …>…</svg>
+    <svg …>…</svg>
   </span>
   <span class="liquid-gauge__text">
     <span class="liquid-gauge__value" aria-hidden="true">
-      <span class="rolling-number" id="storage-value" data-rolling-number="" data-value="0.64" data-format="{&quot;style&quot;:&quot;percent&quot;,&quot;maximumFractionDigits&quot;:0}">64%</span>
+      <span class="rolling-number" id="storage-value" data-rolling-number="" data-value="0.64" data-format="{&quot;style&quot;:&quot;percent&quot;,&quot;maximumFractionDigits&quot;:0}" data-locale="en">64%</span>
     </span>
     <span class="liquid-gauge__label" id="storage-label">Storage used</span>
     <span class="liquid-gauge__detail" data-gauge-detail>6.4 of 10 GB</span>
@@ -98,11 +98,11 @@ LiquidGauge({ id: "goal", value: 30, label: "Monthly goal", shape: "jug", size: 
 ```html
 <div class="liquid-gauge liquid-gauge--lg liquid-gauge--jug" id="goal" role="meter" aria-valuenow="30" aria-valuemin="0" aria-valuemax="100" aria-valuetext="30%" aria-labelledby="goal-label" data-liquid-gauge="" data-value="30" data-max="100" data-live-channel="goal">
   <span class="liquid-gauge__vessel" aria-hidden="true">
-    <svg height="52" width="160" …>…</svg>
+    <svg …>…</svg>
   </span>
   <span class="liquid-gauge__text">
     <span class="liquid-gauge__value" aria-hidden="true">
-      <span class="rolling-number" id="goal-value" data-rolling-number="" data-value="0.3" data-format="{&quot;style&quot;:&quot;percent&quot;,&quot;maximumFractionDigits&quot;:0}">30%</span>
+      <span class="rolling-number" id="goal-value" data-rolling-number="" data-value="0.3" data-format="{&quot;style&quot;:&quot;percent&quot;,&quot;maximumFractionDigits&quot;:0}" data-locale="en">30%</span>
     </span>
     <span class="liquid-gauge__label" id="goal-label">Monthly goal</span>
   </span>
@@ -117,8 +117,6 @@ Classes defined by `components/liquid-gauge/liquid-gauge.css` — structural, to
 
 ## Behaviour
 
-`components/liquid-gauge/liquid-gauge.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/liquid-gauge/liquid-gauge.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-gauge-detail`, `data-liquid`, `data-liquid-gauge`, `data-live-channel`, `data-rolling-number`, `data-value`.
-
-Events: `rapid:push`.

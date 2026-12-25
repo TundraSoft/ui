@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 import { Select, type SelectProps } from "../select/select.ts";
 
 /** The text `Pagination` prints of its own. */
@@ -19,7 +19,7 @@ export type PaginationLabels = {
   next: string;
   /** The range shown with `total`: `{from}`, `{to}` and `{total}` are filled, grouped. Default "{from}–{to} of {total}". */
   range: string;
-  /** The range when the page is empty (`total` 0). Default "No results". */
+  /** The range when the page is empty (`total` 0). Default "Nothing to show.". */
   rangeEmpty: string;
   /** The label of the rows-per-page Select (`pageSize`). Default "Rows per page". */
   pageSize: string;
@@ -35,14 +35,10 @@ export const PAGINATION_LABELS: PaginationLabels = {
   previous: "Previous page",
   next: "Next page",
   range: "{from}–{to} of {total}",
-  rangeEmpty: "No results",
+  rangeEmpty: "Nothing to show.",
   pageSize: "Rows per page",
   apply: "Apply",
 };
-
-/** Fill the `{name}` placeholders of a label. */
-const fill = (text: string, values: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
 const group = (n: number) => n.toLocaleString("en-US");
 
@@ -123,6 +119,7 @@ export type PaginationProps = {
   /** Built-in text of the page-size `Select` (its keyboard hints). */
   selectLabels?: SelectProps["labels"];
   linkAttrs?: Attrs;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -192,7 +189,7 @@ export function Pagination(props: PaginationProps): Html {
       {
         id: idOf(`page-${pageNo}`),
         "aria-current": pageNo === page ? "page" : undefined,
-        "aria-label": fill(l.page, { n: pageNo }),
+        "aria-label": fillLabel(l.page, { n: pageNo }),
       },
       "page",
       pageNo === page,
@@ -235,13 +232,13 @@ export function Pagination(props: PaginationProps): Html {
   // above, it is display: none itself.
   const status = cursor
     ? ""
-    : html`<li class="pagination__status">${fill(l.status, { page, total: Math.max(totalPages, 1) })}</li>`;
+    : html`<li class="pagination__status">${fillLabel(l.status, { page, total: Math.max(totalPages, 1) })}</li>`;
 
   // "21–40 of 1,204": the items this page holds, of all of them.
   const perPage = props.perPage ?? props.pageSize?.value;
   const range = props.total !== undefined && perPage
     ? html`<p class="pagination__range">${
-      props.total === 0 ? l.rangeEmpty : fill(l.range, {
+      props.total === 0 ? l.rangeEmpty : fillLabel(l.range, {
         from: group(Math.min(props.total, (page - 1) * perPage + 1)),
         to: group(Math.min(props.total, page * perPage)),
         total: group(props.total),

@@ -55,47 +55,65 @@ whole set.
 
 Extends `CardFace`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | `ChoiceCardType` | yes | The native input the card is: a radio or a checkbox. |
-| `id` | `string` |  | The input's id. With one, the title alone names the input (`<id>-label`) and the description and aside describe it; without one the whole card's text is its name. |
-| `name` | `string` |  | The field name; radio cards of one name are one set. |
-| `value` | `string` |  | What is submitted while checked. |
-| `checked` | `boolean` |  |  |
-| `required` | `boolean` |  | The native rule: this box must be ticked, or one radio of the set picked. |
-| `invalid` | `boolean` |  | The invalid state: a danger frame and `aria-invalid`. |
-| `size` | `ChoiceCardSize` |  | Default: "md". |
-| `inputAttrs` | `Attrs` |  | Extra attributes on the `<input>`; a `class` merges. |
-| `attrs` | `Attrs` |  | Extra attributes on the root `<label>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `ChoiceCardType` | yes |  | The native input the card is: a radio or a checkbox. |
+| `id` | `string` |  |  | The input's id. With one, the title alone names the input (`<id>-label`) and the description and aside describe it; without one the whole card's text is its name. |
+| `name` | `string` |  |  | The field name; radio cards of one name are one set. |
+| `value` | `string` |  |  | What is submitted while checked. |
+| `checked` | `boolean` |  |  |  |
+| `required` | `boolean` |  |  | The native rule: this box must be ticked, or one radio of the set picked. |
+| `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  |  | The invalid state: a danger frame and `aria-invalid`. |
+| `ariaLabel` | `string` |  |  | Accessible name instead of the title; wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of a visible label outside the card (a FormField passes it) → `aria-labelledby`. With an `id` the card's title follows it in the name; without one the outside label is the whole name. |
+| `describedBy` | `string` |  |  | Id(s) of text that describes the input (a FormField's help or error), before the description and aside. |
+| `size` | `ChoiceCardSize` |  | `"md"` |  |
+| `inputAttrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root `<label>`; a `class` merges. |
 
 ### `ChoiceCardItem`
 
 Extends `CardFace`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes | What this card submits under the group's `name`. |
-| `checked` | `boolean` |  | Checked, when the group's `value` does not say. |
-| `inputAttrs` | `Attrs` |  | Extra attributes on this card's `<input>`. |
-| `attrs` | `Attrs` |  | Extra attributes on this card's `<label>`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  | What this card submits under the group's `name`. |
+| `checked` | `boolean` |  |  | Checked, when the group's `value` does not say. |
+| `inputAttrs` | `Attrs` |  |  | Extra attributes on this card's `<input>`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on this card's `<label>`. |
+
+### `ChoiceCardColumns`
+
+Cards per row from 768px, written as the other grids' columns are.
+
+- `"1"`
+- `"2"`
+- `"3"`
+- `"4"`
 
 ### `ChoiceCardGroupProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The fieldset's id; the cards are `<id>-0`, `<id>-1`, … and the texts `<id>-hint` and `<id>-error`. |
-| `type` | `ChoiceCardType` | yes | `radio`: one of the cards. `checkbox`: any number of them. |
-| `name` | `string` | yes | The field name every card submits under. |
-| `label` | `string | Html` | yes | The legend: the visible name of the group. |
-| `items` | `typeOperator` | yes | The cards, in order. |
-| `value` | `string | typeOperator` |  | The checked value, or the checked values of a checkbox group (`RapidFormError.values[name]`). |
-| `columns` | `"1" | "2" | "3" | "4"` |  | Cards per row from 768px. A phone stacks them; from 576px there are two per row when more are asked for. @default 1 |
-| `hint` | `string | Html` |  | Help text under the cards; part of the group's description. |
-| `error` | `string` |  | An error message under the cards (`RapidFormError.fields[name]`). It takes the hint's place, joins the group's description and frames every card in the danger colour for as long as the message is there. |
-| `required` | `boolean` |  | Radios: one must be picked (the browser's own rule, on every radio). Checkboxes: marked on the legend only, because "at least one" is not a rule HTML has; the server checks it. |
-| `disabled` | `boolean` |  | Disables the whole fieldset, every card with it. |
-| `size` | `ChoiceCardSize` |  | Default: "md". |
-| `attrs` | `Attrs` |  | Extra attributes on the `<fieldset>`; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The fieldset's id; the cards are `<id>-0`, `<id>-1`, … and the texts `<id>-hint` and `<id>-error`. |
+| `type` | `ChoiceCardType` | yes |  | `radio`: one of the cards. `checkbox`: any number of them. |
+| `name` | `string` | yes |  | The field name every card submits under. |
+| `label` | `string \| Html` |  |  | The legend: the visible name of the group. Leave it out inside a FormField, whose label names the group. |
+| `ariaLabel` | `string` |  |  | Accessible name when no visible label names the group; wins over `label` and `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
+| `items` | `readonly ChoiceCardItem[]` | yes |  | The cards, in order. |
+| `value` | `string \| readonly string[]` |  |  | The checked value, or the checked values of a checkbox group (`RapidFormError.values[name]`). |
+| `columns` | `ChoiceCardColumns` |  | `"1"` | Cards per row from 768px. A phone stacks them; from 576px there are two per row when more are asked for. |
+| `hint` | `string \| Html` |  |  | Help text under the cards; part of the group's description. |
+| `error` | `string` |  |  | An error message under the cards (`RapidFormError.fields[name]`). It takes the hint's place, joins the group's description and frames every card in the danger colour for as long as the message is there. |
+| `required` | `boolean` |  |  | Radios: one must be picked (the browser's own rule, on every radio). Checkboxes: marked on the legend only, because "at least one" is not a rule HTML has; the server checks it. |
+| `requiredMessage` | `string` |  |  | Radios: the text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  |  | The invalid state without a message of its own (a FormField around it shows it): every card in the danger frame. |
+| `describedBy` | `string` |  |  | Id(s) of text that describes the group (a FormField's help or error), before its own error and hint. |
+| `disabled` | `boolean` |  |  | Disables the whole fieldset, every card with it. |
+| `size` | `ChoiceCardSize` |  | `"md"` |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<fieldset>`; a `class` merges. |
 
 ## Usage
 
@@ -111,7 +129,7 @@ ChoiceCardGroup({
   type: "radio",
   name: "plan",
   label: "Plan",
-  columns: 3,
+  columns: "3",
   required: true,
   value: "team",
   hint: "You can change plans at any time.",
@@ -196,7 +214,7 @@ ChoiceCard({
   <input type="checkbox" class="choice-card__input" id="audit-log" name="addons" value="audit" aria-labelledby="audit-log-label" aria-describedby="audit-log-description audit-log-aside">
   <span class="choice-card__box">
     <span class="choice-card__media">
-      <svg width="22" height="22" width="2" …>…</svg>
+      <svg width="22" height="22" …>…</svg>
     </span>
     <span class="choice-card__body">
       <span class="choice-card__label" id="audit-log-label">Audit log</span>
@@ -204,7 +222,7 @@ ChoiceCard({
     </span>
     <span class="choice-card__aside" id="audit-log-aside">+$4</span>
     <span class="choice-card__mark" aria-hidden="true">
-      <svg width="12" height="12" width="2" …>…</svg>
+      <svg width="12" height="12" …>…</svg>
     </span>
   </span>
 </label>

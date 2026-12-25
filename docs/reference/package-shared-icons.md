@@ -9,7 +9,7 @@ Import: `import { registerIcons, isIconName, iconOf, IconSprite, spriteSvg, Icon
 ### `registerIcons`
 
 ```ts
-registerIcons(icons: Readonly): void
+registerIcons(icons: Readonly<Record<string, string>>): void
 ```
 
 Adds icons the kit does not ship (a brand mark, a product glyph): each
@@ -53,23 +53,23 @@ template, no script. This is the plain-HTML answer to `Icon()`.
 ### `spriteSvg`
 
 ```ts
-spriteSvg(inline = …: boolean): string
+spriteSvg(inline?: boolean): string
 ```
 
 The same sprite as a standalone SVG document — what `dist/icons.svg`
 is. Reference it same-origin (`<use href="/ui/icons.svg#icon-search">`);
 browsers refuse cross-origin `use`, so from the CDN inline `IconSprite()`
-instead. Registered icons ({@link registerIcons}) are included too; the
+instead. Registered icons ([`registerIcons`](#registericons)) are included too; the
 built `dist/icons.svg` holds the built-in set only.
 
 ### `Icon`
 
 ```ts
-Icon(name: IconName, opts = …: { size?: number; className?: string }): Html
+Icon(name: IconName, opts?: { size?: number; className?: string }): Html
 ```
 
 One icon as an inline `<svg>` (`aria-hidden`; name the control it sits
-in). A registered name works too (see {@link registerIcons}); an unknown
+in). A registered name works too (see [`registerIcons`](#registericons)); an unknown
 one throws, so a typo fails at render, not as an empty square.
 
 ## Types
@@ -79,7 +79,7 @@ one throws, so a typo fails at render, not as an empty square.
 The names of the icons the kit ships.
 
 ```ts
-type BuiltinIconName = typeOperator
+type BuiltinIconName = keyof typeof ICONS
 ```
 
 ### `IconName`
@@ -87,8 +87,8 @@ type BuiltinIconName = typeOperator
 An icon the kit ships, or one the app registered.
 
 - `BuiltinIconName`
-- `Extract`
+- `Extract<keyof IconRegistry, string>`
 
 ## Constants
 
-- `iconNames`: `typeOperator` — Every built-in icon name, for galleries and the shipped sprite.
+- `iconNames`: `readonly BuiltinIconName[]` — Every built-in icon name, for galleries and the shipped sprite.

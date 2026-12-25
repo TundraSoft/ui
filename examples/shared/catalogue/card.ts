@@ -39,6 +39,7 @@ const domains: { tone: CardStatusTone; host: string; label: string; note: string
   { tone: "warning", host: "links.acme.io", label: "Pending", note: "DNS record not found yet" },
   { tone: "danger", host: "promo.acme.com", label: "Failing", note: "Certificate expired 2 days ago" },
   { tone: "info", host: "beta.acme.dev", label: "Updating", note: "Migrating to the new edge" },
+  { tone: "accent", host: "new.acme.com", label: "New", note: "Added today" },
   { tone: "neutral", host: "old.acme.net", label: "Paused", note: "Paused: redirects are off" },
 ];
 
@@ -145,7 +146,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
       }),
     ),
     caseOf(
-      "status success / warning / danger / info / neutral — a coloured start edge (it flips in RTL; a thick system-colour edge in forced colours) and the state in words; neutral says it in screen-reader text only (badge: false) because its body does (#cat-card-status-<tone>)",
+      "status success / warning / danger / info / accent / neutral — a coloured start edge (it flips in RTL; a thick system-colour edge in forced colours) and the state in words; neutral says it in screen-reader text only (badge: false) because its body does (#cat-card-status-<tone>)",
       caseRow(
         ...domains.map((d) =>
           Card({
@@ -186,7 +187,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
     caseOf(
       'as "form" — the card is the form itself (what CardEdit renders); no posting menu item inside it',
       Card({
-        as: "form",
+        tag: "form",
         title: "Rename",
         attrs: { method: "get", action: "#", "aria-label": "Rename the group" },
         body: Input({ name: "rename", value: "spring-26", attrs: { "aria-label": "New name" } }),

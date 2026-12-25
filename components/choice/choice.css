@@ -99,7 +99,7 @@
 
 .choice__input:disabled,
 .choice__input:disabled ~ .choice__mark {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 .choice__input:disabled {
@@ -142,6 +142,7 @@
   display: inline-grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
+  align-content: start; /* stretched by a grid around it, the hint stays under its label */
   column-gap: var(--space-2);
   row-gap: var(--space-1);
 }
@@ -220,4 +221,15 @@
   flex-direction: row;
   flex-wrap: wrap;
   gap: var(--space-4);
+}
+
+.choice-group__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* In a row the label keeps a line of its own above the choices. */
+.choice-group--inline > .choice-group__label {
+  flex-basis: 100%;
+  margin-block-end: calc(-1 * var(--space-2));
 }

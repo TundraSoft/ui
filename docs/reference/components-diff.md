@@ -11,15 +11,16 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/diff.html
 ### `diffLines`
 
 ```ts
-diffLines(before: string, after: string, options = …: DiffLinesOptions): DiffLine[]
+diffLines(before: string, after: string, options?: DiffLinesOptions): DiffLine[]
 ```
 
 A line diff of two short texts — a config file, a template, a note —
-for the server to compute and {@link DiffView} to draw. Plain
+for the server to compute and [`DiffView`](#diffview) to draw. Plain
 longest-common-subsequence over lines, deterministic, no heuristics;
 it is O(n·m) in memory, so keep it to texts of a few hundred lines and
 use a real diff engine beyond that. Unchanged lines come back as
-`context` with both numbers.
+`context` with both numbers; in a run of changes the removed lines come
+before the ones that replaced them.
 
 ### `diffWords`
 
@@ -28,7 +29,7 @@ diffWords(before: string, after: string): DiffWord[]
 ```
 
 A word diff of two short texts (a sentence, a paragraph, one line of a
-{@link diffLines} pair): the runs in order, each `same`, `remove` (only
+[`diffLines`](#difflines) pair): the runs in order, each `same`, `remove` (only
 in `before`) or `add` (only in `after`). A word is a run of
 non-space characters, punctuation included ("Monday." is one word), and
 whitespace is kept, so joining the `same` and `remove` runs gives
@@ -50,9 +51,9 @@ the status tones, hunk headers muted. `unified` is one column of
 changes, `split` is old beside new with removed and added runs paired
 row by row, `inline` draws a changed line once with its removed words
 struck and its added words underlined. Lines that carry
-{@link DiffLine.words} mark the changed words inside them in every view
+[`DiffLine.words`](#diffline) mark the changed words inside them in every view
 (`<del>` / `<ins>`, on a stronger tone than the line's). Rendered by the
-server from {@link DiffLine}s — {@link diffLines} makes them from two
+server from [`DiffLine`](#diffline)s — [`diffLines`](#difflines) makes them from two
 strings, with `granularity: "word"` for the words.
 
 ## Types
@@ -68,13 +69,13 @@ A line's part in the change: added, removed, unchanged context, or a hunk header
 
 ### `DiffLine`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | `DiffLineType` | yes |  |
-| `text` | `string` | yes | The line's text, without its newline. |
-| `oldNo` | `number` |  | Line number in the old text (context and removed lines). |
-| `newNo` | `number` |  | Line number in the new text (context and added lines). |
-| `words` | `DiffWord[]` |  | The line's text split into the words that stayed and the words that changed, for a removed line paired with the added line that replaced it ({@link diffLines} with `granularity: "word"`). A removed line holds `same` and `remove` parts, an added one `same` and `add` parts; their texts joined are `text`. Without it the whole line is the change. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `DiffLineType` | yes |  |  |
+| `text` | `string` | yes |  | The line's text, without its newline. |
+| `oldNo` | `number` |  |  | Line number in the old text (context and removed lines). |
+| `newNo` | `number` |  |  | Line number in the new text (context and added lines). |
+| `words` | `DiffWord[]` |  |  | The line's text split into the words that stayed and the words that changed, for a removed line paired with the added line that replaced it ([`diffLines`](#difflines) with `granularity: "word"`). A removed line holds `same` and `remove` parts, an added one `same` and `add` parts; their texts joined are `text`. Without it the whole line is the change. |
 
 ### `DiffWordType`
 
@@ -86,12 +87,12 @@ A run of text in a word diff: unchanged, only in the new text, or only in the ol
 
 ### `DiffWord`
 
-One run of a word diff (see {@link diffWords}).
+One run of a word diff (see [`diffWords`](#diffwords)).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | `DiffWordType` | yes |  |
-| `text` | `string` | yes | The run's text, whitespace included. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `DiffWordType` | yes |  |  |
+| `text` | `string` | yes |  | The run's text, whitespace included. |
 
 ### `DiffGranularity`
 
@@ -102,15 +103,18 @@ Whether changed lines are marked whole (`line`) or down to the words that change
 
 ### `DiffLinesOptions`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `granularity` | `DiffGranularity` |  | `"word"` pairs each removed line with the added line that replaced it (in order, within a run of changes) and gives both their {@link DiffLine.words}, so the view marks the changed words inside the changed lines. @default "line" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `granularity` | `DiffGranularity` |  | `"line"` | `"word"` pairs each removed line with the added line that replaced it (in order, within a run of changes) and gives both their [`DiffLine.words`](#diffline), so the view marks the changed words inside the changed lines. |
 
 ### `DiffViewMode`
 
 `unified`: one column of changes. `split`: old beside new, always (a
-narrow box scrolls sideways). `inline`: a changed line once, its words
-marked. `auto`: split while the view is at least 40rem wide, and below
+narrow box scrolls sideways). `inline`: a changed line and its
+replacement drawn once, the removed words struck and the added ones
+underlined in place (for prose: two versions of a note); it needs
+[`DiffLine.words`](#diffline), and a line without them is drawn as in
+`unified`. `auto`: split while the view is at least 40rem wide, and below
 that the same rows stacked into one column (each old line above its
 new one) — the choice for a page a phone also opens.
 
@@ -131,27 +135,29 @@ How tall the view may grow before it scrolls inside itself: the kit's `maxHeight
 
 The words a `DiffView` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `region` | `string` | yes | The scroll box's name while it is a tab stop: the view's `title` wins. @default "Changes" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `region` | `string` | yes | `"Changes"` | The scroll box's name while it is a tab stop: the view's `title` wins. |
+| `added` | `string` | yes | `"{n} added"` | The header's `+N` for a screen reader. |
+| `removed` | `string` | yes | `"{n} removed"` | The header's `−N` for a screen reader. |
 
 ### `DiffViewProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `lines` | `DiffLine[]` | yes | The lines, in order — from {@link diffLines} or a parsed patch. |
-| `view` | `DiffViewMode` |  | Default: "unified". |
-| `title` | `string` |  | The file's path, shown in the header. |
-| `stats` | `boolean` |  | Show `+N −M` in the header. @default true |
-| `wrap` | `boolean` |  | Wrap long lines instead of scrolling sideways. |
-| `maxHeight` | `DiffViewSize` |  | Cap the height; the view scrolls inside itself past it. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link DiffViewLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `lines` | `DiffLine[]` | yes |  | The lines, in order — from [`diffLines`](#difflines) or a parsed patch. |
+| `view` | `DiffViewMode` |  | `"unified"` |  |
+| `title` | `string` |  |  | The file's path, shown in the header. |
+| `stats` | `boolean` |  | `true` | Show `+N −M` in the header. |
+| `wrap` | `boolean` |  |  | Wrap long lines instead of scrolling sideways. |
+| `maxHeight` | `DiffViewSize` |  |  | Cap the height; the view scrolls inside itself past it. |
+| `labels` | `Partial<DiffViewLabels>` |  |  | Built-in text, any subset replaced — see [`DiffViewLabels`](#diffviewlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `DIFF_VIEW_LABELS`: `DiffViewLabels` — English defaults of {@link DiffViewLabels}.
+- `DIFF_VIEW_LABELS`: `DiffViewLabels` — English defaults of [`DiffViewLabels`](#diffviewlabels).
 
 ## Usage
 
@@ -176,8 +182,14 @@ DiffView({
   <div class="diff__header">
     <span class="diff__title">deno.json</span>
     <span class="diff__stats">
-      <span class="diff__stat diff__stat--add">+3</span>
-      <span class="diff__stat diff__stat--remove">&minus;2</span>
+      <span class="diff__stat diff__stat--add">
+        <span aria-hidden="true">+3</span>
+        <span class="sr-only">3 added</span>
+      </span>
+      <span class="diff__stat diff__stat--remove">
+        <span aria-hidden="true">−2</span>
+        <span class="sr-only">2 removed</span>
+      </span>
     </span>
   </div>
   <div class="diff__scroll" tabindex="0" role="group" aria-label="deno.json" data-scroll-focus="">
@@ -187,6 +199,16 @@ DiffView({
           <td class="diff__no">1</td>
           <td class="diff__no">1</td>
           <td class="diff__text">{</td>
+        </tr>
+        <tr class="diff__line diff__line--remove">
+          <td class="diff__no">2</td>
+          <td class="diff__no"></td>
+          <td class="diff__text">&quot;version&quot;: &quot;0.23.0&quot;,</td>
+        </tr>
+        <tr class="diff__line diff__line--remove">
+          <td class="diff__no">3</td>
+          <td class="diff__no"></td>
+          <td class="diff__text">&quot;private&quot;: false</td>
         </tr>
         <tr class="diff__line diff__line--add">
           <td class="diff__no"></td>
@@ -202,16 +224,6 @@ DiffView({
           <td class="diff__no"></td>
           <td class="diff__no">4</td>
           <td class="diff__text">&quot;sideEffects&quot;: false</td>
-        </tr>
-        <tr class="diff__line diff__line--remove">
-          <td class="diff__no">2</td>
-          <td class="diff__no"></td>
-          <td class="diff__text">&quot;version&quot;: &quot;0.23.0&quot;,</td>
-        </tr>
-        <tr class="diff__line diff__line--remove">
-          <td class="diff__no">3</td>
-          <td class="diff__no"></td>
-          <td class="diff__text">&quot;private&quot;: false</td>
         </tr>
         <tr class="diff__line diff__line--context">
           <td class="diff__no">4</td>
@@ -244,8 +256,14 @@ DiffView({
 <div class="diff diff--split diff--md" data-diff>
   <div class="diff__header">
     <span class="diff__stats">
-      <span class="diff__stat diff__stat--add">+1</span>
-      <span class="diff__stat diff__stat--remove">&minus;1</span>
+      <span class="diff__stat diff__stat--add">
+        <span aria-hidden="true">+1</span>
+        <span class="sr-only">1 added</span>
+      </span>
+      <span class="diff__stat diff__stat--remove">
+        <span aria-hidden="true">−1</span>
+        <span class="sr-only">1 removed</span>
+      </span>
     </span>
   </div>
   <div class="diff__scroll" tabindex="0" role="group" aria-label="Changes" data-scroll-focus="">
@@ -300,8 +318,14 @@ DiffView({
   <div class="diff__header">
     <span class="diff__title">v3 → v4</span>
     <span class="diff__stats">
-      <span class="diff__stat diff__stat--add">+1</span>
-      <span class="diff__stat diff__stat--remove">&minus;1</span>
+      <span class="diff__stat diff__stat--add">
+        <span aria-hidden="true">+1</span>
+        <span class="sr-only">1 added</span>
+      </span>
+      <span class="diff__stat diff__stat--remove">
+        <span aria-hidden="true">−1</span>
+        <span class="sr-only">1 removed</span>
+      </span>
     </span>
   </div>
   <div class="diff__scroll" role="group" aria-label="v3 → v4" data-scroll-focus="">

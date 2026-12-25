@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /**
  * How the items flow, which decides how a drag is read: `vertical` (a
@@ -23,17 +23,17 @@ export type SortableLabels = {
   handle: string;
   /**
    * Read as the handle's description: how the keyboard reorders (sortable.js).
-   * @default "Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel."
+   * @default "Press Space or Enter to lift, the arrow keys to move (Home and End to the start and end), Space or Enter to drop, Escape to cancel."
    */
   instructions: string;
   /** Announced when Space or Enter lifts an item. @default "{item} lifted. Position {position} of {total}." */
   lifted: string;
   /** Announced after each arrow-key move. @default "{item} moved to position {position} of {total}." */
   moved: string;
-  /** Announced when Space or Enter drops the item. @default "{item} dropped at position {position} of {total}." */
+  /** Announced when the item is dropped, by key or pointer. @default "{item} dropped at position {position} of {total}." */
   dropped: string;
   /**
-   * Announced when Escape (or focus leaving) puts the item back.
+   * Announced when Escape (or focus leaving) puts the item back, a drag too.
    * @default "Reorder cancelled. {item} is back at position {position} of {total}."
    */
   cancelled: string;
@@ -46,7 +46,8 @@ export type SortableLabels = {
 /** English defaults of {@link SortableLabels}. */
 export const SORTABLE_LABELS: SortableLabels = {
   handle: "Reorder {item}",
-  instructions: "Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel.",
+  instructions:
+    "Press Space or Enter to lift, the arrow keys to move (Home and End to the start and end), Space or Enter to drop, Escape to cancel.",
   lifted: "{item} lifted. Position {position} of {total}.",
   moved: "{item} moved to position {position} of {total}.",
   dropped: "{item} dropped at position {position} of {total}.",
@@ -54,9 +55,6 @@ export const SORTABLE_LABELS: SortableLabels = {
   moveUp: "Move {item} up",
   moveDown: "Move {item} down",
 };
-
-const fill = (template: string, values: Readonly<Record<string, string>>): string =>
-  template.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 
 export type SortableOptions = {
   /** How the items flow — see {@link SortableOrientation}. @default "vertical" */
@@ -149,7 +147,7 @@ export function SortableHandle(props: SortableHandleProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-sortable-handle": "",
-        "aria-label": fill(labels.handle, { item: props.label }),
+        "aria-label": fillLabel(labels.handle, { item: props.label }),
         disabled: props.disabled ? "" : undefined,
       }),
     )
@@ -263,7 +261,7 @@ export function SortableList(props: SortableListProps): Html {
           name: `${name}-${dir}`,
           value: item.id,
           form: props.form,
-          "aria-label": fill(dir === "up" ? labels.moveUp : labels.moveDown, { item: item.label }),
+          "aria-label": fillLabel(dir === "up" ? labels.moveUp : labels.moveDown, { item: item.label }),
           disabled: off ? "" : undefined,
         })
       }>${

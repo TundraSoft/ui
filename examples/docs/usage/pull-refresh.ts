@@ -24,7 +24,7 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "A page-long feed, Refresh in the header",
       note:
-        '`scroll: "page"` pulls when the document is at its top. With no action and no runtime the page answers `pullrefresh:refresh` and calls `detail.done()`.',
+        '`scroll: "page"` pulls when the document is at its top. With no action and no runtime the page answers `pull-refresh:refresh` and calls `detail.done()`.',
       render: () =>
         html`${PullRefreshButton({ for: "feed" })}${
           PullRefresh({ id: "feed", scroll: "page", button: false, content: html`<article>Latest posts…</article>` })

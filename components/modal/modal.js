@@ -11,7 +11,8 @@
  *
  * [data-confirm="<question>"] on a link, a button or a submit button asks
  * first, in the page's dialog[data-confirm-dialog] (ConfirmModal) — or
- * the browser's confirm() without one. The OK button's text is the
+ * the browser's confirm() without one, which cannot ask for a typed word or
+ * a hold: a trigger that wants either is refused there. The OK button's text is the
  * trigger's `data-confirm-label`, else the trigger's own words, else the
  * dialog's `data-label-confirm` (ConfirmModal's `labels.confirm`); focus
  * starts on OK, or on Cancel for a danger confirm; the heading is the trigger's
@@ -73,6 +74,7 @@
     if (event.key !== "Enter" || !event.target.matches?.("[data-confirm-type-input]")) return;
     const ok = event.target.closest("dialog")?.querySelector("[data-confirm-ok]");
     event.preventDefault();
+    if (event.repeat) return;
     if (ok && !ok.disabled && !ok.hasAttribute("data-hold-confirm")) ok.click();
   });
   const asking = new WeakMap();
@@ -81,6 +83,15 @@
     const question = trigger.getAttribute("data-confirm") || "";
     const dialog = document.querySelector("dialog[data-confirm-dialog]");
     if (!(dialog instanceof HTMLDialogElement)) {
+      // The browser's question has no field and no hold: refuse, rather than
+      // let one Enter through what asked for more.
+      if (trigger.getAttribute("data-confirm-type") || trigger.getAttribute("data-confirm-hold")) {
+        console.warn(
+          "@tundralibs/ui: data-confirm-type and data-confirm-hold need a ConfirmModal on the page",
+          trigger,
+        );
+        return Promise.resolve(false);
+      }
       return Promise.resolve(globalThis.confirm(question));
     }
     const text = dialog.querySelector("[data-confirm-text]");
@@ -106,11 +117,11 @@
     if (typeField && typeInput) {
       typeField.hidden = !word;
       typeInput.value = "";
-      const label = dialog.querySelector("[data-confirm-type-label]");
+      const label = dialog.querySelector("[data-label-type]");
       if (label) {
-        label.textContent = (label.getAttribute("data-label-type") || "Type {value} to confirm.").replace(
-          "{value}",
-          word,
+        label.textContent = globalThis.uiFormat.fill(
+          label.getAttribute("data-label-type") || "Type {value} to confirm.",
+          { value: word },
         );
       }
     }
@@ -171,17 +182,23 @@
     if (options.tone === "danger") stand.setAttribute("data-confirm-tone", "danger");
     return ask(stand, options.opener ?? document.activeElement);
   }
-  globalThis.uiConfirm = { ask: askWith };
+  // `replaying(el)`: this click is the one the person already confirmed
+  // (a Button({ hold }) must not ask for the hold again).
+  globalThis.uiConfirm = { ask: askWith, replaying: (el) => passing.has(el) };
+
+  // A key still down from the press that asked never answers: Enter held on
+  // a trigger would click OK before the question was read.
+  document.addEventListener("keydown", (event) => {
+    if (!event.repeat || (event.key !== "Enter" && event.key !== " ")) return;
+    if (event.target.closest?.("dialog[data-confirm-dialog]") && !event.target.matches("input")) event.preventDefault();
+  });
 
   // Capture: before the runtime's delegated click, busy.js and the
   // browser's own default (navigation, form submission).
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-confirm]");
     if (!trigger || trigger.closest("dialog[data-confirm-dialog]")) return;
-    if (passing.has(trigger)) {
-      passing.delete(trigger);
-      return;
-    }
+    if (passing.has(trigger)) return;
     if (trigger.disabled || trigger.getAttribute("aria-disabled") === "true") return;
     const form = trigger.form ?? null;
     if (form?.matches("form[data-validate]") && trigger.type === "submit" && !form.checkValidity()) return;
@@ -190,7 +207,11 @@
     ask(trigger).then((yes) => {
       if (!yes) return;
       passing.add(trigger);
-      trigger.click();
+      try {
+        trigger.click();
+      } finally {
+        passing.delete(trigger);
+      }
     });
   }, true);
 })();

@@ -14,7 +14,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/action-st
 confirmAttrs(c: ActionConfirm): Attrs
 ```
 
-The `data-confirm*` attributes of {@link ActionConfirm}; nothing when `confirm` is unset.
+The `data-confirm*` attributes of [`ActionConfirm`](#actionconfirm); nothing when `confirm` is unset.
 
 ### `ActionStrip`
 
@@ -25,7 +25,7 @@ ActionStrip(props: ActionStripProps): Html
 A row's, a card's or a list item's actions as icon buttons from 768px —
 each named by its label (screen readers) and showing it on hover and
 keyboard focus (`data-tip`) — and below 768 one kebab that opens the
-page's one {@link ActionSheet} with the same actions as labelled rows.
+page's one [`ActionSheet`](#actionsheet) with the same actions as labelled rows.
 The sheet is filled from this strip when it opens, so the actions are
 written once and every row shares one dialog.
 
@@ -37,16 +37,16 @@ would from the icon. Without the script the strip shows its items at
 every width and the kebab is hidden.
 
 `collapse` folds the icons behind the same ⋮ from 768px too (see
-{@link ActionStripCollapse}): one button that expands the strip in place
+[`ActionStripCollapse`](#actionstripcollapse)): one button that expands the strip in place
 on a desktop and opens the sheet on a phone.
 
 ### `ActionSheet`
 
 ```ts
-ActionSheet(props = …: ActionSheetProps): Html
+ActionSheet(props?: ActionSheetProps): Html
 ```
 
-The page's one sheet of actions, which every {@link ActionStrip}'s phone
+The page's one sheet of actions, which every [`ActionStrip`](#actionstrip)'s phone
 kebab opens: a bottom `Sheet` whose heading becomes the strip's name and
 whose list is filled, when it opens, from that strip's items (one row
 drawn from the `<template>` here per item: its icon and its label).
@@ -59,37 +59,37 @@ Render it once per page, near the end of `<body>` (the core template's
 
 What asking first looks like for one action (the page's `ConfirmModal`, modal.js).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `confirm` | `string` |  | The question. An empty string asks with the heading alone. |
-| `confirmTitle` | `string` |  | The dialog's heading for this action ("Delete folder?"). |
-| `confirmLabel` | `string` |  | The OK button. @default the action's own label |
-| `confirmType` | `string` |  | OK stays off until this word is typed — for what cannot be undone (a workspace name). |
-| `confirmHold` | `boolean | number` |  | OK must be held: `true` for 1.2 s, or the time in ms. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `confirm` | `string` |  |  | The question. An empty string asks with the heading alone. |
+| `confirmTitle` | `string` |  |  | The dialog's heading for this action ("Delete folder?"). |
+| `confirmLabel` | `string` |  | the action's own label | The OK button. |
+| `confirmType` | `string` |  |  | OK stays off until this word is typed — for what cannot be undone (a workspace name). |
+| `confirmHold` | `boolean \| number` |  |  | OK must be held: `true` for 1.2 s, or the time in ms. |
 
 ### `ActionStripItem`
 
 Extends `ActionConfirm`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | Visible in the phone sheet; the icon button's accessible name and hover tip from 768px. |
-| `icon` | `IconName | Html` |  | The icon from 768px — a kit icon name or your own `Html`. Without one the item shows its label. |
-| `href` | `string` |  | A link (GET). |
-| `post` | `string` |  | POST to this URL: a submit button in its own small form carrying the CSRF field and `fields`. A destructive action is a POST, never a link. Not inside another `<form>` (HTML has no nested forms). |
-| `fields` | `Readonly` |  | Hidden fields the POST carries. |
-| `target` | `string` |  | With `post`: swap the reply `outer` into this selector instead of navigating. |
-| `danger` | `boolean` |  | Rendered last, after a separator, in the danger colour. |
-| `disabled` | `boolean` |  | Off: a disabled `<button>` (an `href` item is rendered as one too, since a link cannot be disabled), shown dimmed in the strip and in the phone sheet, which copies it. |
-| `attrs` | `Attrs` |  | Attributes on the button or link (a bare button needs its hook here). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  | Visible in the phone sheet; the icon button's accessible name and hover tip from 768px. |
+| `icon` | `IconSlot` |  |  | The icon from 768px — a kit icon name or your own `Html`. Without one the item shows its label. |
+| `href` | `string` |  |  | A link (GET). |
+| `post` | `string` |  |  | POST to this URL: a submit button in its own small form carrying the CSRF field and `fields`. A destructive action is a POST, never a link. Not inside another `<form>` (HTML has no nested forms). |
+| `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields the POST carries. |
+| `target` | `string` |  |  | With `post`: swap the reply `outer` into this selector instead of navigating. |
+| `danger` | `boolean` |  |  | Rendered last, after a separator, in the danger colour. |
+| `disabled` | `boolean` |  |  | Off: a disabled `<button>` (an `href` item is rendered as one too, since a link cannot be disabled), shown dimmed in the strip and in the phone sheet, which copies it. |
+| `attrs` | `Attrs` |  |  | Attributes on the button or link (a bare button needs its hook here). |
 
 ### `ActionStripLabels`
 
 The text `ActionStrip` and `ActionSheet` print of their own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `actions` | `string` | yes | The group's and the phone kebab's name when `ariaLabel` is not given. @default "Actions" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `actions` | `string` | yes | `"Actions"` | The group's and the phone kebab's name when `ariaLabel` is not given. |
 
 ### `ActionStripCollapseStart`
 
@@ -110,46 +110,47 @@ What expands a folded strip: its ⋮ alone, or also a pointer resting on the row
 `ActionStrip({ collapse })` spelled out. `true` is `{ start: "collapsed",
 open: "click" }`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `start` | `ActionStripCollapseStart` |  | `"collapsed"`: from 768px only the ⋮ shows; pressing it slides the icons out over the row's or card's content towards its start (an overlay with its own ground, so nothing beside it moves), and Escape, a press outside, running an action, focus leaving or another strip opening fold them back. `"expanded"`: the icons show in their own room from the first paint (`is-open` and `aria-expanded="true"` are in the markup) and the ⋮ folds and unfolds them in place — their room is kept, so nothing moves either way, and since they cover nothing only the ⋮ folds them. @default "collapsed" |
-| `open` | `ActionStripCollapseOpen` |  | `"hover"`: a fine pointer resting on the row or card (the nearest `tr`, `.card` or `[data-action-strip-scope]`) also expands a folded strip, after a short intent delay, and leaving folds what the hover opened after a grace period. Never the only way in: the ⋮ and the keyboard work the same. @default "click" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `start` | `ActionStripCollapseStart` |  | `"collapsed"` | `"collapsed"`: from 768px only the ⋮ shows; pressing it slides the icons out over the row's or card's content towards its start (an overlay with its own ground, so nothing beside it moves), and Escape, a press outside, running an action, focus leaving or another strip opening fold them back. `"expanded"`: the icons show in their own room from the first paint (`is-open` and `aria-expanded="true"` are in the markup) and the ⋮ folds and unfolds them in place — their room is kept, so nothing moves either way, and since they cover nothing only the ⋮ folds them. |
+| `open` | `ActionStripCollapseOpen` |  | `"click"` | `"hover"`: a fine pointer resting on the row or card (the nearest `tr`, `.card` or `[data-action-strip-scope]`) also expands a folded strip, after a short intent delay, and leaving folds what the hover opened after a grace period. Never the only way in: the ⋮ and the keyboard work the same. |
 
 ### `ActionStripProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Base id; derive it from the row or card key (§4). |
-| `items` | `ActionStripItem[]` | yes |  |
-| `ariaLabel` | `string` |  | Name of the group, the kebab and the sheet's heading: say which thing ("Actions for INV-2048"). |
-| `sheet` | `string` |  | The shared sheet the phone kebab opens. @default "#action-sheet" ({@link ActionSheet}) |
-| `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
-| `csrfField` | `string` |  | Default: "_csrf". |
-| `always` | `boolean` |  | Show the icons at every width, never the kebab (a toolbar with room for them). No effect with `collapse`. |
-| `collapse` | `boolean | ActionStripCollapse` |  | From 768px, fold the icons behind one ⋮ that expands them in place — see {@link ActionStripCollapse}. Below 768 nothing changes: the same ⋮ opens the page's ActionSheet. Without the script the icons show and the ⋮ is hidden, as for a plain strip. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link ActionStripLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Base id; derive it from the row or card key (§4). |
+| `items` | `ActionStripItem[]` | yes |  |  |
+| `ariaLabel` | `string` |  |  | Name of the group, the kebab and the sheet's heading: say which thing ("Actions for INV-2048"). |
+| `sheet` | `string` |  | `"#action-sheet"` ([`ActionSheet`](#actionsheet)) | The shared sheet the phone kebab opens. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for the items that `post`. |
+| `csrfField` | `string` |  | `"_csrf"` |  |
+| `always` | `boolean` |  |  | Show the icons at every width, never the kebab (a toolbar with room for them). No effect with `collapse`. |
+| `collapse` | `boolean \| ActionStripCollapse` |  |  | From 768px, fold the icons behind one ⋮ that expands them in place — see [`ActionStripCollapse`](#actionstripcollapse). Below 768 nothing changes: the same ⋮ opens the page's ActionSheet. Without the script the icons show and the ⋮ is hidden, as for a plain strip. |
+| `labels` | `Partial<ActionStripLabels>` |  |  | Built-in text, any subset replaced — see [`ActionStripLabels`](#actionstriplabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ActionSheetLabels`
 
 The text `ActionSheet` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | yes | Heading when the strip names none. @default "Actions" |
-| `close` | `string` | yes | The sheet's close button. @default "Close" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` | yes | `"Actions"` | Heading when the strip names none. |
+| `close` | `string` | yes | `"Close"` | The sheet's close button. |
 
 ### `ActionSheetProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "action-sheet". |
-| `labels` | `Partial` |  | Built-in text — see {@link ActionSheetLabels}. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"action-sheet"` |  |
+| `labels` | `Partial<ActionSheetLabels>` |  |  | Built-in text — see [`ActionSheetLabels`](#actionsheetlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; a `class` merges. |
 
 ## Constants
 
-- `ACTION_STRIP_LABELS`: `ActionStripLabels` — English defaults of {@link ActionStripLabels}.
-- `ACTION_SHEET_LABELS`: `ActionSheetLabels` — English defaults of {@link ActionSheetLabels}.
+- `ACTION_STRIP_LABELS`: `ActionStripLabels` — English defaults of [`ActionStripLabels`](#actionstriplabels).
+- `ACTION_SHEET_LABELS`: `ActionSheetLabels` — English defaults of [`ActionSheetLabels`](#actionsheetlabels).
 
 ## Usage
 
@@ -183,24 +184,24 @@ ActionStrip({
 <div class="action-strip" id="link-spring-sale-actions" role="group" aria-label="Actions for spring-sale" data-action-strip="#action-sheet">
   <div class="action-strip__items">
     <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Open" data-action-strip-item="" href="/links/spring-sale">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
       <span class="sr-only" data-action-strip-label>Open</span>
     </a>
     <button type="button" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-copy="https://brv.ly/spring-sale" data-tip="Copy link" data-action-strip-item="">
-      <svg width="16" height="16" width="2" width="12" height="12" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
       <span class="sr-only" data-action-strip-label>Copy link</span>
     </button>
     <span class="action-strip__sep" aria-hidden="true"></span>
     <form class="action-strip__form" method="post" action="/links/spring-sale/delete" data-action="/links/spring-sale/delete" data-target="#links" data-swap="outer">
       <input type="hidden" name="_csrf" value="token-from-view">
       <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon action-strip__item--danger" data-confirm="It stops redirecting at once." data-confirm-title="Delete spring-sale?" data-confirm-type="spring-sale" data-confirm-tone="danger" data-tip="Delete link" data-action-strip-item="">
-        <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span class="sr-only" data-action-strip-label>Delete link</span>
       </button>
     </form>
   </div>
   <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more js-only" aria-haspopup="dialog" data-action-strip-more>
-    <svg width="16" height="16" width="2" …>…</svg>
+    <svg width="16" height="16" …>…</svg>
     <span class="sr-only">Actions for spring-sale</span>
   </button>
 </div>
@@ -240,7 +241,7 @@ DataTable({
 <div class="data-table" id="domains">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -248,9 +249,9 @@ DataTable({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">Domain</th>
-          <th class="data-table__num">Links</th>
-          <th class="data-table__actions">
+          <th class="" scope="col">Domain</th>
+          <th class="data-table__num" scope="col">Links</th>
+          <th class="data-table__actions" scope="col">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
@@ -263,25 +264,25 @@ DataTable({
             <div class="action-strip action-strip--collapse" id="domains-brv-ly-icons" role="group" aria-label="Actions for brv.ly" data-action-strip="#action-sheet" data-action-strip-collapse="hover">
               <div class="action-strip__items" id="domains-brv-ly-icons-items">
                 <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Settings" data-action-strip-item="" href="/domains/brv.ly">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                   <span class="sr-only" data-action-strip-label>Settings</span>
                 </a>
                 <form class="action-strip__form" method="post" action="/domains/brv.ly/verify" data-action="/domains/brv.ly/verify" data-target="#domains" data-swap="outer">
                   <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Verify DNS" data-action-strip-item="">
-                    <svg width="16" height="16" width="2" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                     <span class="sr-only" data-action-strip-label>Verify DNS</span>
                   </button>
                 </form>
                 <span class="action-strip__sep" aria-hidden="true"></span>
                 <form class="action-strip__form" method="post" action="/domains/brv.ly/remove">
                   <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon action-strip__item--danger" data-confirm="Its links stop redirecting." data-confirm-tone="danger" data-tip="Remove" data-action-strip-item="">
-                    <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                     <span class="sr-only" data-action-strip-label>Remove</span>
                   </button>
                 </form>
               </div>
               <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="domains-brv-ly-icons-items" data-action-strip-more>
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
                 <span class="sr-only">Actions for brv.ly</span>
               </button>
             </div>
@@ -294,25 +295,25 @@ DataTable({
             <div class="action-strip action-strip--collapse" id="domains-go-acme-com-icons" role="group" aria-label="Actions for go.acme.com" data-action-strip="#action-sheet" data-action-strip-collapse="hover">
               <div class="action-strip__items" id="domains-go-acme-com-icons-items">
                 <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Settings" data-action-strip-item="" href="/domains/go.acme.com">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                   <span class="sr-only" data-action-strip-label>Settings</span>
                 </a>
                 <form class="action-strip__form" method="post" action="/domains/go.acme.com/verify" data-action="/domains/go.acme.com/verify" data-target="#domains" data-swap="outer">
                   <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Verify DNS" data-action-strip-item="">
-                    <svg width="16" height="16" width="2" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                     <span class="sr-only" data-action-strip-label>Verify DNS</span>
                   </button>
                 </form>
                 <span class="action-strip__sep" aria-hidden="true"></span>
                 <form class="action-strip__form" method="post" action="/domains/go.acme.com/remove">
                   <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon action-strip__item--danger" data-confirm="Its links stop redirecting." data-confirm-tone="danger" data-tip="Remove" data-action-strip-item="">
-                    <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                     <span class="sr-only" data-action-strip-label>Remove</span>
                   </button>
                 </form>
               </div>
               <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="domains-go-acme-com-icons-items" data-action-strip-more>
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
                 <span class="sr-only">Actions for go.acme.com</span>
               </button>
             </div>
@@ -349,7 +350,7 @@ DataTable({
 <div class="data-table" id="links">
   <template data-table-error-template>
     <div class="data-table__error" role="alert" data-table-error>
-      <span class="data-table__error-text">The table could not be updated.</span>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
       <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
     </div>
   </template>
@@ -357,9 +358,9 @@ DataTable({
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">Link</th>
-          <th class="data-table__num">Clicks</th>
-          <th class="data-table__actions">
+          <th class="" scope="col">Link</th>
+          <th class="data-table__num" scope="col">Clicks</th>
+          <th class="data-table__actions" scope="col">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
@@ -372,19 +373,19 @@ DataTable({
             <div class="action-strip" id="links-spring-sale-icons" role="group" aria-label="Actions for spring-sale" data-action-strip="#action-sheet">
               <div class="action-strip__items">
                 <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Edit" data-action-strip-item="" href="/links/spring-sale">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                   <span class="sr-only" data-action-strip-label>Edit</span>
                 </a>
                 <span class="action-strip__sep" aria-hidden="true"></span>
                 <form class="action-strip__form" method="post" action="/links/spring-sale/delete">
                   <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon action-strip__item--danger" data-confirm="" data-confirm-tone="danger" data-tip="Delete" data-action-strip-item="">
-                    <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+                    <svg width="16" height="16" …>…</svg>
                     <span class="sr-only" data-action-strip-label>Delete</span>
                   </button>
                 </form>
               </div>
               <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more js-only" aria-haspopup="dialog" data-action-strip-more>
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
                 <span class="sr-only">Actions for spring-sale</span>
               </button>
             </div>
@@ -404,8 +405,6 @@ Classes defined by `components/action-strip/action-strip.css` — structural, to
 
 ## Behaviour
 
-`components/action-strip/action-strip.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/action-strip/action-strip.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action-sheet`, `data-action-sheet-index`, `data-action-sheet-item`, `data-action-sheet-list`, `data-action-sheet-sep`, `data-action-strip`, `data-action-strip-collapse`, `data-action-strip-item`, `data-action-strip-label`, `data-action-strip-more`, `data-action-strip-scope`, `data-confirm`, `data-dropdown-clip`, `data-label-title`, `data-table`.
-
-Events: `dialog:modal`.

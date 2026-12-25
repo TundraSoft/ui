@@ -342,9 +342,9 @@
   // step itself when that picture has no controls. The place is remembered
   // while focus is being carried, so a picture with fewer controls does not
   // lose it for the way back. Never scrolls: the reader is mid-scroll.
-  const FOCUSABLE = "a[href],button:not([disabled]),input:not([disabled]),select:not([disabled])," +
-    'textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-  const controlsIn = (media) => [...media.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+  // Not uiFocus.list: a picture still fading in is `visibility: hidden` to it.
+  const controlsIn = (media) =>
+    [...media.querySelectorAll(globalThis.uiFocus.selector)].filter((el) => el.getClientRects().length > 0);
   const carried = new WeakMap();
   function carryFocus(section, index, place) {
     const media = section.querySelector(`[data-scroll-step-media="${index}"]`);

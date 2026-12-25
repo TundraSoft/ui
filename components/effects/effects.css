@@ -609,7 +609,7 @@
 }
 
 .swipe-row__card:focus-visible {
-  @mixin focus-ring calc(var(--ring-width) * -1);
+  @mixin focus-ring var(--ring-offset-inset);
 }
 
 .swipe-row.is-swipe-armed,
@@ -619,7 +619,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .swipe-row__card:hover {
-    background: var(--color-surface-alt);
+    background: var(--color-surface-sunken);
   }
 }
 
@@ -775,12 +775,17 @@
 }
 
 .swipe-row__action:focus-visible {
-  outline-offset: calc(var(--ring-width) * -1);
+  outline-offset: var(--ring-offset-inset);
 }
 
 .swipe-row__action--accent {
   background: var(--color-accent);
   color: var(--color-accent-contrast);
+}
+
+.swipe-row__action--info {
+  background: var(--color-info);
+  color: var(--color-info-contrast);
 }
 
 .swipe-row__action--success {

@@ -32,7 +32,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             add: "Add line",
             row: "Line {n}",
             remove: "Remove line {n}",
-            removed: "Line {n} removed",
+            removed: "Line {n} removed.",
             min: "An invoice needs at least {min} line.",
             max: "An invoice holds {max} lines at most.",
           },
@@ -86,8 +86,8 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             remove: "Remove step {n}",
             up: "Move step {n} up",
             down: "Move step {n} down",
-            removed: "Step {n} removed",
-            moved: "Step {n} moved to position {to}",
+            removed: "Step {n} removed.",
+            moved: "Step {n} moved to position {to}.",
           },
           rows: [{ value: "Draft" }, { value: "Review" }, { value: "Publish" }],
           row: (index, step) =>
@@ -109,7 +109,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             add: "Add teammate",
             row: "Teammate {n}",
             remove: "Remove teammate {n}",
-            removed: "Teammate {n} removed",
+            removed: "Teammate {n} removed.",
             max: "Three invites at a time.",
           },
           row: (index, invite) =>
@@ -157,7 +157,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               min: 1,
               max: 5,
               reorder: true,
-              labels: { add: "Add item", row: "Item {n}", remove: "Remove item {n}", removed: "Item {n} removed" },
+              labels: { add: "Add item", row: "Item {n}", remove: "Remove item {n}", removed: "Item {n} removed." },
               rows: [{}],
               row: (index, item) =>
                 FormGrid({
@@ -172,7 +172,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
                         name: `items-${index}-name`,
                         required: true,
                         value: item?.name,
-                        messages: { required: "Name the item." },
+                        requiredMessage: "Name the item.",
                       }),
                     }),
                     FormField({
@@ -202,7 +202,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           name: "shifts",
           label: "Shifts",
           max: 4,
-          labels: { add: "Add shift", row: "Shift {n}", remove: "Remove shift {n}", removed: "Shift {n} removed" },
+          labels: { add: "Add shift", row: "Shift {n}", remove: "Remove shift {n}", removed: "Shift {n} removed." },
           rows: [{ day: "2026-09-16", start: "09:00", hours: "6" }],
           row: (index, shift) =>
             FormGrid({

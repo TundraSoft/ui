@@ -11,14 +11,22 @@
  * (detail: { hex, rgb, hsl, alpha, value }). The square takes pointer drags
  * and arrow keys (Shift: ten steps). The trigger toggles the panel; it is
  * fitted to the viewport (shared/js/float.js), closes on outside click or
- * Escape (uiLayer, shared/js/layer.js), and focus returns to the trigger. What the square reads as its
+ * Escape (uiLayer, shared/js/layer.js), which returns focus to the trigger,
+ * and when focus moves on to another control. The value the server rendered
+ * is posted as written until the colour changes, and a form reset goes back
+ * to it. What the square reads as its
  * value is the root's `data-label-area-value` (`{s}` and `{b}` filled in);
  * the English here is for hand-written markup.
+ *
+ * @event color-picker:change { hex, rgb, hsl, alpha, value }: on the root for
+ *   every colour, while a slider is dragged too
  */
 (() => {
   const state = new WeakMap();
+  /** Each picker's state as rendered, for a form reset. */
+  const rendered = new WeakMap();
 
-  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  const { clamp, fill } = globalThis.uiFormat;
   const hex2 = (n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, "0");
 
   function hsvToRgb(h, s, v) {
@@ -120,17 +128,19 @@
   const alphaOf = (s) => s === undefined ? 1 : s.endsWith("%") ? clamp(parseFloat(s) / 100, 0, 1) : clamp(+s, 0, 1);
 
   const r = (n) => Math.round(n);
-  const r1 = (n) => Math.round(n * 10) / 10;
+  /** Alpha to two places: the slider's own step is a hundredth. */
+  const r2 = (n) => Math.round(n * 100) / 100;
 
   function formats(st) {
     const [R, G, B] = hsvToRgb(st.h, st.s, st.v);
     const hex = `#${hex2(R)}${hex2(G)}${hex2(B)}`;
     const a = st.alpha ? st.a : 1;
     const hexA = st.alpha ? `${hex}${hex2(a * 255)}` : hex;
-    const rgb = st.alpha ? `rgb(${r(R)} ${r(G)} ${r(B)} / ${r1(a)})` : `rgb(${r(R)} ${r(G)} ${r(B)})`;
+    const rgb = st.alpha ? `rgb(${r(R)} ${r(G)} ${r(B)} / ${r2(a)})` : `rgb(${r(R)} ${r(G)} ${r(B)})`;
     const [H, S, L] = rgbToHsl(R, G, B);
-    const hsl = st.alpha ? `hsl(${r(H)} ${r(S)}% ${r(L)}% / ${r1(a)})` : `hsl(${r(H)} ${r(S)}% ${r(L)}%)`;
-    const value = st.format === "rgb" ? rgb : st.format === "hsl" ? hsl : hexA;
+    const hsl = st.alpha ? `hsl(${r(H)} ${r(S)}% ${r(L)}% / ${r2(a)})` : `hsl(${r(H)} ${r(S)}% ${r(L)}%)`;
+    // Untouched, the value is what the server wrote, to the letter.
+    const value = st.text ?? (st.format === "rgb" ? rgb : st.format === "hsl" ? hsl : hexA);
     return { hex, hexA, rgb, hsl, value, R, G, B, a };
   }
 
@@ -167,7 +177,7 @@
       const text = root.getAttribute("data-label-area-value") || "Saturation {s}%, brightness {b}%";
       area.setAttribute(
         "aria-valuetext",
-        text.replace("{s}", String(r(st.s * 100))).replace("{b}", String(r(st.v * 100))),
+        fill(text, { s: r(st.s * 100), b: r(st.v * 100) }),
       );
     }
     const hue = root.querySelector("[data-color-picker-hue]");
@@ -217,6 +227,12 @@
     }
   }
 
+  /** The colour moved: from here on the value is written in the picker's `format`. */
+  function moved(root, opts) {
+    state.get(root).text = null;
+    paint(root, opts);
+  }
+
   // Committed `change` events, once per gesture; `input` re-entering this
   // script's own listener is ignored (re-parsing the hex would round the
   // state the drag is moving).
@@ -244,16 +260,20 @@
     st.s = s;
     st.v = v;
     if (st.alpha) st.a = parsed.a;
-    paint(root, opts);
+    moved(root, opts);
   }
 
   function setup(root) {
     if (state.has(root)) return;
     const format = root.getAttribute("data-format") || "hex";
     const alpha = root.hasAttribute("data-alpha");
-    const parsed = parse(root.getAttribute("data-color")) ?? { r: 59, g: 130, b: 246, a: 1 };
+    const text = root.getAttribute("data-color");
+    const valid = parse(text);
+    const parsed = valid ?? { r: 59, g: 130, b: 246, a: 1 };
     const [h, s, v] = rgbToHsv(parsed.r, parsed.g, parsed.b);
-    state.set(root, { h, s, v, a: alpha ? parsed.a : 1, alpha, format });
+    const st = { h, s, v, a: alpha ? parsed.a : 1, alpha, format, text: valid && text };
+    state.set(root, st);
+    rendered.set(root, { ...st });
     const native = root.querySelector(".color-picker__native");
     // A non-hex format or an alpha channel cannot ride the native input:
     // move the name to a hidden input the script keeps filled.
@@ -276,6 +296,7 @@
   const rootOf = (el) => el?.closest?.("[data-color-picker]");
   const panelOf = (root) => root.querySelector(".color-picker__panel");
   const triggerOf = (root) => root.querySelector("[data-color-picker-trigger]");
+  const disabled = (root) => root.hasAttribute("data-color-picker-disabled");
   const isOpen = (root) => !panelOf(root)?.hidden && !root.classList.contains("color-picker--inline");
 
   /** The picker shell's view of this picker (shared/js/picker.js). */
@@ -319,7 +340,7 @@
     if (preset) {
       const root = rootOf(preset);
       const p = parse(preset.getAttribute("data-color"));
-      if (root && p) setColor(root, p);
+      if (root && p && !disabled(root)) setColor(root, p);
       return;
     }
     // An outside click and Escape close it through uiLayer.
@@ -329,7 +350,7 @@
     const root = rootOf(event.target);
     if (!root) return;
     const area = event.target.closest?.("[data-color-picker-area]");
-    if (!area) return;
+    if (!area || event.altKey || event.ctrlKey || event.metaKey || disabled(root)) return;
     const st = state.get(root);
     const step = (event.shiftKey ? 10 : 1) / 100;
     let handled = true;
@@ -357,7 +378,7 @@
     }
     if (!handled) return;
     event.preventDefault();
-    paint(root);
+    moved(root);
   });
 
   /* ------------------------------------------------------- the square */
@@ -366,13 +387,13 @@
     const rect = area.getBoundingClientRect();
     st.s = clamp((event.clientX - rect.left) / rect.width, 0, 1);
     st.v = clamp(1 - (event.clientY - rect.top) / rect.height, 0, 1);
-    paint(root, { notify: "live" });
+    moved(root, { notify: "live" });
   }
 
   document.addEventListener("pointerdown", (event) => {
     const area = event.target.closest?.("[data-color-picker-area]");
     const root = rootOf(area);
-    if (!area || !root || root.hasAttribute("data-color-picker-disabled")) return;
+    if (!area || !root || disabled(root)) return;
     event.preventDefault();
     area.focus({ preventScroll: true });
     area.setPointerCapture(event.pointerId);
@@ -397,10 +418,10 @@
     const st = state.get(root);
     if (el.matches("[data-color-picker-hue]")) {
       st.h = clamp(+el.value, 0, 360) % 360;
-      paint(root, { notify: "live" });
+      moved(root, { notify: "live" });
     } else if (el.matches("[data-color-picker-alpha]")) {
       st.a = clamp(+el.value / 100, 0, 1);
-      paint(root, { notify: "live" });
+      moved(root, { notify: "live" });
     } else if (el.matches("[data-color-picker-field]")) {
       const p = parse(el.value);
       el.setAttribute("aria-invalid", p ? "false" : "true");
@@ -429,6 +450,24 @@
     const root = rootOf(el);
     if (root) paint(root, { notify: false });
     el.removeAttribute("aria-invalid");
+  });
+
+  // Tabbing (or clicking into another field) out of an open picker closes
+  // it; a press that moves focus to nothing, or to a box around the picker,
+  // is the outside-click handler's.
+  document.addEventListener("focusout", (event) => {
+    const root = rootOf(event.target);
+    const to = event.relatedTarget;
+    if (!root || !to || root.contains(to) || to.contains(root) || !isOpen(root)) return;
+    close(root, { refocus: false });
+  });
+
+  // A form reset: the browser puts the native input back, the rest is here.
+  globalThis.uiReset("[data-color-picker]", (root) => {
+    if (!rendered.has(root)) return;
+    state.set(root, { ...rendered.get(root) });
+    pending.delete(root);
+    paint(root, { notify: false });
   });
 
   globalThis.uiInit("[data-color-picker]", setup);

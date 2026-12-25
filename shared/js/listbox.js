@@ -10,6 +10,10 @@
  *   uiListbox.set(scope, options, index, { owners, scroller, inset })
  *     → the option made active (index wraps); `inset` keeps it clear of a
  *       sticky bar at the list's bottom.
+ *   uiListbox.next(options, by, from = the active one)
+ *     → the index an arrow (`by` 1 or -1) goes to: the next option that can
+ *       be picked (`aria-disabled` ones are passed over), past the ends;
+ *       -1 when none can be.
  *   uiListbox.reveal(scroller, option, inset)
  *   uiListbox.search(key, { action, target, text }, done)
  *     Debounced `rapid.swap(action?q=<text>, target)`; `done(ok)` runs once
@@ -47,6 +51,17 @@
     return option;
   }
 
+  function next(options, by, from = activeIndex(options)) {
+    const n = options.length;
+    // Nothing active: ↑ starts from the end, as ↓ does from the top.
+    let i = from < 0 && by < 0 ? 0 : from;
+    for (let left = n; left > 0; left--) {
+      i = (i + by + n) % n;
+      if (options[i].getAttribute("aria-disabled") !== "true") return i;
+    }
+    return -1;
+  }
+
   const timers = new WeakMap();
   function search(key, { action, target, text }, done) {
     if (!action || !target || !globalThis.rapid?.swap) return false;
@@ -64,5 +79,5 @@
   /** A pending search that must not land (the list just closed). */
   const cancel = (key) => clearTimeout(timers.get(key));
 
-  globalThis.uiListbox = { activeIndex, clear, set, reveal, search, cancel };
+  globalThis.uiListbox = { activeIndex, clear, set, next, reveal, search, cancel };
 })();

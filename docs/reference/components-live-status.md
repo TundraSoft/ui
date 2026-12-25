@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/live-stat
 ### `LiveStatus`
 
 ```ts
-LiveStatus(props = …: LiveStatusProps): Html
+LiveStatus(props?: LiveStatusProps): Html
 ```
 
 Says when the page has lost its realtime connection, and when it is back.
@@ -51,26 +51,26 @@ A full-width bar for the top of the page, or a dot and a few words for a navbar.
 
 Every piece of text the indicator can show (live-status.js writes each as the state changes).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `lost` | `string` | yes | rAPId's live connection dropped and the bridge is retrying. @default "Connection lost. Reconnecting…" |
-| `offline` | `string` | yes | The browser itself reports no network. @default "You are offline." |
-| `restored` | `string` | yes | Shown for a moment once the connection is back. @default "Back online" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `lost` | `string` | yes | `"Connection lost. Reconnecting…"` | rAPId's live connection dropped and the bridge is retrying. |
+| `offline` | `string` | yes | `"You are offline."` | The browser itself reports no network. |
+| `restored` | `string` | yes | `"Back online."` | Shown for a moment once the connection is back. |
 
 ### `LiveStatusProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "live-status". |
-| `variant` | `LiveStatusVariant` |  | Default: "bar". |
-| `delay` | `number` |  | How long the connection must stay down before anything shows, in ms — a page load, a navigation or a one-second blip never flashes it. Default: 1500. |
-| `linger` | `number` |  | How long "Back online" stays before the indicator leaves, in ms. @default 2500 |
-| `labels` | `Partial` |  | The words shown, any subset replaced (see {@link LiveStatusLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the root (a `class` is merged). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"live-status"` |  |
+| `variant` | `LiveStatusVariant` |  | `"bar"` |  |
+| `delay` | `number` |  | `1500` | How long the connection must stay down before anything shows, in ms — a page load, a navigation or a one-second blip never flashes it. |
+| `linger` | `number` |  | `2500` | How long "Back online." stays before the indicator leaves, in ms. |
+| `labels` | `Partial<LiveStatusLabels>` |  |  | The words shown, any subset replaced (see [`LiveStatusLabels`](#livestatuslabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root (a `class` is merged). |
 
 ## Constants
 
-- `LIVE_STATUS_LABELS`: `LiveStatusLabels` — English defaults of {@link LiveStatusLabels}.
+- `LIVE_STATUS_LABELS`: `LiveStatusLabels` — English defaults of [`LiveStatusLabels`](#livestatuslabels).
 
 ## Usage
 
@@ -85,7 +85,7 @@ LiveStatus()
 ```
 
 ```html
-<div class="live-status live-status--bar" id="live-status" data-live-status="" data-live-status-delay="1500" data-live-status-linger="2500" data-label-lost="Connection lost. Reconnecting…" data-label-offline="You are offline." data-label-restored="Back online">
+<div class="live-status live-status--bar" id="live-status" data-live-status="" data-live-status-delay="1500" data-live-status-linger="2500" data-label-lost="Connection lost. Reconnecting…" data-label-offline="You are offline." data-label-restored="Back online.">
   <span class="live-status__body" data-live-status-body hidden>
     <span class="live-status__dot" aria-hidden="true"></span>
     <span class="live-status__text" data-live-status-text></span>
@@ -121,8 +121,12 @@ Classes defined by `components/live-status/live-status.css` — structural, toke
 
 ## Behaviour
 
-`components/live-status/live-status.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/live-status/live-status.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-label-lost`, `data-label-offline`, `data-label-restored`, `data-live-status`, `data-live-status-body`, `data-live-status-delay`, `data-live-status-linger`, `data-live-status-text`, `data-state`.
 
-Events: `live-status:change`, `rapid:live`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `live-status:change` |  | `state` | on the root when the connection state it shows changes |

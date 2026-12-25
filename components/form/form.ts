@@ -6,7 +6,7 @@ import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /** The words a validated `Form` prints of its own (form.js; every other message is the browser's or the field's `messages`). */
 export type FormLabels = {
-  /** Reported on a confirm field (`match`) that differs, when the field has no `messages.match`. @default "Does not match" */
+  /** Reported on a confirm field (`match`) that differs, when the field has no `messages.match`. @default "Does not match." */
   mismatch: string;
   /** The save bar's text and its region's name (`saveBar`). @default "Unsaved changes" */
   unsaved: string;
@@ -20,7 +20,7 @@ export type FormLabels = {
 
 /** English defaults of {@link FormLabels}. */
 export const FORM_LABELS: FormLabels = {
-  mismatch: "Does not match",
+  mismatch: "Does not match.",
   unsaved: "Unsaved changes",
   discard: "Discard",
   cancel: "Cancel",
@@ -38,8 +38,11 @@ export type FormSaveBar = {
 };
 
 export type FormProps = {
+  /** The form's id. */
   id?: string;
+  /** The URL it submits to. @default the page's own URL */
   action?: string;
+  /** The HTTP method. @default "post" */
   method?: "get" | "post";
   /**
    * rAPId's `RapidFormError` (§6) — rendered as an error summary above
@@ -115,7 +118,9 @@ export type FormProps = {
   csrfField?: string;
   /** Built-in text, any subset replaced (see {@link FormLabels}); read by form.js, so it matters with `validate`. */
   labels?: Partial<FormLabels>;
+  /** The fields and buttons. */
   content: Html;
+  /** Extra attributes on the `<form>` (`data-action`, `data-target`, `enctype`); a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -138,7 +143,7 @@ function SaveBar(l: FormLabels, opts: FormSaveBar): Html {
   return html`
     <div class="form-savebar" role="region" aria-label="${l.unsaved}"
       data-form-savebar><span class="form-savebar__text">${l
-        .unsaved}</span><span class="sr-only" aria-live="polite" data-form-savebar-live></span><span class="form-savebar__actions">${Button(
+        .unsaved}</span><span class="form-savebar__actions">${Button(
           opts.cancelHref
             ? {
               label: l.cancel,
@@ -158,6 +163,11 @@ function SaveBar(l: FormLabels, opts: FormSaveBar): Html {
   `;
 }
 
+/**
+ * A `<form>` with the kit's column of fields, its CSRF field and an error
+ * summary, and by option inline validation, a warning about unsaved edits, a
+ * save bar or submit-on-change.
+ */
 export function Form(props: FormProps): Html {
   const l = resolveLabels(FORM_LABELS, props.labels);
   const saveBar = Boolean(props.saveBar) && !props.autosubmit;
@@ -180,7 +190,7 @@ export function Form(props: FormProps): Html {
       token: props.csrfToken,
       name: props.csrfField,
     })}${props
-      .error && FormErrorAlert(props.error, { labels: props.fieldLabels, ids: props.fieldIds })}${props
+      .error && FormErrorAlert(props.error, { fieldLabels: props.fieldLabels, ids: props.fieldIds })}${props
       .content}${saveBar && SaveBar(l, saveBarOpts)}</form>
   `;
 }

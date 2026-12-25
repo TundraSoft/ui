@@ -23,6 +23,9 @@
  *    from the list.
  *  - Failure: on `rapid:error` the `[data-load-more-error]` line shows and
  *    is announced, and automatic loading stops until a click.
+ *
+ * @event load-more:loaded { count, end }: on the list when the next items are
+ *   in; `end` when there are no more
  */
 (() => {
   // Shared scripts load before every component script (scripts/build-js.ts),
@@ -84,7 +87,7 @@
     if (flight.focused && (!active || active === document.body || !active.isConnected)) {
       focusOn(items[0] || before || list);
     }
-    const text = items.length ? (flight.loaded || "").replace("{n}", () => String(items.length)) : flight.end;
+    const text = items.length ? globalThis.uiFormat.fill(flight.loaded, { n: items.length }) : flight.end;
     if (text) uiLive.announce(text);
     list.dispatchEvent(
       new CustomEvent("load-more:loaded", { bubbles: true, detail: { count: items.length, end: !next } }),

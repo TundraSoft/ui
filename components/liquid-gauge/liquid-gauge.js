@@ -1,15 +1,18 @@
 /*
- * LiquidGauge ([data-liquid-gauge]): uiGauge.set(el, value), a change of
- * `data-value`, a `rapid:push` on `data-live-channel` ({ value, detail? }),
+ * LiquidGauge ([data-liquid-gauge]): uiGauge.set(el, value, valueText?), a
+ * change of `data-value`, a `rapid:push` on `data-live-channel`
+ * ({ value, detail?, valueText? }),
  * or a swap that brings in a gauge with the same id — the liquid pours or
  * drains to the new level (uiLiquid), the percentage rolls
- * (RollingNumber), and the meter's aria-valuenow / aria-valuetext follow
- * (the spoken text only when the server did not supply its own).
+ * (RollingNumber), and the meter's aria-valuenow / aria-valuetext follow:
+ * the spoken text is the `valueText` that came with the value, else the
+ * percentage. The server's own words stay until the value changes, because
+ * they describe the value they were rendered with.
  */
 (() => {
   const last = new Map(); // id → value shown when it left
 
-  function paint(gauge, value, { animate }) {
+  function paint(gauge, value, valueText) {
     const max = Number(gauge.dataset.max) || 100;
     const v = Math.max(0, Math.min(max, Number(value) || 0));
     const fraction = max > 0 ? v / max : 0;
@@ -19,17 +22,19 @@
       gauge.dataset.value = String(v);
       delete gauge.dataset.syncing;
     }
+    const moved = gauge.getAttribute("aria-valuenow") !== String(v);
     gauge.setAttribute("aria-valuenow", String(v));
-    if (gauge.dataset.valueText === undefined) gauge.setAttribute("aria-valuetext", `${Math.round(fraction * 100)}%`);
+    if (typeof valueText === "string") gauge.setAttribute("aria-valuetext", valueText);
+    else if (moved) gauge.setAttribute("aria-valuetext", `${Math.round(fraction * 100)}%`);
     const svg = gauge.querySelector("[data-liquid]");
-    if (animate) globalThis.uiLiquid.level(svg, fraction);
+    globalThis.uiLiquid.level(svg, fraction);
     const number = gauge.querySelector("[data-rolling-number]");
     if (number) globalThis.uiRolling?.set(number, fraction);
     if (gauge.id) last.set(gauge.id, v);
   }
 
-  function set(gauge, value) {
-    if (gauge) paint(gauge, value, { animate: true });
+  function set(gauge, value, valueText) {
+    if (gauge) paint(gauge, value, valueText);
   }
 
   globalThis.uiInit("[data-liquid-gauge]", (gauge) => {
@@ -58,7 +63,7 @@
     if (!channel || !data || typeof data.value !== "number") return;
     document.querySelectorAll("[data-liquid-gauge][data-live-channel]").forEach((gauge) => {
       if (gauge.dataset.liveChannel !== channel) return;
-      set(gauge, data.value);
+      set(gauge, data.value, data.valueText);
       const detail = gauge.querySelector("[data-gauge-detail]");
       if (detail && typeof data.detail === "string") detail.textContent = data.detail;
     });

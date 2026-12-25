@@ -74,7 +74,16 @@ for (const p of pages) {
 }
 
 const guides = pages.filter((p) => p.name.startsWith("UI-")).sort((a, b) => a.name.localeCompare(b.name));
-const order = ["UI-Getting-Started", "UI-Components", "UI-Layouts", "UI-Rapid", "UI-Theming", "UI-Charts"];
+const order = [
+  "UI-Getting-Started",
+  "UI-Components",
+  "UI-Layouts",
+  "UI-Rapid",
+  "UI-Theming",
+  "UI-Charts",
+  "UI-Recipes",
+  "UI-Upgrading",
+];
 guides.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 const refs = pages.filter((p) => p.source.startsWith("docs/reference/")).sort((a, b) => a.name.localeCompare(b.name));
 

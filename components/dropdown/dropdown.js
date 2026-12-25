@@ -6,8 +6,7 @@
  *
  * Inside a scroll container (a table body, a card with overflow) an
  * absolutely-positioned panel gets clipped, so the panel is switched to
- * fixed positioning at the trigger's viewport rect (set through the
- * CSSOM, which strict CSP allows — unlike a style *attribute*). A scroll
+ * fixed positioning beside the trigger (uiFloat.place). A scroll
  * or resize re-places it while the trigger is still inside its container's
  * box, and closes it once the trigger scrolls out of view. (Closing on any
  * scroll made a keyboard user lose the menu: `html:focus-within` scrolls
@@ -34,17 +33,10 @@
 
   function place(panel, trigger) {
     if (!trigger?.closest(CLIPPERS)) return;
-    const r = trigger.getBoundingClientRect();
     panel.classList.add("dropdown__panel--fixed");
-    const width = panel.offsetWidth;
-    const alignEnd = panel.classList.contains("dropdown__panel--end");
-    let left = alignEnd ? r.right - width : r.left;
-    left = Math.max(8, Math.min(left, innerWidth - width - 8));
-    let top = r.bottom + 4;
-    if (top + panel.offsetHeight > innerHeight - 8) top = Math.max(8, r.top - panel.offsetHeight - 4);
-    panel.style.left = `${left}px`;
-    panel.style.top = `${top}px`;
-    panel.classList.toggle("dropdown__panel--above", top < r.top);
+    const align = panel.classList.contains("dropdown__panel--end") ? "end" : "start";
+    const side = globalThis.uiFloat.place(trigger, panel, { side: "bottom", align, offset: 4 });
+    panel.classList.toggle("dropdown__panel--above", side === "top");
   }
 
   // Origin-aware: the panel grows out of its trigger — the middle of the

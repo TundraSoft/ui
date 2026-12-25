@@ -57,13 +57,13 @@ from, to, index, fromIndex }`); refused, the card goes back. With an
 its hidden form (`requestSubmit()` — with rAPId a swap of the board,
 without it a plain post), and each card carries a no-script "Move"
 menu of one POST button per other column (hidden once the script runs),
-so the board works with no script at all. {@link KanbanColumn} and
-{@link KanbanCard} render one column or one card alone.
+so the board works with no script at all. [`KanbanColumn`](#kanbancolumn) and
+[`KanbanCard`](#kanbancard) render one column or one card alone.
 
 ### `kanbanMove`
 
 ```ts
-kanbanMove(body: FormData | URLSearchParams | Readonly): KanbanMove | undefined
+kanbanMove(body: FormData | URLSearchParams | Readonly<Record<string, unknown>>): KanbanMove | undefined
 ```
 
 The move a board posted, for a handler: `card`, `from`, `column` and
@@ -79,92 +79,92 @@ Every piece of text the board prints or speaks, for translation.
 place counted from 1, `{total}` the cards in that column, `{count}` and
 `{limit}` a column's count and WIP limit.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `instructions` | `string` | yes | How the keyboard moves a card: the description of every card (kanban.js). Default: "Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one, Home and End to its top and bottom), Space or Enter to drop it, Escape to cancel.". |
-| `lifted` | `string` | yes | Announced when Space or Enter lifts a card. @default "{card} lifted. {column}, position {position} of {total}." |
-| `moved` | `string` | yes | Announced after each arrow-key move. @default "Moved {card} to {column}, position {position} of {total}." |
-| `dropped` | `string` | yes | Announced when a card is dropped, by key or pointer. @default "{card} dropped in {column}, position {position} of {total}." |
-| `cancelled` | `string` | yes | Announced when Escape (or focus leaving, or a `kanban:move` listener refusing the move) puts the card back. Default: "Move cancelled. {card} is back in {column}, position {position} of {total}.". |
-| `count` | `string` | yes | A column's count for a screen reader (the visible figure is the number alone). @default "Cards: {count}" |
-| `countLimit` | `string` | yes | The same with a WIP limit (visible as "3 / 5"). @default "Cards: {count} of {limit}" |
-| `over` | `string` | yes | Shown beside the count while a column holds more cards than its limit. @default "Over limit" |
-| `empty` | `string` | yes | What an empty column says when it has no `empty` of its own. @default "No cards" |
-| `move` | `string` | yes | The no-script move menu's button. @default "Move" |
-| `moveTo` | `string` | yes | Accessible name of each no-script "move to" button (its visible text is the column's title). @default "Move {card} to {column}" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `instructions` | `string` | yes | `"Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one, Home and End to its top and bottom), Space or Enter to drop it, Escape to cancel."` | How the keyboard moves a card: the description of every card (kanban.js). |
+| `lifted` | `string` | yes | `"{card} lifted. {column}, position {position} of {total}."` | Announced when Space or Enter lifts a card. |
+| `moved` | `string` | yes | `"Moved {card} to {column}, position {position} of {total}."` | Announced after each arrow-key move. |
+| `dropped` | `string` | yes | `"{card} dropped in {column}, position {position} of {total}."` | Announced when a card is dropped, by key or pointer. |
+| `cancelled` | `string` | yes | `"Move cancelled. {card} is back in {column}, position {position} of {total}."` | Announced when Escape (or focus leaving, or a `kanban:move` listener refusing the move) puts the card back. |
+| `count` | `string` | yes | `"Cards: {count}"` | A column's count for a screen reader (the visible figure is the number alone). |
+| `countLimit` | `string` | yes | `"Cards: {count} of {limit}"` | The same with a WIP limit (visible as "3 / 5"). |
+| `over` | `string` | yes | `"Over limit"` | Shown beside the count while a column holds more cards than its limit. |
+| `empty` | `string` | yes | `"Nothing to show."` | What an empty column says when it has no `empty` of its own. |
+| `move` | `string` | yes | `"Move"` | The no-script move menu's button. |
+| `moveTo` | `string` | yes | `"Move {card} to {column}"` | Accessible name of each no-script "move to" button (its visible text is the column's title). |
 
 ### `KanbanCardData`
 
 One card. Only `id` and `title` are needed; the rest are slots.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | What a move posts as `card`, and what `kanban:move` reports. Unique on the board. |
-| `title` | `string` | yes | The card's title: shown, and its name in every announcement and in the no-script move menu. |
-| `href` | `string` |  | The title links here (the card's own page). |
-| `meta` | `Html` |  | Under the title: badges, an avatar, a due date. |
-| `content` | `Html` |  | The card's whole body, drawn by the app, in place of the title and `meta` (the `title` still names the card). |
-| `locked` | `boolean` |  | The card cannot be moved: no drag, no keyboard lift, no move menu. |
-| `attrs` | `Attrs` |  | Extra attributes on the card's `<li>`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | What a move posts as `card`, and what `kanban:move` reports. Unique on the board. |
+| `title` | `string` | yes |  | The card's title: shown, and its name in every announcement and in the no-script move menu. |
+| `href` | `string` |  |  | The title links here (the card's own page). |
+| `meta` | `Html` |  |  | Under the title: badges, an avatar, a due date. |
+| `content` | `Html` |  |  | The card's whole body, drawn by the app, in place of the title and `meta` (the `title` still names the card). |
+| `locked` | `boolean` |  |  | The card cannot be moved: no drag, no keyboard lift, no move menu. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the card's `<li>`. |
 
 ### `KanbanColumnData`
 
 One column.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | What a move posts as `column` (and `from`), and what `kanban:move` reports. |
-| `title` | `string` | yes | The column's heading. |
-| `cards` | `KanbanCardData[]` | yes | The cards, in order. |
-| `count` | `number` |  | The column's total when `cards` is only a page of it. kanban.js moves it by one on each move in or out. @default cards.length |
-| `limit` | `number` |  | A work-in-progress limit: the header shows "count / limit", and a column over it is marked (`data-over`) in the danger tone with `labels.over` beside the count — words, not colour alone. A move into a full column is not refused; a `kanban:move` listener may refuse it. |
-| `empty` | `Html` |  | What the column shows while it holds no card. @default `labels.empty` |
-| `actions` | `Html` |  | In the header after the count: a menu, an add button. |
-| `footer` | `Html` |  | Under the list: an "add a card" form, a "show more" link. |
-| `attrs` | `Attrs` |  | Extra attributes on the column's `<section>`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | What a move posts as `column` (and `from`), and what `kanban:move` reports. |
+| `title` | `string` | yes |  | The column's heading. |
+| `cards` | `KanbanCardData[]` | yes |  | The cards, in order. |
+| `count` | `number` |  | cards.length | The column's total when `cards` is only a page of it. kanban.js moves it by one on each move in or out. |
+| `limit` | `number` |  |  | A work-in-progress limit: the header shows "count / limit", and a column over it is marked (`data-over`) in the danger tone with `labels.over` beside the count — words, not colour alone. A move into a full column is not refused; a `kanban:move` listener may refuse it. |
+| `empty` | `Html` |  | `labels.empty` | What the column shows while it holds no card. |
+| `actions` | `Html` |  |  | In the header after the count: a menu, an add button. |
+| `footer` | `Html` |  |  | Under the list: an "add a card" form, a "show more" link. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the column's `<section>`. |
 
 ### `KanbanHeadingLevel`
 
 The heading level of the column titles.
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `KanbanProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required. The board is `#<id>`, a column `#<id>-col-<column id>`, a card `#<id>-card-<card id>` — stable, so a swap keeps focus and a single column can be swapped alone. |
-| `columns` | `KanbanColumnData[]` | yes | The columns, in order. |
-| `label` | `string` |  | A visible heading above the board; it also names the board. |
-| `ariaLabel` | `string` |  | The board's accessible name when no `label` shows. |
-| `headingLevel` | `KanbanHeadingLevel` |  | Level of the column titles; `label` is one level above. @default 3 |
-| `action` | `string` |  | Where a move posts (`card`, `from`, `column`, `index`; read them with {@link kanbanMove}). With the rAPId runtime the post is a swap of `swapTarget`, so the server answers with the board re-rendered; without it, a plain form post (answer with a redirect back). Without an action the board is client-only: a move stays in the page and `kanban:move` is the app's hook. |
-| `swapTarget` | `string` |  | What the move posts replace. @default `#<id>` (the server answers with `Kanban(props)`) |
-| `csrfToken` | `string` |  | CSRF token for the move forms. |
-| `csrfField` | `string` |  | Name of the CSRF field. @default "_csrf" |
-| `fields` | `Readonly` |  | More hidden fields every move posts (the board's own id on the server, a filter). |
-| `live` | `{ channel: string; action: string }` |  | Live updates (§5): a `rapid:push` on `channel` re-fetches the board from `action` (a GET route answering `Kanban(props)`) and swaps it `outer`, so moves other people make show up. A push that lands while a card is being dragged or is lifted waits until it is put down. Needs rAPId's live module (`ui.live: true`); the board never opens a socket itself. |
-| `labels` | `Partial` |  | Wording of the announcements, counts and the no-script menu, any subset replaced (see {@link KanbanLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the board's `<section>`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required. The board is `#<id>`, a column `#<id>-col-<column id>`, a card `#<id>-card-<card id>` — stable, so a swap keeps focus and a single column can be swapped alone. |
+| `columns` | `KanbanColumnData[]` | yes |  | The columns, in order. |
+| `label` | `string` |  |  | A visible heading above the board; it also names the board. |
+| `ariaLabel` | `string` |  |  | The board's accessible name when no `label` shows. |
+| `headingLevel` | `KanbanHeadingLevel` |  | `3` | Level of the column titles; `label` is one level above. |
+| `action` | `string` |  |  | Where a move posts (`card`, `from`, `column`, `index`; read them with [`kanbanMove`](#kanbanmove)). With the rAPId runtime the post is a swap of `swapTarget`, so the server answers with the board re-rendered; without it, a plain form post (answer with a redirect back). Without an action the board is client-only: a move stays in the page and `kanban:move` is the app's hook. |
+| `swapTarget` | `string` |  | `#<id>` (the server answers with `Kanban(props)`) | What the move posts replace. |
+| `csrfToken` | `string` |  |  | CSRF token for the move forms. |
+| `csrfField` | `string` |  | `"_csrf"` | Name of the CSRF field. |
+| `fields` | `Readonly<Record<string, string>>` |  |  | More hidden fields every move posts (the board's own id on the server, a filter). |
+| `live` | `{ channel: string; action: string }` |  |  | Live updates (§5): a `rapid:push` on `channel` re-fetches the board from `action` (a GET route answering `Kanban(props)`) and swaps it `outer`, so moves other people make show up. A push that lands while a card is being dragged or is lifted waits until it is put down. Needs rAPId's live module (`ui.live: true`); the board never opens a socket itself. |
+| `labels` | `Partial<KanbanLabels>` |  |  | Wording of the announcements, counts and the no-script menu, any subset replaced (see [`KanbanLabels`](#kanbanlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the board's `<section>`. |
 
 ### `KanbanMove`
 
-A move as a handler reads it — see {@link kanbanMove}.
+A move as a handler reads it — see [`kanbanMove`](#kanbanmove).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `card` | `string` | yes | The card's id. |
-| `from` | `string` |  | The column it came from (absent from a hand-written form that left it out). |
-| `column` | `string` | yes | The column it goes to. |
-| `index` | `number` |  | Its place in that column, from 0, counted without the card itself. Absent from a no-script move menu post: put it at the end. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `card` | `string` | yes |  | The card's id. |
+| `from` | `string` |  |  | The column it came from (absent from a hand-written form that left it out). |
+| `column` | `string` | yes |  | The column it goes to. |
+| `index` | `number` |  |  | Its place in that column, from 0, counted without the card itself. Absent from a no-script move menu post: put it at the end. |
 
 ## Constants
 
-- `KANBAN_LABELS`: `KanbanLabels` — English defaults of {@link KanbanLabels}.
+- `KANBAN_LABELS`: `KanbanLabels` — English defaults of [`KanbanLabels`](#kanbanlabels).
 
 ## Usage
 
@@ -181,7 +181,7 @@ Kanban(board)
 ```html
 <section class="kanban" id="sprint" data-kanban="" aria-labelledby="sprint-label" data-label-lifted="{card} lifted. {column}, position {position} of {total}." data-label-moved="Moved {card} to {column}, position {position} of {total}." data-label-dropped="{card} dropped in {column}, position {position} of {total}." data-label-cancelled="Move cancelled. {card} is back in {column}, position {position} of {total}." data-label-count="Cards: {count}" data-label-count-limit="Cards: {count} of {limit}">
   <h2 class="kanban__label" id="sprint-label">Sprint 42</h2>
-  <span id="sprint-help" hidden data-kanban-help>Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one), Space or Enter to drop it, Escape to cancel.</span>
+  <span id="sprint-help" hidden data-kanban-help>Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one, Home and End to its top and bottom), Space or Enter to drop it, Escape to cancel.</span>
   <div class="kanban__columns" data-kanban-columns>
     <section class="kanban__column" id="sprint-col-todo" data-kanban-column="todo" data-kanban-column-title="To do" aria-labelledby="sprint-col-todo-title">
       <header class="kanban__head">
@@ -200,7 +200,7 @@ Kanban(board)
           <details class="kanban__move">
             <summary class="kanban__move-toggle">
               Move
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </summary>
             <form class="kanban__move-form" method="post" action="/sprint/move">
               <input type="hidden" name="_csrf" value="token-from-ctx">
@@ -216,7 +216,7 @@ Kanban(board)
           <details class="kanban__move">
             <summary class="kanban__move-toggle">
               Move
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </summary>
             <form class="kanban__move-form" method="post" action="/sprint/move">
               <input type="hidden" name="_csrf" value="token-from-ctx">
@@ -227,7 +227,7 @@ Kanban(board)
             </form>
           </details>
         </li>
-        <li class="kanban__empty" data-kanban-empty="" hidden="">No cards</li>
+        <li class="kanban__empty" data-kanban-empty="" hidden="">Nothing to show.</li>
       </ul>
     </section>
     <section class="kanban__column" id="sprint-col-doing" data-kanban-column="doing" data-kanban-column-title="In progress" aria-labelledby="sprint-col-doing-title">
@@ -238,7 +238,7 @@ Kanban(board)
           <span class="sr-only" data-kanban-count-spoken>Cards: 1 of 3</span>
         </span>
         <span class="kanban__over">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
           Over limit
         </span>
       </header>
@@ -248,7 +248,7 @@ Kanban(board)
           <details class="kanban__move">
             <summary class="kanban__move-toggle">
               Move
-              <svg width="14" height="14" width="2" …>…</svg>
+              <svg width="14" height="14" …>…</svg>
             </summary>
             <form class="kanban__move-form" method="post" action="/sprint/move">
               <input type="hidden" name="_csrf" value="token-from-ctx">
@@ -259,7 +259,7 @@ Kanban(board)
             </form>
           </details>
         </li>
-        <li class="kanban__empty" data-kanban-empty="" hidden="">No cards</li>
+        <li class="kanban__empty" data-kanban-empty="" hidden="">Nothing to show.</li>
       </ul>
     </section>
     <section class="kanban__column" id="sprint-col-done" data-kanban-column="done" data-kanban-column-title="Done" aria-labelledby="sprint-col-done-title">
@@ -271,7 +271,7 @@ Kanban(board)
         </span>
       </header>
       <ul class="kanban__list" role="list" aria-labelledby="sprint-col-done-title" data-kanban-list>
-        <li class="kanban__empty" data-kanban-empty="">No cards</li>
+        <li class="kanban__empty" data-kanban-empty="">Nothing to show.</li>
       </ul>
     </section>
   </div>
@@ -302,7 +302,7 @@ Kanban({
 
 ```html
 <section class="kanban" id="ideas" data-kanban="" aria-label="Ideas" data-label-lifted="{card} lifted. {column}, position {position} of {total}." data-label-moved="Moved {card} to {column}, position {position} of {total}." data-label-dropped="{card} dropped in {column}, position {position} of {total}." data-label-cancelled="Move cancelled. {card} is back in {column}, position {position} of {total}." data-label-count="Cards: {count}" data-label-count-limit="Cards: {count} of {limit}">
-  <span id="ideas-help" hidden data-kanban-help>Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one), Space or Enter to drop it, Escape to cancel.</span>
+  <span id="ideas-help" hidden data-kanban-help>Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one, Home and End to its top and bottom), Space or Enter to drop it, Escape to cancel.</span>
   <div class="kanban__columns" data-kanban-columns>
     <section class="kanban__column" id="ideas-col-new" data-kanban-column="new" data-kanban-column-title="New" aria-labelledby="ideas-col-new-title">
       <header class="kanban__head">
@@ -316,7 +316,7 @@ Kanban({
         <li class="kanban__card" id="ideas-card-i1" data-kanban-card="i1" data-kanban-title="Dark mode wipe">
           <span class="kanban__card-title">Dark mode wipe</span>
         </li>
-        <li class="kanban__empty" data-kanban-empty="" hidden="">No cards</li>
+        <li class="kanban__empty" data-kanban-empty="" hidden="">Nothing to show.</li>
       </ul>
     </section>
     <section class="kanban__column" id="ideas-col-kept" data-kanban-column="kept" data-kanban-column-title="Kept" aria-labelledby="ideas-col-kept-title">
@@ -328,7 +328,7 @@ Kanban({
         </span>
       </header>
       <ul class="kanban__list" role="list" aria-labelledby="ideas-col-kept-title" data-kanban-list>
-        <li class="kanban__empty" data-kanban-empty="">No cards</li>
+        <li class="kanban__empty" data-kanban-empty="">Nothing to show.</li>
       </ul>
     </section>
   </div>
@@ -352,7 +352,7 @@ KanbanColumn(board, "doing")
       <span class="sr-only" data-kanban-count-spoken>Cards: 1 of 3</span>
     </span>
     <span class="kanban__over">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
       Over limit
     </span>
   </header>
@@ -362,7 +362,7 @@ KanbanColumn(board, "doing")
       <details class="kanban__move">
         <summary class="kanban__move-toggle">
           Move
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </summary>
         <form class="kanban__move-form" method="post" action="/sprint/move">
           <input type="hidden" name="_csrf" value="token-from-ctx">
@@ -373,7 +373,7 @@ KanbanColumn(board, "doing")
         </form>
       </details>
     </li>
-    <li class="kanban__empty" data-kanban-empty="" hidden="">No cards</li>
+    <li class="kanban__empty" data-kanban-empty="" hidden="">Nothing to show.</li>
   </ul>
 </section>
 ```
@@ -386,8 +386,12 @@ Classes defined by `components/kanban/kanban.css` — structural, token-driven; 
 
 ## Behaviour
 
-`components/kanban/kanban.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/kanban/kanban.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-kanban`, `data-kanban-active`, `data-kanban-card`, `data-kanban-column`, `data-kanban-column-title`, `data-kanban-columns`, `data-kanban-count`, `data-kanban-count-spoken`, `data-kanban-count-text`, `data-kanban-dragging`, `data-kanban-empty`, `data-kanban-field`, `data-kanban-form`, `data-kanban-help`, `data-kanban-ignore`, `data-kanban-lifted`, `data-kanban-limit`, `data-kanban-list`, `data-kanban-live`, `data-kanban-live-action`, `data-kanban-locked`, `data-kanban-placeholder`, `data-kanban-settling`, `data-kanban-target`, `data-kanban-title`, `data-label-cancelled`, `data-label-count`, `data-label-count-limit`, `data-label-dropped`, `data-label-lifted`, `data-label-moved`, `data-over`.
+Attributes it reads or writes: `data-kanban`, `data-kanban-active`, `data-kanban-card`, `data-kanban-column`, `data-kanban-column-title`, `data-kanban-columns`, `data-kanban-count`, `data-kanban-count-spoken`, `data-kanban-count-text`, `data-kanban-dragging`, `data-kanban-empty`, `data-kanban-field`, `data-kanban-form`, `data-kanban-help`, `data-kanban-ignore`, `data-kanban-lifted`, `data-kanban-limit`, `data-kanban-list`, `data-kanban-locked`, `data-kanban-placeholder`, `data-kanban-settling`, `data-kanban-target`, `data-kanban-title`, `data-label-cancelled`, `data-label-count`, `data-label-count-limit`, `data-label-dropped`, `data-label-lifted`, `data-label-moved`, `data-live-action`, `data-live-channel`, `data-over`.
 
-Events: `kanban:move`, `rapid:push`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `kanban:move` | yes | `card`, `from`, `to`, `index`, `fromIndex` | on the card once it is dropped, before the move posts; cancelled, it goes back |

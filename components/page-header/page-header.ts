@@ -43,8 +43,8 @@ function titleTag(level: PageHeaderHeadingLevel, title: string | Html): Html {
 
 /**
  * The title row at the top of a page: breadcrumb, heading, actions. It has
- * no outer margin: the content column's gap, a `.stack` around it or a
- * margin utility spaces it from what follows.
+ * no outer margin: the content column's gap, a `.stack` around it or
+ * the page's own CSS spaces it from what follows.
  */
 export function PageHeader(props: PageHeaderProps): Html {
   const level = props.headingLevel ?? 1;

@@ -29,7 +29,7 @@ export type SeparatorProps = {
 /**
  * A rule, optionally with a label in it; vertical for toolbars. It has no
  * outer margin: the parent's gap spaces it (`.stack`, `.cluster`, a
- * Toolbar), or a margin utility in `attrs.class`.
+ * Toolbar), or a class of the page's own in `attrs.class`.
  */
 export function Separator(props: SeparatorProps): Html {
   const vertical = props.orientation === "vertical";

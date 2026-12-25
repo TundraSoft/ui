@@ -24,7 +24,7 @@ Plain HTML first: without JS the deck is a list of cards, each with its
 own small POST form (never a form inside a form — so a `CardStack`
 must not sit inside another form). With JS a swipe clicks the matching
 submit button, so the post is the same whichever way the choice was
-made; a cancelable `cardstack:choose` event (`detail: { card, choice,
+made; a cancelable `card-stack:choose` event (`detail: { card, choice,
 element }`) comes first, and cancelling it keeps the card.
 
 ## Types
@@ -33,15 +33,15 @@ element }`) comes first, and cancelling it keeps the card.
 
 The text `CardStack` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `keep` | `string` | yes | The keep button and the stamp a card shows while it is dragged right. @default "Keep" |
-| `skip` | `string` | yes | The skip button and the stamp shown while it is dragged left. @default "Skip" |
-| `kept` | `string` | yes | Announced after a keep; `{label}` is the card's label. @default "Kept {label}" |
-| `skipped` | `string` | yes | Announced after a skip. @default "Skipped {label}" |
-| `position` | `string` | yes | The deck's place; `{n}` and `{total}` are numbers. @default "Card {n} of {total}" |
-| `done` | `string` | yes | Shown and announced once every card is decided. @default "All done" |
-| `hint` | `string` | yes | Describes the deck's keys to a screen reader. @default "Right arrow keeps, left arrow skips." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `keep` | `string` | yes | `"Keep"` | The keep button and the stamp a card shows while it is dragged right. |
+| `skip` | `string` | yes | `"Skip"` | The skip button and the stamp shown while it is dragged left. |
+| `kept` | `string` | yes | `"Kept {label}."` | Announced after a keep; `{label}` is the card's label. |
+| `skipped` | `string` | yes | `"Skipped {label}."` | Announced after a skip. |
+| `position` | `string` | yes | `"Card {n} of {total}"` | The deck's place; `{n}` and `{total}` are numbers. |
+| `done` | `string` | yes | `"All done"` | Shown and announced once every card is decided. |
+| `hint` | `string` | yes | `"Right arrow keeps, left arrow skips."` | Describes the deck's keys to a screen reader. |
 
 ### `CardStackChoice`
 
@@ -52,27 +52,27 @@ The two answers a card can get, posted as `choice`.
 
 ### `CardStackCard`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Posted as `card` with the choice; also the card's id suffix (`<stack id>-card-<id>`). |
-| `content` | `Html` | yes |  |
-| `label` | `string` |  | Plain text the announcements name the card by. @default the card's first heading, else "Card n" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Posted as `card` with the choice; also the card's id suffix (`<stack id>-card-<id>`). |
+| `content` | `Html` | yes |  |  |
+| `label` | `string` |  | the card's first heading, else "Card n" | Plain text the announcements name the card by. |
 
 ### `CardStackProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `label` | `string` | yes | Visible name of the deck: "Review expiring links". |
-| `cards` | `CardStackCard[]` | yes |  |
-| `action` | `string` |  | Where each card's choice posts: every card holds a small POST form with Skip and Keep submit buttons (`name="choice" value="skip\|keep"`), the card id (`name="card"`) and the CSRF field. The form carries rAPId's `data-action`, so with the runtime a swipe or a button posts in place; without it the page posts and the server answers with the deck minus that card (PRG). Without an action the buttons are plain buttons and the page answers the `cardstack:choose` event. |
-| `target` | `string` |  | The region each post's reply replaces (`data-target`). Default: `#<id>-result`, a polite line under the deck. |
-| `swap` | `"outer" | "append" | "prepend"` |  | How the reply replaces the target (`data-swap`). |
-| `csrfToken` | `string` |  |  |
-| `csrfField` | `string` |  | Default: "_csrf". |
-| `reset` | `Html` |  | Shown with "All done" once every card is decided: a "Start over" link, a summary. |
-| `labels` | `Partial` |  | Built-in text; see `CardStackLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `label` | `string` | yes |  | Visible name of the deck: "Review expiring links". |
+| `cards` | `CardStackCard[]` | yes |  |  |
+| `action` | `string` |  |  | Where each card's choice posts: every card holds a small POST form with Skip and Keep submit buttons (`name="choice" value="skip\|keep"`), the card id (`name="card"`) and the CSRF field. The form carries rAPId's `data-action`, so with the runtime a swipe or a button posts in place; without it the page posts and the server answers with the deck minus that card (PRG). Without an action the buttons are plain buttons and the page answers the `card-stack:choose` event. |
+| `target` | `string` |  | `#<id>-result`, a polite line under the deck | The region each post's reply replaces (`data-target`). |
+| `swap` | `"outer" \| "append" \| "prepend"` |  |  | How the reply replaces the target (`data-swap`). |
+| `csrfToken` | `string` |  |  |  |
+| `csrfField` | `string` |  | `"_csrf"` |  |
+| `reset` | `Html` |  |  | Shown with "All done" once every card is decided: a "Start over" link, a summary. |
+| `labels` | `Partial<CardStackLabels>` |  |  | Built-in text; see `CardStackLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -115,7 +115,7 @@ CardStack({
 ```
 
 ```html
-<section class="card-stack" id="review" role="region" aria-labelledby="review-label" data-card-stack="" data-label-kept="Kept {label}" data-label-skipped="Skipped {label}" data-label-position="Card {n} of {total}" data-label-done="All done">
+<section class="card-stack" id="review" role="region" aria-labelledby="review-label" data-card-stack="" data-label-kept="Kept {label}." data-label-skipped="Skipped {label}." data-label-position="Card {n} of {total}" data-label-done="All done">
   <div class="card-stack__head">
     <p class="card-stack__label" id="review-label">Review expiring links</p>
     <p class="card-stack__position" id="review-position">Card 1 of 2</p>
@@ -157,7 +157,6 @@ CardStack({
     </div>
   </div>
   <p class="sr-only" id="review-hint">Right arrow keeps, left arrow skips.</p>
-  <p class="sr-only" role="status" data-card-stack-status></p>
   <div class="card-stack__result" id="review-result" aria-live="polite"></div>
 </section>
 ```
@@ -170,8 +169,12 @@ Classes defined by `components/card-stack/card-stack.css` — structural, token-
 
 ## Behaviour
 
-`components/card-stack/card-stack.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/card-stack/card-stack.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-card-stack`, `data-card-stack-card`, `data-card-stack-choice`, `data-card-stack-deck`, `data-card-stack-done`, `data-card-stack-label`, `data-card-stack-reset`, `data-card-stack-status`, `data-label-done`, `data-label-kept`, `data-label-position`, `data-label-skipped`.
+Attributes it reads or writes: `data-action`, `data-card-stack`, `data-card-stack-card`, `data-card-stack-choice`, `data-card-stack-deck`, `data-card-stack-done`, `data-card-stack-label`, `data-card-stack-reset`, `data-label-done`, `data-label-kept`, `data-label-position`, `data-label-skipped`.
 
-Events: `cardstack:choose`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `card-stack:choose` | yes | `card`, `choice`, `element` | on the root, before the card leaves and its form posts |

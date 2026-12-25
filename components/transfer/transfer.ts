@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 
 /** The text `Transfer` prints of its own. */
 export type TransferLabels = {
@@ -17,9 +18,9 @@ export type TransferLabels = {
    * Default "Search {titleLower}".
    */
   search: string;
-  /** Shown in a list with nothing in it (transfer.js reads `data-empty-text`). Default "Nothing here". */
+  /** Shown in a list with nothing in it. Default "Nothing to show." */
   empty: string;
-  /** Shown when a search matches nothing (`data-no-match-text`). Default "No matches". */
+  /** Shown when a search matches nothing. Default "No matches." */
   noMatch: string;
   /** Accessible name of the group of move buttons. Default "Move items". */
   controls: string;
@@ -31,6 +32,10 @@ export type TransferLabels = {
   toSource: string;
   /** Name and tooltip of the « button. Default "Move all to available". */
   allToSource: string;
+  /** Announced when one item moves; `{name}` is the item, `{title}` the list it went to. Default "{name} moved to {title}." */
+  movedOne: string;
+  /** Announced when several move; `{n}` and `{title}` are filled. Default "{n} items moved to {title}." */
+  moved: string;
 };
 
 /** English defaults of `TransferLabels`. */
@@ -39,21 +44,19 @@ export const TRANSFER_LABELS: TransferLabels = {
   targetTitle: "Chosen",
   searchPlaceholder: "Search",
   search: "Search {titleLower}",
-  empty: "Nothing here",
-  noMatch: "No matches",
+  empty: "Nothing to show.",
+  noMatch: "No matches.",
   controls: "Move items",
   allToTarget: "Move all to chosen",
   toTarget: "Move selected to chosen",
   toSource: "Move selected to available",
   allToSource: "Move all to available",
+  movedOne: "{name} moved to {title}.",
+  moved: "{n} items moved to {title}.",
 };
 
-/** Fill the `{name}` placeholders of a label. */
-const fill = (text: string, values: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
-
-/** Height of each list: sm 12rem, md 16rem, lg 24rem. */
-export type TransferSize = "sm" | "md" | "lg";
+/** The height of each list, from the kit's `maxHeight` scale: 15 / 24 / 36rem. */
+export type TransferMaxHeight = "sm" | "md" | "lg";
 
 export type TransferOption = {
   /** What the form posts for this item. */
@@ -77,15 +80,29 @@ export type TransferProps = {
   targetTitle?: string;
   /** A search box above each list that filters its items. @default true */
   searchable?: boolean;
-  /** @default "md" */
-  size?: TransferSize;
+  /** How tall each list is; it scrolls inside itself. @default "sm" */
+  maxHeight?: TransferMaxHeight;
   /** At least one item must be chosen. */
   required?: boolean;
   /** Text for `required` (→ `data-msg-required` on the native select). */
   requiredMessage?: string;
+  /** Nothing can be moved, searched or focused, and nothing is posted. */
   disabled?: boolean;
+  /** Accessible name of the pair of lists when no visible label names it; wins over `labelledBy`. */
+  ariaLabel?: string;
+  /**
+   * Id of the visible label that names it (a FormField passes it): on the
+   * group and the native select, and before each list's own title
+   * ("Reviewers Chosen").
+   */
+  labelledBy?: string;
+  /** Paint the error state (a server-side `RapidFormError` for this field): a danger edge on the chosen list. */
+  invalid?: boolean;
+  /** Id(s) of the text that describes it (a FormField's help or error) → `aria-describedby` on the chosen list. */
+  describedBy?: string;
   /** Built-in text; see `TransferLabels`. */
   labels?: Partial<TransferLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -104,8 +121,8 @@ const MOVES = [
  * and fires `change` on it, so `filter.js`, `autosubmit` and a form's
  * validation see an ordinary multi select. Lists are `role="listbox"`
  * (`aria-multiselectable`): click or Space marks an item, double-click or
- * Enter moves it, arrows walk, Home/End jump, Ctrl+A marks every visible
- * item; the search box above each list filters it. Below 768px the lists
+ * Enter moves it, arrows walk, Home/End jump, a letter finds an item,
+ * Ctrl+A marks every visible one; the search box above each list filters it. Below 768px the lists
  * stack and the buttons turn into a row between them.
  */
 export function Transfer(props: TransferProps): Html {
@@ -114,17 +131,25 @@ export function Transfer(props: TransferProps): Html {
     targetTitle: props.targetTitle,
   });
   const id = props.id;
-  const size = props.size ?? "md";
   const searchable = props.searchable !== false;
+  const named = nameAttrs(props);
+  const labelledBy = named["aria-labelledby"];
+  const state: Attrs = {
+    "aria-invalid": props.invalid ? "true" : undefined,
+    "aria-describedby": props.describedBy,
+  };
   const root = classAttrs(
     "transfer",
     mergeAttrs(props.attrs, {
       id,
+      role: props.ariaLabel || labelledBy ? "group" : undefined,
+      ...named,
       "data-transfer": "",
       "data-validate-group": "",
       "data-transfer-disabled": props.disabled ? "" : undefined,
+      ...labelAttrs({ moved: l.moved, movedOne: l.movedOne }),
     }),
-    `transfer--${size}`,
+    `transfer--${props.maxHeight ?? "sm"}`,
   );
   const native = html`<select ${
     classAttrs("transfer__native", {
@@ -135,7 +160,8 @@ export function Transfer(props: TransferProps): Html {
       disabled: props.disabled ? "" : undefined,
       "data-msg-required": props.requiredMessage,
       "data-validate-proxy": `#${id}-target`,
-      "aria-label": l.targetTitle,
+      ...(props.ariaLabel || labelledBy ? named : { "aria-label": l.targetTitle }),
+      ...state,
     })
   }>${
     props.options.map((o) =>
@@ -155,8 +181,9 @@ export function Transfer(props: TransferProps): Html {
           "data-validate-skip": "",
           form: `${id}-search-scope`,
           placeholder: l.searchPlaceholder,
-          "aria-label": fill(l.search, { title, titleLower: title.toLowerCase() }),
+          "aria-label": fillLabel(l.search, { title, titleLower: title.toLowerCase() }),
           autocomplete: "off",
+          disabled: props.disabled ? "" : undefined,
         })
       }>`
       : "";
@@ -171,8 +198,10 @@ export function Transfer(props: TransferProps): Html {
         id: `${id}-${side}`,
         role: "listbox",
         "aria-multiselectable": "true",
-        "aria-labelledby": `${id}-${side}-title`,
-        tabindex: "0",
+        "aria-labelledby": `${labelledBy ? `${labelledBy} ` : ""}${id}-${side}-title`,
+        ...(side === "target" ? { ...state, "aria-required": props.required ? "true" : undefined } : {}),
+        "aria-disabled": props.disabled ? "true" : undefined,
+        tabindex: props.disabled ? undefined : "0",
       })
     }>${
       items.map((o) =>
@@ -184,15 +213,15 @@ export function Transfer(props: TransferProps): Html {
               "aria-disabled": o.disabled ? "true" : undefined,
               "data-value": o.value,
               "data-index": String(props.options.indexOf(o)),
-              tabindex: "-1",
+              tabindex: props.disabled ? undefined : "-1",
             })}><span class="transfer__check" aria-hidden="true">${Icon("check", {
               size: 14,
             })}</span><span class="transfer__label">${o.label}</span></li>
         `
       )
     }</ul>
-      <p class="transfer__empty" data-transfer-empty data-empty-text="${l.empty}" data-no-match-text="${l.noMatch}" ${
-      items.length ? "hidden" : ""
+      <p class="transfer__empty" data-transfer-empty ${
+      renderAttrs({ ...labelAttrs({ empty: l.empty, noMatch: l.noMatch }), hidden: items.length ? "" : undefined })
     }>${l.empty}</p>
     </div>`;
   };

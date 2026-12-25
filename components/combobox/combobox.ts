@@ -1,11 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { Tone } from "../../shared/vocabulary.ts";
 import type { InputSize } from "../input/input.ts";
-
-/** The kit's tone vocabulary, for an option's dot. */
-export type ComboboxTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
 export type ComboboxOption = {
   /** What is submitted when the option is picked. */
@@ -26,7 +24,7 @@ export type ComboboxOption = {
    * `data-tone` on `.combobox__option` and `.combobox__token` for an app's
    * own styling. Colour alone: the label still has to say what it means.
    */
-  tone?: ComboboxTone;
+  tone?: Tone;
 };
 
 /** When the list opens: on focus (the whole list at once) or only once something is typed. */
@@ -87,12 +85,18 @@ export type ComboboxLabels = {
   createFailed: string;
   /** Shown while a server search (`action`) is on its way. @default "Searching…" */
   searching: string;
+  /** Shown in the list, and announced, when a server search failed. @default "Could not search. Try again." */
+  error: string;
   /** `tags`: a token `tags.pattern` does not match. @default "“{value}” is not a valid tag." */
   pattern: string;
   /** `tags`: a token longer than `tags.maxLength`. @default "A tag can be at most {max} characters long." */
   maxLength: string;
+  /** The same when `tags.maxLength` is 1. @default "A tag can be at most {max} character long." */
+  maxLengthOne: string;
   /** `tags`: a token beyond `tags.max`. @default "No more than {max} tags." */
   max: string;
+  /** The same when `tags.max` is 1. @default "No more than {max} tag." */
+  maxOne: string;
 };
 
 /** English defaults of {@link ComboboxLabels}. */
@@ -119,9 +123,12 @@ export const COMBOBOX_LABELS: ComboboxLabels = {
   createOpen: "Create new",
   createFailed: "Could not create it. Try again.",
   searching: "Searching…",
+  error: "Could not search. Try again.",
   pattern: "“{value}” is not a valid tag.",
   maxLength: "A tag can be at most {max} characters long.",
+  maxLengthOne: "A tag can be at most {max} character long.",
   max: "No more than {max} tags.",
+  maxOne: "No more than {max} tag.",
 };
 
 /**
@@ -186,13 +193,14 @@ export type ComboboxProps = {
   label?: string;
   /**
    * The input's accessible name when there is no visible `label` — a
-   * toolbar filter ("Organisation"). Names the listbox too. Ignored when
-   * `label` or `labelledBy` is given.
+   * toolbar filter ("Organisation"). Names the listbox too, and wins over
+   * `label` and `labelledBy`.
    */
   ariaLabel?: string;
   /**
-   * Id(s) of the element(s) that name the input — a heading or a toolbar
-   * caption already on the page. Wins over `label` and `ariaLabel`.
+   * Id(s) of the element(s) that name the input: the visible label (a
+   * FormField passes it), a heading or a caption already on the page.
+   * Wins over `label`.
    */
   labelledBy?: string;
   /** Placeholder of the text input. */
@@ -205,7 +213,7 @@ export type ComboboxProps = {
    * The picked value(s). With `creatable`, a value no option holds is one
    * that was created: it is shown as its own text.
    */
-  selected?: string | string[];
+  value?: string | string[];
   /**
    * Options for picked values that `options` does not hold — with a
    * server-searched list the first page rarely contains them, and a token
@@ -369,10 +377,6 @@ export type ComboboxProps = {
   attrs?: Attrs;
 };
 
-/** `{name}` placeholders in a label, filled in. Unknown names are left as written. */
-const fill = (text: string, vars: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole));
-
 /** The comparison "is this text an option or a token already": trimmed, case ignored. combobox.js does the same. */
 const fold = (text: string): string => text.normalize("NFC").trim().toLowerCase();
 const same = (a: string, b: string): boolean => fold(a) === fold(b);
@@ -409,7 +413,7 @@ function withMatch(label: string, query?: string): Html {
 }
 
 /** An option's tone, as the dot before its label (and its token's, and a Select's closed value). */
-export const toneDot = (tone?: ComboboxTone): Html | "" =>
+export const toneDot = (tone?: Tone): Html | "" =>
   tone ? html`<span class="combobox__tone" aria-hidden="true"></span>` : "";
 
 const toSet = (selected?: string | string[]) =>
@@ -428,16 +432,18 @@ function createOption(id: string, text: string, label: string): Html {
         "data-label-create": changed(label, "create"),
       })}><span class="combobox__option-lead" aria-hidden="true">${Icon("plus", {
         size: 15,
-      })}</span><span class="combobox__option-label">${fill(label, { value: text })}</span></div>
+      })}</span><span class="combobox__option-label">${fillLabel(label, { value: text })}</span></div>
   `;
 }
 
 export type ComboboxListProps =
   & Pick<
     ComboboxProps,
-    "id" | "options" | "query" | "selected" | "total"
+    "id" | "options" | "query" | "total"
   >
   & {
+    /** The picked value(s): the rows that carry the tick (`Combobox({ value })`). */
+    selected?: string | string[];
     /**
      * Text to offer as a "Create …" row after the options (a creatable
      * Combobox, a tag field with suggestions). The route passes the query
@@ -457,7 +463,9 @@ const count = (n: number) => n.toLocaleString("en");
 
 /**
  * The listbox alone — what a route returns for a swap of `#<id>-list`
- * (§3: every swap target needs a self-contained partial).
+ * (§3: every swap target needs a self-contained partial). It is what the
+ * listbox holds, with no element of its own around it, so it takes no
+ * `attrs`: those go on the `Combobox`.
  */
 export function ComboboxList(props: ComboboxListProps): Html {
   const l = resolveLabels(COMBOBOX_LABELS, props.labels);
@@ -497,7 +505,7 @@ export function ComboboxList(props: ComboboxListProps): Html {
   const more = total === undefined
     ? ""
     : html`<div class="combobox__more" role="presentation">${
-      l.more.replace("{shown}", count(shown)).replace("{total}", count(total))
+      fillLabel(l.more, { shown: count(shown), total: count(total) })
     }</div>`;
   const matches = total ?? shown;
   // The create row stands in for "No matches.": there is something to do.
@@ -519,7 +527,7 @@ export function ComboboxList(props: ComboboxListProps): Html {
               matchOther: changed(l.matchOther, "matchOther"),
             }),
           },
-        )}>${fill(matches === 1 ? l.matchOne : l.matchOther, { n: count(matches) })}</span></div>
+        )}>${fillLabel(matches === 1 ? l.matchOne : l.matchOther, { n: count(matches) })}</span></div>
   `;
 }
 
@@ -560,7 +568,7 @@ function drawTokens(o: {
             opt?.tone,
           )}${o.lead && opt?.lead
             ? html`<span class="combobox__token-lead" aria-hidden="true">${opt.lead}</span>`
-            : ""}${label}<button type="button" class="chip__remove combobox__token-remove" aria-label="${fill(
+            : ""}${label}<button type="button" class="chip__remove combobox__token-remove" aria-label="${fillLabel(
               o.remove,
               { label: value === undefined ? "{label}" : label },
             )}" data-combobox-remove="${v}"${renderAttrs({ disabled })}>${Icon("x", {
@@ -575,15 +583,17 @@ function drawTokens(o: {
   return { blank: tokens.pop(), tokens, labels };
 }
 
-/** The token summary the input is described by, and the polite live region changes are announced in. */
+/** The token summary the input is described by. */
 const tokenStatus = (id: string, summary: string): Html =>
-  html`
-    <span class="sr-only" id="${id}-selected" data-combobox-selected>${summary}</span><span class="sr-only"
-      role="status" data-combobox-status></span>
-  `;
+  html`<span class="sr-only" id="${id}-selected" data-combobox-selected>${summary}</span>`;
 
 /** The error slot (the one form.js reports into) and the help text, which gives way to it. */
-const fieldNotes = (id: string, error: string | undefined, hint: string | undefined, hintId?: string): Html =>
+const fieldNotes = (
+  id: string,
+  error: string | undefined,
+  hint: string | undefined,
+  hintId: string | undefined,
+): Html =>
   html`${error ? html`<p class="form-field__error" id="${id}-error" role="alert">${error}</p>` : ""}${
     hint
       ? html`
@@ -601,7 +611,8 @@ const ids = (...parts: (string | false | undefined)[]): string | undefined =>
  * token (`multi`); the text box itself is never submitted. `action` makes
  * the server filter (it answers with `ComboboxList`), `creatable` lets
  * text that matches nothing become a value, and `multi` + `creatable` +
- * `tags` is a free-text tag field.
+ * `tags` is a free-text tag field. `combobox:change` fires on the root for
+ * every change a person makes: `detail.value`, or `detail.values` (`multi`).
  *
  * Combobox or Select? A one-of-these-options field whose options are in
  * the page is a `Select` (native-backed, works without the script); a
@@ -610,7 +621,7 @@ const ids = (...parts: (string | false | undefined)[]): string | undefined =>
 export function Combobox(props: ComboboxProps): Html {
   if (props.tags && props.multi && props.creatable) return tagField(props);
   const listId = `${props.id}-list`;
-  const selected = toSet(props.selected);
+  const selected = toSet(props.value);
   const known = [...props.options, ...(props.selectedOptions ?? [])];
   const labels = resolveLabels(COMBOBOX_LABELS, props.labels);
   const creatable = Boolean(props.creatable || props.createForm);
@@ -621,11 +632,12 @@ export function Combobox(props: ComboboxProps): Html {
   // A value no option holds is one that was created: its text is its label.
   const createdText = !props.multi && creatable && !current ? [...selected][0] ?? "" : "";
   const typeOnly = props.openOn === "type";
-  // One name for the input and its listbox: an explicit labelledBy, else
-  // the visible label, else ariaLabel.
+  const hintId = props.hint ? `${props.id}-hint` : undefined;
+  // One name for the input and its listbox: ariaLabel, else an
+  // explicit labelledBy, else the visible label.
   const labelId = props.label ? `${props.id}-label` : undefined;
-  const labelledBy = props.labelledBy ?? labelId;
-  const ariaLabel = labelledBy ? undefined : props.ariaLabel;
+  const ariaLabel = props.ariaLabel;
+  const labelledBy = ariaLabel ? undefined : props.labelledBy ?? labelId;
 
   const { tokens, labels: tokenLabels, blank: blankToken } = drawTokens({
     multi: Boolean(props.multi),
@@ -693,12 +705,14 @@ export function Combobox(props: ComboboxProps): Html {
           "aria-label": ariaLabel,
           // A visible <label for> already names the input; only a caller's
           // own labelledBy goes on it.
-          "aria-labelledby": props.labelledBy,
+          "aria-labelledby": ariaLabel ? undefined : props.labelledBy,
           "aria-invalid": invalid ? "true" : undefined,
           "aria-describedby": ids(
             props.describedBy,
             props.error && `${props.id}-error`,
             props.multi && `${props.id}-selected`,
+            // (The help text stands aside for an error, and is not read with it.)
+            !props.error && hintId,
           ),
           "data-combobox-action": props.action,
           "data-combobox-load-on-focus": props.action && props.loadOnFocus && !typeOnly ? "" : undefined,
@@ -706,6 +720,7 @@ export function Combobox(props: ComboboxProps): Html {
           "data-combobox-min-chars": typeOnly && props.minChars !== undefined ? String(props.minChars) : undefined,
           "data-combobox-target": props.action ? `#${listId}` : undefined,
           "aria-required": props.required ? "true" : undefined,
+          "data-msg-required": props.required ? props.requiredMessage : undefined,
           "data-combobox-required": props.required
             ? props.requiredMessage ?? (props.multi ? labels.requiredMulti : labels.required)
             : undefined,
@@ -722,19 +737,27 @@ export function Combobox(props: ComboboxProps): Html {
           "aria-labelledby": labelledBy,
           "aria-multiselectable": props.multi ? "true" : undefined,
           // The notes combobox.js writes when it filters the list itself.
-          "data-combobox-empty": changed(labels.empty, "empty"),
-          "data-combobox-selected-text": props.multi ? changed(labels.alreadySelected, "alreadySelected") : undefined,
+          "data-label-empty": changed(labels.empty, "empty"),
+          "data-label-already-selected": props.multi ? changed(labels.alreadySelected, "alreadySelected") : undefined,
           "data-label-searching": changed(labels.searching, "searching"),
+          "data-label-error": changed(labels.error, "error"),
         })}${props.open ? "" : html`
         hidden
-      `}>${ComboboxList({ ...props, labels, create: offer ? query : undefined })}</div></div>${props.multi
+      `}>${ComboboxList({
+        ...props,
+        selected: props.value,
+        labels,
+        create: offer ? query : undefined,
+      })}</div></div>${props.multi
         ? tokenStatus(
           props.id,
-          tokenLabels.length ? fill(labels.selected, { count: tokenLabels.length, list: tokenLabels.join(", ") }) : "",
+          tokenLabels.length
+            ? fillLabel(labels.selected, { count: tokenLabels.length, list: tokenLabels.join(", ") })
+            : "",
         )
         : ""}${props.multi ? html`<template data-combobox-token>${blankToken}</template>` : ""}${creatable
         ? html`<template data-combobox-create-template>${createOption(props.id, "", labels.create)}</template>`
-        : ""}${fieldNotes(props.id, props.error, props.hint)}</div>${props.createForm
+        : ""}${fieldNotes(props.id, props.error, props.hint, hintId)}</div>${props.createForm
         ? createPanel(props.id, props.createForm, props.createAction, labels)
         : ""}
   `;
@@ -770,6 +793,8 @@ export type ComboboxCreatedProps = {
   label: string;
   /** Its lead (a kind chip): shown in the list, and in the token with `tokenLead`. */
   lead?: Html;
+  /** Extra attributes for the root element; `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -779,8 +804,8 @@ export type ComboboxCreatedProps = {
  */
 export function ComboboxCreated(props: ComboboxCreatedProps): Html {
   return html`
-    <div class="combobox__created" data-combobox-created data-value="${props.value}" data-label="${props
-      .label}"
+    <div${classAttrs("combobox__created", props.attrs)} data-combobox-created data-value="${props
+      .value}" data-label="${props.label}"
       hidden>${props.lead ? html`<span class="combobox__option-lead">${props.lead}</span>` : ""}</div>
   `;
 }
@@ -800,7 +825,7 @@ function tagField(props: ComboboxProps): Html {
   const separators = given.length ? given : [","];
   const joiner = separators[0].trim() === "" ? separators[0] : `${separators[0]} `;
   const tags: string[] = [];
-  for (const tag of [...toSet(props.selected)]) {
+  for (const tag of [...toSet(props.value)]) {
     if (tag.trim() && !tags.some((t) => same(t, tag))) tags.push(tag.trim());
   }
   const listId = `${props.id}-list`;
@@ -809,8 +834,8 @@ function tagField(props: ComboboxProps): Html {
   const disabled = props.disabled ? "" : undefined;
   const invalid = Boolean(props.invalid || props.error);
   const labelId = props.label ? `${props.id}-label` : undefined;
-  const labelledBy = props.labelledBy ?? labelId;
-  const ariaLabel = labelledBy ? undefined : props.ariaLabel;
+  const ariaLabel = props.ariaLabel;
+  const labelledBy = ariaLabel ? undefined : props.labelledBy ?? labelId;
   const hintId = props.hint ? `${props.id}-hint` : undefined;
   const limit = (n: number | undefined) => (n !== undefined && n > 0 ? String(Math.floor(n)) : undefined);
 
@@ -833,9 +858,10 @@ function tagField(props: ComboboxProps): Html {
         "aria-label": ariaLabel,
         "aria-labelledby": labelledBy,
         // The notes combobox.js writes when it filters the list itself.
-        "data-combobox-empty": changed(labels.empty, "empty"),
-        "data-combobox-selected-text": changed(labels.alreadySelected, "alreadySelected"),
+        "data-label-empty": changed(labels.empty, "empty"),
+        "data-label-already-selected": changed(labels.alreadySelected, "alreadySelected"),
         "data-label-searching": changed(labels.searching, "searching"),
+        "data-label-error": changed(labels.error, "error"),
       })}
         hidden>${ComboboxList({
           id: props.id,
@@ -884,7 +910,7 @@ function tagField(props: ComboboxProps): Html {
           required: props.required ? "" : undefined,
           disabled,
           "aria-label": ariaLabel,
-          "aria-labelledby": props.labelledBy,
+          "aria-labelledby": ariaLabel ? undefined : props.labelledBy,
           "aria-required": props.required ? "true" : undefined,
           "aria-invalid": invalid ? "true" : undefined,
           // (The help text stands aside for an error, and is not read with it.)
@@ -900,10 +926,13 @@ function tagField(props: ComboboxProps): Html {
           "data-combobox-min-chars": hasList && typeOnly && props.minChars !== undefined
             ? String(props.minChars)
             : undefined,
+          "data-msg-required": props.required ? props.requiredMessage : undefined,
           "data-combobox-required": props.required ? props.requiredMessage ?? labels.requiredMulti : undefined,
           "data-msg-pattern": opts.pattern ? labels.pattern : undefined,
-          "data-msg-max-length": limit(opts.maxLength) ? labels.maxLength : undefined,
-          "data-msg-max": limit(opts.max) ? labels.max : undefined,
+          "data-msg-max-length": limit(opts.maxLength)
+            ? labels[limit(opts.maxLength) === "1" ? "maxLengthOne" : "maxLength"]
+            : undefined,
+          "data-msg-max": limit(opts.max) ? labels[limit(opts.max) === "1" ? "maxOne" : "max"] : undefined,
         })}></div>${list}</div>${tokenStatus(
           props.id,
           "",

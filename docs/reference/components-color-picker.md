@@ -38,39 +38,42 @@ How the value is shown in the field and posted: `#rrggbb`, `rgb(r g b)`, `hsl(h 
 
 The words a `ColorPicker` prints of its own (all of them for screen readers and tooltips).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | Accessible name of the trigger, the panel and the native input, when `ariaLabel` gives none. @default "Colour" |
-| `area` | `string` | yes | Accessible name of the saturation/brightness square. @default "Saturation and brightness" |
-| `areaValue` | `string` | yes | What the square reads as its value: `{s}` saturation, `{b}` brightness, both 0–100. @default "Saturation {s}%, brightness {b}%" |
-| `hue` | `string` | yes | Label of the hue slider. @default "Hue" |
-| `alpha` | `string` | yes | Label of the alpha slider. @default "Alpha" |
-| `value` | `string` | yes | Accessible name of the text field. @default "Colour value" |
-| `contrast` | `string` | yes | Tooltip of the contrast ratio. @default "Contrast against the page surface" |
-| `presets` | `string` | yes | Accessible name of the group of preset swatches. @default "Presets" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes | `"Colour"` | Accessible name of the trigger, the panel and the native input, when `ariaLabel` gives none. |
+| `area` | `string` | yes | `"Saturation and brightness"` | Accessible name of the saturation/brightness square. |
+| `areaValue` | `string` | yes | `"Saturation {s}%, brightness {b}%"` | What the square reads as its value: `{s}` saturation, `{b}` brightness, both 0–100. |
+| `hue` | `string` | yes | `"Hue"` | Label of the hue slider. |
+| `alpha` | `string` | yes | `"Alpha"` | Label of the alpha slider. |
+| `value` | `string` | yes | `"Colour value"` | Accessible name of the text field. |
+| `contrast` | `string` | yes | `"Contrast against the page surface"` | Tooltip of the contrast ratio. |
+| `presets` | `string` | yes | `"Presets"` | Accessible name of the group of preset swatches. |
 
 ### `ColorPickerProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the trigger carries it (the root when `inline`); the panel is `<id>-panel`, the native input `<id>-native`. |
-| `name` | `string` |  |  |
-| `value` | `string` |  | Any CSS colour the script can parse: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`. @default "#3b82f6" |
-| `format` | `ColorFormat` |  | Default: "hex". |
-| `alpha` | `boolean` |  | An alpha slider. The posted value then carries the alpha (`#rrggbbaa`, `rgb(… / a)`); a no-JS page posts the native input's opaque colour. |
-| `presets` | `string[]` |  | Swatches under the picker, any parseable colour each. |
-| `inline` | `boolean` |  | Draw the panel in the flow, always open, with no trigger. |
-| `ariaLabel` | `string` |  | Accessible name of the trigger and the panel. @default `labels.label`, "Colour" |
-| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`): the trigger and the no-script native input take it as `aria-labelledby`, which wins over `ariaLabel`. |
-| `describedBy` | `string` |  | Id(s) of the text that describes the field (a `FormField`'s help or error): `aria-describedby` on the trigger and the native input. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ColorPickerLabels}). |
-| `disabled` | `boolean` |  |  |
-| `size` | `InputSize` |  | The trigger's height and type, as `Input({ size })`. @default "md" |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the trigger carries it (the root when `inline`); the panel is `<id>-panel`, the native input `<id>-native`. |
+| `name` | `string` |  |  |  |
+| `value` | `string` |  | `"#3b82f6"` | Any CSS colour the script can parse: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`. It is shown and posted as given until the colour is changed; a change is written in `format`. |
+| `format` | `ColorFormat` |  | `"hex"` |  |
+| `alpha` | `boolean` |  |  | An alpha slider. The posted value then carries the alpha (`#rrggbbaa`, `rgb(… / a)`); a no-JS page posts the native input's opaque colour. |
+| `presets` | `string[]` |  |  | Swatches under the picker, any parseable colour each. |
+| `inline` | `boolean` |  |  | Draw the panel in the flow, always open, with no trigger. |
+| `ariaLabel` | `string` |  | `labels.label`, "Colour" | Accessible name when no visible label names the picker; wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it): the trigger, which adds the colour shown ("Accent #3b82f6"), the panel and the no-script native input take it as `aria-labelledby`. |
+| `describedBy` | `string` |  |  | Id(s) of the text that describes the field (a `FormField`'s help or error): `aria-describedby` on the trigger and the native input. |
+| `labels` | `Partial<ColorPickerLabels>` |  |  | Built-in text, any subset replaced (see [`ColorPickerLabels`](#colorpickerlabels)). |
+| `disabled` | `boolean` |  |  |  |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `required` | `boolean` |  |  | Goes on the native input, as on every other field. A colour field always holds a colour (HTML has no empty one), so it is always met. |
+| `requiredMessage` | `string` |  |  | Shown if `required` ever fails (a page that empties the field itself). |
+| `size` | `InputSize` |  | `"md"` | The trigger's height and type, as `Input({ size })`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `COLOR_PICKER_LABELS`: `ColorPickerLabels` — English defaults of {@link ColorPickerLabels}.
+- `COLOR_PICKER_LABELS`: `ColorPickerLabels` — English defaults of [`ColorPickerLabels`](#colorpickerlabels).
 
 ## Usage
 
@@ -99,9 +102,9 @@ FormField({
   <div class="color-picker" data-color-picker="" data-color="#3b82f6" data-format="hex" data-label-area-value="Saturation {s}%, brightness {b}%">
     <input type="color" class="color-picker__native" id="brand-native" name="brand" value="#3b82f6" aria-label="Colour">
     <div class="color-picker__ui">
-      <button type="button" class="color-picker__trigger" id="brand" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="brand-panel" aria-label="Colour">
+      <button type="button" class="color-picker__trigger" id="brand" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="brand-panel" aria-label="Colour" aria-labelledby="brand brand-text">
         <span class="color-picker__swatch" aria-hidden="true"></span>
-        <span class="color-picker__text" data-color-picker-text>#3b82f6</span>
+        <span class="color-picker__text" id="brand-text" data-color-picker-text>#3b82f6</span>
       </button>
       <div class="color-picker__panel" id="brand-panel" role="dialog" aria-label="Colour" hidden="">
         <div class="color-picker__area" data-color-picker-area="" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -142,9 +145,9 @@ ColorPicker({ id: "tint", name: "tint", value: "#0f172a80", alpha: true, format:
 <div class="color-picker" data-color-picker="" data-color="#0f172a80" data-format="hsl" data-alpha="" data-label-area-value="Saturation {s}%, brightness {b}%">
   <input type="color" class="color-picker__native" id="tint-native" name="tint" aria-label="Colour">
   <div class="color-picker__ui">
-    <button type="button" class="color-picker__trigger" id="tint" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="tint-panel" aria-label="Colour">
+    <button type="button" class="color-picker__trigger" id="tint" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="tint-panel" aria-label="Colour" aria-labelledby="tint tint-text">
       <span class="color-picker__swatch" aria-hidden="true"></span>
-      <span class="color-picker__text" data-color-picker-text>#0f172a80</span>
+      <span class="color-picker__text" id="tint-text" data-color-picker-text>#0f172a80</span>
     </button>
     <div class="color-picker__panel" id="tint-panel" role="dialog" aria-label="Colour" hidden="">
       <div class="color-picker__area" data-color-picker-area="" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -206,8 +209,12 @@ Classes defined by `components/color-picker/color-picker.css` — structural, to
 
 ## Behaviour
 
-`components/color-picker/color-picker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/color-picker/color-picker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-contrast`, `data-color-picker-disabled`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-format`, `data-label-area-value`, `data-pass`, `data-theme`.
 
-Events: `color-picker:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `color-picker:change` |  | `hex`, `rgb`, `hsl`, `alpha`, `value` | on the root for every colour, while a slider is dragged too |

@@ -68,9 +68,10 @@ All in `tokens/default.css`, on `:root`, dark variants in the two blocks describ
 - Surfaces: `--color-canvas` (page ground), `--color-surface` (card ground), `--color-surface-alt`,
   `--color-surface-sunken`, `--color-surface-inverse`, `--color-overlay`. At night `--color-surface-sunken` is expected
   to sit a step _above_ the canvas (lighter), as the default palette's does: the quiet fills that use it (subtle
-  buttons, the neutral alert, hover grounds) vanish on a sunken that steps down. The small discs that must show whatever
-  the theme does have knobs of their own, `--compare-table-mark-ground` and `--timeline-marker-ground` (default: an 8%
-  tint of the text colour).
+  buttons, the neutral alert) vanish on a sunken that steps down. It is also the one hover ground: every row, option,
+  menu link and ghost button takes it under the pointer. `--btn-ghost-hover-ground` changes it for ghost buttons alone.
+  The small discs that must show whatever the theme does have knobs of their own, `--compare-table-mark-ground` and
+  `--timeline-marker-ground` (default: an 8% tint of the text colour).
 - Text: `--color-text`, `--color-text-muted`, `--color-text-subtle` (the lightest legal text, ≥ 4.5:1),
   `--color-text-inverse`, `--color-disabled`, `--color-disabled-text`.
 - Borders: `--color-border`, `--color-border-subtle`, `--color-border-strong`, `--color-border-control` (form-control
@@ -97,8 +98,9 @@ heights are fixed, not padding-derived); `--container-max-width`.
 
 **Touch**: on a coarse pointer (a phone, a tablet) `--control-height-md-base` takes the 44px of
 `--control-height-lg-base`, so every default-size control is a 44px target; density still scales it, and a theme that
-sets `--control-height-md-base` itself keeps its own value. The small icon buttons (an alert's, a banner's, a toast's or
-a dialog's ×, a chip's remove, the CodeBlock copy) keep their look and take taps over 44px around their centre.
+sets `--control-height-md-base` itself keeps its own value. `--field-font-size-min` is 16px there too (0 otherwise), so
+a phone never zooms the page in on a focused field. The small icon buttons (an alert's, a banner's, a toast's or a
+dialog's ×, a chip's remove, the CodeBlock copy) keep their look and take taps over 44px around their centre.
 
 **Density**: the three control heights are `calc(var(--control-height-<size>-base) * var(--density))` — bases of
 30/36/44px and a factor of `1` on `:root`. Put `data-density="compact"` (0.85 — a 36px control becomes 30.6px) or
@@ -110,15 +112,22 @@ heights in that rule the way `[data-density]` does in `styles/base.css`. Nothing
 type stay put, so a compact table is still readable.
 
 **Focus**: `--ring-color`, `--ring-width`, `--ring-offset` — every focus ring reads these, so set them (on `:root`, or
-on a region to retint the rings inside it). `--focus-ring-color|width|offset` are kept as read-only aliases for code
-that reads them; setting one changes no ring.
+on a region to retint the rings inside it). Two more offsets are for a ring that sits elsewhere: `--ring-offset-inset`
+(inside the box, for a control its container would clip) and `--ring-offset-tight` (1px, for a small control).
+`--focus-ring-color|width|offset` are kept as read-only aliases for code that reads them; setting one changes no ring.
 
 **Motion and stacking**: `--duration-fast|base|slow|enter|exit` and `--ease-out|exit|in|in-out|spring|settle|drawer`,
-`--duration-settle` (the `--transition-fast|base|slow` shorthands are built from them);
+`--duration-settle`, `--duration-spin` (one turn of a spinner); the `--transition-fast|base|slow` shorthands are built
+from them. `--origin-start` / `--origin-end` are the side a panel grows from (left and right, swapped right to left).
 `--z-dropdown|sticky|popover|overlay|modal|toast`. See [Motion](#motion) below.
 
+**State**: `--disabled-opacity` (0.5) is how far a disabled part fades where a colour cannot say it: a drawn box (a
+checkbox, a switch), or text that is muted already (a tab, an editor tool).
+
 **Layout**: `--layout-max-width`, `--layout-measure`, `--layout-focus-width`, `--layout-sidebar-width`,
-`--layout-rail-width`, `--layout-aside-width`, `--layout-pane-width`, `--layout-gutter`, `--scroll-padding-top`.
+`--layout-rail-width`, `--layout-aside-width`, `--layout-pane-width`, `--layout-gutter`, `--scroll-padding-top` (the
+room kept under a sticky header; `header-offset.js` measures the header and writes the real height over it, unless
+something set the property on `<html>` itself).
 
 **Charts**: `--apx-accent`, `--apx-fore`, `--apx-grid`, `--apx-surface`, `--apx-series-1 … 6` — see
 [Charts](./UI-Charts.md).
@@ -236,7 +245,7 @@ system's light preference and its first click is a no-op.
 
 ## Motion
 
-Every panel in the kit enters and leaves the same way, and every move is built from five durations and four curves, so a
+Every panel in the kit enters and leaves the same way, and every move is built from the duration and curve tokens, so a
 theme retunes the whole feel from the tokens alone — `--duration-enter: 160ms` makes everything snappier,
 `--ease-spring: linear` takes the bounce out of the segmented thumb and the tab indicator.
 
@@ -312,8 +321,9 @@ under `demo/` in both modes for console errors and the same computed-style check
 
 `deno task test:visual` compares every demo page at 1440 and 375, light and dark, with the perceptual hashes in
 `examples/tests/visual-baseline.json` (stored per browser platform — fonts and line wraps differ between macOS and
-Linux). A page that drifts past 5% of its cells (`VISUAL_TOLERANCE=0.08` to loosen) is rendered once more on a fresh
-page, and fails only when the drift repeats, naming the page and the screenshot in `.test-output/visual/`. When the
-change is the point, look at the screenshot, then `deno task test:visual:update` and commit the JSON.
-`VISUAL_PAGES=navigation,admin/forms` limits a run (and an update, which then merges) to the pages whose path contains
-one of the names; `VISUAL_SAVE=1` keeps every screenshot. A platform with no baseline passes with a note.
+Linux). A page that drifts past 5% of its cells (`VISUAL_TOLERANCE=0.08` to loosen) is captured again up to three times,
+then rendered once more on a fresh page, and fails only when every one of them drifts, naming the page and the
+screenshot in `.test-output/visual/`. When the change is the point, look at the screenshot, then
+`deno task test:visual:update` and commit the JSON. `VISUAL_PAGES=navigation,admin/forms` limits a run (and an update,
+which then merges) to the pages whose path contains one of the names; `VISUAL_SAVE=1` keeps every screenshot. A platform
+with no baseline passes with a note.

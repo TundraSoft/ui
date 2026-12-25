@@ -52,8 +52,8 @@
  *    and each toast that lands is said through uiLive.announce instead —
  *    a danger toast assertively, the rest politely, and through the open
  *    modal dialog's own region when one is open (a modal dialog makes the
- *    region behind it inert). Its text is the body and meta line; a toast
- *    holding an action adds `data-label-reach` ("Press Alt+T to reach it.").
+ *    region behind it inert). Its text is the body and meta line, as
+ *    sentences of their own; a toast holding an action adds `data-label-reach` ("Press Alt+T to reach it.").
  *
  * 9. Keyboard: the region's `data-toast-hotkey` (ToastRegion({ hotkey }),
  *    default Alt+T) moves focus to the newest toast's first control — or
@@ -62,6 +62,11 @@
  *    with an action stays at least ACTION_MIN ms (10 s), whatever its own
  *    time says.
  *
+ * 10. Notices: a reply's `rapid-notice` header reaches the page as rAPId's
+ *    `rapid:notice` event (`detail: { text, kind }`); the region's
+ *    `<template data-toast-notice="<kind>">` (ToastRegion({ notices })) is
+ *    shown with that text. No template for the kind, no toast.
+ *
  * 4. Top layer: where the Popover API exists the region is shown as a
  *    manual popover, so it paints above an open <dialog> (the top layer
  *    beats any z-index). It is re-raised whenever a toast lands, since a
@@ -69,6 +74,10 @@
  *    visible there but not clickable: a modal dialog makes everything
  *    outside it inert, popovers included, by design. Without the API the
  *    region stays a fixed element under `--z-toast`.
+ *
+ * @event undo:delete: on an undoable form when its row is folded away
+ * @event undo:restore: on the form when Undo brings the row back
+ * @event undo:commit: on the form when the delete is sent
  */
 (() => {
   // A toast's clock: the pending timeout (0 while paused), when it is due
@@ -238,12 +247,15 @@
   function speak(toast) {
     const region = toast.closest(REGION);
     if (!region) return;
-    let text = (toast.querySelector(".toast__body") ?? toast).textContent.replace(/\s+/g, " ").trim();
-    if (!text) return;
+    const body = (toast.querySelector(".toast__body") ?? toast).cloneNode(true);
+    const meta = body.querySelector(".toast__meta");
+    meta?.remove();
     const reach = region.getAttribute("data-label-reach");
     const key = region.getAttribute("data-toast-hotkey");
-    if (reach && key && toast.querySelector(ACTIONS)) text = `${text} ${reach.replace("{key}", key)}`;
-    globalThis.uiLive.announce(text, { assertive: toast.matches(".toast--danger") });
+    const hint = reach && key && toast.querySelector(ACTIONS) && globalThis.uiFormat.fill(reach, { key });
+    globalThis.uiLive.announce([body.textContent, meta?.textContent, hint], {
+      assertive: toast.matches(".toast--danger"),
+    });
   }
 
   // Regions speak through uiLive from here on; toasts on the page at load
@@ -325,7 +337,11 @@
       event.preventDefault();
       const control = newest.querySelector(`${ACTIONS}, .toast__close`) ?? newest;
       if (control === newest && !newest.hasAttribute("tabindex")) newest.setAttribute("tabindex", "-1");
-      if (!region.contains(document.activeElement)) returns.set(region, document.activeElement);
+      if (!region.contains(document.activeElement)) {
+        returns.set(region, document.activeElement);
+        // A toast closed from the keyboard goes back there too (uiFocus.leave).
+        globalThis.uiFocus.remember(region, document.activeElement);
+      }
       control.focus();
       return;
     }
@@ -368,7 +384,7 @@
   function nextFocus(row) {
     for (const step of ["nextElementSibling", "previousElementSibling"]) {
       for (let r = row[step]; r; r = r[step]) {
-        const control = !r.hidden && r.querySelector("button, a[href], input, [tabindex]:not([tabindex='-1'])");
+        const control = !r.hidden && globalThis.uiFocus.first(r);
         if (control) return control;
       }
     }
@@ -461,7 +477,7 @@
    * through data-toast-open and data-toast-on.
    */
   function show(template, selector, body, meta) {
-    const region = uiFind(selector) ?? document.getElementById("toast-region");
+    const region = uiFind(selector) ?? template?.closest(REGION) ?? document.getElementById("toast-region");
     if (!template?.content || !region) return;
     const fragment = template.content.cloneNode(true);
     const toast = fragment.querySelector(".toast");
@@ -509,6 +525,14 @@
       }
     });
   }
+  document.addEventListener("rapid:notice", (event) => {
+    const { text, kind } = event.detail ?? {};
+    if (typeof text !== "string" || !text.trim()) return;
+    // The page's own region first: a page may hold others.
+    const template = `template[data-toast-notice="${CSS.escape(String(kind))}"]`;
+    show(document.querySelector(`#toast-region ${template}`) ?? document.querySelector(template), null, text);
+  });
+
   globalThis.uiInit("template[data-toast-on]", (template) => {
     for (const name of template.getAttribute("data-toast-on").split(/\s+/)) if (name) hear(name);
   });

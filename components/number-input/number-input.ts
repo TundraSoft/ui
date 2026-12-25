@@ -3,6 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 
 /** The text `NumberInput` prints of its own. */
 export type NumberInputLabels = {
@@ -19,7 +20,6 @@ export type NumberInputSize = "sm" | "md" | "lg";
 
 /** Messages the validator shows instead of the browser's (form.js reads them as `data-msg-*`). */
 export type NumberInputMessages = {
-  required?: string;
   /** Not a number. */
   type?: string;
   min?: string;
@@ -75,11 +75,17 @@ export type NumberInputProps = {
   /** The value is shown, not edited: the steppers are disabled and the field is read-only. */
   readonly?: boolean;
   required?: boolean;
+  /** Shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
   /** Reported invalid by the server — draws the danger frame. */
   invalid?: boolean;
   /** Ids for the field's `aria-describedby` (a FormField's help or error). */
   describedBy?: string;
-  /** Per-rule messages for the validator (`required`, `min`, `max`, `step`, `type`), as `Input({ messages })`. */
+  /** Id of the visible label that names the field (a FormField passes it) → `aria-labelledby`. */
+  labelledBy?: string;
+  /** Accessible name when no visible label names the field; wins over `labelledBy`. */
+  ariaLabel?: string;
+  /** Per-rule messages for the validator (`min`, `max`, `step`, `type`), as `Input({ messages })`. */
   messages?: NumberInputMessages;
   autocomplete?: string;
   /** Attributes on the native `<input>` (`attrs` goes on the root); a `class` merges. */
@@ -104,14 +110,6 @@ export type NumberInputProps = {
   attrs?: Attrs;
 };
 
-/**
- * A native `<input type="number">` between a − and a + stepper. The
- * browser's own spin buttons are hidden; the steppers (and ArrowUp /
- * ArrowDown in the field) add or take away `step` from the current value,
- * clamped to `min`/`max` (number-input.js), hold to repeat, and grey out
- * at a bound. Without JS the input is still a number field the browser
- * steps from the keyboard (by its own rule).
- */
 /** A whole number of places between 0 and 20 (what `toFixed` takes), else none. */
 function places(decimals: number | undefined): string | undefined {
   return decimals !== undefined && Number.isInteger(decimals) && decimals >= 0 && decimals <= 20
@@ -128,6 +126,14 @@ function shownValue(value: number | string | undefined, decimals: number | undef
   return n.toFixed(Number(fixed));
 }
 
+/**
+ * A native `<input type="number">` between a − and a + stepper. The
+ * browser's own spin buttons are hidden; the steppers (and ArrowUp /
+ * ArrowDown in the field) add or take away `step` from the current value,
+ * clamped to `min`/`max` (number-input.js), hold to repeat, and grey out
+ * at a bound. Without JS the input is still a number field the browser
+ * steps from the keyboard (by its own rule).
+ */
 export function NumberInput(props: NumberInputProps): Html {
   const size = props.size ?? "md";
   const labels = resolveLabels(NUMBER_INPUT_LABELS, props.labels);
@@ -179,7 +185,8 @@ export function NumberInput(props: NumberInputProps): Html {
           required: props.required ? "" : undefined,
           "aria-invalid": props.invalid ? "true" : undefined,
           "aria-describedby": props.describedBy,
-          "data-msg-required": props.messages?.required,
+          ...nameAttrs(props, props.inputAttrs),
+          "data-msg-required": props.requiredMessage,
           "data-msg-type": props.messages?.type,
           "data-msg-min": props.messages?.min,
           "data-msg-max": props.messages?.max,

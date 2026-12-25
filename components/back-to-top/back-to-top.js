@@ -11,7 +11,8 @@
   const buttons = () => document.querySelectorAll("[data-back-to-top][data-back-to-top-threshold]");
 
   function sync(button) {
-    const threshold = Number(button.getAttribute("data-back-to-top-threshold")) || 600;
+    const given = button.getAttribute("data-back-to-top-threshold");
+    const threshold = given && Number(given) >= 0 ? Number(given) : 600;
     const show = scrollY > threshold;
     if (show) {
       if (!button.hidden && !globalThis.uiMotion.isExiting(button)) return;
@@ -41,8 +42,9 @@
     const button = event.target.closest?.("[data-back-to-top]");
     if (!button) return;
     scrollTo({ top: 0, left: 0, behavior: globalThis.uiMotion.reduced() ? "auto" : "smooth" });
-    const target = document.getElementById("main-content") ?? document.querySelector("main") ??
-      document.querySelector("a[href], button, input, select, textarea");
+    // The first that is on screen (a phone may show SplitLayout's list alone).
+    const target = [document.getElementById("main-content"), document.querySelector("main")]
+      .find((el) => el?.getClientRects().length) ?? globalThis.uiFocus.first(document);
     if (!target) return;
     if (!target.hasAttribute("tabindex") && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) {
       target.setAttribute("tabindex", "-1");

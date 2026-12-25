@@ -8,7 +8,8 @@
  * swaps, a data-confirm asks — whatever the button does. A click that was
  * not earned by a hold is stopped in the capture phase, before the rAPId
  * runtime and every other script. A click with no key or pointer down
- * before it (assistive technology activating it) goes through.
+ * before it (assistive technology activating it) goes through, and so
+ * does the click modal.js replays once a data-confirm was answered.
  *
  * Progress ([data-button-progress], Button({ progress })): the submit of
  * its form[data-action] (or its own data-action click), once the runtime
@@ -17,8 +18,8 @@
  * `is-indeterminate` while the total is unknown). The reply settles it:
  * success pops it and shows its Done face (`data-button-state="done"`,
  * the tick draws itself) for 1.6 s, a failure shows its Failed face and
- * shakes for 2.4 s; then its label comes back. The outcome is announced
- * through the toast region in the words of `data-label-done|failed`.
+ * shakes for 2.4 s; then its label comes back. A screen reader hears the
+ * outcome (uiLive) in the words of `data-label-done|failed`.
  * Scripts doing their own work call uiButton.progress(button, fraction),
  * with null for indeterminate and false to finish, and
  * uiButton.state(button, "done" | "failed" | null).
@@ -94,7 +95,7 @@
 
   document.addEventListener("click", (event) => {
     const el = event.target.closest?.(HOLD);
-    if (!el || passing.has(el)) return;
+    if (!el || passing.has(el) || globalThis.uiConfirm?.replaying(el)) return;
     // Assistive technology clicks with nothing pressed first: let it through.
     const pressed = recent && recent.el === el && performance.now() - recent.at < 3000;
     if (!pressed && event.detail === 0) return;
@@ -136,17 +137,6 @@
   const STATE_MS = { done: 1600, failed: 2400 };
   const stateTimers = new WeakMap();
 
-  /** Say it where the toast region (aria-live) reads it out. */
-  function announce(text) {
-    const region = text && document.querySelector("#toast-region, .toast-region");
-    if (!region) return;
-    const live = document.createElement("span");
-    live.className = "sr-only";
-    live.textContent = text;
-    region.append(live);
-    setTimeout(() => live.remove(), 2000);
-  }
-
   /** Show an outcome face for a moment ("done" | "failed"), or none (null). */
   function state(button, outcome) {
     if (!button) return;
@@ -156,12 +146,12 @@
       return;
     }
     button.setAttribute("data-button-state", outcome);
-    announce(
-      outcome === "done"
-        ? button.getAttribute("data-label-done") ?? "Done"
-        : button.getAttribute("data-label-failed") ?? "Failed",
+    const done = outcome === "done";
+    globalThis.uiLive.announce(
+      button.getAttribute(done ? "data-label-done" : "data-label-failed") ?? (done ? "Done" : "Failed"),
+      { assertive: !done },
     );
-    if (outcome === "done") globalThis.uiMotion.beat(button, "is-popping");
+    if (done) globalThis.uiMotion.beat(button, "is-popping");
     else globalThis.uiMotion.shake(button);
     stateTimers.set(button, setTimeout(() => button.removeAttribute("data-button-state"), STATE_MS[outcome] ?? 1600));
   }

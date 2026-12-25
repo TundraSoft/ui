@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
 import { Badge } from "../badge/badge.ts";
 
 /** The text `Stat` prints of its own. */
@@ -27,11 +28,8 @@ export const STAT_LABELS: StatLabels = {
   flat: "No change",
 };
 
-/** Fill the `{name}` placeholders of a label. */
-const fill = (text: string, values: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
-
-export type StatTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+/** The tile's meaning, as the colour of its icon and sparkline: the kit's {@link Tone}. */
+export type StatTone = Tone;
 
 /** Which way a trend went: the arrow, and the words read before it. */
 export type StatTrendDirection = "up" | "down" | "flat";
@@ -59,7 +57,8 @@ export type StatTrend = {
 export type StatProps = {
   label: string | Html;
   value: string | Html;
-  icon?: Html;
+  /** In the chip at the tile's top end: a kit icon by name, or your own markup. */
+  icon?: IconSlot;
   tone?: StatTone;
   /** A change beside the value, as a badge with an arrow — see {@link StatTrend}. */
   trend?: StatTrend;
@@ -74,8 +73,10 @@ export type StatProps = {
   sparklineLabel?: string;
   /**
    * One label per point ("Mar", "Week 12"), shown with the value in the
-   * tooltip of that point's column (a native `<title>`, so no script).
-   * Without labels the tooltip reads "3 of 12: 48" (`labels.point`).
+   * tooltip of that point's column (a native `<title>` without script),
+   * and in a list only a screen reader reads, so the values do not need a
+   * pointer. Without labels the tooltip reads "3 of 12: 48"
+   * (`labels.point`) and there is no list.
    */
   sparklineLabels?: string[];
   /**
@@ -93,6 +94,7 @@ export type StatProps = {
   href?: string;
   /** Built-in text; see `StatLabels`. */
   labels?: Partial<StatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -111,11 +113,18 @@ function sparkPoints(data: number[]): string {
   return data.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
 }
 
+/** A point in words: "Mar: 48", or "3 of 12: 48" without a name. */
+const pointText = (data: number[], i: number, l: StatLabels, labels?: string[]): string =>
+  fillLabel(l.tip, {
+    label: labels?.[i] ?? fillLabel(l.point, { n: i + 1, total: data.length }),
+    value: String(data[i]),
+  });
+
 /**
  * The sparkline SVG: a line plus a filled area under it (currentColor),
- * and one hit column per point carrying its label in `data-tip` and a
- * `<title>`: stat.js shows the label in a tip above the point the moment
- * the pointer is over it; the title is the no-script fallback.
+ * and one hit column per point carrying its label in `data-tip` (the kit's
+ * tooltip) and a `<title>`, the no-script fallback stat.js removes. Points
+ * with names are also a list for a screen reader.
  */
 function sparkline(data: number[], l: StatLabels, label?: string, labels?: string[]): Html {
   const points = sparkPoints(data);
@@ -124,10 +133,10 @@ function sparkline(data: number[], l: StatLabels, label?: string, labels?: strin
   const area = `${first},${SPARK_H} ${points} ${last},${SPARK_H}`;
   const n = data.length;
   const step = n > 1 ? SPARK_W / (n - 1) : SPARK_W;
-  const hits = data.map((v, i) => {
+  const hits = data.map((_, i) => {
     const x = n > 1 ? Math.max(0, i * step - step / 2) : 0;
     const w = n > 1 ? (i === 0 || i === n - 1 ? step / 2 : step) : SPARK_W;
-    const tip = fill(l.tip, { label: labels?.[i] ?? fill(l.point, { n: i + 1, total: n }), value: String(v) });
+    const tip = pointText(data, i, l, labels);
     return html`
       <rect class="stat__spark-hit" x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${String(SPARK_H)}"
         data-tip="${tip}">
@@ -155,7 +164,8 @@ function sparkline(data: number[], l: StatLabels, label?: string, labels?: strin
         vector-effect="non-scaling-stroke"
       ></polyline>
       ${hits}
-    </svg>
+    </svg>${labels &&
+      html`<ul class="sr-only">${data.map((_, i) => html`<li>${pointText(data, i, l, labels)}</li>`)}</ul>`}
   `;
 }
 
@@ -199,7 +209,7 @@ export function Stat(props: StatProps): Html {
   return html`
     <div ${cls}>
       ${label}${props.icon && html`
-        <span class="stat__icon" aria-hidden="true">${props.icon}</span>
+        <span class="stat__icon" aria-hidden="true">${iconOf(props.icon, 20)}</span>
       `}<span class="stat__row"><span class="stat__value"
         >${props.value}</span>${props.trend &&
           html`

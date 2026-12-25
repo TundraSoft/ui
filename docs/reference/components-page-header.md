@@ -15,8 +15,8 @@ PageHeader(props: PageHeaderProps): Html
 ```
 
 The title row at the top of a page: breadcrumb, heading, actions. It has
-no outer margin: the content column's gap, a `.stack` around it or a
-margin utility spaces it from what follows.
+no outer margin: the content column's gap, a `.stack` around it or
+the page's own CSS spaces it from what follows.
 
 ## Types
 
@@ -24,24 +24,24 @@ margin utility spaces it from what follows.
 
 The level of a `PageHeader`'s title: `1` for the page, deeper for a section's own header.
 
-- `"1"`
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `1`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `PageHeaderProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string | Html` | yes |  |
-| `subtitle` | `string | Html` |  |  |
-| `breadcrumb` | `Html` |  | Usually a `Breadcrumb`. |
-| `actions` | `Html` |  | Buttons, a Segmented, a search… |
-| `headingLevel` | `PageHeaderHeadingLevel` |  | The title's heading level: `1` for the page; `2` or deeper for a section's own header under the page's (a settings sub-page) — the same layout with a smaller title (`page-header--sub`). Default: 1. |
-| `badge` | `Html` |  | Beside the title: a status or plan `Badge`, a count. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string \| Html` | yes |  |  |
+| `subtitle` | `string \| Html` |  |  |  |
+| `breadcrumb` | `Html` |  |  | Usually a `Breadcrumb`. |
+| `actions` | `Html` |  |  | Buttons, a Segmented, a search… |
+| `headingLevel` | `PageHeaderHeadingLevel` |  | `1` | The title's heading level: `1` for the page; `2` or deeper for a section's own header under the page's (a settings sub-page) — the same layout with a smaller title (`page-header--sub`). |
+| `badge` | `Html` |  |  | Beside the title: a status or plan `Badge`, a count. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Usage
 

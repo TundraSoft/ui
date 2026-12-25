@@ -20,19 +20,21 @@
  * At data-repeater-min / data-repeater-max the buttons turn aria-disabled
  * (still focusable) and are described by the [data-repeater-note] that
  * gives the reason. Focus goes to the first control of a new row; after a
- * removal to the next row's first control, else to Add. Removals and moves
- * are announced in [data-repeater-status] (data-label-removed,
+ * removal to the next row's first control, else to Add. A form reset puts
+ * back the rows the server rendered, in their order. Removals and moves
+ * are announced (data-label-removed,
  * data-label-moved; a row and its buttons are named by data-label-row,
  * -remove, -up and -down, `{n}` being the position — the English below is
  * only for hand-written markup that left them out). `repeater:change` ({ type: "add" | "remove" | "move",
  * index, count, row }) bubbles from the root, and a form[data-guard]
  * around it is marked data-dirty.
+ *
+ * @event repeater:change { type, index, row, count, from }: on the root when a
+ *   row is added, removed or moved (`from` for a move)
  */
 (() => {
   const ROW = "[data-repeater-row]";
   const BUTTONS = "[data-repeater-add], [data-repeater-remove], [data-repeater-up], [data-repeater-down]";
-  const FIELDS =
-    "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
   // The wording the template rendered on the root, and what stands in for it.
   const LABELS = {
@@ -40,8 +42,8 @@
     remove: ["data-label-remove", "Remove row {n}"],
     up: ["data-label-up", "Move row {n} up"],
     down: ["data-label-down", "Move row {n} down"],
-    removed: ["data-label-removed", "Row {n} removed"],
-    moved: ["data-label-moved", "Row {n} moved to position {to}"],
+    removed: ["data-label-removed", "Row {n} removed."],
+    moved: ["data-label-moved", "Row {n} moved to position {to}."],
   };
   const label = (root, key, values) =>
     globalThis.uiFormat.fill(root.getAttribute(LABELS[key][0]) || LABELS[key][1], values);
@@ -136,20 +138,7 @@
     bounds(root);
   }
 
-  const firstField = (row) => {
-    const box = row?.querySelector(":scope > [data-repeater-fields]");
-    return Array.from(box?.querySelectorAll(FIELDS) ?? []).find((el) => el.getClientRects().length > 0) ?? null;
-  };
-
-  function announce(root, text) {
-    const status = own(root, "[data-repeater-status]");
-    if (!status || !text) return;
-    // Emptied first, so the same words twice in a row are read twice.
-    status.textContent = "";
-    setTimeout(() => {
-      status.textContent = text;
-    }, 50);
-  }
+  const firstField = (row) => globalThis.uiFocus.first(row?.querySelector(":scope > [data-repeater-fields]"));
 
   function changed(root, detail) {
     const form = root.closest("form[data-guard]");
@@ -184,6 +173,7 @@
     row.setAttribute("data-repeater-leaving", "");
     bounds(root); // a second Remove pressed meanwhile sees the new count
     const done = () => {
+      if (!row.hasAttribute("data-repeater-leaving")) return; // a reset brought it back meanwhile
       const active = document.activeElement;
       const lost = !active || active === document.body || row.contains(active);
       let next = row.nextElementSibling;
@@ -191,7 +181,7 @@
       row.remove();
       renumber(root);
       if (lost) (firstField(next) ?? addButton(root))?.focus();
-      announce(root, label(root, "removed", { n: String(position) }));
+      globalThis.uiLive.announce(label(root, "removed", { n: String(position) }));
       changed(root, { type: "remove", index: position - 1, row });
     };
     globalThis.uiMotion.exit(row, done);
@@ -206,7 +196,7 @@
     if (by < 0) row.after(other);
     else row.before(other);
     renumber(root);
-    announce(root, label(root, "moved", { n: String(from + 1), to: String(from + by + 1) }));
+    globalThis.uiLive.announce(label(root, "moved", { n: String(from + 1), to: String(from + by + 1) }));
     changed(root, { type: "move", index: from + by, from, row });
   }
 
@@ -227,5 +217,27 @@
     else move(root, row, pressed.hasAttribute("data-repeater-up") ? -1 : 1);
   });
 
-  globalThis.uiInit("[data-repeater]", bounds);
+  // The rendered rows, for a reset. They go back before the browser resets
+  // the form's controls (a reset does that once the event has been to
+  // every listener, `window` last), so a row that was out of the form gets
+  // its values back with the rest, and so does every kit control in it.
+  const rendered = new WeakMap(); // root → its rows
+  addEventListener("reset", (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+    form.querySelectorAll("[data-repeater]").forEach((root) => {
+      const rows = rendered.get(root);
+      if (!rows) return;
+      const now = rowsOf(root);
+      if (rows.length === now.length && rows.every((row, i) => row === now[i])) return;
+      for (const row of rows) row.removeAttribute("data-repeater-leaving");
+      rowsBox(root).replaceChildren(...rows);
+      renumber(root);
+    });
+  });
+
+  globalThis.uiInit("[data-repeater]", (root) => {
+    rendered.set(root, rowsOf(root));
+    bounds(root);
+  });
 })();

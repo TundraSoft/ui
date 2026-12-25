@@ -37,7 +37,7 @@ export const usage: Record<string, UsageExample[]> = {
           name: "period",
           range: true,
           value: "2026-04",
-          end: "2026-06",
+          valueEnd: "2026-06",
           align: "end",
           today: "2026-09",
           labels: { start: "From", end: "To" },

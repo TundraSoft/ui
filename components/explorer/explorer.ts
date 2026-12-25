@@ -1,8 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon, type IconName } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { Icon, type IconName, iconOf } from "../../shared/icons.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
 import type { ActionStripCollapse } from "../action-strip/action-strip.ts";
 import { Breadcrumb, type BreadcrumbItem } from "../breadcrumb/breadcrumb.ts";
 import { Button, CopyButton } from "../button/button.ts";
@@ -39,7 +40,7 @@ export type ExplorerLabels = {
   resize: string;
   /** Accessible name of a row's ⋮ menu; `{name}` is the row's label. @default "Actions for {name}" */
   actions: string;
-  /** Shown when a client-side search matches nothing. @default "Nothing matches your search." */
+  /** Shown when a client-side search matches nothing. @default "No matches." */
   noMatches: string;
   /** The phone folder picker's caption, before the current folder. @default "Folder" */
   folder: string;
@@ -55,7 +56,7 @@ export const EXPLORER_LABELS: ExplorerLabels = {
   folders: "Folders",
   resize: "Resize the folder panel",
   actions: "Actions for {name}",
-  noMatches: "Nothing matches your search.",
+  noMatches: "No matches.",
   folder: "Folder",
 };
 
@@ -86,7 +87,7 @@ export type ExplorerWrap = "anywhere" | "word";
 export type ExplorerActionsDisplay = "menu" | "strip" | "icons";
 
 /** The tint of a row's icon square. */
-export type ExplorerTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+export type ExplorerTone = Tone;
 
 /**
  * One row. Extend it with whatever your columns read
@@ -116,8 +117,8 @@ export type ExplorerItem = {
    * a `[data-sheet-open]` button. The caller renders the sheet.
    */
   sheet?: string;
-  /** The leading icon: any `Html` (an `Icon`, a favicon `<img>`). Default: a folder or a file. */
-  icon?: Html;
+  /** The leading icon: a kit icon's name, or any `Html` (a favicon `<img>`). Default: a folder or a file. */
+  icon?: IconSlot;
   /** The icon square's tint. Default: `accent` for a folder, `neutral` for an item. */
   tone?: ExplorerTone;
   /** A second line under the name in list view (a short link above its destination). */
@@ -139,7 +140,7 @@ export type ExplorerColumn<T> = {
    * for a folder and an item (a folder's link count, a link's clicks).
    * Default: the row's `key` property as text.
    */
-  cell?: (row: T) => Html | string;
+  render?: (row: T) => Html | string;
   /** Also shown on a grid tile, under the name (a size, a click count). */
   tile?: boolean;
   /** Attributes on the column heading; a `class` merges. */
@@ -157,7 +158,7 @@ export type ExplorerColumn<T> = {
 export type ExplorerQuickAction = {
   /** The button's accessible name and tooltip, and the menu item's text. */
   label: string;
-  icon: IconName | Html;
+  icon: IconSlot;
   /** A link (Open). */
   href?: string;
   /** Copy this value to the clipboard (shared/js/copy.js). */
@@ -302,10 +303,8 @@ export type ExplorerProps<T extends ExplorerItem> = {
 const TONES: Record<ExplorerKind, ExplorerTone> = { folder: "accent", item: "neutral" };
 
 /** The icon square, tinted. Exported for a tile or a sheet that shows the same icon. */
-export function ExplorerIcon(icon: IconName | Html, tone: ExplorerTone = "neutral"): Html {
-  return html`<span class="explorer__icon explorer__icon--${tone}" aria-hidden="true">${
-    typeof icon === "string" ? Icon(icon, { size: 18 }) : icon
-  }</span>`;
+export function ExplorerIcon(icon: IconSlot, tone: ExplorerTone = "neutral"): Html {
+  return html`<span class="explorer__icon explorer__icon--${tone}" aria-hidden="true">${iconOf(icon, 18)}</span>`;
 }
 
 function nameCell<T extends ExplorerItem>(row: T, tile: ExplorerProps<T>["tile"]): Html {
@@ -375,14 +374,14 @@ function folderPicker(tree: ExplorerTree, l: ExplorerLabels): Html {
 }
 
 function quickButton(action: ExplorerQuickAction): Html {
-  const icon = typeof action.icon === "string" ? Icon(action.icon, { size: 15 }) : action.icon;
+  const icon = iconOf(action.icon, 15);
   if (action.copy !== undefined) {
     return CopyButton({
       value: action.copy,
       iconOnly: true,
       icon,
       label: action.label,
-      attrs: mergeAttrs(action.attrs, { title: action.label }),
+      attrs: mergeAttrs(action.attrs, { "data-tip": action.label }),
     });
   }
   return Button({
@@ -392,7 +391,7 @@ function quickButton(action: ExplorerQuickAction): Html {
     size: "sm",
     iconStart: icon,
     label: action.label,
-    attrs: mergeAttrs(action.attrs, { title: action.label }),
+    attrs: mergeAttrs(action.attrs, { "data-tip": action.label }),
   });
 }
 
@@ -413,7 +412,7 @@ function viewSwitch<T extends ExplorerItem>(props: ExplorerProps<T>, view: Explo
           // focus back on the link that asked by its id.
           id: `${props.id}-view-${value}`,
           href: props.viewHref(value),
-          title: label,
+          "data-tip": label,
           "aria-current": on ? "true" : undefined,
           "data-action": props.viewHref(value),
           "data-target": `#${props.id}`,
@@ -423,7 +422,7 @@ function viewSwitch<T extends ExplorerItem>(props: ExplorerProps<T>, view: Explo
       }>${inner}</a>`
       : html`
         <button type="button" ${classAttrs("explorer__view", {
-          title: label,
+          "data-tip": label,
           "aria-pressed": on ? "true" : "false",
           "data-explorer-view": value,
         })}>${inner}</button>
@@ -506,7 +505,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       numeric: column.numeric,
       mono: column.mono,
       headAttrs: column.headAttrs,
-      render: column.cell ?? ((row) => String((row as Record<string, unknown>)[column.key] ?? "")),
+      render: column.render ?? ((row) => String((row as Record<string, unknown>)[column.key] ?? "")),
       cellAttrs: (row) => {
         const own = typeof column.cellAttrs === "function" ? column.cellAttrs(row) : column.cellAttrs;
         return mergeAttrs(own, { class: cx("explorer__cell", column.tile && "explorer__cell--tile", own?.class) });
@@ -586,7 +585,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
             quick.length ? html`<span class="explorer__quick">${quick.map(quickButton)}</span>` : ""
           }${
             items.length
-              ? rowMenus(`${props.id}-act-${row.id}`, l.actions.replace("{name}", row.label), items, menu)
+              ? rowMenus(`${props.id}-act-${row.id}`, fillLabel(l.actions, { name: row.label }), items, menu)
               : ""
           }</div>`;
         }

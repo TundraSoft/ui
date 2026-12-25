@@ -50,7 +50,7 @@ appended by rAPId or by the page's own code.
 ### `ChatTyping`
 
 ```ts
-ChatTyping(props = …: ChatTypingProps): Html
+ChatTyping(props?: ChatTypingProps): Html
 ```
 
 "Someone is typing": three dots that pulse in turn, with the words for
@@ -68,7 +68,7 @@ Where a message is written: a form with a field that grows with its
 text (`field-sizing: content`, and a script fallback), a send button
 and a slot for other controls. With chat.js Enter sends and Shift+Enter
 breaks a line (never during an IME composition), an empty message is
-not sent, the field is emptied once the send is on its way and its text
+not sent (Send says so under the field), the field is emptied once the send is on its way and its text
 is put back, with an error line, if the send fails. Without script it
 is a form with a textarea and a submit button.
 
@@ -121,54 +121,55 @@ is never submitted — chat.js dispatches `chat:send` and shows the
 
 The component's built-in text.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `you` | `string` | yes | The author of an outgoing message, for a screen reader. @default "You" |
-| `sending` | `string` | yes | The `sending` status, as shown beside the time: on its way, not yet accepted. @default "Sending…" |
-| `sent` | `string` | yes | The `sent` status: accepted by the server. @default "Sent" |
-| `delivered` | `string` | yes | The `delivered` status: it reached the other side. @default "Delivered" |
-| `read` | `string` | yes | The `read` status: the other side has seen it. @default "Read" |
-| `failed` | `string` | yes | The `failed` status: it did not go; a `retry` slot sits under it. @default "Not sent" |
-| `typing` | `string` | yes | `ChatTyping`: read by a screen reader, and shown in place of the dots under reduced motion. @default "Typing…" |
-| `newMessages` | `string` | yes | The button that appears when messages arrive while the reader is scrolled up. @default "New messages" |
-| `message` | `string` | yes | The composer field's label (visually hidden). @default "Message" |
-| `placeholder` | `string` | yes | The composer field's placeholder. @default "Write a message…" |
-| `send` | `string` | yes | The send button. @default "Send" |
-| `keys` | `string` | yes | The line under the field, shown only when the script runs. @default "Enter to send, Shift+Enter for a new line" |
-| `error` | `string` | yes | Shown when a send fails. @default "Your message was not sent. Try again." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `you` | `string` | yes | `"You"` | The author of an outgoing message, for a screen reader. |
+| `sending` | `string` | yes | `"Sending…"` | The `sending` status, as shown beside the time: on its way, not yet accepted. |
+| `sent` | `string` | yes | `"Sent"` | The `sent` status: accepted by the server. |
+| `delivered` | `string` | yes | `"Delivered"` | The `delivered` status: it reached the other side. |
+| `read` | `string` | yes | `"Read"` | The `read` status: the other side has seen it. |
+| `failed` | `string` | yes | `"Not sent"` | The `failed` status: it did not go; a `retry` slot sits under it. |
+| `typing` | `string` | yes | `"Typing…"` | `ChatTyping`: read by a screen reader, and shown in place of the dots under reduced motion. |
+| `newMessages` | `string` | yes | `"New messages"` | The button that appears when messages arrive while the reader is scrolled up. |
+| `message` | `string` | yes | `"Message"` | The composer field's label (visually hidden). |
+| `placeholder` | `string` | yes | `"Write a message…"` | The composer field's placeholder. |
+| `send` | `string` | yes | `"Send"` | The send button. |
+| `keys` | `string` | yes | `"Enter to send, Shift+Enter for a new line"` | The line under the field, shown only when the script runs. |
+| `error` | `string` | yes | `"Your message was not sent. Try again."` | Shown when a send fails. |
+| `empty` | `string` | yes | `"Write a message first."` | Shown when Send is pressed on an empty field. |
 
 ### `ChatMessageProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `direction` | `ChatDirection` |  | Default: "in". |
-| `author` | `string` |  | The sender's name, over the first message of a run. An outgoing message without one reads as `labels.you`. |
-| `avatar` | `Html` |  | An `Avatar(...)` beside the first message of a run. |
-| `content` | `string | Html` |  | The message. A string is plain text: escaped, its line breaks kept, long words and URLs wrapped. `Html` is rendered as it is — markup the server has already made safe. |
-| `attachments` | `Html` |  | Under the text, inside the bubble: images, file chips, a card. |
-| `time` | `string` |  | The time as shown — "09:41". |
-| `datetime` | `string` |  | The machine-readable time (`<time datetime>`), an ISO 8601 string. |
-| `status` | `ChatStatus` |  | Delivery status, shown as an icon and its word beside the time. |
-| `retry` | `Html` |  | Shown with a `failed` status: a retry button or form the server renders. |
-| `continued` | `boolean` |  | The message continues the run of the one before it (same author): no name, the avatar's place kept empty, a tighter gap. `ChatList` sets it from its `entries`; pass it yourself for a fragment appended later. |
-| `labels` | `Partial` |  | Built-in text (the author of an outgoing message, the status words), any subset replaced; see {@link ChatLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `direction` | `ChatDirection` |  | `"in"` |  |
+| `author` | `string` |  |  | The sender's name, over the first message of a run. An outgoing message without one reads as `labels.you`. |
+| `avatar` | `Html` |  |  | An `Avatar(...)` beside the first message of a run. |
+| `content` | `string \| Html` |  |  | The message. A string is plain text: escaped, its line breaks kept, long words and URLs wrapped. `Html` is rendered as it is — markup the server has already made safe. |
+| `attachments` | `Html` |  |  | Under the text, inside the bubble: images, file chips, a card. |
+| `time` | `string` |  |  | The time as shown — "09:41". |
+| `datetime` | `string` |  |  | The machine-readable time (`<time datetime>`), an ISO 8601 string. |
+| `status` | `ChatStatus` |  |  | Delivery status, shown as an icon and its word beside the time. |
+| `retry` | `Html` |  |  | Shown with a `failed` status: a retry button or form the server renders. |
+| `continued` | `boolean` |  |  | The message continues the run of the one before it (same author): no name, the avatar's place kept empty, a tighter gap. `ChatList` sets it from its `entries`; pass it yourself for a fragment appended later. |
+| `labels` | `Partial<ChatLabels>` |  |  | Built-in text (the author of an outgoing message, the status words), any subset replaced; see [`ChatLabels`](#chatlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ChatDayProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | The day as shown — "Today", "Monday 30 November". |
-| `datetime` | `string` |  | The machine-readable date (`<time datetime>`) — "2026-11-30". |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  | The day as shown — "Today", "Monday 30 November". |
+| `datetime` | `string` |  |  | The machine-readable date (`<time datetime>`) — "2026-11-30". |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ChatNoteProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `string | Html` | yes | What happened — "Ana joined the conversation". |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `string \| Html` | yes |  | What happened — "Ana joined the conversation". |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ChatEntry`
 
@@ -180,62 +181,62 @@ One thing in a `ChatList`: a message, a day separator (`day`) or a system note (
 
 ### `ChatListProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The log's id — the element messages are appended to (`data-target="#<id>"`); the "new messages" button is `<id>-jump`. `attrs` go on the wrapper around both. |
-| `ariaLabel` | `string` | yes | The log's accessible name — "Conversation with Ana Lima". |
-| `entries` | `ChatEntry[]` |  | The conversation so far. Consecutive messages from one author in one direction are grouped (`continued`); a day or a note starts a new run. |
-| `content` | `Html` |  | Rendered after `entries`: hand-built `ChatMessage`s, a `ChatTyping`. |
-| `labels` | `Partial` |  | Built-in text for the list and every message in it, any subset replaced; see {@link ChatLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The log's id — the element messages are appended to (`data-target="#<id>"`); the "new messages" button is `<id>-jump`. `attrs` go on the wrapper around both. |
+| `ariaLabel` | `string` | yes |  | The log's accessible name — "Conversation with Ana Lima". |
+| `entries` | `ChatEntry[]` |  |  | The conversation so far. Consecutive messages from one author in one direction are grouped (`continued`); a day or a note starts a new run. |
+| `content` | `Html` |  |  | Rendered after `entries`: hand-built `ChatMessage`s, a `ChatTyping`. |
+| `labels` | `Partial<ChatLabels>` |  |  | Built-in text for the list and every message in it, any subset replaced; see [`ChatLabels`](#chatlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ChatTypingProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `label` | `string` |  | Who is typing — "Ana is typing…". Read by a screen reader, and shown in place of the dots under reduced motion. @default labels.typing |
-| `avatar` | `Html` |  | An `Avatar(...)` beside the dots. |
-| `labels` | `Partial` |  | Built-in text (`typing`); see {@link ChatLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `label` | `string` |  | labels.typing | Who is typing — "Ana is typing…". Read by a screen reader, and shown in place of the dots under reduced motion. |
+| `avatar` | `Html` |  |  | An `Avatar(...)` beside the dots. |
+| `labels` | `Partial<ChatLabels>` |  |  | Built-in text (`typing`); see [`ChatLabels`](#chatlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ChatComposerProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The form's id; the field is `<id>-input`, the error line `<id>-error`. |
-| `action` | `string` |  | Where the form posts. |
-| `method` | `"post" | "get"` |  | Default: "post". |
-| `target` | `string` |  | The `ChatList`'s log, as a selector (`"#support-log"`). With an `action` the form also carries `data-action`, `data-target` and `data-swap="append"`, so rAPId posts it and appends the reply — the new message — to the log. |
-| `name` | `string` |  | The field's name. @default "message" |
-| `value` | `string` |  | The field's text — what a failed post sends back to be tried again. |
-| `mode` | `ChatComposerMode` |  | Default: "form". |
-| `echo` | `Html` |  | `mode: "event"` only. The sender's own message as the server renders it, with an empty text — `ChatMessage({ direction: "out", content: "" })` and no `id`. It is kept in a `<template>`; on send chat.js clones it into the log and writes the text into the clone as text. The page's `chat:send` listener does the rest. |
-| `actions` | `Html` |  | Controls before the field: an attach button, an emoji picker's trigger. |
-| `maxLength` | `number` |  |  |
-| `disabled` | `boolean` |  |  |
-| `hint` | `string | "false"` |  | The line under the field. A string always shows; by default it is the keys reminder (`labels.keys`), shown only when the script runs; `false` leaves it out. |
-| `error` | `string` |  | An error to show at once — a post without script that failed. @default hidden, `labels.error` |
-| `csrfToken` | `string` |  | The CSRF token, as a hidden field: what a post without the runtime's header needs. |
-| `csrfField` | `string` |  | The hidden field's name. @default "_csrf" |
-| `labels` | `Partial` |  | Built-in text (the field's label and placeholder, Send, the keys line, the error), any subset replaced; see {@link ChatLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The form's id; the field is `<id>-input`, the error line `<id>-error`. |
+| `action` | `string` |  |  | Where the form posts. |
+| `method` | `"post" \| "get"` |  | `"post"` |  |
+| `target` | `string` |  |  | The `ChatList`'s log, as a selector (`"#support-log"`). With an `action` the form also carries `data-action`, `data-target` and `data-swap="append"`, so rAPId posts it and appends the reply — the new message — to the log. |
+| `name` | `string` |  | `"message"` | The field's name. |
+| `value` | `string` |  |  | The field's text — what a failed post sends back to be tried again. |
+| `mode` | `ChatComposerMode` |  | `"form"` |  |
+| `echo` | `Html` |  |  | `mode: "event"` only. The sender's own message as the server renders it, with an empty text — `ChatMessage({ direction: "out", content: "" })` and no `id`. It is kept in a `<template>`; on send chat.js clones it into the log and writes the text into the clone as text. The page's `chat:send` listener does the rest. |
+| `actions` | `Html` |  |  | Controls before the field: an attach button, an emoji picker's trigger. |
+| `maxLength` | `number` |  |  |  |
+| `disabled` | `boolean` |  |  |  |
+| `hint` | `string \| false` |  |  | The line under the field. A string always shows; by default it is the keys reminder (`labels.keys`), shown only when the script runs; `false` leaves it out. |
+| `error` | `string` |  | hidden, `labels.error` | An error to show at once — a post without script that failed. |
+| `csrfToken` | `string` |  |  | The CSRF token, as a hidden field: what a post without the runtime's header needs. |
+| `csrfField` | `string` |  | `"_csrf"` | The hidden field's name. |
+| `labels` | `Partial<ChatLabels>` |  |  | Built-in text (the field's label and placeholder, Send, the keys line, the error), any subset replaced; see [`ChatLabels`](#chatlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `ChatProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | With an `id` the typing slot is `<id>-activity`, a region to swap a `ChatTyping` into and out of. |
-| `header` | `Html` |  | Over the list: who the conversation is with, an `Avatar`, a close button. |
-| `list` | `Html` | yes | A `ChatList(...)`. |
-| `typing` | `Html` |  | A `ChatTyping(...)`, in a polite status region between the list and the composer. |
-| `composer` | `Html` |  | A `ChatComposer(...)`. |
-| `fill` | `boolean` |  | Fill the parent's height (a layout pane, a sheet) instead of the frame's own `--chat-height`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | With an `id` the typing slot is `<id>-activity`, a region to swap a `ChatTyping` into and out of. |
+| `header` | `Html` |  |  | Over the list: who the conversation is with, an `Avatar`, a close button. |
+| `list` | `Html` | yes |  | A `ChatList(...)`. |
+| `typing` | `Html` |  |  | A `ChatTyping(...)`, in a polite status region between the list and the composer. |
+| `composer` | `Html` |  |  | A `ChatComposer(...)`. |
+| `fill` | `boolean` |  |  | Fill the parent's height (a layout pane, a sheet) instead of the frame's own `--chat-height`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CHAT_LABELS`: `ChatLabels` — English defaults of {@link ChatLabels}.
+- `CHAT_LABELS`: `ChatLabels` — English defaults of [`ChatLabels`](#chatlabels).
 
 ## Usage
 
@@ -304,7 +305,7 @@ Chat({
           <p class="chat__meta">
             <time class="chat__time" datetime="2026-12-01T09:43:00Z">09:43</time>
             <span class="chat__status chat__status--read">
-              <svg width="13" height="13" width="2" …>…</svg>
+              <svg width="13" height="13" …>…</svg>
               <span class="chat__status-label">Read</span>
             </span>
           </p>
@@ -313,7 +314,7 @@ Chat({
     </div>
     <button type="button" class="btn btn--sm chat__jump" data-chat-jump="" aria-controls="support-log" hidden="" id="support-log-jump">
       New messages
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
   </div>
   <div class="chat__activity" role="status" id="support-activity">
@@ -328,12 +329,12 @@ Chat({
       </span>
     </div>
   </div>
-  <form class="chat__composer" id="support-composer" action="/support/42/messages" method="post" data-chat-composer="" data-chat-target="#support-log" data-action="/support/42/messages" data-target="#support-log" data-swap="append">
+  <form class="chat__composer" id="support-composer" action="/support/42/messages" method="post" data-chat-composer="" data-chat-target="#support-log" data-action="/support/42/messages" data-target="#support-log" data-swap="append" data-label-error="Your message was not sent. Try again." data-label-empty="Write a message first.">
     <label class="sr-only" for="support-composer-input">Message</label>
     <div class="chat__field">
       <textarea class="input chat__input" id="support-composer-input" name="message" rows="1" placeholder="Write a message…" required enterkeyhint="send" autocomplete="off" data-chat-input></textarea>
       <button type="submit" class="btn btn--accent chat__send" data-chat-send="">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span class="chat__send-label">Send</span>
       </button>
     </div>
@@ -369,7 +370,7 @@ ChatMessage({
     <p class="chat__meta">
       <time class="chat__time" datetime="2026-12-01T09:44:00Z">09:44</time>
       <span class="chat__status chat__status--failed">
-        <svg width="13" height="13" width="2" …>…</svg>
+        <svg width="13" height="13" …>…</svg>
         <span class="chat__status-label">Not sent</span>
       </span>
     </p>
@@ -418,16 +419,16 @@ Chat({
     </div>
     <button type="button" class="btn btn--sm chat__jump" data-chat-jump="" aria-controls="assistant-log" hidden="" id="assistant-log-jump">
       New messages
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
   </div>
   <div class="chat__activity" role="status" id="assistant-activity"></div>
-  <form class="chat__composer" id="assistant-composer" action="/assistant" method="post" data-chat-composer="" data-chat-mode="event" data-chat-target="#assistant-log">
+  <form class="chat__composer" id="assistant-composer" action="/assistant" method="post" data-chat-composer="" data-chat-mode="event" data-chat-target="#assistant-log" data-label-error="Your message was not sent. Try again." data-label-empty="Write a message first.">
     <label class="sr-only" for="assistant-composer-input">Message</label>
     <div class="chat__field">
       <textarea class="input chat__input" id="assistant-composer-input" name="message" rows="1" placeholder="Ask a question…" required enterkeyhint="send" autocomplete="off" data-chat-input></textarea>
       <button type="submit" class="btn btn--accent chat__send" data-chat-send="">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span class="chat__send-label">Ask</span>
       </button>
     </div>
@@ -455,8 +456,12 @@ Classes defined by `components/chat/chat.css` — structural, token-driven; over
 
 ## Behaviour
 
-`components/chat/chat.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/chat/chat.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-chat`, `data-chat-composer`, `data-chat-echo`, `data-chat-error`, `data-chat-input`, `data-chat-jump`, `data-chat-list`, `data-chat-message`, `data-chat-mode`, `data-chat-send`, `data-chat-target`, `data-chat-text`, `data-chat-typing`, `data-swap`, `data-target`.
+Attributes it reads or writes: `data-action`, `data-chat`, `data-chat-composer`, `data-chat-echo`, `data-chat-error`, `data-chat-input`, `data-chat-jump`, `data-chat-list`, `data-chat-message`, `data-chat-mode`, `data-chat-send`, `data-chat-target`, `data-chat-text`, `data-chat-typing`, `data-label`, `data-label-empty`, `data-label-error`, `data-swap`, `data-target`.
 
-Events: `chat:send`, `rapid:error`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `chat:send` | yes | `text`, `list` | on the composer's form, before the message is sent |

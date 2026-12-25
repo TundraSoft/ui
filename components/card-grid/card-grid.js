@@ -3,8 +3,10 @@
  * checkboxes ([data-card-select] inside [data-card-grid]); the checkboxes
  * stay the truth the server reads (they join the bulk form by their `form`
  * attribute). Once any card is ticked the bar turns active (`.is-active`)
- * with the count; "Select all N" ([data-card-grid-all]) ticks every card
- * on the page and hides while all are ticked; Clear ([data-card-grid-clear])
+ * with the count, said politely once the ticking pauses; "Select N on this
+ * page" ([data-card-grid-all]) ticks every card shown and hides while all
+ * are ticked; a card a filter hides (`filter:applied`) is unticked, so it
+ * never posts; Clear ([data-card-grid-clear])
  * unticks them and hands focus to "Select all". Wording comes from the
  * grid's `data-label-count-one`, `data-label-count-other` and
  * `data-label-select-all` (`{n}` = the number); English only for
@@ -21,6 +23,9 @@
     [...grid.querySelectorAll("[data-card-select]")].filter((box) =>
       box.closest("[data-card-grid]") === grid && !box.disabled
     );
+  const { uiFocus, uiFormat, uiLive } = globalThis;
+  /** What a person can see: a filter hides a card's cell. */
+  const shown = (box) => !box.closest("[hidden]");
   const words = (grid, attr, fallback) => grid.getAttribute(attr) || fallback;
   const fmt = (n) => n.toLocaleString("en-US");
 
@@ -29,24 +34,51 @@
     box.closest(".card")?.classList.toggle("card--selected", on);
   }
 
+  const countText = (grid, n) =>
+    n === 1
+      ? words(grid, "data-label-count-one", "1 selected")
+      : uiFormat.fill(words(grid, "data-label-count-other", "{n} selected"), { n: fmt(n) });
+
   function refresh(grid) {
     const bar = grid.querySelector("[data-card-grid-bar]");
     if (!bar || bar.closest("[data-card-grid]") !== grid) return;
-    const boxes = boxesOf(grid);
+    const boxes = boxesOf(grid).filter(shown);
     const n = boxes.filter((box) => box.checked).length;
     bar.classList.toggle("is-active", n > 0);
     const count = bar.querySelector("[data-card-grid-count]");
-    if (count) {
-      const one = words(grid, "data-label-count-one", "1 selected");
-      const other = words(grid, "data-label-count-other", "{n} selected");
-      count.textContent = n === 1 ? one : other.replace("{n}", fmt(n));
-    }
+    if (count) count.textContent = countText(grid, n);
     const all = bar.querySelector("[data-card-grid-all]");
     if (all) {
       all.hidden = boxes.length === 0 || n === boxes.length;
-      all.textContent = words(grid, "data-label-select-all", "Select all {n}").replace("{n}", fmt(boxes.length));
+      all.textContent = uiFormat.fill(words(grid, "data-label-select-all", "Select {n} on this page"), {
+        n: fmt(boxes.length),
+      });
     }
   }
+
+  /* The count, said once the ticking pauses, as a table's is. */
+  const sayTimers = new WeakMap();
+  function sayCount(grid) {
+    if (!grid.querySelector("[data-card-grid-count]")) return;
+    clearTimeout(sayTimers.get(grid));
+    sayTimers.set(
+      grid,
+      setTimeout(() => uiLive.announce(countText(grid, boxesOf(grid).filter((box) => box.checked).length)), 350),
+    );
+  }
+
+  /* A filter hid cards: one nobody can see is not selected, and does not post. */
+  document.addEventListener("filter:applied", (event) => {
+    const around = event.target.closest?.("[data-card-grid]");
+    const grids = [...(event.target.querySelectorAll?.("[data-card-grid]") ?? [])];
+    if (around) grids.push(around);
+    grids.forEach((grid) => {
+      const gone = boxesOf(grid).filter((box) => box.checked && !shown(box));
+      gone.forEach((box) => setBox(box, false));
+      refresh(grid);
+      if (gone.length) sayCount(grid);
+    });
+  });
 
   /** The box each grid toggled last: the other end of a Shift range. */
   const anchors = new WeakMap();
@@ -73,13 +105,14 @@
     if (!grid) return;
     const anchor = anchors.get(grid);
     if (shifted && anchor && anchor !== box && anchor.isConnected) {
-      const boxes = boxesOf(grid);
+      const boxes = boxesOf(grid).filter(shown);
       const [a, b] = [boxes.indexOf(anchor), boxes.indexOf(box)].sort((x, y) => x - y);
       if (a >= 0) boxes.slice(a, b + 1).forEach((other) => setBox(other, box.checked));
     }
     shifted = false;
     anchors.set(grid, box);
     refresh(grid);
+    sayCount(grid);
   });
 
   document.addEventListener("click", (event) => {
@@ -87,12 +120,13 @@
     const clear = event.target.closest?.("[data-card-grid-clear]");
     const grid = (all ?? clear)?.closest("[data-card-grid]");
     if (!grid) return;
-    const boxes = boxesOf(grid);
+    const boxes = boxesOf(grid).filter((box) => clear || shown(box));
     boxes.forEach((box) => setBox(box, Boolean(all)));
     refresh(grid);
+    sayCount(grid);
     // The button pressed hides (all ticked / nothing ticked): focus moves
     // to the one that undoes it.
-    grid.querySelector(clear ? "[data-card-grid-all]" : "[data-card-grid-clear]")?.focus();
+    uiFocus.to(grid.querySelector(clear ? "[data-card-grid-all]" : "[data-card-grid-clear]"));
   });
 
   globalThis.uiInit("[data-card-grid]", refresh);

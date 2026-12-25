@@ -42,6 +42,9 @@
  * `data-sortable-active` on the container while a pointer drags,
  * `data-sortable-grab` on a handle-less item; `[data-sortable-ignore]`
  * inside such an item is never a place to start a drag from.
+ *
+ * @event sortable:change { ids, id, from, to }: on the container when an item
+ *   has a new place
  */
 (() => {
   const ROOT = "[data-sortable]";
@@ -50,7 +53,7 @@
   // A press on one of these inside a handle-less item is theirs, not a drag.
   const CONTROLS =
     "a[href], button, input, select, textarea, label, summary, [contenteditable], [data-sortable-ignore]";
-  const { uiDrag } = globalThis;
+  const { uiDrag, uiKeys, uiLive } = globalThis;
 
   /** An item is following a pointer. */
   let drag = null;
@@ -70,34 +73,16 @@
   const idOf = (item) => item.getAttribute("data-sortable-item") || item.id || "";
   const labelOf = (item) =>
     item.getAttribute("data-sortable-label") || item.textContent.trim().replace(/\s+/g, " ").slice(0, 80);
-  const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+  const { clamp, fill } = globalThis.uiFormat;
   /** Where the items' own coordinates start: the parent's corner, scrolled content included. */
   const originOf = uiDrag.origin;
 
-  /* ------------------------------------------------ live region, help */
-  // In the dialog when the list is in one: everything outside a modal is inert.
-  function holderOf(root) {
-    const host = root.closest("dialog") ?? document.body;
-    let holder = Array.from(host.children).find((el) => el.hasAttribute("data-sortable-live"));
-    if (!holder) {
-      holder = document.createElement("div");
-      holder.className = "sr-only";
-      holder.setAttribute("data-sortable-live", "");
-      const status = document.createElement("div");
-      status.setAttribute("role", "status");
-      status.setAttribute("aria-live", "polite");
-      status.setAttribute("data-sortable-status", "");
-      holder.append(status);
-      host.append(holder);
-    }
-    return holder;
-  }
-
+  /* ------------------------------------------------------ words, help */
   // The wording the template rendered on the container, and what stands in for it.
   const LABELS = {
     instructions: [
       "data-label-instructions",
-      "Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel.",
+      "Press Space or Enter to lift, the arrow keys to move (Home and End to the start and end), Space or Enter to drop, Escape to cancel.",
     ],
     lifted: ["data-label-lifted", "{item} lifted. Position {position} of {total}."],
     moved: ["data-label-moved", "{item} moved to position {position} of {total}."],
@@ -106,11 +91,16 @@
   };
   const labelFor = (root, key) => root.getAttribute(LABELS[key][0]) || LABELS[key][1];
 
+  // A held arrow key moves the item many times: only where it rests is said.
+  let saying = 0;
   function announce(root, key, item) {
     const template = labelFor(root, key);
     const all = itemsOf(item);
     const values = { item: labelOf(item), position: String(all.indexOf(item) + 1), total: String(all.length) };
-    holderOf(root).querySelector("[data-sortable-status]").textContent = globalThis.uiFormat.fill(template, values);
+    const text = fill(template, values);
+    clearTimeout(saying);
+    if (key === "moved") saying = setTimeout(() => uiLive.announce(text), 120);
+    else uiLive.announce(text);
   }
 
   /** The id of the element that holds the container's instructions (created once). */
@@ -126,7 +116,7 @@
       help = document.createElement("span");
       help.id = id;
       help.hidden = true;
-      holderOf(root).append(help);
+      (root.closest("dialog") ?? document.body).append(help);
     }
     help.textContent = text;
     return id;
@@ -386,6 +376,9 @@
       rest();
       if (!commit) place(d.item, items, d.from);
     }, d.item);
+    // Put back, or put down somewhere else: said as a keyboard move is.
+    const moved = itemsOf(d.item).indexOf(d.item) !== d.from;
+    if (!commit || moved) announce(d.root, commit ? "dropped" : "cancelled", d.item);
     if (commit) changed(d.root, d.item, d.from);
   }
 
@@ -474,25 +467,17 @@
   }
 
   /** The index a key sends the lifted item to; null when the key is not one of ours. */
-  function keyTarget(l, key) {
+  function keyTarget(l, event) {
     const items = itemsOf(l.item);
     const i = items.indexOf(l.item);
     const last = items.length - 1;
-    if (key === "Home") return 0;
-    if (key === "End") return last;
+    const edge = uiKeys.edge(event);
+    if (edge) return edge === "first" ? 0 : last;
     const orientation = orientationOf(l.root);
-    if (orientation === "vertical") {
-      if (key === "ArrowUp") return Math.max(0, i - 1);
-      if (key === "ArrowDown") return Math.min(last, i + 1);
-      return null;
-    }
-    const rtl = getComputedStyle(l.root).direction === "rtl";
-    if (key === (rtl ? "ArrowRight" : "ArrowLeft")) return Math.max(0, i - 1);
-    if (key === (rtl ? "ArrowLeft" : "ArrowRight")) return Math.min(last, i + 1);
-    if (orientation === "grid" && (key === "ArrowUp" || key === "ArrowDown")) {
-      return rowMate(items, i, key === "ArrowUp" ? -1 : 1);
-    }
-    return null;
+    const by = uiKeys.step(event, { axis: orientation === "vertical" ? "y" : "x", within: l.root });
+    if (by) return clamp(i + by, 0, last);
+    const down = orientation === "grid" ? uiKeys.step(event, { axis: "y" }) : 0;
+    return down ? rowMate(items, i, down) : null;
   }
 
   /** The element a key or a click acts through: a handle, or a handle-less item itself. */
@@ -531,7 +516,7 @@
       return;
     }
     if (!lift || lift.grip !== grip) return;
-    const to = keyTarget(lift, event.key);
+    const to = keyTarget(lift, event);
     if (to === null) return;
     event.preventDefault();
     const items = itemsOf(lift.item);

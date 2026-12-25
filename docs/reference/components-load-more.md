@@ -49,34 +49,34 @@ The element a LoadMore is: the last child of a block, a list or a table body.
 
 LoadMore's own words; `{n}` is how many items a load brought.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `more` | `string` | yes | The link's text. @default "Load more" |
-| `loading` | `string` | yes | The spinner's accessible name while a load is in flight. @default "Loading more" |
-| `loaded` | `string` | yes | Announced when a load brings items (load-more.js). @default "{n} more loaded" |
-| `end` | `string` | yes | Announced when a load brings nothing: the list has ended (load-more.js). @default "No more to load" |
-| `failed` | `string` | yes | Shown and announced when a load fails; the link stays to try again. @default "Could not load more. Try again." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `more` | `string` | yes | `"Load more"` | The link's text. |
+| `loading` | `string` | yes | `"Loading…"` | The spinner's accessible name while a load is in flight. |
+| `loaded` | `string` | yes | `"{n} more loaded"` | Announced when a load brings items (load-more.js). |
+| `end` | `string` | yes | `"No more to load"` | Announced when a load brings nothing: the list has ended (load-more.js). |
+| `failed` | `string` | yes | `"Could not load more. Try again."` | Shown and announced when a load fails; the link stays to try again. |
 
 ### `LoadMoreProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required, and a plain identifier (it is used as `#id`): the element a load replaces. The next LoadMore the server renders takes the same id. |
-| `href` | `string` | yes | The next page's URL — `withQuery(view.path, view.query, { page: next })` keeps the sort and filters the page already has. Without script it is an ordinary link to that page. |
-| `action` | `string` |  | What a swap fetches, when that is not `href` (a route that only renders fragments). @default `href` |
-| `as` | `LoadMoreTag` |  | Default: "div". |
-| `colspan` | `number` |  | For `as: "tr"`: how many columns the row spans. |
-| `auto` | `boolean` |  | Load as it nears the viewport, without a click (needs the rAPId runtime). |
-| `autoLimit` | `number` |  | How many loads in a row may be automatic. After that it waits for a click, so whatever is under the list stays reachable; a click starts the count again. @default 3 |
-| `label` | `string | Html` |  | The link's visible text, instead of `labels.more`. |
-| `variant` | `ButtonVariant` |  | The link's button look. @default "outline" |
-| `size` | `ButtonSize` |  | The link's button size. @default "md" |
-| `labels` | `Partial` |  | The words used, any subset replaced (see {@link LoadMoreLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the root (a `class` is merged). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required, and a plain identifier (it is used as `#id`): the element a load replaces. The next LoadMore the server renders takes the same id. |
+| `href` | `string` | yes |  | The next page's URL — `withQuery(view.path, view.query, { page: next })` keeps the sort and filters the page already has. Without script it is an ordinary link to that page. |
+| `action` | `string` |  | `href` | What a swap fetches, when that is not `href` (a route that only renders fragments). |
+| `tag` | `LoadMoreTag` |  | `"div"` |  |
+| `colspan` | `number` |  |  | For `tag: "tr"`: how many columns the row spans. |
+| `auto` | `boolean` |  |  | Load as it nears the viewport, without a click (needs the rAPId runtime). |
+| `autoLimit` | `number` |  | `3` | How many loads in a row may be automatic. After that it waits for a click, so whatever is under the list stays reachable; a click starts the count again. |
+| `label` | `string \| Html` |  |  | The link's visible text, instead of `labels.more`. |
+| `variant` | `ButtonVariant` |  | `"outline"` | The link's button look. |
+| `size` | `ButtonSize` |  | `"md"` | The link's button size. |
+| `labels` | `Partial<LoadMoreLabels>` |  |  | The words used, any subset replaced (see [`LoadMoreLabels`](#loadmorelabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root (a `class` is merged). |
 
 ## Constants
 
-- `LOAD_MORE_LABELS`: `LoadMoreLabels` — English defaults of {@link LoadMoreLabels}.
+- `LOAD_MORE_LABELS`: `LoadMoreLabels` — English defaults of [`LoadMoreLabels`](#loadmorelabels).
 
 ## Usage
 
@@ -90,7 +90,7 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 html`${comments.map((text) => html`<li>${text}</li>`)}${
   LoadMore({
     id: "comments-more",
-    as: "li",
+    tag: "li",
     href: withQuery("/posts/42/comments", { sort: "newest", page: "2" }, { page: 3 }),
   })
 }`
@@ -102,7 +102,7 @@ html`${comments.map((text) => html`<li>${text}</li>`)}${
 <li class="load-more load-more--item" id="comments-more" data-load-more="" data-label-loaded="{n} more loaded" data-label-end="No more to load">
   <div class="load-more__inner">
     <a class="btn btn--outline load-more__link" data-action="/posts/42/comments?sort=newest&amp;page=3" data-target="#comments-more" data-swap="outer" data-load-more-link="" href="/posts/42/comments?sort=newest&amp;page=3">Load more</a>
-    <span class="spinner load-more__spinner" role="status" aria-label="Loading more"></span>
+    <span class="spinner load-more__spinner" role="status" aria-label="Loading…"></span>
     <span class="load-more__error" data-load-more-error hidden>Could not load more. Try again.</span>
   </div>
 </li>
@@ -115,7 +115,7 @@ Three pages load as the reader nears them, then it is a button again until it is
 ```ts
 LoadMore({
   id: "orders-more",
-  as: "tr",
+  tag: "tr",
   colspan: 4,
   auto: true,
   autoLimit: 3,
@@ -129,7 +129,7 @@ LoadMore({
   <td class="load-more__cell" colspan="4">
     <div class="load-more__inner">
       <a class="btn btn--outline load-more__link" data-action="/orders?page=2" data-target="#orders-more" data-swap="outer" data-load-more-link="" href="/orders?page=2">Show older orders</a>
-      <span class="spinner load-more__spinner" role="status" aria-label="Loading more"></span>
+      <span class="spinner load-more__spinner" role="status" aria-label="Loading…"></span>
       <span class="load-more__error" data-load-more-error hidden>Could not load more. Try again.</span>
     </div>
   </td>
@@ -144,8 +144,12 @@ Classes defined by `components/load-more/load-more.css` — structural, token-dr
 
 ## Behaviour
 
-`components/load-more/load-more.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/load-more/load-more.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-label-end`, `data-label-loaded`, `data-load-more`, `data-load-more-auto`, `data-load-more-error`, `data-load-more-limit`, `data-load-more-link`, `data-swap`, `data-target`.
 
-Events: `load-more:loaded`, `rapid:error`, `rapid:request`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `load-more:loaded` |  | `count`, `end` | on the list when the next items are in; `end` when there are no more |

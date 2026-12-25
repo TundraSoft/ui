@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Avatar, AvatarGroup, type AvatarSize } from "../avatar/avatar.ts";
 
 /** One person: what the server renders, and what a push carries. */
@@ -72,7 +72,7 @@ function initialsOf(name: string): string {
 }
 
 const summary = (n: number, labels: PresenceLabels): string =>
-  n === 0 ? labels.none : n === 1 ? labels.one : labels.count.replace("{n}", String(n));
+  n === 0 ? labels.none : n === 1 ? labels.one : fillLabel(labels.count, { n });
 
 /**
  * Who is here: a stack of avatars with a "+N" for the rest, kept current
@@ -110,12 +110,11 @@ export function Presence(props: PresenceProps): Html {
       "data-presence-user": user.id,
       hidden: index >= max ? "" : undefined,
     };
-    if (user.avatar) return Avatar({ src: user.avatar, alt: user.name, size, attrs });
-    const letters = html`<span aria-hidden="true">${user.initials ?? initialsOf(user.name)}</span>`;
-    return Avatar({ initials: html`${letters}<span class="sr-only">${user.name}</span>`, size, attrs });
+    const initials = user.initials ?? initialsOf(user.name);
+    return Avatar({ src: user.avatar, alt: user.name, initials, size, attrs });
   };
   const restNames = rest.map((user) => user.name).join(", ");
-  const moreText = `${labels.more.replace("{n}", String(rest.length))}${restNames ? `: ${restNames}` : ""}`;
+  const moreText = `${fillLabel(labels.more, { n: rest.length })}${restNames ? `: ${restNames}` : ""}`;
   const moreCount = html`<span class="presence__more-count" aria-hidden="true" data-presence-more-count>+${
     String(rest.length)
   }</span>`;
@@ -131,9 +130,9 @@ export function Presence(props: PresenceProps): Html {
     },
   });
   // What presence.js clones for someone a push brings: a picture or initials, filled as text.
-  const blank = html`<img alt="" data-presence-img hidden><span aria-hidden="true" data-presence-initials></span>`;
   const template = Avatar({
-    initials: html`${blank}<span class="sr-only" data-presence-name></span>`,
+    initials: html`<img alt="" data-presence-img hidden><span data-avatar-fallback><span
+      aria-hidden="true" data-presence-initials></span><span class="sr-only" data-presence-name></span></span>`,
     size,
     attrs: { class: "presence__user", role: "listitem", "data-presence-user": "" },
   });
@@ -143,7 +142,7 @@ export function Presence(props: PresenceProps): Html {
     "aria-label": props.ariaLabel,
     "aria-labelledby": props.ariaLabel ? undefined : `${props.id}-count`,
     "data-presence": "",
-    "data-presence-channel": props.channel,
+    "data-live-channel": props.channel,
     "data-presence-max": String(max),
     "data-presence-quiet": props.announce === false ? "" : undefined,
     ...labelAttrs({

@@ -186,11 +186,11 @@ async function behaviours(engine: EngineName, browser: Browser): Promise<void> {
 
   await step("combobox", async () => {
     await page.$eval("#reviewer-list", (el) => el.setAttribute("hidden", ""));
-    await page.focus("#reviewer");
+    await page.click("#reviewer");
     await pause();
     check(
       await page.$eval("#reviewer-list", (el) => !el.hasAttribute("hidden")),
-      "combobox: focus did not open the list",
+      "combobox: a press did not open the list",
     );
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");

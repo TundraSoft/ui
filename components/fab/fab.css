@@ -222,7 +222,7 @@
 }
 
 .fab-dial__item:hover:where(:not(:disabled, [aria-disabled="true"])) .fab-dial__icon {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 .fab-dial__item:active:where(:not(:disabled, [aria-disabled="true"])) .fab-dial__icon {

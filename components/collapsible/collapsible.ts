@@ -20,7 +20,8 @@ export type CollapsibleProps = {
    */
   meta?: string | Html;
   content: Html;
-  defaultOpen?: boolean;
+  /** Rendered open. @default false */
+  open?: boolean;
   /**
    * Rows sharing a name are exclusive: opening one closes the others — the
    * native `<details name>`, so it holds without the script in a browser
@@ -64,7 +65,7 @@ export function Collapsible(props: CollapsibleProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         name: props.name,
-        open: props.defaultOpen ? "" : undefined,
+        open: props.open ? "" : undefined,
       }),
     )}>
       <summary class="collapsible__trigger">
@@ -93,6 +94,7 @@ export type AccordionProps = {
   multiple?: boolean;
   /** The level of every row's heading — see `CollapsibleProps.headingLevel`. @default 3 */
   headingLevel?: CollapsibleHeadingLevel;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

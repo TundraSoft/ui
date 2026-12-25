@@ -12,6 +12,10 @@
  * its stylesheet can animate the close alone and never a breakpoint
  * crossing (the sidebar drawer: sidebar.css).
  *
+ * A trigger with `data-label-open` and `data-label-close` is renamed as it
+ * goes (`aria-label`): "Open navigation" while closed, "Close navigation"
+ * while open.
+ *
  * `data-toggle-close` inside its own target (the drawer's × button)
  * returns focus to the trigger that opened it.
  *
@@ -26,16 +30,27 @@
  * `data-toggle-modal`, on it or its trigger) shown as an overlay (fixed
  * positioning: the SidebarLayout / DocsLayout drawer below 992px) — is
  * modal while open, like a dialog: it becomes `role="dialog"` +
- * `aria-modal`, named by its trigger; focus moves in (its
+ * `aria-modal`, named by its own `data-label-drawer`, else by its trigger;
+ * focus moves in (its
  * `[data-toggle-close]` × button, else its first link or control); every
  * other region of the page is `inert` (the backdrop excepted, so a press
- * there still closes it); the page stops scrolling (`html.has-drawer`);
+ * there still closes it); the page stops scrolling (uiScrollLock;
+ * `html.has-drawer` says one is open);
  * and on close all of that is undone, focus going back to the trigger
  * when it was inside the drawer. Widening the window past the drawer's
  * breakpoint while it is open releases it (it is a column again).
  */
 (() => {
+  const opened = new WeakMap(); // class-only target → { at, trigger }: which was opened last, and by what
+  let count = 0;
   const classOnly = (trigger) => trigger.hasAttribute("data-toggle-class");
+
+  /** The trigger's state, and its name where that follows the state. */
+  function mark(trigger, on) {
+    trigger.setAttribute("aria-expanded", String(on));
+    const name = trigger.getAttribute(on ? "data-label-close" : "data-label-open");
+    if (name) trigger.setAttribute("aria-label", name);
+  }
 
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-toggle]");
@@ -45,12 +60,13 @@
     if (!target) return;
 
     const wasExpanded = trigger.getAttribute("aria-expanded") === "true";
-    trigger.setAttribute("aria-expanded", String(!wasExpanded));
+    mark(trigger, !wasExpanded);
     if (classOnly(trigger)) {
       if (wasExpanded) shut(target);
       else {
         target.classList.remove("is-closing");
         target.classList.add("is-open");
+        opened.set(target, { at: ++count, trigger });
         if (isDrawer(target, trigger)) trap(target, trigger, true);
       }
       return;
@@ -70,7 +86,7 @@
   }
 
   /* ------------------------------------------------------------ drawers */
-  const trapped = new Map(); // drawer → { trigger, inerted: Element[], name }
+  const trapped = new Map(); // drawer → { trigger, free, had, named }
 
   const isDrawer = (target, trigger) =>
     (target.matches(".sidebar, [data-toggle-modal]") || !!trigger?.hasAttribute("data-toggle-modal")) &&
@@ -78,33 +94,26 @@
 
   const KEEP = ".layout__backdrop, [data-toggle-close], script, style, template, [aria-live], [data-toast-region], " +
     "#toast-region";
-  const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select, textarea, " +
-    "[tabindex]:not([tabindex='-1'])";
 
   function trap(target, trigger, moveFocus) {
     if (trapped.has(target)) return;
-    const inerted = [];
-    for (let node = target; node && node !== document.body && node.parentElement; node = node.parentElement) {
-      for (const sibling of node.parentElement.children) {
-        if (sibling === node || sibling.inert || sibling.matches(KEEP)) continue;
-        sibling.inert = true;
-        inerted.push(sibling);
-      }
-    }
+    const free = globalThis.uiFocus.isolate(target, KEEP);
     const had = { role: target.getAttribute("role"), modal: target.getAttribute("aria-modal") };
-    trapped.set(target, { trigger, inerted, had });
+    trapped.set(target, { trigger, free, had });
     target.setAttribute("role", "dialog");
     target.setAttribute("aria-modal", "true");
     if (!target.hasAttribute("aria-label") && !target.hasAttribute("aria-labelledby")) {
-      const name = trigger?.getAttribute("aria-label") || trigger?.textContent.trim();
+      const name = target.getAttribute("data-label-drawer") || trigger?.getAttribute("aria-label") ||
+        trigger?.textContent.trim();
       if (name) {
         target.setAttribute("aria-label", name);
         trapped.get(target).named = true;
       }
     }
+    globalThis.uiScrollLock.hold(target);
     document.documentElement.classList.add("has-drawer");
     if (moveFocus) {
-      const first = target.querySelector("[data-toggle-close]") ?? target.querySelector(FOCUSABLE);
+      const first = target.querySelector("[data-toggle-close]") ?? globalThis.uiFocus.first(target);
       (first ?? target).focus({ preventScroll: true });
     }
   }
@@ -113,11 +122,12 @@
     const state = trapped.get(target);
     if (!state) return;
     trapped.delete(target);
-    state.inerted.forEach((el) => (el.inert = false));
+    state.free();
     if (state.had.role === null) target.removeAttribute("role");
     else target.setAttribute("role", state.had.role);
     if (state.had.modal === null) target.removeAttribute("aria-modal");
     if (state.named) target.removeAttribute("aria-label");
+    globalThis.uiScrollLock.release(target);
     if (!trapped.size) document.documentElement.classList.remove("has-drawer");
     const focus = document.activeElement;
     if ((!focus || focus === document.body || target.contains(focus)) && state.trigger?.isConnected) {
@@ -183,7 +193,8 @@
     opener?.focus();
   });
 
-  // Escape closes an open class-only panel (the mobile drawer) and
+  // Escape closes the open class-only panel opened last (the mobile
+  // drawer; behind an open drawer nothing else counts, it is inert) and
   // returns focus to whatever opened it — last of all: on `window`, after
   // every document listener and after uiLayer's (layer.js registers
   // earlier), so a Dropdown, Popover, picker or Select list open inside
@@ -191,13 +202,17 @@
   // closes on the second.
   addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
+    let last = null;
     document.querySelectorAll("[data-toggle-class][aria-expanded='true']").forEach((trigger) => {
       const target = globalThis.uiFind(trigger.getAttribute("data-toggle"));
-      if (!target) return;
-      close(target);
-      trigger.focus();
-      event.preventDefault();
+      if (!target || target.closest("[inert]")) return;
+      const { at, trigger: by } = opened.get(target) ?? { at: 0 };
+      if (!last || at > last.at) last = { target, at, trigger: by?.isConnected ? by : trigger };
     });
+    if (!last) return;
+    close(last.target);
+    last.trigger.focus();
+    event.preventDefault();
   });
 
   globalThis.uiToggle = {
@@ -220,7 +235,7 @@
 
   function close(target) {
     const openers = openersOf(target);
-    openers.forEach((trigger) => trigger.setAttribute("aria-expanded", "false"));
+    openers.forEach((trigger) => mark(trigger, false));
     if (openers.some((trigger) => !classOnly(trigger))) hide(target);
     else shut(target);
   }

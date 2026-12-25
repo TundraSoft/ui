@@ -20,6 +20,9 @@
  * motion it is a full bar that shows and hides. `loading-bar:start` and
  * `loading-bar:done` bubble from each bar. A request whose target is
  * inside `[data-loading-bar-ignore]` is not counted.
+ *
+ * @event loading-bar:start: on the bar when it appears
+ * @event loading-bar:done: on the bar when it has finished
  */
 (() => {
   const BAR = "[data-loading-bar]";

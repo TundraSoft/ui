@@ -5,17 +5,34 @@
  * click on a row selects it (and a link row navigates). Keyboard, with a
  * roving tabindex on the <li>s: ↓/↑ move through the visible items,
  * → opens a closed parent or moves into its first child, ← closes an
- * open parent or moves to the parent, Home/End, Enter/Space activates
- * (follows the link, else toggles), and typing a letter jumps to the
- * next item starting with it. A lazy parent (`data-tree-action`) fetches
+ * open parent or moves to the parent (swapped right to left), Home/End,
+ * Enter/Space activates (follows the link, else toggles), and typing the
+ * first letters of a label jumps to it. Selecting a link row moves
+ * `aria-current="page"` to it. Two events bubble from the item:
+ * `tree:select` (`detail: { id, href }`) when a row is picked, and
+ * `tree:toggle` (`detail: { id, expanded }`) when a branch opens or
+ * closes. A lazy parent (`data-tree-action`) fetches
  * its children through `rapid.swap()` the first time it opens; a failure
  * shows the root's `data-label-failed` in its place.
+ *
+ * @event tree:toggle { id, expanded }: on an item when its branch opens or
+ *   closes
+ * @event tree:select { id, href }: on an item when it is selected
  */
 (() => {
   const ITEM = '[role="treeitem"]';
   const groupOf = (item) => item.querySelector(":scope > .tree__group");
   const isOpen = (item) => item.getAttribute("aria-expanded") === "true";
   const treeOf = (item) => item.closest("[data-tree]");
+
+  const tell = (item, name, detail) =>
+    item.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { id: item.id, ...detail } }));
+
+  function toggle(item) {
+    if (!groupOf(item)) return;
+    setOpen(item, !isOpen(item));
+    tell(item, "tree:toggle", { expanded: isOpen(item) });
+  }
 
   function setOpen(item, on) {
     const group = groupOf(item);
@@ -36,7 +53,10 @@
       item.removeAttribute("data-tree-loading");
       group.removeAttribute("aria-busy");
       const status = group.querySelector(".tree__status");
-      if (status) status.textContent = treeOf(item)?.getAttribute("data-label-failed") || "Could not load this folder.";
+      if (status) {
+        status.textContent = treeOf(item)?.getAttribute("data-label-failed") ||
+          "Could not load this folder. Close it and open it again to retry.";
+      }
     };
     if (!globalThis.rapid?.swap || !group.id) return fail();
     Promise.resolve(globalThis.rapid.swap(url, `#${CSS.escape(group.id)}`)).then((ok) => {
@@ -72,16 +92,24 @@
       i.setAttribute("aria-selected", on ? "true" : "false");
       i.classList.toggle("tree__item--selected", on);
     });
+    // A row without a link is no page of its own: the current one stays.
+    const link = linkOf(item);
+    if (link) {
+      tree?.querySelectorAll("a.tree__link[aria-current]").forEach((a) => a.removeAttribute("aria-current"));
+      link.setAttribute("aria-current", "page");
+    }
+    tell(item, "tree:select", { href: link?.getAttribute("href") ?? null });
   }
 
-  const label = (item) => item.querySelector(":scope > .tree__row .tree__text")?.textContent.trim().toLowerCase() ?? "";
+  const linkOf = (item) => item.querySelector(":scope > .tree__row a.tree__link");
+  const label = (item) => item.querySelector(":scope > .tree__row .tree__text")?.textContent ?? "";
 
   document.addEventListener("click", (event) => {
-    const toggle = event.target.closest?.("[data-tree-toggle]");
-    if (toggle) {
-      const item = toggle.closest(ITEM);
+    const chevron = event.target.closest?.("[data-tree-toggle]");
+    if (chevron) {
+      const item = chevron.closest(ITEM);
       event.preventDefault();
-      setOpen(item, !isOpen(item));
+      toggle(item);
       focusItem(item);
       return;
     }
@@ -91,7 +119,7 @@
     select(item);
     focusItem(item);
     // A parent without a link opens on a row click too.
-    if (!row.querySelector("a.tree__link") && groupOf(item)) setOpen(item, !isOpen(item));
+    if (!linkOf(item)) toggle(item);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -100,34 +128,29 @@
     const tree = treeOf(item);
     if (!tree) return;
     const items = visible(tree);
-    const i = items.indexOf(item);
-    const key = event.key;
+    const { uiKeys } = globalThis;
+    const by = uiKeys.step(event, { within: tree });
     let next;
-    if (key === "ArrowDown") next = items[i + 1];
-    else if (key === "ArrowUp") next = items[i - 1];
-    else if (key === "Home") next = items[0];
-    else if (key === "End") next = items[items.length - 1];
-    else if (key === "ArrowRight") {
-      if (groupOf(item) && !isOpen(item)) setOpen(item, true);
-      else next = groupOf(item)?.querySelector(ITEM) ?? undefined;
-    } else if (key === "ArrowLeft") {
-      if (groupOf(item) && isOpen(item)) setOpen(item, false);
-      else next = item.parentElement.closest(ITEM) ?? undefined;
-    } else if (key === "Enter" || key === " ") {
-      const link = item.querySelector(":scope > .tree__row a.tree__link");
-      select(item);
-      if (link) {
-        if (key === " ") event.preventDefault();
-        link.click();
-      } else if (groupOf(item)) setOpen(item, !isOpen(item));
+    if (by) {
+      const opens = groupOf(item) && isOpen(item) !== by > 0;
+      if (opens) toggle(item);
+      else next = by > 0 ? groupOf(item)?.querySelector(ITEM) : item.parentElement.closest(ITEM);
+    } else if (uiKeys.edge(event) || uiKeys.step(event, { axis: "y" })) {
+      next = uiKeys.move(event, items, { axis: "y", within: tree, wrap: false, current: item });
+    } else if ((event.key === "Enter" || event.key === " ") && !uiKeys.modified(event)) {
       event.preventDefault();
+      if (event.repeat) return;
+      const link = linkOf(item);
+      if (link) link.click(); // the click selects the row
+      else {
+        select(item);
+        toggle(item);
+      }
       return;
-    } else if (key.length === 1 && /\S/.test(key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const ch = key.toLowerCase();
-      const after = items.slice(i + 1).concat(items.slice(0, i + 1));
-      next = after.find((o) => label(o).startsWith(ch));
+    } else {
+      next = uiKeys.typeahead(event, items, { label, within: tree, current: item });
       if (!next) return;
-    } else return;
+    }
     event.preventDefault();
     focusItem(next);
   });

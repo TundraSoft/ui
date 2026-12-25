@@ -1,10 +1,11 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { inline } from "../../shared/inline.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { ControlSize, Tone } from "../../shared/vocabulary.ts";
 
 /** Status colour of a Progress bar or ring; without one the fill is the primary colour. */
-export type ProgressTone = "neutral" | "success" | "warning" | "danger" | "info" | "accent";
+export type ProgressTone = Tone;
 
 /** Thickness of a bar or a Meter, diameter of a ring. */
 export type ProgressSize = "sm" | "md" | "lg";
@@ -27,12 +28,12 @@ export const PROGRESS_LABELS: ProgressLabels = { percent: "{n}%" };
 
 /** The text `Spinner` carries of its own. */
 export type SpinnerLabels = {
-  /** The spinner's accessible name when `ariaLabel` gives none. @default "Loading" */
+  /** The spinner's accessible name when `ariaLabel` gives none. @default "Loading…" */
   loading: string;
 };
 
 /** English defaults of {@link SpinnerLabels}. */
-export const SPINNER_LABELS: SpinnerLabels = { loading: "Loading" };
+export const SPINNER_LABELS: SpinnerLabels = { loading: "Loading…" };
 
 export type ProgressProps = {
   /** How far along, from 0 to `max`. Leave it out for an indeterminate bar. */
@@ -80,7 +81,7 @@ const percent = (value: number, max: number) =>
   max > 0 ? Math.min(100, Math.max(0, Math.round((value / max) * 1000) / 10)) : 0;
 
 /** A share as the words `labels.percent` gives it: 62.4 → "62%". */
-const percentText = (pct: number, l: ProgressLabels) => l.percent.replace("{n}", String(Math.round(pct)));
+const percentText = (pct: number, l: ProgressLabels) => fillLabel(l.percent, { n: Math.round(pct) });
 
 /** `[label] [value]` over a bar, or label · bar · value on one line. */
 function field(
@@ -310,7 +311,12 @@ export function Meter(props: MeterProps): Html {
   return inline(wrapped ? field(gauge, props, text) : gauge);
 }
 
+/** A spinner's diameter: 1rem beside text, 1.5rem, or 2.5rem alone in a region. */
+export type SpinnerSize = ControlSize;
+
 export type SpinnerProps = {
+  /** @default "md" */
+  size?: SpinnerSize;
   /** The spinner's accessible name (it has no visible text) — say what is loading. @default `labels.loading` */
   ariaLabel?: string;
   /** Built-in text — see {@link SpinnerLabels}. */
@@ -330,6 +336,6 @@ export function Spinner(props: SpinnerProps = {}): Html {
     "aria-label": props.ariaLabel ?? l.loading,
   });
   return inline(html`
-    <span ${classAttrs("spinner", attrs)}></span>
+    <span ${classAttrs("spinner", attrs, props.size && props.size !== "md" && `spinner--${props.size}`)}></span>
   `);
 }

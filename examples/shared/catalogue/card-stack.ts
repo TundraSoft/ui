@@ -48,7 +48,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
-        "no action — plain buttons (shown with JS only), the page answers the cancelable cardstack:choose event (detail: card, choice, element); words of its own (#cat-stack-event)",
+        "no action — plain buttons (shown with JS only), the page answers the cancelable card-stack:choose event (detail: card, choice, element); words of its own (#cat-stack-event)",
         CardStack({
           id: "cat-stack-event",
           label: "Triage",

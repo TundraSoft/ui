@@ -45,12 +45,12 @@
 
 /* Hover is a quieter step than the current item, and never repaints it. */
 .tree__item:not(.tree__item--selected) > .tree__row:hover {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 /* Focus sits on the <li>; only its own row shows it. */
 .tree__item:focus-visible > .tree__row {
-  @mixin focus-ring -2px;
+  @mixin focus-ring var(--ring-offset-inset);
 }
 
 /* The selected item: the navigation components' current look (styles/mixins.css). */
@@ -189,5 +189,25 @@ html:not(.js) .tree__group--lazy {
 
   .tree__item--selected > .tree__row .tree__badge {
     color: HighlightText;
+  }
+}
+
+/* A touch screen: 44px rows. The toggle is as tall as its row and reaches
+   back over the indent, away from the label. */
+@media (pointer: coarse) {
+  .tree .tree__row {
+    min-height: var(--control-height-lg-base);
+  }
+
+  .tree__toggle {
+    position: relative;
+    height: var(--control-height-lg-base);
+  }
+
+  .tree__toggle::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(100% - var(--control-height-lg-base)) 0;
   }
 }

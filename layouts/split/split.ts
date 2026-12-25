@@ -25,12 +25,15 @@ export type SplitLayoutProps = {
   footer?: Html;
   /** Header is sticky by default. */
   stickyHeader?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
 /**
- * Master/detail two-pane frame; one pane at a time on phones. A skip link
- * aimed at `#<contentId>` (the detail) lets a keyboard pass a long list.
+ * Master/detail two-pane frame; one pane at a time on phones. Both panes
+ * sit in the page's `<main>`, so whichever a phone shows is in it. A skip
+ * link aimed at `#<contentId>` (the detail) lets a keyboard pass a long
+ * list; where only the list shows, the script takes it there instead.
  */
 export function SplitLayout(props: SplitLayoutProps): Html {
   return html`<div${
@@ -41,11 +44,11 @@ export function SplitLayout(props: SplitLayoutProps): Html {
       props.stickyHeader === false && "layout--static-header",
       !props.header && !props.subheader && "layout--no-header",
     )
-  }>${frameHeader(props.header, props.subheader)}<div class="layout__body"><section class="layout__pane" id="${
+  }>${frameHeader(props.header, props.subheader)}<main class="layout__body"><section class="layout__pane" id="${
     props.paneId ?? "pane"
-  }">${props.pane}</section><main class="layout__content" id="${
+  }">${props.pane}</section><div class="layout__content" id="${
     props.contentId ?? "main-content"
-  }">${props.content}</main></div>${
+  }">${props.content}</div></main>${
     props.footer && html`<footer class="layout__footer">${props.footer}</footer>`
   }</div>`;
 }

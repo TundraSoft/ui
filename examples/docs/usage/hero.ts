@@ -43,7 +43,7 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "The first screen, with a facts strip",
       note:
-        "`fill` makes the band at least `100svh` minus `--hero-fill-offset` (the sticky header, `--scroll-padding-top` by default); the `footer` sits inside it, so hero and facts are exactly the first screen.",
+        "`fill` makes the band at least `100svh` minus `--hero-fill-offset` (the room the layout's header takes, `--layout-header-room` by default); the `footer` sits inside it, so hero and facts are exactly the first screen.",
       render: () =>
         Hero({
           title: "Short links your customers trust",

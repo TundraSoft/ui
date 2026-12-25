@@ -24,14 +24,14 @@ Without the script it shows the text the server rendered.
 
 ### `StreamingTextProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `text` | `string | Html` |  | What is already there (a reply rendered whole, or the part streamed so far). |
-| `streaming` | `boolean` |  | Still arriving: the caret blinks at the end and the region is `aria-busy`, so a screen reader waits for the whole reply instead of reading every word. @default true when `channel` is set |
-| `channel` | `string` |  | The live channel the words come on: each `rapid:push` on it appends `data.text` (plain text — pushed data is never markup) and `data.done: true` ends the stream. A push with `data.replace` sets the whole text instead. |
-| `tag` | `"div" | "p"` |  | Element to render. @default "div" |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `text` | `string \| Html` |  |  | What is already there (a reply rendered whole, or the part streamed so far). |
+| `streaming` | `boolean` |  | `true` when `channel` is set | Still arriving: the caret blinks at the end and the region is `aria-busy`, so a screen reader waits for the whole reply instead of reading every word. |
+| `channel` | `string` |  |  | The live channel the words come on: each `rapid:push` on it appends `data.text` (plain text — pushed data is never markup) and `data.done: true` ends the stream. A push with `data.replace` sets the whole text instead. |
+| `tag` | `"div" \| "p"` |  | `"div"` | Element to render. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -71,8 +71,12 @@ Classes defined by `components/streaming-text/streaming-text.css` — structural
 
 ## Behaviour
 
-`components/streaming-text/streaming-text.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/streaming-text/streaming-text.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-live-channel`, `data-streaming-text`.
 
-Events: `rapid:push`, `stream:done`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `streaming-text:done` |  |  | on the root when the last words are in |

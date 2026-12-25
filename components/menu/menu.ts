@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, isIconName } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 import { type ActionConfirm, confirmAttrs } from "../action-strip/action-strip.ts";
 import { Badge, type BadgeTone } from "../badge/badge.ts";
 import { shortcutAttrs, ShortcutKeys } from "../shortcuts/shortcuts.ts";
@@ -33,8 +33,17 @@ export type MenuSize = "sm" | "md" | "lg";
  * - a rule between groups ({@link MENU_SEPARATOR}).
  */
 export type MenuItem = ActionConfirm & {
+  /**
+   * A parent's sublist id, in place of `<menu id>-sub-<index path>`; other
+   * items ignore it (an id for the link or button goes in `attrs`).
+   */
   id?: string;
   label: string | Html;
+  /**
+   * Where the item goes. On a parent the link and a disclosure button stand
+   * side by side; in a `menu` container, where one item cannot be both,
+   * the parent opens its submenu and the link is the submenu's first item.
+   */
   href?: string;
   /**
    * Before the label: markup, or an icon by name (built in or added with
@@ -66,7 +75,10 @@ export type MenuItem = ActionConfirm & {
   /**
    * Extra attributes on the item's link or button — a rAPId swap
    * (`data-action`, `data-target`, `data-push`), a `data-modal-open`, an
-   * `aria-label`. The item's own attributes win; `class` merges.
+   * `aria-label`. The item's own attributes win; `class` merges. In a
+   * `role="menu"` list an item with `href` and `children` is a button and,
+   * leading its submenu, a link: both take the `class`, the `aria-label`
+   * and `data-*` hooks, the link alone those that act (a swap, a confirm).
    */
   attrs?: Attrs;
   /** Shown but not usable: `aria-disabled`, no `href`, skipped by the arrow keys, its click ignored. */
@@ -143,6 +155,7 @@ export type MenuProps = {
   csrfField?: string;
   /** Built-in text, any subset replaced (see {@link MenuLabels}). */
   labels?: Partial<MenuLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -197,16 +210,37 @@ function inner(item: MenuItem, shortcutKeys: Html | "", check = false): Html {
   return html`${mark}${icon}<span class="menu__link-label">${item.label}</span>${renderBadge(item)}${shortcutKeys}`;
 }
 
+/** Attributes that do something when pressed: on a parent they stay with its page's link. */
+const ACTS =
+  /^data-(?:(?:confirm|shortcut|copy)(?:-|$)|(?:action|method|target|swap|load|push)$|(?:.*-)?(?:open|close|toggle|dismiss)$)/;
+
+/** What the button of a parent that is also a page takes from `attrs`: its look, name and `data-*` hooks. */
+const parentAttrs = (attrs: Attrs = {}): Attrs =>
+  Object.fromEntries(
+    Object.entries(attrs).filter(([name]) =>
+      name === "class" || name === "aria-label" || (name.startsWith("data-") && !ACTS.test(name))
+    ),
+  );
+
 function renderParent(item: MenuItem, path: string, ctx: Ctx): Html {
   const subId = item.id ?? `${path}`;
   const open = Boolean(item.expanded);
   const children = item.children!.map((child, i) => renderItem(child, `${path}-${i}`, ctx));
+  // In a menu one item cannot both open a submenu and go somewhere: its page leads the submenu.
+  const leads = ctx.menu && item.href !== undefined;
+  if (leads) {
+    children.unshift(
+      renderItem({ ...item, id: undefined, children: undefined, badge: undefined, alert: undefined }, path, ctx),
+    );
+  }
+  const sc = leads ? { attrs: {}, keys: "" as const } : shortcutOf(item);
+  const base: Attrs = leads ? parentAttrs(item.attrs) : mergeAttrs(item.attrs, { ...confirmAttrs(item), ...sc.attrs });
   const sublist = html`<ul ${
     classAttrs(cx("menu__sublist", open && "is-open"), {
       id: subId,
       role: ctx.menu ? "menu" : undefined,
       hidden: open ? undefined : "",
-      "aria-label": ctx.menu && typeof item.label === "string" ? item.label : undefined,
+      "aria-label": ctx.menu ? (typeof item.label === "string" ? item.label : item.attrs?.["aria-label"]) : undefined,
     })
   }>${children}</ul>`;
   const disclosure = { "data-toggle": `#${subId}`, "aria-expanded": open ? "true" : "false", "aria-controls": subId };
@@ -218,13 +252,15 @@ function renderParent(item: MenuItem, path: string, ctx: Ctx): Html {
       <li
         class="menu__item--split"><a ${classAttrs(
           linkClass(item),
-          mergeAttrs(item.attrs, { href: item.href, "aria-current": current }),
-        )}>${inner(item, "")}</a><button type="button" ${classAttrs("menu__disclosure", {
-          ...disclosure,
-          "aria-label": ctx.labels.submenu.replace(
-            "{label}",
-            () => typeof item.label === "string" ? item.label : String(item.attrs?.["aria-label"] ?? ""),
+          mergeAttrs(
+            base,
+            item.disabled ? { role: "link", "aria-disabled": "true" } : { href: item.href, "aria-current": current },
           ),
+        )}>${inner(item, sc.keys)}</a><button type="button" ${classAttrs("menu__disclosure", {
+          ...disclosure,
+          "aria-label": fillLabel(ctx.labels.submenu, {
+            label: typeof item.label === "string" ? item.label : String(item.attrs?.["aria-label"] ?? ""),
+          }),
         })}>${caret}</button>${sublist}</li>
     `;
   }
@@ -249,8 +285,8 @@ function renderParent(item: MenuItem, path: string, ctx: Ctx): Html {
         role="none"
       `
       : ""
-  }><button ${classAttrs(linkClass(item), mergeAttrs(item.attrs, own))}>${
-    inner(item, "")
+  }><button ${classAttrs(linkClass(item), mergeAttrs(base, own))}>${
+    inner(item, sc.keys)
   }${note}${caret}</button>${sublist}</li>`;
 }
 

@@ -70,6 +70,14 @@
   }
 }
 
+.alert--accent {
+  border-inline-start-color: var(--color-accent);
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent) 8%, var(--color-surface));
+  }
+}
+
 .alert--success {
   background: var(--color-success-soft);
   border-inline-start-color: var(--color-success);
@@ -170,10 +178,6 @@ p.alert__text {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
-}
-
-.form-errors__link:focus-visible {
-  outline-offset: 2px;
 }
 
 .alert__field-name.form-errors__name {

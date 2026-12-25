@@ -27,9 +27,9 @@ are CSS.
 
 The text `LogoCloud` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `pause` | `string` | yes | Accessible name of the marquee's pause control (a checkbox: checked is paused). Default "Pause the moving logos". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `pause` | `string` | yes | `"Pause the moving logos"` | Accessible name of the marquee's pause control (a checkbox: checked is paused). |
 
 ### `LogoCloudColumns`
 
@@ -72,34 +72,35 @@ Where the title sits (and a short last row of the grid).
 
 ### `LogoCloudLogo`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `alt` | `string` | yes | Whose logo it is — the image's `alt`, and its link's name. |
-| `src` | `string` |  | The image file. Use one with a transparent ground. |
-| `svg` | `Html` |  | Inline SVG in place of `src`: already-rendered markup with a `viewBox`. Draw it in `currentColor` and it follows the text colour in both palettes. A marquee renders it three times, so it must declare no ids. |
-| `width` | `number` | yes | The artwork's own width, in px: with `height` it reserves the logo's box before it loads. |
-| `height` | `number` | yes | The artwork's own height, in px. |
-| `href` | `string` |  | Makes the logo a link — a customer story, the customer's site. |
-| `rel` | `string` |  | The link's `rel` (with `href`): `"nofollow"`, `"sponsored"`, `"noopener"`… Wins over the cloud's `rel`. |
-| `referrerPolicy` | `LogoCloudReferrerPolicy` |  | The image's `referrerpolicy` (with `src`): `"no-referrer"` keeps the page's address from the host serving a third-party logo. Wins over the cloud's `referrerPolicy`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `alt` | `string` | yes |  | Whose logo it is — the image's `alt`, and its link's name. |
+| `src` | `string` |  |  | The image file. Use one with a transparent ground. |
+| `svg` | `Html` |  |  | Inline SVG in place of `src`: already-rendered markup with a `viewBox`. Draw it in `currentColor` and it follows the text colour in both palettes. A marquee renders it three times, so it must declare no ids. |
+| `width` | `number` | yes |  | The artwork's own width, in px: with `height` it reserves the logo's box before it loads. |
+| `height` | `number` | yes |  | The artwork's own height, in px. |
+| `href` | `string` |  |  | Makes the logo a link — a customer story, the customer's site. |
+| `rel` | `string` |  |  | The link's `rel` (with `href`): `"nofollow"`, `"sponsored"`, `"noopener"`… Wins over the cloud's `rel`. |
+| `referrerPolicy` | `LogoCloudReferrerPolicy` |  |  | The image's `referrerpolicy` (with `src`): `"no-referrer"` keeps the page's address from the host serving a third-party logo. Wins over the cloud's `referrerPolicy`. |
 
 ### `LogoCloudProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | With a `title`, the title's id is `<id>-title` and the list is labelled by it; a marquee's pause control is `<id>-pause`. |
-| `title` | `string | Html` |  | The line over the logos — "Trusted by 4,000 teams". |
-| `ariaLabel` | `string` |  | The list's accessible name when there is no `title` (or no `id` to tie it to one). |
-| `logos` | `LogoCloudLogo[]` | yes |  |
-| `columns` | `LogoCloudColumns` |  | The grid's columns from 992px up. Not used by a marquee. @default "5" |
-| `marquee` | `boolean` |  | One row that scrolls sideways without end, in CSS alone. The list is rendered with a copy either side of it (each hidden from assistive technology, its images without `alt`, its links out of the tab order); the edges fade; it holds still while the pointer is over it or focus is inside it, and the browser brings a focused logo into view. A pause control (first in the tab order, drawn after the row) stops it for good — by keyboard, touch or pointer, with no script (WCAG 2.2.2). Under reduced motion it is a static wrapped row, with no control. The speed is `--logo-cloud-duration`, one pass. |
-| `tone` | `LogoCloudTone` |  | `muted` paints every logo one mid grey (`--logo-cloud-muted-filter`), legible on the light and the dark ground alike, until it is hovered or focused. It flattens everything, so a logo drawn as a filled badge (a word knocked out of a shape) becomes a grey block: use `grayscale` for those, which drops the colour but keeps the light and dark parts apart (`--logo-cloud-grayscale-filter`, `--logo-cloud-grayscale-opacity`). @default "default" |
-| `rel` | `string` |  | `rel` for every linked logo that does not set its own. |
-| `referrerPolicy` | `LogoCloudReferrerPolicy` |  | `referrerpolicy` for every image logo that does not set its own. |
-| `align` | `LogoCloudAlign` |  | Default: "center". |
-| `loading` | `"lazy" | "eager"` |  | `eager` for a cloud in the first screen. @default "lazy" |
-| `labels` | `Partial` |  | Built-in text; see `LogoCloudLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | With a `title`, the title's id is `<id>-title` and the list is labelled by it; a marquee's pause control is `<id>-pause`. |
+| `title` | `string \| Html` |  |  | The line over the logos — "Trusted by 4,000 teams". |
+| `headingLevel` | `HeadingLevel` |  |  | Makes the title a heading of this level (it looks the same). Without it the title is a paragraph: right under a hero, where the line is not a section of its own. |
+| `ariaLabel` | `string` |  |  | The list's accessible name when there is no `title` (or no `id` to tie it to one). |
+| `logos` | `LogoCloudLogo[]` | yes |  |  |
+| `columns` | `LogoCloudColumns` |  | `"5"` | The grid's columns from 992px up. Not used by a marquee. |
+| `marquee` | `boolean` |  |  | One row that scrolls sideways without end, in CSS alone. The list is rendered with a copy either side of it (each hidden from assistive technology, its images without `alt`, its links out of the tab order); the edges fade; it holds still while the pointer is over it or focus is inside it, and the browser brings a focused logo into view. A pause control (first in the tab order, drawn after the row) stops it for good — by keyboard, touch or pointer, with no script (WCAG 2.2.2). Under reduced motion it is a static wrapped row, with no control. The speed is `--logo-cloud-duration`, one pass. |
+| `tone` | `LogoCloudTone` |  | `"default"` | `muted` paints every logo one mid grey (`--logo-cloud-muted-filter`), legible on the light and the dark ground alike, until it is hovered or focused. It flattens everything, so a logo drawn as a filled badge (a word knocked out of a shape) becomes a grey block: use `grayscale` for those, which drops the colour but keeps the light and dark parts apart (`--logo-cloud-grayscale-filter`, `--logo-cloud-grayscale-opacity`). |
+| `rel` | `string` |  |  | `rel` for every linked logo that does not set its own. |
+| `referrerPolicy` | `LogoCloudReferrerPolicy` |  |  | `referrerpolicy` for every image logo that does not set its own. |
+| `align` | `LogoCloudAlign` |  | `"center"` |  |
+| `loading` | `"lazy" \| "eager"` |  | `"lazy"` | `eager` for a cloud in the first screen. |
+| `labels` | `Partial<LogoCloudLabels>` |  |  | Built-in text; see `LogoCloudLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -173,10 +174,10 @@ LogoCloud({
   <input class="logo-cloud__pause-input" type="checkbox" id="logo-cloud-northwind-contoso-fabrikam-pause" aria-label="Pause the moving logos">
   <label class="logo-cloud__pause" for="logo-cloud-northwind-contoso-fabrikam-pause">
     <span class="logo-cloud__pause-icon logo-cloud__pause-icon--pause" aria-hidden="true">
-      <svg width="14" height="14" width="2" width="4" height="16" width="4" height="16" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
     <span class="logo-cloud__pause-icon logo-cloud__pause-icon--play" aria-hidden="true">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </span>
   </label>
   <div class="logo-cloud__viewport">

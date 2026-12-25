@@ -173,34 +173,19 @@
   color: var(--color-disabled-text);
 }
 
-/* The clear button: no `display` here, .js-only decides whether it shows. */
 .file-input__clear {
   grid-area: clear;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--control-height-sm);
-  height: var(--control-height-sm);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-muted);
   font: inherit;
   font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
+}
+
+html:not(.js) .file-input__clear {
+  display: none;
 }
 
 .file-input__clear--text {
   padding-inline: var(--space-2);
   font-weight: var(--font-weight-medium);
-}
-
-.file-input__clear:hover:not(:disabled) {
-  background: var(--color-surface-sunken);
-  color: var(--color-text);
 }
 
 .file-input__clear:disabled {

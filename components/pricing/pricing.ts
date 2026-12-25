@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Badge } from "../badge/badge.ts";
 import { NumberInput, type NumberInputLabels } from "../number-input/number-input.ts";
 import { RollingNumber } from "../rolling-number/rolling-number.ts";
@@ -42,6 +42,12 @@ export type PricingLabels = {
    * `{amount}` is what the year costs. Default "{amount} billed yearly".
    */
   billedYearly: string;
+  /**
+   * What a screen reader hears when the switch changes every price;
+   * `{period}` is the option picked (`toggle.monthly` / `toggle.yearly`).
+   * Default "{period} prices shown".
+   */
+  periodShown: string;
 };
 
 /** English defaults of `PricingLabels`. */
@@ -56,6 +62,7 @@ export const PRICING_LABELS: PricingLabels = {
   recommended: "Recommended",
   hint: "About {feature}",
   billedYearly: "{amount} billed yearly",
+  periodShown: "{period} prices shown",
 };
 
 /** A billing period of the monthly / yearly switch. */
@@ -115,6 +122,7 @@ export type PricingFeature = string | {
   hint?: string | Html;
 };
 
+/** A plan. It needs a price: `price` as text, or `amount` as a number. */
 export type PricingPlan = {
   name: string;
   /**
@@ -148,7 +156,7 @@ export type PricingPlan = {
   recommended?: boolean;
   /** A label on the card's top edge — "Most popular". @default labels.recommended on a `recommended` plan */
   badge?: string;
-};
+} & ({ price: string | Html } | { amount: number });
 
 export type PricingToggle = {
   /** Label of the first option. */
@@ -217,6 +225,7 @@ export type PricingTableProps = {
   labels?: Partial<PricingLabels>;
   /** Built-in text of a `control: "number"` seat field's steppers. */
   numberLabels?: Partial<NumberInputLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -270,7 +279,7 @@ function feature(f: PricingFeature, i: number, ctx: FeatureContext): Html {
     InfoTip({
       id: `${ctx.base}-hint-${ctx.plan + 1}-${i + 1}`,
       content: hint,
-      ariaLabel: typeof label === "string" ? ctx.l.hint.replace("{feature}", () => label) : undefined,
+      ariaLabel: typeof label === "string" ? fillLabel(ctx.l.hint, { feature: label }) : undefined,
     });
   return html`
     <li class="${cx("pricing__feature", !included && "pricing__feature--off")}"><span class="pricing__feature-icon"
@@ -433,13 +442,14 @@ export function PricingTable(props: PricingTableProps): Html {
   const attrs = mergeAttrs(props.attrs, {
     "data-pricing": "",
     "data-billing": period,
+    ...(period ? labelAttrs({ periodShown: l.periodShown }) : {}),
   });
   const percent = props.toggle?.save === true ? savingPercent(props.plans) : undefined;
   const saveText = typeof props.toggle?.save === "string"
     ? props.toggle.save
     : percent === undefined
     ? undefined
-    : l.save.replace("{percent}", () => String(percent));
+    : fillLabel(l.save, { percent });
   // Shown while yearly is picked: `hidden` otherwise, which a page without
   // the script overrides (data-noscript-open, reset.css) — it shows both prices.
   const save = saveText &&

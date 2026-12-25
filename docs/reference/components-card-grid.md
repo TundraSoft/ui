@@ -21,11 +21,14 @@ a new order, and opening its own menu on a right-click (`Card({ menu })`).
 Selection is the DataTable's idiom: every card's checkbox posts `key` as
 `selectName` through the bulk form, the bar above the grid turns to ink
 with the count, the operations (`bulkActions`) and Clear once anything is
-ticked, and offers "Select all N" at rest — its room is kept, so nothing
+ticked, and offers "Select N on this page" at rest — its room is kept, so nothing
 below it moves when the first card is ticked. A card that is no link is
 its checkbox's label (a click anywhere on it ticks it). Shift+click (or
 Shift+Space on a checkbox) ticks or unticks the whole run from the card
-toggled last, as a table's rows do. Without the script the bar shows its
+toggled last, as a table's rows do. Every card's cell is a
+`data-filter-item`, so a `[data-table-search]` in a `data-filter-scope`
+around the grid filters it; a card that is filtered out is unticked and
+never posts. Without the script the bar shows its
 operations and the checkboxes still post.
 
 CardGrid is for a collection of cards a person browses, selects or
@@ -38,60 +41,60 @@ stat tiles) is the 12-column `Grid`.
 
 The words a `CardGrid` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `countOne` | `string` | yes | The bulk bar's count with one card ticked (card-grid.js writes it too). @default "1 selected" |
-| `countOther` | `string` | yes | The count otherwise; `{n}` is the number. @default "{n} selected" |
-| `selectAll` | `string` | yes | The bar's button that ticks every card on the page; `{n}` is how many. @default "Select all {n}" |
-| `clear` | `string` | yes | Accessible name of the bar's clear button. @default "Clear selection" |
-| `bar` | `string` | yes | Name of the bulk bar. @default "Bulk actions" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `countOne` | `string` | yes | `"1 selected"` | The bulk bar's count with one card ticked (card-grid.js writes it too). |
+| `countOther` | `string` | yes | `"{n} selected"` | The count otherwise; `{n}` is the number. |
+| `selectAll` | `string` | yes | `"Select {n} on this page"` | The bar's button that ticks every card on the page; `{n}` is how many. |
+| `clear` | `string` | yes | `"Clear selection"` | Accessible name of the bar's clear button. |
+| `bar` | `string` | yes | `"Bulk actions"` | Name of the bulk bar. |
 
 ### `CardGridItem`
 
-One card of a {@link CardGrid}: a `Card`'s props plus the key it posts and the name it goes by.
+One card of a [`CardGrid`](#cardgrid): a `Card`'s props plus the key it posts and the name it goes by.
 
-Extends `Omit`.
+Extends `Omit<CardProps, "select" | "handle">`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `key` | `string` | yes | What the card's checkbox and its order field post. |
-| `label` | `string` | yes | The card's name in plain text: its checkbox, its drag handle and the reorder announcements use it. |
-| `selectable` | `boolean` |  | `false`: this card gets no checkbox (nothing in bulk acts on it). @default true when the grid is `selectable` |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `key` | `string` | yes |  | What the card's checkbox and its order field post. |
+| `label` | `string` | yes |  | The card's name in plain text: its checkbox, its drag handle and the reorder announcements use it. |
+| `selectable` | `boolean` |  | `true` when the grid is `selectable` | `false`: this card gets no checkbox (nothing in bulk acts on it). |
 
 ### `CardGridSortable`
 
 `CardGrid({ sortable })`: how the order posts.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` |  | Name of each card's hidden order field, posted in DOM order. @default "order" |
-| `form` | `string` |  | Id of the form the order belongs to, when the grid is not inside it. |
-| `autosubmit` | `boolean` |  | Submit that form after a drop that changed the order. |
-| `labels` | `Partial` |  | Wording of the handles and the announcements (see `SortableLabels`). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` |  | `"order"` | Name of each card's hidden order field, posted in DOM order. |
+| `form` | `string` |  |  | Id of the form the order belongs to, when the grid is not inside it. |
+| `autosubmit` | `boolean` |  |  | Submit that form after a drop that changed the order. |
+| `labels` | `Partial<SortableLabels>` |  |  | Wording of the handles and the announcements (see `SortableLabels`). |
 
 ### `CardGridProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required (§4): the grid is the swap target of its bulk form (`#<id>`), the form is `<id>-bulk`, a card without an `id` of its own is `<id>-<key>`, a handle `<id>-handle-<key>`. |
-| `items` | `CardGridItem[]` | yes |  |
-| `ariaLabel` | `string` |  | Names the list of cards. |
-| `selectable` | `boolean` |  | A checkbox on every card (but those with `selectable: false`). |
-| `selected` | `typeOperator` |  | Keys rendered ticked (a reply that keeps a selection). |
-| `selectName` | `string` |  | Name of the checkboxes. @default "selected" |
-| `bulkActions` | `Html` |  | The bulk bar's buttons: with `bulkAction`, submit buttons naming the operation (`name="op" value="archive"`), which the selection posts with. Without them the grid draws no bar. |
-| `bulkAction` | `string` |  | URL the selection posts to. The bar sits in `<form method="post" id="<id>-bulk">` (a rAPId swap of `swapTarget`, `outer`); the cards are in no form — their checkboxes join it by their `form` attribute — so a card's own posting menu item keeps a form of its own. Without it the bar is a view concern and its buttons need their own wiring. |
-| `swapTarget` | `string` |  | What the bulk form's reply replaces. @default `#<id>` |
-| `csrfToken` | `string` |  | `view.csrfToken`: a hidden field in the bulk form, for a submit without the runtime. |
-| `csrfField` | `string` |  | Default: "_csrf". |
-| `sortable` | `boolean | CardGridSortable` |  | Drag the cards into a new order (components/sortable, grid orientation): a grip in each card's header, by pointer or from the keyboard (Space lifts, the arrow keys move across and between rows). |
-| `gap` | `GridGap` |  | The gutter between cards, the `Grid`'s steps: `--space-2`, the `--card-grid-gap` token (default) or `--space-6`. @default "md" |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link CardGridLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required (§4): the grid is the swap target of its bulk form (`#<id>`), the form is `<id>-bulk`, a card without an `id` of its own is `<id>-<key>`, a handle `<id>-handle-<key>`. |
+| `items` | `CardGridItem[]` | yes |  |  |
+| `ariaLabel` | `string` |  |  | Names the list of cards. |
+| `selectable` | `boolean` |  |  | A checkbox on every card (but those with `selectable: false`). |
+| `selected` | `readonly string[]` |  |  | Keys rendered ticked (a reply that keeps a selection). |
+| `selectName` | `string` |  | `"selected"` | Name of the checkboxes. |
+| `bulkActions` | `Html` |  |  | The bulk bar's buttons: with `bulkAction`, submit buttons naming the operation (`name="op" value="archive"`), which the selection posts with. Without them the grid draws no bar. |
+| `bulkAction` | `string` |  |  | URL the selection posts to. The bar sits in `<form method="post" id="<id>-bulk">` (a rAPId swap of `swapTarget`, `outer`); the cards are in no form — their checkboxes join it by their `form` attribute — so a card's own posting menu item keeps a form of its own. Without it the bar is a view concern and its buttons need their own wiring. |
+| `swapTarget` | `string` |  | `#<id>` | What the bulk form's reply replaces. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`: a hidden field in the bulk form, for a submit without the runtime. |
+| `csrfField` | `string` |  | `"_csrf"` |  |
+| `sortable` | `boolean \| CardGridSortable` |  |  | Drag the cards into a new order (components/sortable, grid orientation): a grip in each card's header, by pointer or from the keyboard (Space lifts, the arrow keys move across and between rows). |
+| `gap` | `GridGap` |  | `"md"` | The gutter between cards, the `Grid`'s steps: `--space-2`, the `--card-grid-gap` token (default) or `--space-6`. |
+| `labels` | `Partial<CardGridLabels>` |  |  | Built-in text, any subset replaced — see [`CardGridLabels`](#cardgridlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CARD_GRID_LABELS`: `CardGridLabels` — English defaults of {@link CardGridLabels}.
+- `CARD_GRID_LABELS`: `CardGridLabels` — English defaults of [`CardGridLabels`](#cardgridlabels).
 
 ## Usage
 
@@ -121,23 +124,23 @@ CardGrid({
 ```
 
 ```html
-<div class="card-grid" id="links" data-card-grid="" data-label-count-one="1 selected" data-label-count-other="{n} selected" data-label-select-all="Select all {n}">
+<div class="card-grid" id="links" data-card-grid="" data-label-count-one="1 selected" data-label-count-other="{n} selected" data-label-select-all="Select {n} on this page">
   <form class="card-grid__form" id="links-bulk" method="post" action="/links/bulk" data-action="/links/bulk" data-target="#links" data-swap="outer">
     <input type="hidden" name="_csrf" value="token-from-view">
     <div class="card-grid__bar" role="group" aria-label="Bulk actions" data-card-grid-bar="">
       <span class="card-grid__count js-only" data-card-grid-count>0 selected</span>
-      <button type="button" class="btn btn--ghost btn--sm card-grid__all js-only" data-card-grid-all>Select all 2</button>
+      <button type="button" class="btn btn--ghost btn--sm card-grid__all js-only" data-card-grid-all>Select 2 on this page</button>
       <span class="card-grid__actions">
         <button type="submit" class="btn btn--outline btn--sm" name="op" value="archive">Archive</button>
         <button type="submit" class="btn btn--danger btn--sm" name="op" value="delete" data-confirm="They stop redirecting at once.">Delete</button>
       </span>
       <button type="button" class="btn btn--ghost btn--sm btn--icon card-grid__clear js-only" data-card-grid-clear aria-label="Clear selection">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </button>
     </div>
   </form>
   <ul class="card-grid__items" role="list" aria-label="Links">
-    <li class="card-grid__item">
+    <li class="card-grid__item" data-filter-item="">
       <div class="card card--selectable card--select-whole" id="links-launch">
         <div class="card__content">
           <div class="card__header">
@@ -152,7 +155,7 @@ CardGrid({
         </div>
       </div>
     </li>
-    <li class="card-grid__item">
+    <li class="card-grid__item" data-filter-item="">
       <div class="card card--selectable card--select-whole" id="links-price">
         <div class="card__content">
           <div class="card__header">
@@ -192,13 +195,13 @@ html`<form method="post" action="/dashboard/order">${
 ```html
 <form method="post" action="/dashboard/order">
   <div class="card-grid" id="widgets" data-card-grid="">
-    <ol class="card-grid__items" data-sortable="" data-sortable-orientation="grid" data-sortable-autosubmit="" data-label-instructions="Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel." data-label-lifted="{item} lifted. Position {position} of {total}." data-label-moved="{item} moved to position {position} of {total}." data-label-dropped="{item} dropped at position {position} of {total}." data-label-cancelled="Reorder cancelled. {item} is back at position {position} of {total}." aria-label="Dashboard widgets">
-      <li class="card-grid__item" data-sortable-item="clicks" data-sortable-label="Clicks">
+    <ol class="card-grid__items" data-sortable="" data-sortable-orientation="grid" data-sortable-autosubmit="" data-label-instructions="Press Space or Enter to lift, the arrow keys to move (Home and End to the start and end), Space or Enter to drop, Escape to cancel." data-label-lifted="{item} lifted. Position {position} of {total}." data-label-moved="{item} moved to position {position} of {total}." data-label-dropped="{item} dropped at position {position} of {total}." data-label-cancelled="Reorder cancelled. {item} is back at position {position} of {total}." aria-label="Dashboard widgets">
+      <li class="card-grid__item" data-sortable-item="clicks" data-sortable-label="Clicks" data-filter-item="">
         <div class="card" id="widgets-clicks">
           <div class="card__content">
             <div class="card__header">
               <button type="button" class="sortable__handle js-only" id="widgets-handle-clicks" data-sortable-handle="" aria-label="Reorder Clicks">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
               </button>
               <input type="hidden" name="order" value="clicks" data-sortable-value="">
               <div class="card__heading">
@@ -209,12 +212,12 @@ html`<form method="post" action="/dashboard/order">${
           </div>
         </div>
       </li>
-      <li class="card-grid__item" data-sortable-item="countries" data-sortable-label="Countries">
+      <li class="card-grid__item" data-sortable-item="countries" data-sortable-label="Countries" data-filter-item="">
         <div class="card" id="widgets-countries">
           <div class="card__content">
             <div class="card__header">
               <button type="button" class="sortable__handle js-only" id="widgets-handle-countries" data-sortable-handle="" aria-label="Reorder Countries">
-                <svg width="16" height="16" width="2" …>…</svg>
+                <svg width="16" height="16" …>…</svg>
               </button>
               <input type="hidden" name="order" value="countries" data-sortable-value="">
               <div class="card__heading">
@@ -238,6 +241,6 @@ Classes defined by `components/card-grid/card-grid.css` — structural, token-dr
 
 ## Behaviour
 
-`components/card-grid/card-grid.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/card-grid/card-grid.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-card-grid`, `data-card-grid-all`, `data-card-grid-bar`, `data-card-grid-clear`, `data-card-grid-count`, `data-card-select`, `data-label-count-one`, `data-label-count-other`, `data-label-select-all`.

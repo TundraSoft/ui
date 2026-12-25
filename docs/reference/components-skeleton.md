@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/skeleton.
 ### `Skeleton`
 
 ```ts
-Skeleton(props = …: SkeletonProps): Html
+Skeleton(props?: SkeletonProps): Html
 ```
 
 Pairs with data-load: render the skeleton server-side, let the lazy GET
@@ -20,7 +20,7 @@ swap in the real fragment. Match the real content's box or it will jump.
 ### `SkeletonTable`
 
 ```ts
-SkeletonTable(props = …: SkeletonTableProps): Html
+SkeletonTable(props?: SkeletonTableProps): Html
 ```
 
 A table-shaped placeholder: a polite `role="status"` that says
@@ -29,10 +29,10 @@ A table-shaped placeholder: a polite `role="status"` that says
 ### `SkeletonCard`
 
 ```ts
-SkeletonCard(props = …: SkeletonCardProps): Html
+SkeletonCard(props?: SkeletonCardProps): Html
 ```
 
-A card-shaped placeholder, a `role="status"` like {@link SkeletonTable}.
+A card-shaped placeholder, a `role="status"` like [`SkeletonTable`](#skeletontable).
 
 ## Types
 
@@ -40,9 +40,9 @@ A card-shaped placeholder, a `role="status"` like {@link SkeletonTable}.
 
 What a skeleton block says while it stands in for content.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `loading` | `string` | yes | Read by a screen reader in place of the shimmering shapes. @default "Loading…" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `loading` | `string` | yes | `"Loading…"` | Read by a screen reader in place of the shimmering shapes. |
 
 ### `SkeletonWidth`
 
@@ -58,32 +58,43 @@ ever emitted (CSP). Pick the step closest to the content's box.
 - `"half"`
 - `"full"`
 
+### `SkeletonVariant`
+
+What the placeholder stands in for: a line of text, a heading, a picture, a face, an icon.
+
+- `"text"`
+- `"title"`
+- `"block"`
+- `"avatar"`
+- `"circle"`
+
 ### `SkeletonProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `variant` | `"text" | "title" | "block" | "avatar" | "circle"` |  |  |
-| `width` | `SkeletonWidth` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `variant` | `SkeletonVariant` |  | `"text"` |  |
+| `width` | `SkeletonWidth` |  |  |  |
+| `attrs` | `Attrs` |  |  | Attributes for the element; a `class` merges. |
 
 ### `SkeletonTableProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `rows` | `number` |  |  |
-| `columns` | `SkeletonWidth[][]` |  |  |
-| `labels` | `Partial` |  | Built-in text (see {@link SkeletonLabels}). |
-| `attrs` | `Attrs` |  | Attributes for the block; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `rows` | `number` |  |  |  |
+| `columns` | `SkeletonWidth[][]` |  |  |  |
+| `labels` | `Partial<SkeletonLabels>` |  |  | Built-in text (see [`SkeletonLabels`](#skeletonlabels)). |
+| `attrs` | `Attrs` |  |  | Attributes for the block; a `class` merges. |
 
 ### `SkeletonCardProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `labels` | `Partial` |  | Built-in text (see {@link SkeletonLabels}). |
-| `attrs` | `Attrs` |  | Attributes for the block; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `labels` | `Partial<SkeletonLabels>` |  |  | Built-in text (see [`SkeletonLabels`](#skeletonlabels)). |
+| `attrs` | `Attrs` |  |  | Attributes for the block; a `class` merges. |
 
 ## Constants
 
-- `SKELETON_LABELS`: `SkeletonLabels` — English defaults of {@link SkeletonLabels}.
+- `SKELETON_LABELS`: `SkeletonLabels` — English defaults of [`SkeletonLabels`](#skeletonlabels).
 
 ## Usage
 
@@ -153,8 +164,6 @@ Classes defined by `components/skeleton/skeleton.css` — structural, token-driv
 
 ## Behaviour
 
-`components/skeleton/skeleton.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/skeleton/skeleton.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-load`, `data-part`.
-
-Events: `rapid:swapped`.

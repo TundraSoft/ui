@@ -81,7 +81,7 @@
 }
 
 .rating__input:focus-visible + .rating__label {
-  @mixin focus-ring 2px;
+  @mixin focus-ring var(--ring-offset);
   border-radius: var(--radius-sm);
 }
 
@@ -90,7 +90,7 @@
 }
 
 .rating--disabled {
-  color: var(--color-disabled);
+  color: var(--color-disabled-text);
 }
 
 /* Read-only: full, half (a clipped second star over an empty one), empty. */
@@ -278,31 +278,31 @@
 }
 
 .rating--liquid[data-rating-live] .liquid__level {
-  transition: transform 900ms cubic-bezier(0.55, 0, 0.35, 1) var(--rating-delay, 0ms);
+  transition: transform var(--liquid-fall) var(--rating-delay, 0ms);
 }
 
 .rating--liquid[data-rating-live] .rating__input:checked ~ .rating__label .liquid__level {
-  transition: transform 1300ms cubic-bezier(0.22, 1.45, 0.45, 1) var(--rating-delay, 0ms);
+  transition: transform var(--liquid-rise) var(--rating-delay, 0ms);
 }
 
 .rating--liquid .rating__input:checked ~ .rating__label .liquid__wave--back {
-  animation: liquid-wave-back 3.2s linear infinite;
+  animation: var(--liquid-wave-back);
 }
 
 .rating--liquid .rating__input:checked ~ .rating__label .liquid__wave--front {
-  animation: liquid-wave-front 2s linear infinite;
+  animation: var(--liquid-wave-front);
 }
 
 .rating--liquid .rating__label.is-filling .liquid__slosh {
-  animation: liquid-slosh 2s ease-out var(--rating-delay, 0ms) both;
+  animation: var(--liquid-slosh) var(--rating-delay, 0ms) both;
 }
 
 .rating--liquid .rating__label.is-filling .liquid__stream {
-  animation: liquid-pour 1100ms var(--ease-in-out) var(--rating-delay, 0ms) both;
+  animation: var(--liquid-pour) var(--rating-delay, 0ms) both;
 }
 
 .rating--liquid .rating__label.is-filling .liquid__bubble {
-  animation: liquid-bubble 1300ms ease-out calc(var(--rating-delay, 0ms) + 350ms) both;
+  animation: var(--liquid-bubble) calc(var(--rating-delay, 0ms) + 350ms) both;
 }
 
 .rating--liquid :is(.rating__star--full, .rating__star--part) .liquid {

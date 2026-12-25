@@ -2,8 +2,9 @@
 
 Real pages built from the library, each shown twice: as a rAPId route with its template, and as the plain HTML that
 template renders, for a page served by anything else. The rAPId code is `examples/docs/recipes.ts` in the repository,
-type-checked against the library on every change; the HTML blocks are what that code renders (SVG icon bodies elided as
-`…`).
+type-checked against the library on every change. The HTML blocks are printed from what that code renders, whole except
+for the SVG icon bodies (`…`). They keep their `data-action` / `data-target` / `data-swap` attributes: those are
+rAPId's, and do nothing on a page without its runtime, so leave them out or let them be.
 
 ---
 
@@ -13,6 +14,8 @@ type-checked against the library on every change; the HTML blocks are what that 
   with bulk actions, attachments with upload progress, search, notifications, an international contact form.
 - **rAPId**: the template is a function of typed data; a route returns that data (the whole page on a navigation, one
   region on a swap). Nothing is hand-wired on the client.
+- **CSRF**: with rAPId's `csrf()` middleware on, every form that posts takes `csrfToken: view.csrfToken`; the recipes
+  pass it on. See [CSRF](./UI-Rapid.md#csrf).
 - **Plain HTML**: the same markup, served by your framework of choice. The behaviour script in `ui.js` keys off `data-*`
   attributes and ARIA roles, so selection, menus, filters, toasts and the palette work; what needs a server round trip
   (sort, pagination, uploads, live search) is an ordinary link or form.
@@ -40,7 +43,7 @@ import { createCoreTemplate } from "@tundralibs/ui/templates/core";
 import { errorTemplates } from "@tundralibs/ui/templates/errors";
 import { Navbar } from "@tundralibs/ui/navbar";
 import { Sidebar } from "@tundralibs/ui/sidebar";
-import { Button } from "@tundralibs/ui/button";
+import { ThemeToggle } from "@tundralibs/ui/theme-toggle";
 import { Icon } from "@tundralibs/ui/shared/icons";
 
 const frame = (body: Html) =>
@@ -48,7 +51,7 @@ const frame = (body: Html) =>
     sidebarId: "nav",
     header: Navbar({
       brand: "Acme",
-      actions: Button({ label: "Dark", size: "sm", variant: "outline", attrs: { "data-theme-toggle": "" } }),
+      actions: ThemeToggle(),
     }),
     sidebar: Sidebar({
       id: "nav",
@@ -80,36 +83,75 @@ history push needs.
 
 ### Plain HTML
 
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: shell -->
+
 ```html
-<div class="layout layout--sidebar">
+<div class="layout layout--sidebar" data-layout-drawer="#nav">
   <header class="layout__header">
-    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle"
-      data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav"
-      aria-label="Open navigation">&#9776;</button>
-    <nav class="navbar">
+    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation" data-label-open="Open navigation" data-label-close="Close navigation">
+      <span class="navbar__toggle-icon" aria-hidden="true">
+        <svg width="20" height="20" …>…</svg>
+        <svg width="20" height="20" …>…</svg>
+      </span>
+    </button>
+    <nav class="navbar" aria-label="Site">
       <div class="navbar__brand">Acme</div>
       <div class="navbar__spacer"></div>
       <div class="navbar__actions">
-        <button type="button" class="btn btn--outline btn--sm" data-theme-toggle="">Dark</button>
+        <button class="theme-toggle btn btn--ghost js-only btn--icon" type="button" data-theme-toggle="" aria-label="Dark mode" aria-pressed="false" data-tip="Dark mode">
+          <span class="theme-toggle__face" data-theme-when="light">
+            <svg width="18" height="18" …>…</svg>
+          </span>
+          <span class="theme-toggle__face" data-theme-when="dark">
+            <svg width="18" height="18" …>…</svg>
+          </span>
+        </button>
       </div>
     </nav>
   </header>
   <div class="layout__body">
-    <aside class="sidebar" id="nav">
+    <aside class="sidebar sidebar--has-close" id="nav" data-label-drawer="Navigation">
+      <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon sidebar__close--flow" data-toggle-close="#nav" aria-label="Close navigation">
+        <svg width="16" height="16" …>…</svg>
+      </button>
       <nav class="sidebar__nav" aria-label="Main">
         <ul class="menu__list">
-          <li><a class="menu__link menu__link--active" href="/" aria-current="page">
-            <span class="menu__icon"><svg …>…</svg></span><span class="menu__link-label">Dashboard</span></a></li>
-          <li><a class="menu__link" href="/invoices">
-            <span class="menu__icon"><svg …>…</svg></span><span class="menu__link-label">Invoices</span></a></li>
-          <li><a class="menu__link" href="/settings">
-            <span class="menu__icon"><svg …>…</svg></span><span class="menu__link-label">Settings</span></a></li>
+          <li>
+            <a class="menu__link menu__link--active" href="/" aria-current="page">
+              <span class="menu__icon">
+                <svg width="18" height="18" …>…</svg>
+              </span>
+              <span class="menu__link-label">Dashboard</span>
+            </a>
+          </li>
+          <li>
+            <a class="menu__link" href="/invoices">
+              <span class="menu__icon">
+                <svg width="18" height="18" …>…</svg>
+              </span>
+              <span class="menu__link-label">Invoices</span>
+            </a>
+          </li>
+          <li>
+            <a class="menu__link" href="/settings">
+              <span class="menu__icon">
+                <svg width="18" height="18" …>…</svg>
+              </span>
+              <span class="menu__link-label">Settings</span>
+            </a>
+          </li>
         </ul>
       </nav>
-      <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#nav" aria-expanded="true"
-        aria-label="Collapse sidebar">
-        <span class="sidebar__collapse-icon">&#8249;</span><span class="sidebar__collapse-label">Collapse</span>
+      <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#nav" aria-expanded="true" aria-controls="nav" aria-label="Collapse sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar">
+        <span class="sidebar__collapse-icon" aria-hidden="true">
+          <svg width="16" height="16" …>…</svg>
+        </span>
+        <span class="sidebar__collapse-label">Collapse</span>
       </button>
+      <template data-sidebar-flyout-title>
+        <li class="menu__flyout-title"></li>
+      </template>
     </aside>
     <div class="layout__backdrop" data-toggle-close="#nav"></div>
     <main class="layout__content" id="main-content">
@@ -125,6 +167,8 @@ history push needs.
   </div>
 </div>
 ```
+
+<!-- deno-fmt-ignore-end -->
 
 Below 992px the sidebar is an off-canvas drawer: the `navbar__toggle` opens it, the backdrop and Escape close it. The
 collapse toggle and the theme toggle are wired by `ui.js`; `.js-only` hides them on a page without it.
@@ -148,11 +192,13 @@ import { Switch } from "@tundralibs/ui/switch";
 
 type SignIn = { state: "clean" } | RapidFormError;
 
-const signInForm = (s: SignIn) =>
+const signInForm = (s: SignIn, csrfToken?: string) =>
   Form({
     id: "signin",
     action: "/signin",
     error: s.state === "error" ? s : undefined,
+    fieldLabels: { email: "Email", password: "Password" },
+    csrfToken,
     attrs: { "data-action": "/signin", "data-target": "#signin", "data-swap": "outer" },
     content: html`${
       FormGrid({
@@ -164,12 +210,11 @@ const signInForm = (s: SignIn) =>
             error: s.state === "error" ? s.fields.email : undefined,
             control: (a) =>
               Input({
-                id: a.id,
+                ...a,
                 name: "email",
                 type: "email",
                 value: s.state === "error" ? s.values.email : undefined,
-                invalid: a.invalid,
-                attrs: { "aria-describedby": a.describedBy, autocomplete: "email" },
+                autocomplete: "email",
               }),
           }),
           FormField({
@@ -177,14 +222,7 @@ const signInForm = (s: SignIn) =>
             label: "Password",
             required: true,
             error: s.state === "error" ? s.fields.password : undefined,
-            control: (a) =>
-              Input({
-                id: a.id,
-                name: "password",
-                type: "password",
-                invalid: a.invalid,
-                attrs: { "aria-describedby": a.describedBy, autocomplete: "current-password" },
-              }),
+            control: (a) => Input({ ...a, name: "password", type: "password", autocomplete: "current-password" }),
           }),
           Switch({ label: "Keep me signed in", name: "remember" }),
         ],
@@ -192,113 +230,171 @@ const signInForm = (s: SignIn) =>
     }${FormActions({ content: Button({ label: "Sign in", type: "submit", block: true }) })}`,
   });
 
-const SignInPage = template<SignIn>((s) =>
-  AuthLayout({
+const SignInPage = template<{ form: SignIn; fragment?: boolean }>((d, view) => {
+  const form = signInForm(d.form, view.csrfToken);
+  return d.fragment ? form : AuthLayout({
     brand: "Acme",
     split: true,
     narrative: html`
       <h2>Welcome back</h2>
       <p>Invoices, payments and reports in one place.</p>
     `,
-    content: signInForm(s),
-  }), "SignInPage");
+    content: form,
+  });
+}, "SignInPage");
 
-app.get("/signin", { template: SignInPage, layout: false }, () => ({ content: { state: "clean" } }));
+app.get("/signin", { template: SignInPage, layout: false }, () => ({ content: { form: { state: "clean" } } }));
 app.post("/signin", { template: { render: SignInPage, prefer: "html" }, layout: false }, async (ctx) => {
   const body = ((await ctx.payload) ?? {}) as Record<string, string>;
   const user = await users.verify(body.email, body.password);
   if (!user) {
-    const error: RapidFormError = {
+    const form: RapidFormError = {
       state: "error",
       message: "Check the highlighted fields.",
       fields: { password: "Wrong password." },
       values: { email: body.email ?? "" }, // never the password
     };
-    return { content: error };
+    return { content: { form, fragment: ctx.isSwap } }; // a swap gets the form alone, not the page around it
   }
   await session.start(ctx, user);
-  if (!ctx.isSwap) return { content: { state: "clean" }, redirect: "/" }; // no JS: Post/Redirect/Get
-  return { content: { state: "clean" }, redirect: "/" }; // JS: the runtime follows rapid-redirect
+  // Without JS a 302 (Post/Redirect/Get); on a swap the runtime follows the redirect header.
+  return { content: { form: { state: "clean" } }, redirect: "/" };
 });
 ```
 
-`Input({ type: "password" })` renders the password field with its Show/Hide toggle (the `.js-only` button is hidden
-without JS). The form's `id` is the swap target, so a validation failure re-renders just the form in place, with the
-values the server chose to keep. Pass the error's `fields[name]` to each `FormField`, and use the `control` callback so
-the input gets `aria-describedby` and `aria-invalid` for free. `layout: false` because `AuthLayout` is a complete frame.
+`Input({ type: "password" })` renders the password field with its eye button (`.js-only`, so it is hidden without JS).
+The form's `id` is the swap target, and the route answers a swap with the form alone (`fragment`), so a refusal
+re-renders just the form in place, with the values the server chose to keep. Pass the error's `fields[name]` to each
+`FormField`, and spread what the `control` callback receives on the control: the id, `required`, and the error's
+`aria-describedby` and `aria-invalid` come with it. `layout: false` because `AuthLayout` is a complete frame.
 
 ### Plain HTML
 
 The clean form, and (second block) the same form as the server re-renders it after a failed attempt:
 
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: signin -->
+
 ```html
-<form class="form" id="signin" action="/signin" method="post">
+<form class="form" data-action="/signin" data-target="#signin" data-swap="outer" id="signin" action="/signin" method="post">
   <div class="form-grid">
     <div class="form-field">
-      <label class="form-field__label"
-        for="email">Email<span class="form-field__required" aria-hidden="true">*</span></label>
-      <input type="email" class="input" autocomplete="email" id="email" name="email">
+      <label class="form-field__label" for="email" id="email-label">
+        Email
+        <span class="form-field__required" aria-hidden="true">*</span>
+      </label>
+      <input type="email" class="input" id="email" name="email" required="" autocomplete="email" aria-labelledby="email-label">
     </div>
     <div class="form-field">
-      <label class="form-field__label"
-        for="password">Password<span class="form-field__required" aria-hidden="true">*</span></label>
+      <label class="form-field__label" for="password" id="password-label">
+        Password
+        <span class="form-field__required" aria-hidden="true">*</span>
+      </label>
       <div class="password" data-password data-strength-level="0">
         <div class="password__field">
-          <input type="password" class="input password__input" autocomplete="current-password" id="password"
-            name="password">
-          <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="password"
-            aria-pressed="false" data-label-show="Show" data-label-hide="Hide">Show</button>
+          <input type="password" class="input password__input" autocapitalize="none" spellcheck="false" id="password" name="password" required="" autocomplete="current-password" aria-labelledby="password-label">
+          <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="password" data-label-show="Show password" data-label-hide="Hide password">
+            <span class="password__reveal-icon" data-icon-show>
+              <svg width="16" height="16" …>…</svg>
+            </span>
+            <span class="password__reveal-icon" data-icon-hide hidden>
+              <svg width="16" height="16" …>…</svg>
+            </span>
+            <span class="sr-only" data-password-reveal-label>Show password</span>
+          </button>
         </div>
+        <p class="password__caps js-only" data-password-caps role="status" hidden>Caps Lock is on</p>
       </div>
     </div>
     <label class="switch">
-      <input type="checkbox" class="switch__input" name="remember">
-      <span class="switch__track"><span class="switch__thumb"></span></span>
+      <input type="checkbox" class="switch__input" role="switch" name="remember">
+      <span class="switch__track">
+        <span class="switch__thumb"></span>
+      </span>
       <span class="switch__label">Keep me signed in</span>
     </label>
   </div>
-  <div class="form-actions"><button type="submit" class="btn btn--block">Sign in</button></div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn--block">Sign in</button>
+  </div>
 </form>
 ```
 
+<!-- deno-fmt-ignore-end -->
+
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: signinError -->
+
 ```html
-<form class="form" id="signin" action="/signin" method="post">
-  <div class="alert alert--danger" role="alert">
-    <span class="alert__icon"><svg …>…</svg></span>
+<form class="form" data-action="/signin" data-target="#signin" data-swap="outer" id="signin" action="/signin" method="post">
+  <div class="alert alert--danger" tabindex="-1" data-form-errors="" role="alert">
+    <span class="alert__icon">
+      <svg width="17" height="17" …>…</svg>
+    </span>
     <div class="alert__body">
       <div class="alert__title">Check the highlighted fields.</div>
-      <ul class="alert__list">
-        <li class="alert__field"><span class="alert__field-name">password</span>Wrong password.</li>
-      </ul>
+      <div class="alert__text">
+        <ul class="alert__list form-errors__list">
+          <li class="alert__field form-errors__item" data-field="password">
+            <a class="form-errors__link" href="#password">
+              <span class="alert__field-name form-errors__name">Password</span>
+              <span class="form-errors__message">Wrong password.</span>
+            </a>
+          </li>
+        </ul>
+      </div>
     </div>
   </div>
   <div class="form-grid">
     <div class="form-field">
-      <label class="form-field__label" for="email">Email<span class="form-field__required" aria-hidden="true">*</span></label>
-      <input type="email" class="input" autocomplete="email" id="email" name="email" value="ada@acme.com">
+      <label class="form-field__label" for="email" id="email-label">
+        Email
+        <span class="form-field__required" aria-hidden="true">*</span>
+      </label>
+      <input type="email" class="input" id="email" name="email" value="ada@acme.com" required="" autocomplete="email" aria-labelledby="email-label">
     </div>
     <div class="form-field">
-      <label class="form-field__label" for="password">Password<span class="form-field__required" aria-hidden="true">*</span></label>
+      <label class="form-field__label" for="password" id="password-label">
+        Password
+        <span class="form-field__required" aria-hidden="true">*</span>
+      </label>
       <div class="password" data-password data-strength-level="0">
         <div class="password__field">
-          <input type="password" class="input password__input input--invalid" aria-describedby="password-error"
-            autocomplete="current-password" id="password" name="password" aria-invalid="true">
-          <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="password"
-            aria-pressed="false" data-label-show="Show" data-label-hide="Hide">Show</button>
+          <input type="password" class="input input--invalid password__input" autocapitalize="none" spellcheck="false" id="password" name="password" required="" autocomplete="current-password" aria-invalid="true" aria-describedby="password-error" aria-labelledby="password-label">
+          <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="password" data-label-show="Show password" data-label-hide="Hide password">
+            <span class="password__reveal-icon" data-icon-show>
+              <svg width="16" height="16" …>…</svg>
+            </span>
+            <span class="password__reveal-icon" data-icon-hide hidden>
+              <svg width="16" height="16" …>…</svg>
+            </span>
+            <span class="sr-only" data-password-reveal-label>Show password</span>
+          </button>
         </div>
+        <p class="password__caps js-only" data-password-caps role="status" hidden>Caps Lock is on</p>
       </div>
       <p class="form-field__error" id="password-error" role="alert">Wrong password.</p>
     </div>
-    …
+    <label class="switch">
+      <input type="checkbox" class="switch__input" role="switch" name="remember">
+      <span class="switch__track">
+        <span class="switch__thumb"></span>
+      </span>
+      <span class="switch__label">Keep me signed in</span>
+    </label>
   </div>
-  <div class="form-actions"><button type="submit" class="btn btn--block">Sign in</button></div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn--block">Sign in</button>
+  </div>
 </form>
 ```
 
+<!-- deno-fmt-ignore-end -->
+
 For the full page wrap it as `AuthLayout` renders: `<div class="layout layout--auth layout--auth-split">` holding a
 `<section class="layout__auth-narrative">` and a `<main class="layout__auth-form" id="main-content">` whose
-`.layout__auth-panel` contains the brand and the form (see [Layouts](./UI-Layouts.md)). Without rAPId the `data-action`
-attributes are simply left out and the post is a normal navigation.
+`.layout__auth-panel` contains the brand and the form (see [Layouts](./UI-Layouts.md)). Without rAPId the post is a
+normal navigation.
 
 ---
 
@@ -384,6 +480,9 @@ Charts follow the theme and the dark toggle automatically.
 
 ### Plain HTML
 
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: dashboard -->
+
 ```html
 <div class="stack stack--lg">
   <div class="page-header">
@@ -393,33 +492,73 @@ Charts follow the theme and the dark toggle automatically.
     </div>
   </div>
   <div>
-    <div class="grid">
-      <div class="col-4">
-        <div class="stat">
-        <span class="stat__label">Revenue (30d)</span><span class="stat__value">$48,200</span>
-        <span class="stat__trend"><span class="badge badge--success">+12.4%</span></span>
-      </div>
-      </div>
-      <div class="col-4">
-        <div class="stat"><span class="stat__label">Open invoices</span><span class="stat__value">12</span></div>
-      </div>
-      <div class="col-4">
-        <div class="stat stat--danger"><span class="stat__label">Overdue</span><span class="stat__value">3</span></div>
+    <div id="stats" data-load data-action="/fragments/stats">
+      <div class="skeleton-table" role="status" aria-busy="true">
+        <span class="sr-only">Loading…</span>
+        <div class="skeleton-table__head">
+          <span class="skeleton skeleton--text skeleton--w-sm" aria-hidden="true"></span>
+          <span class="skeleton skeleton--text skeleton--w-xs" aria-hidden="true"></span>
+        </div>
+        <div class="skeleton-table__row">
+          <span class="skeleton skeleton--text skeleton--w-lg" aria-hidden="true"></span>
+          <span class="skeleton skeleton--text skeleton--w-sm" aria-hidden="true"></span>
+        </div>
       </div>
     </div>
-
     <div class="grid">
       <div class="col-8">
         <div class="card">
           <div class="card__content">
             <div class="card__header">
               <div class="card__heading">
-                <div class="card__title">Revenue</div>
+                <h3 class="card__title">Revenue</h3>
               </div>
             </div>
             <div class="card__body">
-              <div class="chart" id="revenue" data-chart-type="area"
-                data-chart='{"chart":{"type":"area","height":240},"series":[{"name":"Revenue","data":[12,19,14,22,28,25,31]}],"xaxis":{"categories":["Mar","Apr","May","Jun","Jul","Aug","Sep"]}}'></div>
+              <div class="chart" id="revenue" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="revenue-data" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;area&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Revenue&quot;,&quot;data&quot;:[12,19,14,22,28,25,31]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;Mar&quot;,&quot;Apr&quot;,&quot;May&quot;,&quot;Jun&quot;,&quot;Jul&quot;,&quot;Aug&quot;,&quot;Sep&quot;]}}" data-chart-type="area">
+                <svg width="0" height="255" …>…</svg>
+                <div class="chart__data" id="revenue-data">
+                  <table>
+                    <caption>Chart data</caption>
+                    <thead>
+                      <tr>
+                        <td></td>
+                        <th scope="col">Revenue</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">Mar</th>
+                        <td>12</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Apr</th>
+                        <td>19</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">May</th>
+                        <td>14</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Jun</th>
+                        <td>22</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Jul</th>
+                        <td>28</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Aug</th>
+                        <td>25</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Sep</th>
+                        <td>31</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -429,22 +568,53 @@ Charts follow the theme and the dark toggle automatically.
           <div class="card__content">
             <div class="card__header">
               <div class="card__heading">
-                <div class="card__title">Activity</div>
+                <h3 class="card__title">Activity</h3>
               </div>
             </div>
             <div class="card__body">
               <ol class="timeline">
                 <li class="timeline__item timeline__item--done">
-                  <span
-                    class="timeline__rail"><span class="timeline__marker"><svg …>…</svg></span><span class="timeline__line"></span></span>
-                  <span
-                    class="timeline__body"><span class="timeline__title">INV-2048 paid</span><span class="timeline__meta">2 hours ago</span></span>
+                  <span class="timeline__rail">
+                    <span class="timeline__marker">
+                      <svg width="12" height="12" …>…</svg>
+                    </span>
+                    <span class="timeline__line"></span>
+                  </span>
+                  <span class="timeline__body">
+                    <span class="timeline__title">
+                      <span class="sr-only">Done:</span>
+                      INV-2048 paid
+                    </span>
+                    <span class="timeline__meta">2 hours ago</span>
+                  </span>
+                </li>
+                <li class="timeline__item timeline__item--done">
+                  <span class="timeline__rail">
+                    <span class="timeline__marker">
+                      <svg width="12" height="12" …>…</svg>
+                    </span>
+                    <span class="timeline__line"></span>
+                  </span>
+                  <span class="timeline__body">
+                    <span class="timeline__title">
+                      <span class="sr-only">Done:</span>
+                      Reminder sent to Contoso
+                    </span>
+                    <span class="timeline__meta">Yesterday</span>
+                  </span>
                 </li>
                 <li class="timeline__item timeline__item--pending">
-                  <span
-                    class="timeline__rail"><span class="timeline__marker"></span><span class="timeline__line"></span></span>
-                  <span
-                    class="timeline__body"><span class="timeline__title">Quarter close</span><span class="timeline__meta">30 Sep</span></span>
+                  <span class="timeline__rail">
+                    <span class="timeline__marker"></span>
+                    <span class="timeline__line"></span>
+                  </span>
+                  <span class="timeline__body">
+                    <span class="timeline__title">
+                      <span class="sr-only">Upcoming:</span>
+                      Quarter close
+                    </span>
+                    <span class="timeline__meta">30 Sep</span>
+                  </span>
                 </li>
               </ol>
             </div>
@@ -455,6 +625,8 @@ Charts follow the theme and the dark toggle automatically.
   </div>
 </div>
 ```
+
+<!-- deno-fmt-ignore-end -->
 
 Without a runtime there is no lazy region: render the stats inline (as above). The chart needs the ApexCharts script tag
 on the page (`ChartScript()` renders the pinned one); `ui.js` reads `data-chart` and draws it.
@@ -476,15 +648,17 @@ import { Empty } from "@tundralibs/ui/empty";
 
 type Invoice = { id: string; client: string; status: string; total: string };
 type Sort = { key: string; dir: "asc" | "desc" };
+type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 
-const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: number) =>
+const invoicesTable = (d: Omit<InvoicesData, "fragment">, csrfToken?: string) =>
   DataTable<Invoice>({
     id: "invoices",
     title: "Invoices",
     selectable: true,
-    sort,
+    csrfToken,
+    sort: d.sort,
     buildSortHref: (key, dir) => `/invoices?sort=${key}&dir=${dir}`,
-    bulkAction: `/invoices/bulk?sort=${sort.key}&dir=${sort.dir}`,
+    bulkAction: `/invoices/bulk?sort=${d.sort.key}&dir=${d.sort.dir}`,
     columns: [
       { key: "id", label: "Invoice", pinned: true, mono: true, sortable: true },
       { key: "client", label: "Client", sortable: true },
@@ -500,7 +674,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
       },
       { key: "total", label: "Total", numeric: true, sortable: true },
     ],
-    rows,
+    rows: d.rows,
     rowKey: (r) => r.id,
     bulkActions: html`${
       Button({ label: "Send reminders", size: "sm", type: "submit", attrs: { name: "op", value: "remind" } })
@@ -517,26 +691,17 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
       RowActions({
         id: `inv-${r.id}`,
         ariaLabel: `Actions for ${r.id}`,
+        csrfToken,
         items: [
           { label: "View", href: `/invoices/${r.id}` },
-          {
-            label: "Duplicate",
-            attrs: {
-              "data-action": `/invoices/${r.id}/duplicate`,
-              "data-method": "post",
-              "data-target": "#invoices",
-              "data-swap": "outer",
-            },
-          },
+          { label: "Duplicate", post: `/invoices/${r.id}/duplicate`, target: "#invoices" },
           {
             label: "Archive",
             danger: true,
-            attrs: {
-              "data-action": `/invoices/${r.id}/archive`,
-              "data-method": "post",
-              "data-target": "#invoices",
-              "data-swap": "outer",
-            },
+            post: `/invoices/${r.id}/archive`,
+            target: "#invoices",
+            confirm: `${r.id} leaves the list. You can restore it from the archive.`,
+            confirmTitle: "Archive this invoice?",
           },
         ],
       }),
@@ -544,27 +709,27 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
       type: "search",
       size: "sm",
       placeholder: "Filter this page",
-      attrs: { "data-table-search": "", "aria-label": "Filter invoices" },
+      ariaLabel: "Filter invoices",
+      attrs: { "data-table-search": "" },
     }),
     footer: Pagination({
-      page,
-      totalPages,
-      buildHref: (p) => `/invoices?page=${p}&sort=${sort.key}&dir=${sort.dir}`,
+      page: d.page,
+      totalPages: d.totalPages,
+      buildHref: (p) => `/invoices?page=${p}&sort=${d.sort.key}&dir=${d.sort.dir}`,
       target: "#invoices",
     }),
     empty: Empty({ variant: "inline", title: "No invoices yet", icon: "invoice" }),
     attrs: { "data-filter-scope": "" },
   });
 
-type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 const InvoicesPage = template<InvoicesData>(
-  (d) =>
-    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`<div class="stack stack--lg">${
+  (d, view) =>
+    d.fragment ? invoicesTable(d, view.csrfToken) : html`<div class="stack stack--lg">${
       PageHeader({
         title: "Invoices",
         actions: Button({ label: "New invoice", href: "/invoices/new" }),
       })
-    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}</div>`,
+    }${invoicesTable(d, view.csrfToken)}</div>`,
   "InvoicesPage",
 );
 
@@ -609,17 +774,30 @@ action strip inside the row. The table wears a busy veil while any of it is in f
 ### Plain HTML
 
 Sort and page links are ordinary links your server answers with the whole page; the bulk form is an ordinary post.
-Selection, the bulk bar, the row strip and the filter still work from `ui.js`. Two rows shown, icons elided:
+Selection, the bulk bar, the row strip and the filter still work from `ui.js`:
+
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: invoices -->
 
 ```html
-<div class="data-table" data-filter-scope="" id="invoices">
+<div class="data-table data-table--selectable" data-filter-scope="" id="invoices">
   <div class="data-table__toolbar">
-    <span class="data-table__title">Invoices</span>
-    <input type="search" class="input input--sm" data-table-search="" aria-label="Filter invoices"
-      placeholder="Filter this page">
+    <span class="data-table__title" id="invoices-title">Invoices</span>
+    <span class="input-clear" data-input-clear>
+      <input type="search" class="input input--sm" data-table-search="" placeholder="Filter this page" aria-label="Filter invoices">
+      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </div>
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">Could not update the table. Try again.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
-    <form class="data-table__form" id="invoices-bulk" method="post" action="/invoices/bulk?sort=id&amp;dir=desc">
+    <form class="data-table__form" id="invoices-bulk" method="post" action="/invoices/bulk?sort=id&amp;dir=desc" data-action="/invoices/bulk?sort=id&amp;dir=desc" data-target="#invoices" data-swap="outer">
       <div class="data-table__bulk" hidden data-bulk-bar>
         <span class="data-table__bulk-count" data-bulk-count>0 rows selected</span>
         <span class="data-table__bulk-sep"></span>
@@ -628,67 +806,175 @@ Selection, the bulk bar, the row strip and the filter still work from `ui.js`. T
         <button type="button" class="btn btn--sm" data-bulk-clear="">Clear</button>
       </div>
     </form>
-    <table class="data-table__table">
+    <table class="data-table__table" aria-labelledby="invoices-title">
       <thead>
         <tr>
-          <th class="data-table__select"><input type="checkbox" aria-label="Select all rows" data-select-all></th>
-          <th class="data-table__cell--pinned" aria-sort="descending">
-            <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc">INVOICE <svg …>…</svg></a></th>
-          <th><a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc">CLIENT</a></th>
-          <th>STATUS</th>
-          <th
-            class="data-table__num"><a class="data-table__sort" href="/invoices?sort=total&amp;dir=asc">TOTAL</a></th>
-          <th class="data-table__actions"><span class="sr-only">Actions</span></th>
+          <th class="data-table__select" scope="col">
+            <label class="data-table__select-hit">
+              <input type="checkbox" id="invoices-select-all" aria-label="Select all rows" data-select-all>
+              <span class="data-table__select-all-text" aria-hidden="true">Select all rows</span>
+            </label>
+          </th>
+          <th class="data-table__cell--pinned" scope="col" aria-sort="descending">
+            <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
+              Invoice
+              <svg width="11" height="11" …>…</svg>
+            </a>
+          </th>
+          <th class="" scope="col">
+            <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
+              Client
+              <svg width="11" height="11" …>…</svg>
+            </a>
+          </th>
+          <th class="" scope="col">Status</th>
+          <th class="data-table__num" scope="col">
+            <a class="data-table__sort" id="invoices-sort-total" href="/invoices?sort=total&amp;dir=asc" data-action="/invoices?sort=total&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
+              Total
+              <svg width="11" height="11" …>…</svg>
+            </a>
+          </th>
+          <th class="data-table__actions" scope="col">
+            <span class="sr-only">Actions</span>
+          </th>
         </tr>
       </thead>
       <tbody>
         <tr class="data-table__row" data-row-key="INV-2048">
-          <td
-            class="data-table__select"><input type="checkbox" name="selected" form="invoices-bulk" aria-label="Select row INV-2048" data-select-row value="INV-2048"></td>
+          <td class="data-table__select">
+            <label class="data-table__select-hit">
+              <input type="checkbox" name="selected" aria-label="Select row INV-2048" form="invoices-bulk" data-select-row value="INV-2048">
+            </label>
+          </td>
           <td class="data-table__cell--pinned data-table__mono">INV-2048</td>
-          <td>Northwind Traders</td>
-          <td><span class="badge badge--success"><span class="badge__dot" aria-hidden="true"></span>Paid</span></td>
+          <td class="">Northwind Traders</td>
+          <td class="">
+            <span class="badge badge--success">
+              <span class="badge__dot" aria-hidden="true"></span>
+              Paid
+            </span>
+          </td>
           <td class="data-table__num">$12,400.00</td>
           <td class="data-table__actions">
-            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2048-strip"
-              aria-expanded="false"
-              aria-controls="inv-INV-2048-strip"><svg …>…</svg><span class="sr-only">Actions for INV-2048</span></button>
-            <div class="data-table__row-actions" id="inv-INV-2048-strip" role="group"
-              aria-label="Actions for INV-2048" hidden>
-              <a class="btn btn--sm" href="/invoices/INV-2048">View</a>
-              <form method="post"
-                action="/invoices/INV-2048/duplicate"><button type="submit" class="btn btn--sm">Duplicate</button></form>
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2048-strip" aria-expanded="false" aria-controls="inv-INV-2048-strip">
+              <svg width="16" height="16" …>…</svg>
+              <span class="sr-only">Actions for INV-2048</span>
+            </button>
+            <div class="data-table__row-actions" id="inv-INV-2048-strip" role="group" aria-label="Actions for INV-2048" hidden>
+              <div class="data-table__row-actions-view">
+                <div class="data-table__row-actions-items">
+                  <a class="btn btn--sm" href="/invoices/INV-2048">View</a>
+                  <form class="data-table__row-action-form" method="post" action="/invoices/INV-2048/duplicate" data-action="/invoices/INV-2048/duplicate" data-target="#invoices" data-swap="outer">
+                    <button type="submit" class="btn btn--sm">Duplicate</button>
+                  </form>
+                  <span class="data-table__row-actions-sep"></span>
+                  <form class="data-table__row-action-form" method="post" action="/invoices/INV-2048/archive" data-action="/invoices/INV-2048/archive" data-target="#invoices" data-swap="outer">
+                    <button type="submit" class="btn btn--sm btn--danger" data-confirm="INV-2048 leaves the list. You can restore it from the archive." data-confirm-title="Archive this invoice?">Archive</button>
+                  </form>
+                </div>
+                <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
+                  <svg width="14" height="14" …>…</svg>
+                </span>
+                <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
+                  <svg width="14" height="14" …>…</svg>
+                </span>
+              </div>
               <span class="data-table__row-actions-sep"></span>
-              <form method="post"
-                action="/invoices/INV-2048/archive"><button type="submit" class="btn btn--sm btn--danger">Archive</button></form>
-              <span class="data-table__row-actions-sep"></span>
-              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close
-                aria-label="Close actions"><svg …>…</svg></button>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <svg width="14" height="14" …>…</svg>
+              </button>
             </div>
           </td>
         </tr>
         <tr class="data-table__row" data-row-key="INV-2047">
-          <td
-            class="data-table__select"><input type="checkbox" name="selected" form="invoices-bulk" aria-label="Select row INV-2047" data-select-row value="INV-2047"></td>
+          <td class="data-table__select">
+            <label class="data-table__select-hit">
+              <input type="checkbox" name="selected" aria-label="Select row INV-2047" form="invoices-bulk" data-select-row value="INV-2047">
+            </label>
+          </td>
           <td class="data-table__cell--pinned data-table__mono">INV-2047</td>
-          <td>Contoso Ltd</td>
-          <td><span class="badge badge--info"><span class="badge__dot" aria-hidden="true"></span>Open</span></td>
+          <td class="">Contoso Ltd</td>
+          <td class="">
+            <span class="badge badge--info">
+              <span class="badge__dot" aria-hidden="true"></span>
+              Open
+            </span>
+          </td>
           <td class="data-table__num">$3,120.00</td>
-          <td class="data-table__actions">…</td>
+          <td class="data-table__actions">
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2047-strip" aria-expanded="false" aria-controls="inv-INV-2047-strip">
+              <svg width="16" height="16" …>…</svg>
+              <span class="sr-only">Actions for INV-2047</span>
+            </button>
+            <div class="data-table__row-actions" id="inv-INV-2047-strip" role="group" aria-label="Actions for INV-2047" hidden>
+              <div class="data-table__row-actions-view">
+                <div class="data-table__row-actions-items">
+                  <a class="btn btn--sm" href="/invoices/INV-2047">View</a>
+                  <form class="data-table__row-action-form" method="post" action="/invoices/INV-2047/duplicate" data-action="/invoices/INV-2047/duplicate" data-target="#invoices" data-swap="outer">
+                    <button type="submit" class="btn btn--sm">Duplicate</button>
+                  </form>
+                  <span class="data-table__row-actions-sep"></span>
+                  <form class="data-table__row-action-form" method="post" action="/invoices/INV-2047/archive" data-action="/invoices/INV-2047/archive" data-target="#invoices" data-swap="outer">
+                    <button type="submit" class="btn btn--sm btn--danger" data-confirm="INV-2047 leaves the list. You can restore it from the archive." data-confirm-title="Archive this invoice?">Archive</button>
+                  </form>
+                </div>
+                <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
+                  <svg width="14" height="14" …>…</svg>
+                </span>
+                <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
+                  <svg width="14" height="14" …>…</svg>
+                </span>
+              </div>
+              <span class="data-table__row-actions-sep"></span>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <svg width="14" height="14" …>…</svg>
+              </button>
+            </div>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
   <div class="data-table__footer">
-    <nav class="pagination" aria-label="Pagination">…</nav>
+    <nav aria-label="Pagination">
+      <ul class="pagination">
+        <li class="pagination__item pagination__item--nav">
+          <span class="pagination__link pagination__link--disabled" role="link" aria-disabled="true">
+            <svg width="16" height="16" …>…</svg>
+            <span class="sr-only">Previous page</span>
+          </span>
+        </li>
+        <li class="pagination__item pagination__item--page pagination__item--current">
+          <a href="/invoices?page=1&amp;sort=id&amp;dir=desc" class="pagination__link" id="invoices-pagination-page-1" aria-current="page" aria-label="Page 1" data-action="/invoices?page=1&amp;sort=id&amp;dir=desc" data-target="#invoices" data-swap="outer" data-push="">1</a>
+        </li>
+        <li class="pagination__item pagination__item--page">
+          <a href="/invoices?page=2&amp;sort=id&amp;dir=desc" class="pagination__link" id="invoices-pagination-page-2" aria-label="Page 2" data-action="/invoices?page=2&amp;sort=id&amp;dir=desc" data-target="#invoices" data-swap="outer" data-push="">2</a>
+        </li>
+        <li class="pagination__item pagination__item--ellipsis">
+          <span class="pagination__ellipsis" aria-hidden="true">&hellip;</span>
+        </li>
+        <li class="pagination__item pagination__item--page">
+          <a href="/invoices?page=4&amp;sort=id&amp;dir=desc" class="pagination__link" id="invoices-pagination-page-4" aria-label="Page 4" data-action="/invoices?page=4&amp;sort=id&amp;dir=desc" data-target="#invoices" data-swap="outer" data-push="">4</a>
+        </li>
+        <li class="pagination__status">Page 1 of 4</li>
+        <li class="pagination__item pagination__item--nav">
+          <a href="/invoices?page=2&amp;sort=id&amp;dir=desc" class="pagination__link" id="invoices-pagination-next" rel="next" data-action="/invoices?page=2&amp;sort=id&amp;dir=desc" data-target="#invoices" data-swap="outer" data-push="">
+            <svg width="16" height="16" …>…</svg>
+            <span class="sr-only">Next page</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
   </div>
 </div>
 ```
 
+<!-- deno-fmt-ignore-end -->
+
 The bulk form holds only its bar: each row checkbox joins it through `form="invoices-bulk"`, so the rows sit in no form
-and a row's Duplicate and Archive can be small POST forms of their own (HTML has no form inside a form, and a state
-change must never be a GET link). In the rAPId render the sort links, the bulk form and the row forms also carry
-`data-action` / `data-target="#invoices"` / `data-swap="outer"` (and `data-push` on the links).
+and a row's Duplicate and Archive are small POST forms of their own (HTML has no form inside a form, and a state change
+must never be a GET link). `data-confirm` asks in the page's `ConfirmModal`, or in the browser's own dialog on a page
+that has none.
 
 ---
 
@@ -712,11 +998,17 @@ const attachments = (files: DropzoneFile[]) =>
     files,
   });
 
-const uploadForm = (files: DropzoneFile[]) =>
+const uploadForm = (files: DropzoneFile[], csrfToken?: string) =>
   Form({
     id: "attach",
     action: "/invoices/INV-2048/attachments",
-    attrs: { "data-action": "/invoices/INV-2048/attachments", "data-target": "#attachments", "data-swap": "outer" },
+    csrfToken,
+    attrs: {
+      enctype: "multipart/form-data",
+      "data-action": "/invoices/INV-2048/attachments",
+      "data-target": "#attachments",
+      "data-swap": "outer",
+    },
     content: html`${attachments(files)}${FormActions({ content: Button({ label: "Upload", type: "submit" }) })}`,
   });
 
@@ -734,7 +1026,7 @@ app.post("/invoices/:id:/attachments", { template: AttachmentsFragment }, async 
   const stored = await attachmentsStore.add(ctx.params.id, picked); // move the temp files somewhere permanent
   return {
     content: {
-      files: stored.map((f) => ({
+      files: stored.map((f: { id: string; name: string; sizeLabel: string }) => ({
         name: f.name,
         kind: f.name.split(".").pop(),
         size: f.sizeLabel,
@@ -754,37 +1046,66 @@ its own route and swaps the dropzone again (a button, not a form: the dropzone i
 
 ### Plain HTML
 
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: upload -->
+
 ```html
-<form class="form" id="attach" action="/invoices/INV-2048/attachments" method="post" enctype="multipart/form-data">
-  <div class="dropzone" id="attachments" data-dropzone>
+<form class="form" enctype="multipart/form-data" data-action="/invoices/INV-2048/attachments" data-target="#attachments" data-swap="outer" id="attach" action="/invoices/INV-2048/attachments" method="post">
+  <div class="dropzone" id="attachments" data-dropzone data-label-remove="Remove {name}" data-label-uploading="Uploading {name}" data-label-failed="Upload failed" data-label-size-bytes="{n} B" data-label-size-kb="{n} KB" data-label-size-mb="{n} MB">
     <div class="dropzone__area">
-      <input class="dropzone__input" id="attachments-input" type="file" name="files" aria-labelledby="attachments-label"
-        accept=".pdf,.png" multiple="" aria-describedby="attachments-hint">
-      <span class="dropzone__icon"><svg …>…</svg></span>
-      <span class="dropzone__label"
-        id="attachments-label">Drop files, or <span class="dropzone__browse">browse</span></span>
+      <input class="dropzone__input" id="attachments-input" type="file" name="files" aria-labelledby="attachments-prompt" data-field-control="" accept=".pdf,.png" multiple="" aria-describedby="attachments-hint" data-msg-accept="{name} is not an accepted file type.">
+      <span class="dropzone__icon">
+        <svg width="19" height="19" …>…</svg>
+      </span>
+      <span class="dropzone__label" id="attachments-prompt">
+        Drop files, or
+        <span class="dropzone__browse">browse</span>
+      </span>
       <span class="dropzone__hint" id="attachments-hint">PDF or PNG, up to 10 MB</span>
     </div>
     <div class="dropzone__files">
       <div class="dropzone__file dropzone__file--done">
-        <span class="dropzone__file-icon"><svg …>…</svg></span>
-        <span class="dropzone__file-body">
-          <span
-            class="dropzone__file-row"><span class="dropzone__file-name">contract.pdf</span><span class="dropzone__file-size">2.4 MB</span></span>
+        <span class="dropzone__file-icon">
+          <svg width="15" height="15" …>…</svg>
         </span>
-        <button type="submit" class="dropzone__remove" aria-label="Remove contract.pdf"
-          formaction="/invoices/INV-2048/attachments/contract.pdf/delete" formmethod="post"
-          formenctype="application/x-www-form-urlencoded" formnovalidate><svg …>…</svg></button>
+        <span class="dropzone__file-body">
+          <span class="dropzone__file-row">
+            <span class="dropzone__file-name">contract.pdf</span>
+            <span class="dropzone__file-size">2.4 MB</span>
+          </span>
+        </span>
+        <button type="submit" class="dropzone__remove" aria-label="Remove contract.pdf" data-action="/invoices/INV-2048/attachments/contract.pdf/delete" data-method="post" data-target="#attachments" data-swap="outer" formaction="/invoices/INV-2048/attachments/contract.pdf/delete" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate="">
+          <svg width="15" height="15" …>…</svg>
+        </button>
       </div>
     </div>
+    <template data-dropzone-row>
+      <div class="dropzone__file dropzone__file--pending">
+        <span class="dropzone__file-icon"></span>
+        <span class="dropzone__file-body">
+          <span class="dropzone__file-row">
+            <span class="dropzone__file-name"></span>
+            <span class="dropzone__file-size"></span>
+          </span>
+          <progress class="dropzone__bar" max="100"></progress>
+        </span>
+        <button type="button" class="dropzone__remove" aria-label="Remove " data-dropzone-remove>
+          <svg width="15" height="15" …>…</svg>
+        </button>
+      </div>
+    </template>
   </div>
-  <div class="form-actions"><button type="submit" class="btn">Upload</button></div>
+  <div class="form-actions">
+    <button type="submit" class="btn">Upload</button>
+  </div>
 </form>
 ```
 
+<!-- deno-fmt-ignore-end -->
+
 The native file input covers the drop area, so click, keyboard and drag-and-drop all work without a script; the
-drag-over highlight comes from `ui.js`. Add `enctype="multipart/form-data"` yourself (rAPId's runtime posts `FormData`,
-a plain form needs the attribute). Progress needs the runtime; a plain post shows the browser's own progress.
+drag-over highlight comes from `ui.js`. The `enctype` is for a post without JavaScript (rAPId's runtime posts `FormData`
+either way). Progress needs the runtime; a plain post shows the browser's own progress.
 
 ---
 
@@ -816,7 +1137,7 @@ const ReviewersFragment = template<{ q: string; options: { value: string; label:
 const palette = Command({
   id: "palette",
   action: "/fragments/commands",
-  placeholder: "Jump to…",
+  labels: { placeholder: "Jump to…" },
   items: [
     { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
     { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
@@ -850,58 +1171,95 @@ closes it and returns focus.
 
 ### Plain HTML
 
-Leave `data-combobox-action` / `data-command-action` out and the same markup filters the rendered options on the client
-— for a few hundred options that is all you need:
+Leave `action` out (`data-combobox-action` / `data-command-action` below) and the same markup filters the rendered
+options on the client; for a few hundred options that is all you need:
+
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: search -->
 
 ```html
 <div class="combobox" data-combobox>
-  <label class="form-field__label" for="reviewer">Reviewer</label>
+  <label class="form-field__label" id="reviewer-label" for="reviewer">Reviewer</label>
   <div class="combobox__anchor">
     <div class="combobox__field">
       <input type="hidden" name="reviewer" value="" data-combobox-value>
-      <input class="combobox__input" id="reviewer" type="text" role="combobox" autocomplete="off" value=""
-        placeholder="Type a name…"
-        aria-expanded="false" aria-controls="reviewer-list" aria-autocomplete="list">
-      <span class="combobox__caret"><svg …>…</svg></span>
+      <input class="combobox__input" id="reviewer" type="text" role="combobox" autocomplete="off" value="" placeholder="Type a name…" aria-expanded="false" aria-controls="reviewer-list" aria-autocomplete="list" data-combobox-action="/fragments/reviewers" data-combobox-target="#reviewer-list">
+      <span class="combobox__caret">
+        <svg width="15" height="15" …>…</svg>
+      </span>
     </div>
-    <div class="combobox__list" id="reviewer-list" role="listbox" hidden>
+    <div class="combobox__list" id="reviewer-list" role="listbox" aria-labelledby="reviewer-label" hidden>
       <div class="combobox__option" role="option" id="reviewer-opt-0" aria-selected="false" data-value="ada">
-        <span class="combobox__option-label">Ada Lovelace</span><span class="combobox__option-meta">Finance</span></div>
+        <span class="combobox__option-label">Ada Lovelace</span>
+        <span class="combobox__option-meta">Finance</span>
+        <span class="combobox__check" aria-hidden="true"></span>
+      </div>
       <div class="combobox__option" role="option" id="reviewer-opt-1" aria-selected="false" data-value="grace">
-        <span class="combobox__option-label">Grace Hopper</span><span class="combobox__option-meta">Ops</span></div>
-      <div
-        class="combobox__hints"><span>&uarr;&darr; navigate</span><span>&crarr; select</span><span class="combobox__count">2 matches</span></div>
+        <span class="combobox__option-label">Grace Hopper</span>
+        <span class="combobox__option-meta">Ops</span>
+        <span class="combobox__check" aria-hidden="true"></span>
+      </div>
+      <div class="combobox__hints">
+        <span>&uarr;&darr; navigate</span>
+        <span>&crarr; select</span>
+        <span class="combobox__count">2 matches</span>
+      </div>
     </div>
   </div>
 </div>
-
-<button type="button" class="btn btn--outline btn--sm" data-command-open="#palette">Search</button>
-<div class="command" id="palette" data-command hidden>
+<button type="button" class="btn btn--outline btn--sm" data-command-open="#palette">
+  <svg width="14" height="14" …>…</svg>
+  Search
+</button>
+<div class="command" id="palette" data-command="" data-label-results-one="{n} result" data-label-results-other="{n} results" hidden="">
   <div class="command__sheet" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="command__search">
-      <span class="command__search-icon"><svg …>…</svg></span>
-      <input class="command__input" type="text" role="combobox" autocomplete="off" aria-label="Run a command"
-        aria-controls="palette-list" aria-expanded="true" value="" placeholder="Jump to…">
-      <button type="button" class="command__esc" data-command-dismiss aria-label="Close"><span class="command__esc-key"
-        aria-hidden="true"><span class="kbd shortcut-keys kbd--sm"><kbd class="kbd__key">esc</kbd></span></span><span class="command__esc-icon" aria-hidden="true"><svg …>…</svg></span></button>
+      <span class="command__search-icon">
+        <svg width="17" height="17" …>…</svg>
+      </span>
+      <input class="command__input" type="text" role="combobox" autocomplete="off" aria-label="Run a command" aria-controls="palette-list" aria-expanded="true" value="" placeholder="Jump to…" data-command-action="/fragments/commands" data-command-target="#palette-list">
+      <button type="button" class="command__esc" data-command-dismiss aria-label="Close">
+        <span class="command__esc-key" aria-hidden="true">
+          <span class="kbd shortcut-keys kbd--sm">
+            <kbd class="kbd__key">esc</kbd>
+          </span>
+        </span>
+        <span class="command__esc-icon" aria-hidden="true">
+          <svg width="16" height="16" …>…</svg>
+        </span>
+      </button>
     </div>
+    <span hidden data-shortcut="⌘+K" data-shortcut-label="Open the command palette"></span>
     <div class="command__list" id="palette-list" role="listbox">
       <div class="command__group" role="presentation">Actions</div>
-      <button class="command__item" id="palette-item-0" role="option" type="button" data-shortcut="N"
-        data-shortcut-label="New invoice" data-shortcut-group="Actions" data-shortcut-activate="hidden"
-        aria-keyshortcuts="N">
-        <span class="command__item-icon"><svg …>…</svg></span><span class="command__item-label">New invoice</span><span
-          class="command__shortcut"><span class="kbd shortcut-keys kbd--sm"><kbd class="kbd__key">N</kbd></span></span></button>
+      <button class="command__item" id="palette-item-0" role="option" tabindex="-1" type="button" data-shortcut="N" data-shortcut-group="Actions" data-shortcut-label="New invoice" data-shortcut-activate="hidden" aria-keyshortcuts="N">
+        <span class="command__item-icon">
+          <svg width="16" height="16" …>…</svg>
+        </span>
+        <span class="command__item-label">New invoice</span>
+        <span class="command__shortcut">
+          <span class="kbd shortcut-keys kbd--sm">
+            <kbd class="kbd__key">N</kbd>
+          </span>
+        </span>
+      </button>
       <div class="command__group" role="presentation">Clients</div>
-      <a class="command__item" id="palette-item-1" href="/clients/contoso" role="option">
-        <span class="command__item-badge">CL</span><span class="command__item-label">Contoso Ltd</span></a>
+      <a class="command__item" id="palette-item-1" role="option" tabindex="-1" href="/clients/contoso">
+        <span class="command__item-badge">CL</span>
+        <span class="command__item-label">Contoso Ltd</span>
+      </a>
+      <div class="command__empty" role="option" aria-disabled="true" hidden="">No matches.</div>
     </div>
-    <div
-      class="command__footer"><span class="command__hint">&uarr;&darr; move</span><span class="command__hint">&crarr; run</span><span
-        class="command__count" role="status" aria-live="polite" aria-atomic="true">2 results</span></div>
+    <div class="command__footer">
+      <span class="command__hint">&uarr;&darr; move</span>
+      <span class="command__hint">&crarr; run</span>
+      <span class="command__count" role="status" aria-live="polite" aria-atomic="true">2 results</span>
+    </div>
   </div>
 </div>
 ```
+
+<!-- deno-fmt-ignore-end -->
 
 ---
 
@@ -915,7 +1273,7 @@ A server-sent toast after an action, and a live feed without opening a socket of
 import { Toast } from "@tundralibs/ui/toast";
 
 const ReminderToast = template<{ client: string }>(
-  (d) => Toast({ variant: "success", body: `Reminder sent to ${d.client}`, dismissible: true, autoDismissMs: 6000 }),
+  (d) => Toast({ tone: "success", body: `Reminder sent to ${d.client}`, dismissible: true, autoDismissMs: 6000 }),
   "ReminderToast",
 );
 
@@ -943,6 +1301,11 @@ and drop a toast in — the runtime owns the one socket:
 
 ```ts
 // in your own deferred script
+declare global {
+  interface Window {
+    rapid: { swap(url: string, target: string, opts?: { swap?: string }): Promise<unknown> };
+  }
+}
 document.addEventListener("rapid:push", (e) => {
   const { channel, data } = (e as CustomEvent).detail;
   if (channel === "invoices") {
@@ -953,21 +1316,29 @@ document.addEventListener("rapid:push", (e) => {
 
 ### Plain HTML
 
-Keep toasts in a `<template>` and play them with a button that carries `data-toast-open`:
+Keep toasts in a `<template>` and play them with a button that carries `data-toast-open`. The page needs the region they
+land in, `<div class="toast-region" id="toast-region"></div>` (`ToastRegion()` renders the full one):
+
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: toast -->
 
 ```html
-<div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
-
 <template id="reminder-toast">
   <div class="toast toast--success" data-dismissible="" data-toast-autodismiss="6000">
-    <span class="toast__icon"><svg …>…</svg></span>
+    <span class="toast__icon">
+      <svg width="13" height="13" …>…</svg>
+    </span>
     <div class="toast__body">Reminder sent to Contoso Ltd</div>
-    <button type="button" class="toast__close" data-dismiss aria-label="Dismiss"><svg …>…</svg></button>
+    <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+      <svg width="16" height="16" …>…</svg>
+    </button>
   </div>
 </template>
 
 <button type="button" class="btn btn--sm" data-toast-open="#reminder-toast">Send reminder</button>
 ```
+
+<!-- deno-fmt-ignore-end -->
 
 `ui.js` clones the template into the region, dismisses on the close button or after `data-toast-autodismiss`
 milliseconds, and stacks several. Server-rendered pages can also just include the toast markup in the region on the next
@@ -1014,18 +1385,19 @@ import { emailFrom, telFrom, urlFrom } from "@tundralibs/ui/shared/compose";
 
 type Contact = { email: string; phone: string; website: string; market: string };
 
-const contactForm = (received?: Contact) =>
+const contactForm = (received?: Contact, csrfToken?: string) =>
   Form({
     id: "contact",
     action: "/contact",
     validate: true, // inline messages
     guard: true, // warn before leaving with unsaved edits
+    csrfToken,
     attrs: { "data-action": "/contact", "data-target": "#contact", "data-swap": "outer" },
     content: html`${
       received
         ? Alert({
           id: "contact-received",
-          variant: "success",
+          tone: "success",
           title: "Received",
           body: html`<code>${received.email}</code> · <code>${received.phone}</code>`,
         })
@@ -1041,26 +1413,25 @@ const contactForm = (received?: Contact) =>
             span: 6,
             control: (a) =>
               Input({
-                id: a.id,
+                ...a,
                 name: "email",
                 type: "email",
-                required: true,
                 domains: ["acme.com", "acme.io"],
-                messages: { required: "Enter the part before the @.", pattern: "Just the part before the @." },
-                attrs: { "aria-describedby": a.describedBy },
+                requiredMessage: "Enter the part before the @.",
+                messages: { pattern: "Just the part before the @." },
               }),
           }),
           FormField({
             id: "c-phone",
             label: "Phone",
             span: 6,
-            control: (a) => Input({ id: a.id, name: "phone", type: "tel", countries }),
+            control: (a) => Input({ ...a, name: "phone", type: "tel", countries }),
           }),
           FormField({
             id: "c-website",
             label: "Website",
             span: 6,
-            control: (a) => Input({ id: a.id, name: "website", type: "url", scheme: "https://" }),
+            control: (a) => Input({ ...a, name: "website", type: "url", scheme: "https://" }),
           }),
           FormField({
             id: "c-market",
@@ -1068,7 +1439,7 @@ const contactForm = (received?: Contact) =>
             span: 6,
             control: (a) =>
               Select({
-                id: a.id,
+                ...a,
                 name: "market",
                 value: "de",
                 options: [{ value: "fr", label: "France", lead: flag("fr") }, {
@@ -1083,7 +1454,10 @@ const contactForm = (received?: Contact) =>
     }${FormActions({ content: Button({ label: "Send", type: "submit" }) })}`,
   });
 
-const ContactPage = template<{ received?: Contact }>((d) => contactForm(d.received), "ContactPage");
+const ContactPage = template<{ received?: Contact }>(
+  (d, view) => contactForm(d.received, view.csrfToken),
+  "ContactPage",
+);
 
 app.get("/contact", { template: ContactPage }, () => ({ content: {} }));
 app.post("/contact", { template: { render: ContactPage, prefer: "html" } }, async (ctx) => {
@@ -1106,68 +1480,171 @@ handler accepts a plain `Input` posting one whole value.
 
 ### Plain HTML
 
-The same markup, served by anything. The email field, trimmed of the domain list's options:
+The same markup, served by anything. The email field:
+
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: contact-email -->
 
 ```html
 <div class="input-group input-group--email" data-email-domains>
-  <input type="text" class="input input-group__control" id="c-email" name="email" required pattern="[^@\s]+"
-    inputmode="email" autocomplete="off" data-email-local=""
-    data-msg-required="Enter the part before the @." data-msg-pattern="Just the part before the @.">
+  <input type="text" class="input input-group__control" data-msg-required="Enter the part before the @." data-msg-pattern="Just the part before the @." autocapitalize="none" spellcheck="false" inputmode="email" data-email-local="" id="c-email" name="email" required="" pattern="[^@\s]+" autocomplete="off" aria-describedby="c-email-help" aria-labelledby="c-email-label">
   <span class="input-group__addon input-group__at" aria-hidden="true">@</span>
   <span class="input-group__addon">
-    <div class="select" data-select>
-      <select class="select__native" id="c-email-domain-native" name="email-domain" aria-label="Email domain">
+    <div class="select" data-select data-validate-group>
+      <select class="select__native" aria-label="Email domain" id="c-email-domain-native" name="email-domain" data-validate-proxy="#c-email-domain">
         <option value="acme.com" selected>acme.com</option>
         <option value="acme.io">acme.io</option>
-      </select>
-      <div class="combobox select__ui" data-combobox data-select-ui>…</div>
-    </div>
-  </span>
-</div>
-```
-
-The phone and the market picker are the same select markup with a flag in two places: `.select__lead` in the closed
-field, and `.combobox__option-lead` on each option. The script clones the one from the other when the value changes:
-
-```html
-<div class="input-group input-group--tel" data-tel-countries>
-  <span class="input-group__addon">
-    <div class="select" data-select>
-      <select class="select__native" id="c-phone-country-native" name="phone-country" aria-label="Country code"
-        autocomplete="tel-country-code">
-        <option value="+33" selected>+33 FR</option>
-        <option value="+49">+49 DE</option>
       </select>
       <div class="combobox select__ui" data-combobox data-select-ui>
         <div class="combobox__anchor">
           <div class="combobox__field">
-            <span class="select__lead" data-select-lead aria-hidden="true"><svg …>…</svg></span>
-            <input type="hidden" value="+33" data-combobox-value>
-            <input class="combobox__input" id="c-phone-country" type="text" role="combobox" readonly value="+33 FR"
-              aria-expanded="false" aria-controls="c-phone-country-list" aria-autocomplete="none">
-            <span class="combobox__caret"><svg …>…</svg></span>
+            <input type="hidden" value="acme.com" data-combobox-value>
+            <button type="button" class="combobox__input select__button" id="c-email-domain" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="c-email-domain-listbox" aria-label="Email domain">
+              <span class="select__text" data-select-text>acme.com</span>
+            </button>
+            <span class="combobox__caret">
+              <svg width="15" height="15" …>…</svg>
+            </span>
           </div>
-          <div class="combobox__list" id="c-phone-country-list" role="listbox" hidden>
-            <div class="combobox__option" role="option" id="c-phone-country-opt-0" aria-selected="true" data-value="+33">
-              <span class="combobox__option-lead"><svg …>…</svg></span>
-              <span class="combobox__option-label">+33 FR</span>
+          <div class="combobox__list combobox__list--popup" id="c-email-domain-list" hidden>
+            <div class="combobox__search">
+              <svg width="14" height="14" …>…</svg>
+              <input type="search" class="combobox__search-input" id="c-email-domain-search" form="c-email-domain-search-scope" placeholder="Search…" aria-label="Search options" aria-controls="c-email-domain-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
             </div>
-            …
+            <div class="combobox__options" id="c-email-domain-listbox" role="listbox">
+              <div class="combobox__option" role="option" id="c-email-domain-opt-0" aria-selected="true" data-value="acme.com">
+                <span class="combobox__option-label">acme.com</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="c-email-domain-opt-1" aria-selected="false" data-value="acme.io">
+                <span class="combobox__option-label">acme.io</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__hints">
+                <span>&uarr;&darr; navigate</span>
+                <span>&crarr; select</span>
+                <span class="combobox__count">2 matches</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
+      <template data-select-option>
+        <div class="combobox__option" role="option" aria-selected="false" data-value="">
+          <span class="combobox__option-label"></span>
+          <span class="combobox__check" aria-hidden="true"></span>
+        </div>
+      </template>
     </div>
   </span>
-  <input type="text" class="input input-group__control" id="c-phone" name="phone" inputmode="tel"
-    pattern="[0-9 \(\)\-]{4,20}" autocomplete="tel-national">
+</div>
+```
+
+<!-- deno-fmt-ignore-end -->
+
+The phone and the market picker are the same select markup with a flag in two places: `.select__lead` in the closed
+field, and `.combobox__option-lead` on each option. The script clones the one from the other when the value changes. The
+phone and the website field:
+
+<!-- deno-fmt-ignore-start -->
+<!-- recipe-html: contact-phone -->
+
+```html
+<div class="input-group input-group--tel" data-tel-countries>
+  <span class="input-group__addon">
+    <div class="select" data-select data-validate-group>
+      <select class="select__native" aria-label="Country code" autocomplete="tel-country-code" id="c-phone-country-native" name="phone-country" data-validate-proxy="#c-phone-country">
+        <option value="+33" selected>+33 FR</option>
+        <option value="+49">+49 DE</option>
+        <option value="+39">+39 IT</option>
+        <option value="+81">+81 JP</option>
+        <option value="+46">+46 SE</option>
+      </select>
+      <div class="combobox select__ui" data-combobox data-select-ui>
+        <div class="combobox__anchor">
+          <div class="combobox__field">
+            <span class="select__lead" data-select-lead aria-hidden="true">
+              <svg width="20" height="14" …>…</svg>
+            </span>
+            <input type="hidden" value="+33" data-combobox-value>
+            <button type="button" class="combobox__input select__button" id="c-phone-country" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="c-phone-country-listbox" aria-label="Country code">
+              <span class="select__text" data-select-text>+33 FR</span>
+            </button>
+            <span class="combobox__caret">
+              <svg width="15" height="15" …>…</svg>
+            </span>
+          </div>
+          <div class="combobox__list combobox__list--popup" id="c-phone-country-list" hidden>
+            <div class="combobox__search">
+              <svg width="14" height="14" …>…</svg>
+              <input type="search" class="combobox__search-input" id="c-phone-country-search" form="c-phone-country-search-scope" placeholder="Search…" aria-label="Search options" aria-controls="c-phone-country-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
+            </div>
+            <div class="combobox__options" id="c-phone-country-listbox" role="listbox">
+              <div class="combobox__option" role="option" id="c-phone-country-opt-0" aria-selected="true" data-value="+33">
+                <span class="combobox__option-lead">
+                  <svg width="20" height="14" …>…</svg>
+                </span>
+                <span class="combobox__option-label">+33 FR</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="c-phone-country-opt-1" aria-selected="false" data-value="+49">
+                <span class="combobox__option-lead">
+                  <svg width="20" height="14" …>…</svg>
+                </span>
+                <span class="combobox__option-label">+49 DE</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="c-phone-country-opt-2" aria-selected="false" data-value="+39">
+                <span class="combobox__option-lead">
+                  <svg width="20" height="14" …>…</svg>
+                </span>
+                <span class="combobox__option-label">+39 IT</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="c-phone-country-opt-3" aria-selected="false" data-value="+81">
+                <span class="combobox__option-lead">
+                  <svg width="20" height="14" …>…</svg>
+                </span>
+                <span class="combobox__option-label">+81 JP</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="c-phone-country-opt-4" aria-selected="false" data-value="+46">
+                <span class="combobox__option-lead">
+                  <svg width="20" height="14" …>…</svg>
+                </span>
+                <span class="combobox__option-label">+46 SE</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__hints">
+                <span>&uarr;&darr; navigate</span>
+                <span>&crarr; select</span>
+                <span class="combobox__count">5 matches</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <template data-select-option>
+        <div class="combobox__option" role="option" aria-selected="false" data-value="">
+          <span class="combobox__option-label"></span>
+          <span class="combobox__check" aria-hidden="true"></span>
+        </div>
+      </template>
+    </div>
+  </span>
+  <input type="tel" class="input input-group__control" inputmode="tel" id="c-phone" name="phone" pattern="[0-9 \(\)\-]{4,20}" autocomplete="tel-national" aria-labelledby="c-phone-label">
 </div>
 
 <div class="input-group input-group--url" data-url-scheme>
-  <span class="input-group__addon">https://<input type="hidden" name="website-scheme" value="https://"></span>
-  <input type="text" class="input input-group__control" id="c-website" name="website" inputmode="url"
-    pattern="[^\s\/][^\s]*" autocomplete="url" placeholder="acme.com">
+  <span class="input-group__addon">
+    https://
+    <input type="hidden" name="website-scheme" value="https://">
+  </span>
+  <input type="text" class="input input-group__control" autocapitalize="none" spellcheck="false" inputmode="url" id="c-website" name="website" placeholder="acme.com" pattern="[^\s\/][^\s]*" autocomplete="url" aria-labelledby="c-website-label">
 </div>
 ```
+
+<!-- deno-fmt-ignore-end -->
 
 Without JavaScript the native `<select>` is what shows and submits, the flags come with it as plain option text, and
 every `pattern` is enforced by the browser. Two notes for the patterns you write yourself: browsers compile them with

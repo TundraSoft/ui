@@ -36,6 +36,10 @@
 
 .logo-cloud__title {
   margin: 0;
+  /* The same line as a paragraph and as a heading (`headingLevel`). */
+  font-family: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-muted);

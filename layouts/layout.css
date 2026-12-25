@@ -15,11 +15,27 @@
   flex-direction: column;
   min-height: 100vh;
   background: var(--color-canvas);
+  /* The room the header takes at the top of the page, sticky or not: a
+     filled hero and a whole-page error subtract it from the window. Not
+     the sticky offset, which is 0 under a header that scrolls away.
+     header-offset.js writes a static header's measured height here. */
+  --layout-header-room: var(--scroll-padding-top);
+}
+
+.layout--no-header {
+  --layout-header-room: 0px;
+}
+
+/* The layouts that mark nothing when they have no header. A rule of its
+   own: a browser without :has() drops it and keeps the token. */
+.layout:not(:has(> .layout__header)) {
+  --layout-header-room: 0px;
 }
 
 /* The header is the frame's sticky element — a Navbar inside it is
    sticky only because the wrapper is. --static-header opts out. */
 .layout__header {
+  border-bottom: var(--border-width) solid var(--color-border);
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
@@ -53,10 +69,25 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: thin;
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .layout--static-header .layout__header {
   position: static;
+}
+
+/* Nothing stays above the frame's body, so what sticks inside it (sidebar,
+   rail, aside, contents) sticks to the top of the window. */
+.layout--static-header > :not(.layout__header),
+.layout--no-header > :not(.layout__header) {
+  --scroll-padding-top: 0px;
+}
+
+/* And an anchor the page jumps to lands at the top of the window. The
+   property itself, not the token: `.layout` still reads the token for the
+   header's room. (Without :has() an anchor keeps the token's gap.) */
+:root:has(> body > :is(.layout--static-header, .layout--no-header)) {
+  scroll-padding-top: 0;
 }
 
 .layout__body {
@@ -116,14 +147,6 @@
     inset: 0;
     z-index: calc(var(--z-overlay) - 1);
     background: var(--color-overlay);
-  }
-}
-
-/* The page under an open drawer does not scroll (a rule of its own: a
-   browser without :has() drops it and the page scrolls as before). */
-@media screen and (max-width: 991.98px) {
-  html.js:has(.layout[data-layout-drawer] .sidebar.is-open) {
-    overflow: hidden;
   }
 }
 

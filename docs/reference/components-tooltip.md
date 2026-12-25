@@ -24,7 +24,7 @@ bubble, so a screen reader reads the explanation with its name. Without
 JS the bubble still appears on hover and focus, from CSS alone.
 
 For a short label on any other element (an icon button's name shown on
-hover) use {@link tipAttrs}: there is one tooltip mechanism, and these
+hover) use [`tipAttrs`](#tipattrs): there is one tooltip mechanism, and these
 are its two forms.
 
 ### `tipAttrs`
@@ -39,7 +39,7 @@ Escape hides it). For an element that already carries its name (text,
 `aria-label` or an `.sr-only` label) and wants it shown on hover too —
 an icon button, a truncated cell — the bubble is visual only and adds
 nothing to the accessible name. To explain something with more than a
-name, use {@link InfoTip}.
+name, use [`InfoTip`](#infotip).
 
 ## Types
 
@@ -56,27 +56,27 @@ Where a bubble sits relative to its trigger; it flips when there is no room.
 
 The text `InfoTip` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `info` | `string` | yes | The (i) button's accessible name, when `ariaLabel` is not given. @default "More information" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `info` | `string` | yes | `"More information"` | The (i) button's accessible name, when `ariaLabel` is not given. |
 
 ### `InfoTipProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The bubble's id; the button is described by it. |
-| `content` | `string | Html` | yes | What the (i) explains: a sentence or two. |
-| `side` | `TooltipSide` |  | Default: "top". |
-| `delay` | `number` |  | Hover delay before it shows, in ms (focus shows at once). @default 0 |
-| `icon` | `IconName | Html` |  | The button's glyph: a kit icon name or your own `Html`. @default "info" |
-| `ariaLabel` | `string` |  | Name of the button — say what it explains ("About the click count"). @default `labels.info` |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link InfoTipLabels}. |
-| `buttonAttrs` | `Attrs` |  | Attributes on the button; a `class` merges with its own. |
-| `attrs` | `Attrs` |  | Attributes on the wrapper; a `class` merges with its own. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The bubble's id; the button is described by it. |
+| `content` | `string \| Html` | yes |  | What the (i) explains: a sentence or two. |
+| `side` | `TooltipSide` |  | `"top"` |  |
+| `delay` | `number` |  | `0` | Hover delay before it shows, in ms (focus shows at once). |
+| `icon` | `IconName \| Html` |  | `"info"` | The button's glyph: a kit icon name or your own `Html`. |
+| `ariaLabel` | `string` |  | `labels.info` | Name of the button — say what it explains ("About the click count"). |
+| `labels` | `Partial<InfoTipLabels>` |  |  | Built-in text, any subset replaced — see [`InfoTipLabels`](#infotiplabels). |
+| `buttonAttrs` | `Attrs` |  |  | Attributes on the button; a `class` merges with its own. |
+| `attrs` | `Attrs` |  |  | Attributes on the wrapper; a `class` merges with its own. |
 
 ## Constants
 
-- `INFO_TIP_LABELS`: `InfoTipLabels` — English defaults of {@link InfoTipLabels}.
+- `INFO_TIP_LABELS`: `InfoTipLabels` — English defaults of [`InfoTipLabels`](#infotiplabels).
 
 ## Usage
 
@@ -98,7 +98,7 @@ Button({
 
 ```html
 <button type="button" class="btn btn--ghost btn--icon" data-tip="Archive">
-  <svg width="16" height="16" width="2" …>…</svg>
+  <svg width="16" height="16" …>…</svg>
   <span class="sr-only">Archive</span>
 </button>
 ```
@@ -123,7 +123,7 @@ html`<span class="cluster">${Button({ label: "Delete", variant: "danger", disabl
   <button type="button" class="btn btn--danger" disabled="">Delete</button>
   <span class="tooltip info-tip tooltip--bottom" data-tooltip="" data-tooltip-side="bottom" data-tooltip-delay="0">
     <button class="info-tip__button" type="button" aria-label="Why delete is off" aria-describedby="delete-tip">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
     <span class="tooltip__content" role="tooltip" id="delete-tip">Sent invoices cannot be deleted — void it and the client gets a credit note.</span>
   </span>
@@ -138,8 +138,6 @@ Classes defined by `components/tooltip/tooltip.css` — structural, token-driven
 
 ## Behaviour
 
-`components/tooltip/tooltip.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/tooltip/tooltip.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-tip`, `data-tip-adopt`, `data-tip-delay`, `data-tip-side`, `data-tips`, `data-tooltip`, `data-tooltip-delay`, `data-tooltip-side`.
-
-Events: `rapid:swapped`.
+Attributes it reads or writes: `data-action`, `data-tip`, `data-tip-adopt`, `data-tip-delay`, `data-tip-side`, `data-tips`, `data-tooltip`, `data-tooltip-delay`, `data-tooltip-side`.

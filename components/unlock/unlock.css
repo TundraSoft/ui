@@ -282,6 +282,15 @@
   .unlock[data-unlock] .unlock__seal {
     transform: none;
   }
+
+  /* visibility is not a movement. reset.css gives every element a
+     duration, so the card's and, inherited, each child's visibility ran a
+     transition: the refused form stayed hidden for a frame and its field
+     could not take focus. */
+  .unlock .unlock__card,
+  .unlock .unlock__card * {
+    transition-property: none;
+  }
 }
 
 /* The swap that lands while the frame is verifying should not cross-fade

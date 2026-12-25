@@ -17,9 +17,9 @@ import type { Attrs } from "./attrs.ts";
 
 /**
  * The strings a component shows: its defaults with every override on top,
- * later arguments winning. `undefined` entries are skipped, so an optional
- * one-off prop (`closeLabel`, kept for older call sites) can be passed
- * straight in after `props.labels`.
+ * later arguments winning. `undefined` entries are skipped, so a label
+ * that depends on another prop can be passed straight in, before or after
+ * `props.labels`.
  */
 export function resolveLabels<L extends Record<string, unknown>>(
   defaults: L,
@@ -31,6 +31,21 @@ export function resolveLabels<L extends Record<string, unknown>>(
     for (const [key, value] of Object.entries(override)) if (value !== undefined) out[key] = value;
   }
   return out as L;
+}
+
+/**
+ * A label with its `{placeholders}` filled:
+ * `fillLabel("Remove {name}", { name })`. Every occurrence is filled, a
+ * value is taken literally (a `$` in a file name means nothing), and a
+ * `{key}` that `values` does not hold, or holds as `undefined`, stays as
+ * written. The scripts' twin is `uiFormat.fill`. The result is a plain
+ * string: interpolate it like any other, and it is escaped.
+ */
+export function fillLabel(text: string, values: Record<string, string | number | undefined>): string {
+  return text.replace(/\{(\w+)\}/g, (all, key: string) => {
+    const value = Object.hasOwn(values, key) ? values[key] : undefined;
+    return value === undefined ? all : String(value);
+  });
 }
 
 /**

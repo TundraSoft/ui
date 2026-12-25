@@ -123,7 +123,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
       caseOf(
         `panel ${panels[0]} · view ${
           views[0]
-        } — the bell opens the inbox; Escape or a click outside closes it. Unread / All filter, a row's ✓ (on hover or focus) and "Mark all read" post; a read row folds out of Unread and focus moves on (#cat-inbox-float)`,
+        } — the bell opens the inbox; Escape or a click outside closes it. Unread / All filter, a row's ✓ (on hover or focus) and "Mark all as read" post; a read row folds out of Unread and focus moves on (#cat-inbox-float)`,
         html`<div class="cat-room cat-room--inbox cat-inbox-bar" data-demo-runtime>${
           caseRow(
             Inbox({

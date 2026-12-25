@@ -1,7 +1,7 @@
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 export type LightboxItem = {
   /** The full-size image. */
@@ -24,14 +24,14 @@ export type LightboxLabels = {
   prev: string;
   /** Accessible name of the next button. @default "Next image" */
   next: string;
-  /** The counter: `{n}` the image shown, `{total}` how many there are. @default "{n} / {total}" */
+  /** The counter: `{n}` the image shown, `{total}` how many there are; not shown for a single image. @default "{n} / {total}" */
   counter: string;
   /**
    * What a screen reader hears when the image changes: `{n}`, `{total}`
    * and `{alt}` (the new image's text). @default "Image {n} of {total}: {alt}"
    */
   announce: string;
-  /** Shown in place of an image that failed to load. @default "This image could not be loaded." */
+  /** Shown in place of an image that failed to load. @default "Could not load this image." */
   error: string;
 };
 
@@ -43,7 +43,7 @@ export const LIGHTBOX_LABELS: LightboxLabels = {
   next: "Next image",
   counter: "{n} / {total}",
   announce: "Image {n} of {total}: {alt}",
-  error: "This image could not be loaded.",
+  error: "Could not load this image.",
 };
 
 export type LightboxProps = {
@@ -53,6 +53,7 @@ export type LightboxProps = {
   ariaLabel?: string;
   /** Built-in text, any subset replaced (see {@link LightboxLabels}). */
   labels?: Partial<LightboxLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -61,15 +62,17 @@ export type LightboxProps = {
  * a time, with a caption, a counter and prev/next/close. Open it from any
  * element carrying `data-lightbox="#<id>"` and `data-lightbox-index`
  * (`LightboxLink` renders one — a plain link to the full image, so a page
- * without the script still opens the picture). Arrow keys, a swipe and
- * the buttons move between items, each change announced politely (the
+ * without the script still opens the picture). Arrow keys, Home and End, a
+ * swipe and the buttons move between items, each change announced politely (the
  * new image's position and text); an image still loading is veiled with a
  * spinner, one that fails says so. Escape and a click on the backdrop
- * close it, and focus returns to the trigger.
+ * close it, and focus returns to the trigger. The dialog fires
+ * `lightbox:open` and `lightbox:close`.
  */
 export function Lightbox(props: LightboxProps): Html {
   const l = resolveLabels(LIGHTBOX_LABELS, props.labels, { label: props.ariaLabel });
   const first = props.items[0];
+  const single = renderAttrs({ hidden: props.items.length < 2 ? "" : undefined });
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
     "data-lightbox-dialog": "",
@@ -91,11 +94,13 @@ export function Lightbox(props: LightboxProps): Html {
   });
   return html`
     <dialog${classAttrs("lightbox", attrs)}>
-      <div class="lightbox__chrome"><span class="lightbox__counter" data-lightbox-counter>${l.counter
-        .replace("{n}", "1").replace(
-          "{total}",
-          String(props.items.length),
-        )}</span><button type="button" class="btn btn--ghost btn--icon lightbox__close" data-lightbox-close
+      <div class="lightbox__chrome"><span class="lightbox__counter" data-lightbox-counter${single}>${fillLabel(
+        l.counter,
+        {
+          n: 1,
+          total: props.items.length,
+        },
+      )}</span><button type="button" class="btn btn--ghost btn--icon lightbox__close" data-lightbox-close
           aria-label="${l.close}">${Icon("x", { size: 18 })}</button></div>
       <figure class="lightbox__figure" data-lightbox-figure><img class="lightbox__image" data-lightbox-image${renderAttrs(
         {
@@ -106,10 +111,9 @@ export function Lightbox(props: LightboxProps): Html {
         },
       )}><p class="lightbox__error" data-lightbox-error hidden>${l.error}</p><figcaption class="lightbox__caption"
           data-lightbox-caption>${first?.caption ?? ""}</figcaption></figure>
-      <p class="sr-only" data-lightbox-status aria-live="polite" aria-atomic="true"></p>
-      <button type="button" class="btn btn--outline btn--icon lightbox__nav lightbox__nav--prev" data-lightbox-prev
+      <button type="button" class="btn btn--outline btn--icon lightbox__nav lightbox__nav--prev" data-lightbox-prev${single}
         aria-label="${l.prev}">${Icon("chevronLeft", { size: 18 })}</button><button type="button"
-        class="btn btn--outline btn--icon lightbox__nav lightbox__nav--next" data-lightbox-next
+        class="btn btn--outline btn--icon lightbox__nav lightbox__nav--next" data-lightbox-next${single}
         aria-label="${l.next}">${Icon("chevronRight", { size: 18 })}</button>
     </dialog>
   `;
@@ -124,6 +128,7 @@ export type LightboxLinkProps = {
   href: string;
   /** The thumbnail (an `<img>`), or anything clickable. */
   content: Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -133,6 +138,7 @@ export function LightboxLink(props: LightboxLinkProps): Html {
     href: props.href,
     "data-lightbox": `#${props.controls}`,
     "data-lightbox-index": String(props.index),
+    "aria-haspopup": "dialog",
   });
   return html`<a${classAttrs("lightbox-link", attrs)}>${props.content}</a>`;
 }

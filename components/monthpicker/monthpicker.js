@@ -19,7 +19,8 @@
  *   page; never onto a cell outside min–max. One cell is the tab stop.
  * - A pick writes the field (ISO YYYY-MM, or YYYY), relabels the
  *   trigger, and fires `change` on the field and `monthpicker:change`
- *   (`detail: { value, end }`) on the root. A range's first pick is its
+ *   (`detail: { value, valueEnd }`, the end only for a range) on the
+ *   root, once per change, never for a reset or a refresh. A range's first pick is its
  *   start, the next one on or after it the end. The twelve cells are
  *   repainted in place, never replaced, so focus is never left on a node
  *   that is gone; after a pick it is on the trigger (a floating panel
@@ -41,12 +42,17 @@
  *   (data-validate-proxy).
  * - `monthpicker:refresh` on the root repaints after a wrapper changed
  *   the bounds or (with `detail: { value }`) the value.
+ *
+ * @event monthpicker:change { value, valueEnd }: on the root when a month or
+ *   year is picked; `valueEnd` is there for a range only
+ * @listens monthpicker:refresh { value }: takes `detail.value` in when given,
+ *   then draws the panel again
  */
 (() => {
   const ROOT = "[data-monthpicker]";
   const PAGE = 12;
   const COLUMNS = 3;
-  const pad = (n, length = 2) => String(n).padStart(length, "0");
+  const { fill, pad } = globalThis.uiFormat;
 
   const unitOf = (root) => (root.getAttribute("data-monthpicker") === "year" ? "year" : "month");
 
@@ -90,7 +96,7 @@
         (unit === "year" ? now.getFullYear() : now.getFullYear() * 12 + now.getMonth()),
       start: toN(unit, p.start?.value),
       end: toN(unit, p.end?.value),
-      off: !!p.trigger?.disabled,
+      off: !!p.trigger?.disabled || root.hasAttribute("data-monthpicker-readonly"),
     };
   }
 
@@ -100,7 +106,6 @@
   /* ------------------------------------------------------------ names */
   // What the server rendered, kept from before the first repaint.
   const rendered = new WeakMap();
-  const { fill } = globalThis.uiFormat;
   /** How a month is written with its year: the template's order, else the English one. */
   const orderOf = (root) => root.getAttribute("data-label-month") || "{month} {year}";
   function remember(root) {
@@ -295,14 +300,15 @@
   /** Write the field (and a range's end; null empties), repaint `page` and say so. */
   function commit(root, s, start, end, page, stopAt) {
     const { p } = s;
+    const was = `${p.start.value} ${p.end?.value}`;
     p.start.value = start === null ? "" : fromN(s.unit, start);
     if (p.end) p.end.value = end === null ? "" : fromN(s.unit, end);
     completeness(root);
     relabel(root, paint(root, page, stopAt));
     p.start.dispatchEvent(new Event("change", { bubbles: true }));
-    root.dispatchEvent(
-      new CustomEvent("monthpicker:change", { bubbles: true, detail: { value: p.start.value, end: p.end?.value } }),
-    );
+    if (was === `${p.start.value} ${p.end?.value}`) return;
+    const detail = p.end ? { value: p.start.value, valueEnd: p.end.value } : { value: p.start.value };
+    root.dispatchEvent(new CustomEvent("monthpicker:change", { bubbles: true, detail }));
   }
 
   function pick(root, n) {
@@ -381,7 +387,7 @@
     const n = toN(s.unit, cell.getAttribute("data-value"));
     if (n === null) return;
     const column = n % COLUMNS; // a page is four whole rows, so the column is the same on every page
-    const forward = getComputedStyle(root).direction === "rtl" ? -1 : 1;
+    const forward = globalThis.uiKeys.rtl(root) ? -1 : 1;
     // With Ctrl, Home and End go to the page's ends rather than the row's.
     const [first, width] = event.ctrlKey ? [pageOf(n) * PAGE, PAGE] : [n - column, COLUMNS];
     let to = {

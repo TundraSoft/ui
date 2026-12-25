@@ -3,9 +3,13 @@
  * (CSSOM, a percent) from `data-split-initial`, or the value stored under
  * `data-split-storage` in localStorage; `[data-split-separator]` changes
  * it by pointer drag (pointer capture), ← → / ↑ ↓ (2% a step, Shift 10%),
- * Home / End (min / max) and a double-click (back to the initial share).
- * `aria-valuenow` follows; a `split:change` event (`detail.value`) fires on
+ * Home / End (min / max), and Enter or a double-click (back to the
+ * initial share).
+ * `aria-valuenow` follows; a `split-pane:change` event (`detail.value`) fires on
  * the root when the share changes.
+ *
+ * @event split-pane:change { value }: on the root when a person has moved the
+ *   divider; the first pane's size in percent
  */
 (() => {
   const ROOT = "[data-split-pane]";
@@ -45,7 +49,7 @@
     root.querySelector("[data-split-separator]")?.setAttribute("aria-valuenow", String(Math.round(value)));
     if (persist) {
       store(root, value);
-      root.dispatchEvent(new CustomEvent("split:change", { bubbles: true, detail: { value } }));
+      root.dispatchEvent(new CustomEvent("split-pane:change", { bubbles: true, detail: { value } }));
     }
   }
 
@@ -106,16 +110,12 @@
     const sep = event.target.closest?.("[data-split-separator]");
     const root = sep?.closest(ROOT);
     if (!root) return;
-    const vertical = isVertical(root);
-    const rtl = !vertical && getComputedStyle(root).direction === "rtl";
-    const step = event.shiftKey ? 10 : 2;
-    const grow = vertical ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight";
-    const shrink = vertical ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft";
+    const { uiKeys } = globalThis;
+    const by = uiKeys.step(event, { axis: isVertical(root) ? "y" : "x", within: root });
+    const end = uiKeys.edge(event);
     let next;
-    if (event.key === grow) next = current(root) + step;
-    else if (event.key === shrink) next = current(root) - step;
-    else if (event.key === "Home") next = min(root);
-    else if (event.key === "End") next = max(root);
+    if (by) next = current(root) + by * (event.shiftKey ? 10 : 2);
+    else if (end) next = end === "first" ? min(root) : max(root);
     else if (event.key === "Enter") next = initial(root);
     else return;
     event.preventDefault();

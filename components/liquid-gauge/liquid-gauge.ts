@@ -19,7 +19,12 @@ export type LiquidGaugeProps = {
   label: string;
   /** A second line under the label ("6.4 of 10 GB"). */
   detail?: string | Html;
-  /** The meter's spoken value. @default the percentage */
+  /**
+   * The meter's spoken value ("6.4 of 10 GB"). It describes `value`: when a
+   * script or a push moves the level, send the new words with it
+   * (`uiGauge.set(el, value, valueText)`, or `valueText` in the push), or
+   * the percentage is spoken. @default the percentage
+   */
   valueText?: string;
   /** @default "circle" */
   shape?: LiquidGaugeShape;
@@ -29,7 +34,8 @@ export type LiquidGaugeProps = {
   hideValue?: boolean;
   /**
    * Follow a live channel: a `rapid:push` on it whose data has a numeric
-   * `value` (and optionally `detail` as text) moves the level.
+   * `value` (and optionally `detail` and `valueText` as text) moves the
+   * level.
    */
   channel?: string;
   attrs?: Attrs;
@@ -39,7 +45,7 @@ export type LiquidGaugeProps = {
  * A meter drawn as a vessel of liquid — storage used, a goal reached, a
  * battery. The surface rolls gently; a new value pours in with an
  * overshoot or drains, and the percentage rolls to match. It changes when
- * its `data-value` changes, through `uiGauge.set(el, value)`, a push on
+ * its `data-value` changes, through `uiGauge.set(el, value, valueText?)`, a push on
  * `channel`, or a swap that keeps its `id` (it pours from the old level).
  * It is a `role="meter"`; without the script it is drawn at its level.
  *
@@ -69,7 +75,6 @@ export function LiquidGauge(props: LiquidGaugeProps): Html {
           "data-liquid-gauge": "",
           "data-value": String(value),
           "data-max": String(max),
-          "data-value-text": props.valueText ? "" : undefined,
           "data-live-channel": props.channel,
         }),
         `liquid-gauge--${props.size ?? "md"}`,

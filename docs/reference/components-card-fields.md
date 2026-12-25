@@ -39,43 +39,44 @@ PCI scope. Use it knowingly.
 
 The words `CardFields` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `number` | `string` | yes | Label of the number field. @default "Card number" |
-| `expiry` | `string` | yes | Label of the expiry field. @default "Expiry" |
-| `name` | `string` | yes | Label of the name field. @default "Name on card" |
-| `cvc` | `string` | yes | Label of the security-code field. @default "CVC" |
-| `numberPlaceholder` | `string` | yes | Placeholder of the number field. @default "1234 5678 9012 3456" |
-| `expiryPlaceholder` | `string` | yes | Placeholder of the expiry field. @default "MM/YY" |
-| `cvcPlaceholder` | `string` | yes | Placeholder of the security-code field. @default "123" |
-| `luhn` | `string` | yes | The message for a complete number that fails the checksum (`luhn`). @default "Check the card number" |
-| `expired` | `string` | yes | The message for an expiry date in the past. @default "This card has expired" |
-| `expiryFormat` | `string` | yes | The message for an expiry month outside 01–12, when `messages.expiry` gives none. @default "Enter MM/YY" |
-| `amex` | `string` | yes | Brand shown beside the number for an Amex prefix. @default "Amex" |
-| `visa` | `string` | yes | Default: "Visa". |
-| `mastercard` | `string` | yes | Default: "Mastercard". |
-| `discover` | `string` | yes | Default: "Discover". |
-| `diners` | `string` | yes | Default: "Diners". |
-| `jcb` | `string` | yes | Default: "JCB". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `number` | `string` | yes | `"Card number"` | Label of the number field. |
+| `expiry` | `string` | yes | `"Expiry"` | Label of the expiry field. |
+| `name` | `string` | yes | `"Name on card"` | Label of the name field. |
+| `cvc` | `string` | yes | `"CVC"` | Label of the security-code field. |
+| `numberPlaceholder` | `string` | yes | `"1234 5678 9012 3456"` | Placeholder of the number field. |
+| `expiryPlaceholder` | `string` | yes | `"MM/YY"` | Placeholder of the expiry field. |
+| `cvcPlaceholder` | `string` | yes | `"123"` | Placeholder of the security-code field. |
+| `luhn` | `string` | yes | `"Check the card number."` | The message for a complete number that fails the checksum (`luhn`). |
+| `expired` | `string` | yes | `"This card has expired."` | The message for an expiry date in the past. |
+| `expiryFormat` | `string` | yes | `"Enter MM/YY."` | The message for an expiry month outside 01–12, when `messages.expiry` gives none. |
+| `amex` | `string` | yes | `"Amex"` | Brand shown beside the number for an Amex prefix. |
+| `visa` | `string` | yes | `"Visa"` |  |
+| `mastercard` | `string` | yes | `"Mastercard"` |  |
+| `discover` | `string` | yes | `"Discover"` |  |
+| `diners` | `string` | yes | `"Diners"` |  |
+| `jcb` | `string` | yes | `"JCB"` |  |
 
 ### `CardFieldsProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` |  | Base of the field names: `<name>-number`, `<name>-expiry`, `<name>-name`, `<name>-cvc`. @default "card" |
-| `fields` | `CardFieldPart[]` |  | Which parts to render, in this order. Number is always present. @default all four |
-| `required` | `boolean | Partial` |  | Required for every rendered part (default), or per part. |
-| `luhn` | `boolean` |  | Also check the number's Luhn checksum (offline; catches a mistyped digit, says nothing about whether the card exists). Off by default — the format rules are length, digits, expiry range and CVC length. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced: field labels, placeholders, the script's messages, brand names (see {@link CardFieldsLabels}). |
-| `messages` | `Partial` |  | Validator messages per part (shown for a missing or malformed value). The checksum and expired messages are `labels.luhn` / `labels.expired`. |
-| `errors` | `Partial` |  | Server-side errors per part (`RapidFormError.fields[<name>-number]` etc.), rendered like any FormField error. |
-| `values` | `Partial` |  | Values to re-render — name and expiry only. The number and CVC are never echoed back into markup, whatever is passed. |
-| `disabled` | `boolean` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` |  | `"card"` | Base of the field names: `<name>-number`, `<name>-expiry`, `<name>-name`, `<name>-cvc`. |
+| `fields` | `CardFieldPart[]` |  | all four | Which parts to render, in this order. Number is always present. |
+| `required` | `boolean \| Partial<Record<CardFieldPart, boolean>>` |  |  | Required for every rendered part (default), or per part. |
+| `requiredMessage` | `string` |  |  | Shown under each required part left empty, instead of the browser's wording. |
+| `luhn` | `boolean` |  |  | Also check the number's Luhn checksum (offline; catches a mistyped digit, says nothing about whether the card exists). Off by default — the format rules are length, digits, expiry range and CVC length. |
+| `labels` | `Partial<CardFieldsLabels>` |  |  | Built-in text, any subset replaced: field labels, placeholders, the script's messages, brand names (see [`CardFieldsLabels`](#cardfieldslabels)). |
+| `messages` | `Partial<Record<CardFieldPart, string>>` |  |  | Validator messages per part, shown for a malformed value. The checksum and expired messages are `labels.luhn` / `labels.expired`. |
+| `errors` | `Partial<Record<CardFieldPart, string>>` |  |  | Server-side errors per part (`RapidFormError.fields[<name>-number]` etc.), rendered like any FormField error. |
+| `values` | `Partial<Record<"name" \| "expiry", string>>` |  |  | Values to re-render — name and expiry only. The number and CVC are never echoed back into markup, whatever is passed. |
+| `disabled` | `boolean` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CARD_FIELDS_LABELS`: `CardFieldsLabels` — English defaults of {@link CardFieldsLabels}.
+- `CARD_FIELDS_LABELS`: `CardFieldsLabels` — English defaults of [`CardFieldsLabels`](#cardfieldslabels).
 
 ## Usage
 
@@ -94,7 +95,7 @@ CardFields({
 ```
 
 ```html
-<div class="card-fields" data-card-fields data-luhn="" data-label-luhn="Check the card number." data-label-expired="This card has expired." data-label-expiry-format="Enter MM/YY" data-label-amex="Amex" data-label-visa="Visa" data-label-mastercard="Mastercard" data-label-discover="Discover" data-label-diners="Diners" data-label-jcb="JCB">
+<div class="card-fields" data-card-fields data-luhn="" data-label-luhn="Check the card number." data-label-expired="This card has expired." data-label-expiry-format="Enter MM/YY." data-label-amex="Amex" data-label-visa="Visa" data-label-mastercard="Mastercard" data-label-discover="Discover" data-label-diners="Diners" data-label-jcb="JCB">
   <div class="form-grid">
     <div class="form-field">
       <label class="form-field__label" for="card-number" id="card-number-label">
@@ -102,7 +103,7 @@ CardFields({
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
       <div class="input-group card-fields__number-group">
-        <input type="text" class="input input-group__control card-fields__number" inputmode="numeric" data-card-number="" id="card-number" name="card-number" placeholder="1234 5678 9012 3456" required="" maxlength="23" pattern="[0-9 ]{13,23}" autocomplete="cc-number">
+        <input type="text" class="input input-group__control card-fields__number" inputmode="numeric" data-card-number="" id="card-number" name="card-number" placeholder="1234 5678 9012 3456" required="" maxlength="23" pattern="[0-9 ]{13,23}" autocomplete="cc-number" aria-labelledby="card-number-label">
         <span class="input-group__addon card-fields__brand" data-card-brand aria-live="polite"></span>
       </div>
     </div>
@@ -111,21 +112,21 @@ CardFields({
         Expiry
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
-      <input type="text" class="input" inputmode="numeric" data-card-expiry="" id="card-expiry" name="card-expiry" placeholder="MM/YY" required="" maxlength="5" pattern="(0[1-9]|1[0-2])/[0-9]{2}" autocomplete="cc-exp">
+      <input type="text" class="input" inputmode="numeric" data-card-expiry="" id="card-expiry" name="card-expiry" placeholder="MM/YY" required="" maxlength="7" pattern="(0[1-9]|1[0-2])/[0-9]{2}" autocomplete="cc-exp" aria-labelledby="card-expiry-label">
     </div>
     <div class="form-field">
       <label class="form-field__label" for="card-name" id="card-name-label">
         Name on card
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
-      <input type="text" class="input" data-card-name="" id="card-name" name="card-name" required="" autocomplete="cc-name">
+      <input type="text" class="input" data-card-name="" id="card-name" name="card-name" required="" autocomplete="cc-name" aria-labelledby="card-name-label">
     </div>
     <div class="form-field form-grid__col-6">
       <label class="form-field__label" for="card-cvc" id="card-cvc-label">
         CVC
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
-      <input type="text" class="input" inputmode="numeric" data-card-cvc="" id="card-cvc" name="card-cvc" placeholder="123" required="" maxlength="3" pattern="[0-9]{3}" autocomplete="cc-csc">
+      <input type="text" class="input" inputmode="numeric" data-card-cvc="" id="card-cvc" name="card-cvc" placeholder="123" required="" maxlength="3" pattern="[0-9]{3}" autocomplete="cc-csc" aria-labelledby="card-cvc-label">
     </div>
   </div>
 </div>
@@ -140,7 +141,7 @@ CardFields({ name: "stored", fields: ["number", "expiry"] })
 ```
 
 ```html
-<div class="card-fields" data-card-fields data-label-luhn="Check the card number" data-label-expired="This card has expired" data-label-expiry-format="Enter MM/YY" data-label-amex="Amex" data-label-visa="Visa" data-label-mastercard="Mastercard" data-label-discover="Discover" data-label-diners="Diners" data-label-jcb="JCB">
+<div class="card-fields" data-card-fields data-label-luhn="Check the card number." data-label-expired="This card has expired." data-label-expiry-format="Enter MM/YY." data-label-amex="Amex" data-label-visa="Visa" data-label-mastercard="Mastercard" data-label-discover="Discover" data-label-diners="Diners" data-label-jcb="JCB">
   <div class="form-grid">
     <div class="form-field">
       <label class="form-field__label" for="stored-number" id="stored-number-label">
@@ -148,7 +149,7 @@ CardFields({ name: "stored", fields: ["number", "expiry"] })
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
       <div class="input-group card-fields__number-group">
-        <input type="text" class="input input-group__control card-fields__number" inputmode="numeric" data-card-number="" id="stored-number" name="stored-number" placeholder="1234 5678 9012 3456" required="" maxlength="23" pattern="[0-9 ]{13,23}" autocomplete="cc-number">
+        <input type="text" class="input input-group__control card-fields__number" inputmode="numeric" data-card-number="" id="stored-number" name="stored-number" placeholder="1234 5678 9012 3456" required="" maxlength="23" pattern="[0-9 ]{13,23}" autocomplete="cc-number" aria-labelledby="stored-number-label">
         <span class="input-group__addon card-fields__brand" data-card-brand aria-live="polite"></span>
       </div>
     </div>
@@ -157,7 +158,7 @@ CardFields({ name: "stored", fields: ["number", "expiry"] })
         Expiry
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
-      <input type="text" class="input" inputmode="numeric" data-card-expiry="" id="stored-expiry" name="stored-expiry" placeholder="MM/YY" required="" maxlength="5" pattern="(0[1-9]|1[0-2])/[0-9]{2}" autocomplete="cc-exp">
+      <input type="text" class="input" inputmode="numeric" data-card-expiry="" id="stored-expiry" name="stored-expiry" placeholder="MM/YY" required="" maxlength="7" pattern="(0[1-9]|1[0-2])/[0-9]{2}" autocomplete="cc-exp" aria-labelledby="stored-expiry-label">
     </div>
   </div>
 </div>
@@ -171,6 +172,6 @@ Classes defined by `components/card-fields/card-fields.css` — structural, toke
 
 ## Behaviour
 
-`components/card-fields/card-fields.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/card-fields/card-fields.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-brand`, `data-card-brand`, `data-card-cvc`, `data-card-expiry`, `data-card-fields`, `data-card-number`, `data-label-amex`, `data-label-diners`, `data-label-discover`, `data-label-expired`, `data-label-expiry-format`, `data-label-jcb`, `data-label-luhn`, `data-label-mastercard`, `data-label-visa`, `data-luhn`, `data-msg-expired`, `data-msg-luhn`, `data-msg-pattern`.

@@ -3,6 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { HeadingLevel } from "../../shared/vocabulary.ts";
 
 /** The text `LogoCloud` prints of its own. */
 export type LogoCloudLabels = {
@@ -72,6 +73,12 @@ export type LogoCloudProps = {
   id?: string;
   /** The line over the logos — "Trusted by 4,000 teams". */
   title?: string | Html;
+  /**
+   * Makes the title a heading of this level (it looks the same). Without
+   * it the title is a paragraph: right under a hero, where the line is not
+   * a section of its own.
+   */
+  headingLevel?: HeadingLevel;
   /** The list's accessible name when there is no `title` (or no `id` to tie it to one). */
   ariaLabel?: string;
   logos: LogoCloudLogo[];
@@ -109,8 +116,19 @@ export type LogoCloudProps = {
   loading?: "lazy" | "eager";
   /** Built-in text; see `LogoCloudLabels`. */
   labels?: Partial<LogoCloudLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
+
+function titleOf(level: HeadingLevel | undefined, title: string | Html, id?: string): Html {
+  const attrs = renderAttrs({ class: "logo-cloud__title", id });
+  if (level === 2) return html`<h2${attrs}>${title}</h2>`;
+  if (level === 3) return html`<h3${attrs}>${title}</h3>`;
+  if (level === 4) return html`<h4${attrs}>${title}</h4>`;
+  if (level === 5) return html`<h5${attrs}>${title}</h5>`;
+  if (level === 6) return html`<h6${attrs}>${title}</h6>`;
+  return html`<p${attrs}>${title}</p>`;
+}
 
 /** A deterministic id for a cloud without one: its logos' names. */
 const slug = (text: string): string =>
@@ -201,8 +219,6 @@ export function LogoCloud(props: LogoCloudProps): Html {
     : list(false);
   return html`
     <div${classAttrs(cls, mergeAttrs(props.attrs, { id: props.id }))}>${props.title &&
-      html`
-        <p class="logo-cloud__title" ${renderAttrs({ id: titleId })}>${props.title}</p>
-      `}${body}</div>
+      titleOf(props.headingLevel, props.title, titleId)}${body}</div>
   `;
 }

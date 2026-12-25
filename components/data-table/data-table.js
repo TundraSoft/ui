@@ -19,11 +19,12 @@
  * again returns to the ticked rows.
  *
  * Wording is the template's (`DataTable({ labels })`): the count's comes
- * from `data-one` / `data-other` on [data-bulk-count] (`{n}` = the
- * number), which the template writes whenever they are not the English
- * kept here for hand-written markup; the offer's from `data-label`,
- * `data-selected` and `data-clear` on its button. Nothing else here
- * writes text.
+ * from `data-label-count-one` / `data-label-count-other` on
+ * [data-bulk-count] (`{n}` = the number), which the template writes
+ * whenever they are not the English kept here for hand-written markup;
+ * the offer's from `data-label-select-all`, `data-label-all-selected` and
+ * `data-label-clear-selection` on its button. Nothing else here writes
+ * text.
  *
  * `DataTable.pinEnd`: see fitPinned.
  *
@@ -99,11 +100,18 @@
  * `data-more-end` (uiScroll.edges) while there is more to that side, so
  * the sticky cells draw the edge shadow the box's own fade cannot show
  * under them.
+ *
+ * @event data-table:expand { key, expanded }: on a row when its details open or
+ *   close
+ * @event data-table:columns { hidden, visible }: on the table when a person
+ *   shows or hides a column
+ * @event data-table:group { group, collapsed }: on a group's section when it
+ *   folds or unfolds
  */
 (() => {
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
-  const { uiInit, uiLive, uiMotion, uiScroll, uiFind } = globalThis;
+  const { uiInit, uiLive, uiMotion, uiScroll, uiFind, uiFocus, uiFormat, uiKeys, uiLayer } = globalThis;
 
   /** table id → Set of checked row keys, as of the last change. */
   const memory = new Map();
@@ -146,9 +154,9 @@
     });
   }
   const countText = (el, n) => {
-    const one = el.getAttribute("data-one") || "1 row selected";
-    const other = el.getAttribute("data-other") || "{n} rows selected";
-    return n === 1 ? one : other.replace("{n}", n.toLocaleString("en-US"));
+    const one = el.getAttribute("data-label-count-one") || "1 row selected";
+    const other = el.getAttribute("data-label-count-other") || "{n} rows selected";
+    return n === 1 ? one : uiFormat.fill(other, { n: n.toLocaleString("en-US") });
   };
 
   function refresh(table) {
@@ -164,12 +172,15 @@
       if (everything && everything.value === "1" && checked < rows.length) everything.value = "";
       const taken = everything?.value === "1";
       const count = bar.querySelector("[data-bulk-count]");
-      if (count) count.textContent = taken && offer ? offer.getAttribute("data-selected") : countText(count, checked);
+      if (count) {
+        count.textContent = taken && offer ? offer.getAttribute("data-label-all-selected") : countText(count, checked);
+      }
       if (offer) {
         const total = Number(offer.getAttribute("data-total") || 0);
         offer.hidden = !taken && (checked < rows.length || total <= rows.length);
-        offer.textContent = taken ? offer.getAttribute("data-clear") : offer.getAttribute("data-label");
-        offer.setAttribute("aria-pressed", String(taken));
+        offer.textContent = taken
+          ? offer.getAttribute("data-label-clear-selection")
+          : offer.getAttribute("data-label-select-all");
       }
     }
 
@@ -276,15 +287,19 @@
     const table = (clear ?? event.target.closest?.("[data-bulk-select-all]"))?.closest(".data-table");
     if (!table) return;
     const everything = table.querySelector("[data-bulk-all]");
-    if (clear || everything?.value === "1") clearAll(table);
-    else if (everything) {
+    if (clear || everything?.value === "1") {
+      clearAll(table);
+      // The bar went, and the button pressed with it.
+      uiFocus.to(...own(table, "[data-select-all]"), ...rowBoxes(table));
+    } else if (everything) {
       everything.value = "1";
       refresh(table);
     }
   });
 
-  /* Row action strips: one open at a time, Escape / close / outside click
-     close it, focus returns to the kebab. */
+  /* Row action strips: one open at a time. Escape and Close shut it and
+     focus returns to the kebab; an outside click, or focus moving on to
+     something else, shuts it too. */
   const strips = () => document.querySelectorAll(".data-table__row-actions:not([hidden])");
   const MIN_STRIP = 240;
   const openerOf = (strip) => document.querySelector(`[data-row-actions="#${CSS.escape(strip.id)}"]`);
@@ -337,7 +352,6 @@
   });
 
   function hideStrip(strip) {
-    strip.classList.remove("is-closing");
     strip.hidden = true;
     strip.style.removeProperty("max-width");
     strip.closest("td")?.style.removeProperty("z-index");
@@ -346,13 +360,9 @@
   function closeStrip(strip, refocus) {
     const opener = openerOf(strip);
     opener?.setAttribute("aria-expanded", "false");
+    uiLayer.closed(strip);
     if (refocus) opener?.focus();
-    if (strip.hidden || strip.classList.contains("is-closing")) return;
-    // Play the slide out, then hide — unless motion is off (no animation
-    // runs, so animationend would never come).
-    strip.classList.add("is-closing");
-    if (getComputedStyle(strip).animationName === "none") hideStrip(strip);
-    else strip.addEventListener("animationend", () => hideStrip(strip), { once: true });
+    if (!strip.hidden) uiMotion.exit(strip, () => hideStrip(strip));
   }
 
   document.addEventListener("click", (event) => {
@@ -378,7 +388,10 @@
         return;
       }
       // Re-opening mid slide-out: settle it first, then open afresh.
-      if (strip.classList.contains("is-closing")) hideStrip(strip);
+      if (uiMotion.isExiting(strip)) {
+        uiMotion.cancelExit(strip);
+        hideStrip(strip);
+      }
       const open = strip.hidden;
       strips().forEach((s) => closeStrip(s, false));
       if (open) {
@@ -390,13 +403,15 @@
         // box and covers those cells while it is open.
         const scroll = strip.closest(".data-table__scroll");
         if (scroll) {
-          const left = scroll.getBoundingClientRect().left;
+          const box = scroll.getBoundingClientRect();
+          const rtl = uiKeys.rtl(scroll);
           const stuck = [
             ...strip.closest("tr").querySelectorAll(
               "td.data-table__select, td.data-table__expand, td.data-table__cell--pinned",
             ),
           ]
-            .map((td) => td.getBoundingClientRect().right - left);
+            .map((td) => td.getBoundingClientRect())
+            .map((cell) => rtl ? box.right - cell.left : cell.right - box.left);
           const free = scroll.clientWidth - Math.max(0, ...stuck);
           const cover = free < MIN_STRIP;
           // A card is narrower than the box; a table row is at least as wide.
@@ -406,6 +421,7 @@
         }
         strip.hidden = false;
         opener.setAttribute("aria-expanded", "true");
+        uiLayer.transient(strip, () => closeStrip(strip, false), { trigger: opener });
         const items = strip.querySelector(".data-table__row-actions-items");
         if (items) markStrip(items);
         strip.querySelector("a, button")?.focus();
@@ -417,13 +433,17 @@
     });
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    const strip = event.target.closest?.(".data-table__row-actions");
-    if (!strip) return;
-    closeStrip(strip, true);
-    event.preventDefault();
-    event.stopPropagation();
+  document.addEventListener("focusout", (event) => {
+    const to = event.relatedTarget;
+    if (!to) return; // a press on nothing focusable, or the window lost focus
+    const holds = (strip, el) => strip.contains(el) || Boolean(openerOf(strip)?.contains(el));
+    strips().forEach((strip) => {
+      if (!holds(strip, event.target) || holds(strip, to)) return;
+      // An action's own question: its dialog hands focus back to the strip.
+      const dialog = to.closest("dialog");
+      if (dialog && !dialog.contains(strip)) return;
+      closeStrip(strip, false);
+    });
   });
 
   /**
@@ -640,7 +660,7 @@
     const grid = table.querySelector(".data-table__table");
     if (!grid) return;
     const state = stateOf(form);
-    for (const section of [grid.tHead, ...grid.tBodies]) {
+    for (const section of [grid.tHead, ...grid.tBodies, grid.tFoot]) {
       for (const row of section?.rows ?? []) {
         for (const cell of row.cells) {
           const key = cell.getAttribute("data-col");
@@ -859,26 +879,12 @@
   const LIVE_WORDS = {
     one: ["data-label-live-one", "1 new row"],
     other: ["data-label-live-other", "{n} new rows"],
-    updated: ["data-label-live-updated", "A row was updated"],
+    updated: ["data-label-live-updated", "A row was updated."],
   };
   // The words the template rendered on the root; the English is only for
   // hand-written markup that left them out.
   const liveWords = (table, name, n) =>
-    (table.getAttribute(LIVE_WORDS[name][0]) || LIVE_WORDS[name][1]).replace("{n}", () => String(n));
-
-  /** The action URL with each `{field}` filled from the push, or null when one is missing. */
-  function liveUrl(action, data) {
-    let complete = true;
-    const url = action.replace(/\{([A-Za-z0-9_-]+)\}/g, (_, field) => {
-      const value = uiLive.value(data, field);
-      if (value === null) {
-        complete = false;
-        return "";
-      }
-      return encodeURIComponent(value);
-    });
-    return complete && url ? url : null;
-  }
+    uiFormat.fill(table.getAttribute(LIVE_WORDS[name][0]) || LIVE_WORDS[name][1], { n });
 
   const ownRows = (table) => own(table, "tr[data-row-key]");
 
@@ -903,8 +909,12 @@
     const rows = ownRows(table);
     while (rows.length > max) {
       const old = fromEnd ? rows.pop() : rows.shift();
-      // Focus never falls to <body> with the row it was in.
-      if (old.contains(document.activeElement)) table.querySelector(".data-table__scroll")?.focus();
+      // Focus never falls to <body> with the row (or its detail) it was in:
+      // it goes to the row that is now at that end.
+      const to = uiFocus.first(fromEnd ? rows[rows.length - 1] : rows[0]);
+      for (const row of [old, old.nextElementSibling]) {
+        if (row === old || row?.matches("tr[data-detail-for]")) uiFocus.leave(row, { to });
+      }
       removeRow(old);
     }
   }
@@ -945,7 +955,8 @@
   const liveChains = new WeakMap();
   function receive(table, data) {
     if (typeof globalThis.rapid?.swap !== "function") return;
-    const url = liveUrl(table.getAttribute("data-live-action") || "", data);
+    // Null when the push lacks a field the URL names.
+    const url = uiFormat.url(table.getAttribute("data-live-action"), data);
     if (!url) return;
     const key = uiLive.value(data, table.getAttribute("data-live-key") || "key") ?? null;
     const chain = (liveChains.get(table) || Promise.resolve()).then(() => landRow(table, url, key)).catch(() => {});
@@ -1034,8 +1045,11 @@
     const retry = event.target.closest?.("[data-table-retry]");
     const table = retry?.closest(".data-table");
     if (!table) return;
-    retry.closest("[data-table-error]")?.remove();
     const trigger = lastTrigger.get(table);
+    const box = retry.closest("[data-table-error]");
+    // Back to what is being tried again, or whatever comes next on the page.
+    uiFocus.leave(box, { to: trigger?.submitter ?? trigger?.el });
+    box?.remove();
     if (!trigger?.el?.isConnected) return;
     if (trigger.el.matches("form")) {
       const submitter = trigger.submitter?.isConnected ? trigger.submitter : undefined;
@@ -1079,24 +1093,17 @@
   /* ------------------------------------------------- strip arrow keys
      A row's action strip is a toolbar: ←/→ walk its controls (Home/End the
      ends), as well as Tab. */
-  /** The index ←/→ (mirrored in RTL), Home or End moves to from `at` in a ring of `length`. */
-  function roving(key, at, length, rtl) {
-    if (key === "Home") return 0;
-    if (key === "End") return length - 1;
-    const forward = (key === "ArrowRight") !== rtl;
-    return (at + (forward ? 1 : -1) + length) % length;
-  }
   document.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.defaultPrevented) return;
     const items = event.target.closest?.(".data-table__row-actions");
     if (!items || event.target.matches("input, textarea, select")) return;
     const controls = [...items.querySelectorAll("a[href], button:not([disabled])")].filter((c) =>
       !c.closest("[hidden]")
     );
-    const at = controls.indexOf(event.target);
-    if (at < 0) return;
+    if (!controls.includes(event.target)) return;
+    const next = uiKeys.move(event, controls, { within: items });
+    if (!next) return;
     event.preventDefault();
-    controls[roving(event.key, at, controls.length, getComputedStyle(items).direction === "rtl")].focus();
+    next.focus();
   });
 
   function initAll(keepSelection) {

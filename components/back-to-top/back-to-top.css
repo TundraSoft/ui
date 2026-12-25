@@ -21,7 +21,7 @@
 }
 
 .back-to-top:hover {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
   border-color: var(--color-border-strong);
 }
 

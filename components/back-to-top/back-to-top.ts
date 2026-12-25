@@ -32,6 +32,7 @@ export type BackToTopProps = {
    * to the corner and shown past `threshold`.
    */
   static?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

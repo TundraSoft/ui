@@ -14,17 +14,23 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/card.html
 CardMedia(props: CardMediaProps): Html
 ```
 
+A card's picture, in a box of a fixed ratio, so nothing moves when it loads.
+
 ### `CardHeader`
 
 ```ts
-CardHeader(props: CardHeaderProps, opts = …: { plainTitle?: boolean; titleHref?: string; lead?: Html; trail?: Html }): Html
+CardHeader(props: CardHeaderProps, opts?: { plainTitle?: boolean; titleHref?: string; lead?: Html; trail?: Html }): Html
 ```
+
+A card's header: avatar, title, subtitle and actions. Empty markup when it is given none of them.
 
 ### `CardBody`
 
 ```ts
-CardBody(body: string | Html, flush = …: boolean): Html
+CardBody(body: string | Html, flush?: boolean): Html
 ```
+
+A card's body: its content with the card's padding, or none with `flush`.
 
 ### `CardFooter`
 
@@ -32,11 +38,17 @@ CardBody(body: string | Html, flush = …: boolean): Html
 CardFooter(props: CardFooterProps): Html
 ```
 
+A card's footer, usually its buttons.
+
 ### `Card`
 
 ```ts
 Card(props: CardProps): Html
 ```
+
+A bounded block of related content: optional media, header, body and footer.
+It can be a link as a whole (`href`), be selected, carry a menu of actions,
+a status edge, or an Edit button that swaps it for its form.
 
 ### `CardEdit`
 
@@ -49,7 +61,7 @@ with the card's `id`, posting to `action` and swapping its reply into
 `#<id>` (`outer`), with Save and a Cancel link that swaps the card back
 from `cancelHref`. Both carry `data-morph="<id>"`, so the View
 Transition rAPId runs for every swap grows the card into the form and
-back ({@link CardEditTrigger} is the other half). Server-first: without
+back ([`CardEditTrigger`](#cardedittrigger) is the other half). Server-first: without
 the runtime the Edit link opens a page holding this form, Save posts it
 (answer with a redirect) and Cancel is a link.
 
@@ -74,7 +86,7 @@ form (when nothing inside it took the key) follows Cancel.
 ### `CardTag`
 
 The root element. `form` is for a card that is itself a form (see
-{@link CardEdit}); give it `action` / `method` through `attrs`, and no
+[`CardEdit`](#cardedit)); give it `action` / `method` through `attrs`, and no
 `menu` item that posts (a form inside a form is dropped by the parser).
 
 - `"div"`
@@ -86,15 +98,13 @@ The root element. `form` is for a card that is itself a form (see
 
 The tone of `Card({ status })` — the edge's colour and the badge's.
 
-- `"neutral"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
+```ts
+type CardStatusTone = Tone
+```
 
 ### `CardMenuDisplay`
 
-How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon buttons ({@link RowActions} `icons`).
+How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon buttons ([`RowActions`](components-data-table.md#rowactions) `icons`).
 
 - `"menu"`
 - `"icons"`
@@ -103,68 +113,71 @@ How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon
 
 The heading level of a card's title (`<h2>` … `<h6>`).
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `CardMediaProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `src` | `string` | yes |  |
-| `alt` | `string` | yes |  |
-| `ratio` | `RatioValue` |  | The media's shape, in the `Ratio` component's vocabulary. @default "16x9" |
-| `loading` | `"lazy" | "eager"` |  | Defaults to lazy — cards are usually many in a list. Use "eager" for a hero that is in the first viewport. |
-| `overlay` | `string | Html` |  | Content pinned over the media, e.g. a title on a feature image. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `src` | `string` | yes |  |  |
+| `alt` | `string` | yes |  |  |
+| `ratio` | `RatioValue` |  | `"16x9"` | The media's shape, in the `Ratio` component's vocabulary. |
+| `loading` | `"lazy" \| "eager"` |  |  | Defaults to lazy — cards are usually many in a list. Use "eager" for a hero that is in the first viewport. |
+| `overlay` | `string \| Html` |  |  | Content pinned over the media, e.g. a title on a feature image. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the media's box; a `class` merges. |
 
 ### `CardHeaderProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `avatar` | `string | Html` |  |  |
-| `title` | `string | Html` |  | The card's title, rendered as a heading (`<h3 class="card__title">` unless `headingLevel` says otherwise), so a screen-reader user can move from card to card by heading. Markup that is itself a heading (`html\`<h2>…</h2>\``) is kept as it is, in a plain wrapper. |
-| `subtitle` | `string | Html` |  |  |
-| `actions` | `string | Html` |  | e.g. a kebab menu button. Sits above the stretched link (see `href` on `CardProps`) so it stays independently clickable. |
-| `headingLevel` | `CardHeadingLevel` |  | The level of the title's heading: match the page's outline (a grid of cards under an `<h2>` section is `3`). It keeps the card's own type size whatever the level. A card that is a `<button>` (`as: "button"`) cannot hold a heading, so its title stays a plain line. @default 3 |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `avatar` | `string \| Html` |  |  | Before the title: an `Avatar` or an icon. |
+| `title` | `string \| Html` |  |  | The card's title, rendered as a heading (`<h3 class="card__title">` unless `headingLevel` says otherwise), so a screen-reader user can move from card to card by heading. Markup that is itself a heading (`html\`<h2>…</h2>\``) is kept as it is, in a plain wrapper. |
+| `subtitle` | `string \| Html` |  |  | A quieter line under the title. |
+| `actions` | `string \| Html` |  |  | e.g. a kebab menu button. Sits above the stretched link (see `href` on `CardProps`) so it stays independently clickable. |
+| `headingLevel` | `CardHeadingLevel` |  | `3` | The level of the title's heading: match the page's outline (a grid of cards under an `<h2>` section is `3`). It keeps the card's own type size whatever the level. A card that is a `<button>` (`tag: "button"`) cannot hold a heading, so its title stays a plain line. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the header; a `class` merges. |
 
 ### `CardFooterProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `string | Html` | yes |  |
-| `split` | `boolean` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `string \| Html` | yes |  | What the footer holds, usually buttons. |
+| `split` | `boolean` |  | `false` | Push the first and last items to opposite ends. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the footer; a `class` merges. |
 
 ### `CardLabels`
 
 The words a `Card` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `view` | `string` | yes | Screen-reader text of the full-card link of a card with `href` and no title. @default "View" |
-| `actions` | `string` | yes | Accessible name of the `menu` kebab and its group; `{title}` is the card's title (empty when it is markup). @default "Actions for {title}" |
-| `select` | `string` | yes | Accessible name of the `select` checkbox; `{title}` as above. @default "Select {title}" |
-| `edit` | `string` | yes | The `edit` button. @default "Edit" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `view` | `string` | yes | `"View"` | Screen-reader text of the full-card link of a card with `href` and no title. |
+| `actions` | `string` | yes | `"Actions for {title}"` | Accessible name of the `menu` kebab and its group; `{title}` is the card's title (empty when it is markup). |
+| `select` | `string` | yes | `"Select {title}"` | Accessible name of the `select` checkbox; `{title}` as above. |
+| `edit` | `string` | yes | `"Edit"` | The `edit` button. |
 
 ### `CardMenu`
 
 `Card({ menu })`: the card's actions behind a ⋮ in its header — the same
-{@link RowActions} a table row uses, so items link (`href`), POST
+[`RowActions`](components-data-table.md#rowactions) a table row uses, so items link (`href`), POST
 (`post`, swapped with `target`) or are bare buttons, and any may
 `confirm` first. The card also opens it on a right-click, or on
 Shift+F10 / the menu key while focus is inside it (card.js), as an
 Explorer row does: one menu, not a second context menu to keep in step.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `items` | `RowAction[]` | yes |  |
-| `display` | `CardMenuDisplay` |  | Default: "menu" — see {@link CardMenuDisplay}.. |
-| `collapse` | `boolean | ActionStripCollapse` |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the header — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). |
-| `id` | `string` |  | Base id of the menu (the Dropdown is `<id>-menu`). @default the card's `id` (required when this is not set) |
-| `ariaLabel` | `string` |  | Name of the kebab and the group. @default `labels.actions` with the card's title |
-| `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
-| `csrfField` | `string` |  | Default: "_csrf". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `RowAction[]` | yes |  |  |
+| `display` | `CardMenuDisplay` |  | `"menu"` | see [`CardMenuDisplay`](#cardmenudisplay). |
+| `collapse` | `boolean \| ActionStripCollapse` |  |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the header — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). |
+| `id` | `string` |  | the card's `id` (required when this is not set) | Base id of the menu (the Dropdown is `<id>-menu`). |
+| `ariaLabel` | `string` |  | `labels.actions` with the card's title | Name of the kebab and the group. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for the items that `post`. |
+| `csrfField` | `string` |  | `"_csrf"` |  |
 
 ### `CardSelect`
 
@@ -172,14 +185,14 @@ Explorer row does: one menu, not a second context menu to keep in step.
 cards that is acted on in bulk (`CardGrid` wires it). Without
 `href` the whole card is its label, so a click anywhere on it ticks it.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | yes | What the checkbox posts. |
-| `name` | `string` |  | Default: "selected". |
-| `form` | `string` |  | Id of the form the checkbox posts with when the card is not inside it (a bulk form). |
-| `checked` | `boolean` |  |  |
-| `ariaLabel` | `string` |  | Default: `labels.select` with the card's title. |
-| `attrs` | `Attrs` |  | Extra attributes on the checkbox. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `string` | yes |  | What the checkbox posts. |
+| `name` | `string` |  | `"selected"` |  |
+| `form` | `string` |  |  | Id of the form the checkbox posts with when the card is not inside it (a bulk form). |
+| `checked` | `boolean` |  |  |  |
+| `ariaLabel` | `string` |  | `labels.select` with the card's title |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the checkbox. |
 
 ### `CardStatus`
 
@@ -188,83 +201,83 @@ right in RTL) and the same state in words. Colour is never the only
 carrier: `label` is shown as a badge, or with `badge: false` read to
 screen readers alone (when the card says it in its own text already).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `tone` | `CardStatusTone` | yes |  |
-| `label` | `string` | yes | The state in words ("Live", "Certificate expired"). |
-| `badge` | `boolean` |  | Show `label` as a dotted badge in the header. `false`: screen-reader text only. @default true |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `tone` | `CardStatusTone` | yes |  |  |
+| `label` | `string` | yes |  | The state in words ("Live", "Certificate expired"). |
+| `badge` | `boolean` |  | `true` | Show `label` as a dotted badge in the header. `false`: screen-reader text only. |
 
 ### `CardEditTrigger`
 
 `Card({ edit })`: an Edit button in the header that swaps the card for
-its edit form ({@link CardEdit}) in place — a link to `href` (a page that
+its edit form ([`CardEdit`](#cardedit)) in place — a link to `href` (a page that
 renders the form without the runtime) carrying `data-action` +
 `data-target="#<id>"` + `data-swap="outer"`, so rAPId fetches the form
 and replaces the card with it. The card carries `data-morph="<id>"`
 (components/effects) and so does the form, so the swap's View Transition
 grows the card into the form instead of cross-fading. Needs the card's `id`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `href` | `string` | yes | The URL of the edit form (a page without JS; the fragment on a swap). |
-| `label` | `string` |  | The button's text. @default `labels.edit` |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `href` | `string` | yes |  | The URL of the edit form (a page without JS; the fragment on a swap). |
+| `label` | `string` |  | `labels.edit` | The button's text. |
 
 ### `CardProps`
 
-Extends `CardHeaderProps`.
+Extends `Omit<CardHeaderProps, "attrs">`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `as` | `CardTag` |  | Forces the root element's tag; overrides the `href` stretched-link behavior below (falls back to wrapping the whole root in `<a>`). |
-| `href` | `string` |  | Makes the card link to `href` without wrapping the whole thing in an `<a>` — the title becomes a "stretched link" covering the full card (or, with no title, an invisible full-card link), so `actions`/ `footer` buttons keep working instead of the anchor swallowing their clicks. |
-| `variant` | `CardVariant` |  |  |
-| `orientation` | `CardOrientation` |  |  |
-| `interactive` | `boolean` |  | Hover/focus affordance; also makes a non-link root focusable. |
-| `selected` | `boolean` |  |  |
-| `media` | `CardMediaProps` |  |  |
-| `body` | `string | Html` |  |  |
-| `flush` | `boolean` |  | The body takes no padding: for a `DataTable`, a list or a chart that runs to the card's edges (a table in it drops its own frame). The header and footer keep theirs. @default false |
-| `footer` | `string | Html` |  |  |
-| `footerSplit` | `boolean` |  |  |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CardLabels}). |
-| `menu` | `CardMenu` |  | Actions behind a ⋮ in the header, also opened by a right-click or Shift+F10 — see {@link CardMenu}. |
-| `select` | `CardSelect` |  | A checkbox at the header's start — see {@link CardSelect}. |
-| `status` | `CardStatus` |  | A coloured start edge plus the state in words — see {@link CardStatus}. |
-| `edit` | `CardEditTrigger` |  | An Edit button that swaps the card for its form in place — see {@link CardEditTrigger}. |
-| `handle` | `Html` |  | A control before everything else in the header: a `SortableHandle` when the card is an item of a sortable grid (`CardGrid({ sortable })` renders one). |
-| `attrs` | `Attrs` |  | Escape hatch for rAPId's data-* wiring, aria-*, etc. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The card's id. `edit` needs it to swap the card, `menu` to name its parts. |
+| `tag` | `CardTag` |  |  | Forces the root element's tag; overrides the `href` stretched-link behavior below (falls back to wrapping the whole root in `<a>`). |
+| `href` | `string` |  |  | Makes the card link to `href` without wrapping the whole thing in an `<a>` — the title becomes a "stretched link" covering the full card (or, with no title, an invisible full-card link), so `actions`/ `footer` buttons keep working instead of the anchor swallowing their clicks. |
+| `variant` | `CardVariant` |  | `"outlined"` | Its look. |
+| `orientation` | `CardOrientation` |  | `"vertical"` | The media above the content, or beside it. |
+| `interactive` | `boolean` |  |  | Hover/focus affordance; also makes a non-link root focusable. |
+| `selected` | `boolean` |  | `false` | Draw it as the picked one. |
+| `media` | `CardMediaProps` |  |  | A picture at the top (or the side): the props of `CardMedia`. |
+| `body` | `string \| Html` |  |  | The card's content. |
+| `flush` | `boolean` |  | `false` | The body takes no padding: for a `DataTable`, a list or a chart that runs to the card's edges (a table in it drops its own frame). The header and footer keep theirs. |
+| `footer` | `string \| Html` |  |  | Under the body, usually buttons. |
+| `footerSplit` | `boolean` |  | `false` | Push the footer's first and last items to opposite ends. |
+| `labels` | `Partial<CardLabels>` |  |  | Built-in text, any subset replaced (see [`CardLabels`](#cardlabels)). |
+| `menu` | `CardMenu` |  |  | Actions behind a ⋮ in the header, also opened by a right-click or Shift+F10 — see [`CardMenu`](#cardmenu). |
+| `select` | `CardSelect` |  |  | A checkbox at the header's start — see [`CardSelect`](#cardselect). |
+| `status` | `CardStatus` |  |  | A coloured start edge plus the state in words — see [`CardStatus`](#cardstatus). |
+| `edit` | `CardEditTrigger` |  |  | An Edit button that swaps the card for its form in place — see [`CardEditTrigger`](#cardedittrigger). |
+| `handle` | `Html` |  |  | A control before everything else in the header: a `SortableHandle` when the card is an item of a sortable grid (`CardGrid({ sortable })` renders one). |
+| `attrs` | `Attrs` |  |  | Escape hatch for rAPId's data-* wiring, aria-*, etc. |
 
 ### `CardEditLabels`
 
 The words a `CardEdit` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `save` | `string` | yes | The submit button. @default "Save" |
-| `cancel` | `string` | yes | The link back to the card. @default "Cancel" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `save` | `string` | yes | `"Save"` | The submit button. |
+| `cancel` | `string` | yes | `"Cancel"` | The link back to the card. |
 
 ### `CardEditProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The id of the card this form stands in for: the swap target both ways, and the morph's name. |
-| `action` | `string` | yes | Where the form posts. The reply is the card again (or this form with its errors, §6). |
-| `cancelHref` | `string` | yes | The URL of the card on its own: Cancel links there and swaps it back. |
-| `fields` | `Html` | yes | The form's fields (`FormField`s, a `FormGrid`). |
-| `title` | `string | Html` |  |  |
-| `subtitle` | `string | Html` |  |  |
-| `error` | `Html` |  | An error banner above the fields (`FormErrorAlert`). |
-| `csrfToken` | `string` |  | `view.csrfToken`: a hidden field for a submit without the runtime. |
-| `csrfField` | `string` |  | Default: "_csrf". |
-| `variant` | `CardVariant` |  |  |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link CardEditLabels}. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The id of the card this form stands in for: the swap target both ways, and the morph's name. |
+| `action` | `string` | yes |  | Where the form posts. The reply is the card again (or this form with its errors, §6). |
+| `cancelHref` | `string` | yes |  | The URL of the card on its own: Cancel links there and swaps it back. |
+| `fields` | `Html` | yes |  | The form's fields (`FormField`s, a `FormGrid`). |
+| `title` | `string \| Html` |  |  | The heading of the form. |
+| `subtitle` | `string \| Html` |  |  | A quieter line under it. |
+| `error` | `Html` |  |  | An error banner above the fields (`FormErrorAlert`). |
+| `csrfToken` | `string` |  |  | `view.csrfToken`: a hidden field for a submit without the runtime. |
+| `csrfField` | `string` |  | `"_csrf"` |  |
+| `variant` | `CardVariant` |  |  | The card's look, as `CardProps.variant`. |
+| `labels` | `Partial<CardEditLabels>` |  |  | Built-in text, any subset replaced — see [`CardEditLabels`](#cardeditlabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CARD_LABELS`: `CardLabels` — English defaults of {@link CardLabels}.
-- `CARD_EDIT_LABELS`: `CardEditLabels` — English defaults of {@link CardEditLabels}.
+- `CARD_LABELS`: `CardLabels` — English defaults of [`CardLabels`](#cardlabels).
+- `CARD_EDIT_LABELS`: `CardEditLabels` — English defaults of [`CardEditLabels`](#cardeditlabels).
 
 ## Usage
 
@@ -352,7 +365,7 @@ Card({
         </span>
         <div class="dropdown data-table__row-menu-root" id="domain-promo-menu">
           <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#domain-promo-menu-panel" aria-expanded="false" aria-controls="domain-promo-menu-panel" data-row-actions="#domain-promo-menu-panel">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
             <span class="sr-only">Actions for promo.acme.com</span>
           </button>
           <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="domain-promo-menu-panel" role="group" aria-label="Actions for promo.acme.com" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
@@ -425,7 +438,7 @@ html`${
       </div>
       <div class="card__actions">
         <a class="btn btn--outline btn--sm card__edit" href="/orgs/acme/edit" data-action="/orgs/acme/edit" data-target="#org-acme" data-swap="outer" data-card-edit="">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
           <span>Edit</span>
         </a>
       </div>
@@ -463,12 +476,10 @@ html`${
 
 Classes defined by `components/card/card.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--select-whole`, `.card--selectable`, `.card--selected`, `.card--status`, `.card--status-danger`, `.card--status-info`, `.card--status-neutral`, `.card--status-success`, `.card--status-warning`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__body--flush`, `.card__content`, `.card__edit`, `.card__fields`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--1x1`, `.card__media--21x9`, `.card__media--3x4`, `.card__media--4x3`, `.card__media--9x16`, `.card__media-overlay`, `.card__meta`, `.card__select`, `.card__select-input`, `.card__status`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`, `.sortable__handle`
+`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--select-whole`, `.card--selectable`, `.card--selected`, `.card--status`, `.card--status-accent`, `.card--status-danger`, `.card--status-info`, `.card--status-neutral`, `.card--status-success`, `.card--status-warning`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__body--flush`, `.card__content`, `.card__edit`, `.card__fields`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--1x1`, `.card__media--21x9`, `.card__media--3x4`, `.card__media--4x3`, `.card__media--9x16`, `.card__media-overlay`, `.card__meta`, `.card__select`, `.card__select-input`, `.card__status`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`, `.sortable__handle`
 
 ## Behaviour
 
-`components/card/card.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/card/card.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-action-strip-more`, `data-card-edit`, `data-card-edit-cancel`, `data-card-editing`, `data-card-menu`, `data-card-select`, `data-row-actions`, `data-row-actions-menu`.
-
-Events: `rapid:swapped`.

@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import type { RatioValue } from "../ratio/ratio.ts";
 
 /** The text `BeforeAfter` prints of its own. */
@@ -64,10 +64,6 @@ export type BeforeAfterProps = {
 
 const clamp = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
 
-/** The slider's spoken value for a divider position (`labels.value`). */
-const valueText = (template: string, at: number) =>
-  template.replace("{after}", String(100 - at)).replace("{before}", String(at));
-
 /**
  * Two pictures of the same thing, one over the other, and a divider to
  * drag between them. The control is a native `<input type="range">`
@@ -110,7 +106,7 @@ export function BeforeAfter(props: BeforeAfterProps): Html {
       step: "1",
       value: String(at),
       "aria-label": props.ariaLabel ?? l.slider,
-      "aria-valuetext": valueText(l.value, at),
+      "aria-valuetext": fillLabel(l.value, { after: 100 - at, before: at }),
       "aria-orientation": vertical ? "vertical" : undefined,
       ...labelAttrs({ value: l.value }),
     })

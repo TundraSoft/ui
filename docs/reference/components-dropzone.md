@@ -18,64 +18,67 @@ A drop area over a native `<input type="file">` (click, keyboard and a
 plain form post work with no script), with the server's upload rows
 under it. The markup also carries one empty pending row in a
 `<template data-dropzone-row>`: dropzone.js clones it for each picked
-file while an upload is in flight, so the row is drawn in one place.
+file, listed at once with a Remove that takes it out of the input, and
+shows the upload's progress on it.
 
 ## Types
 
 ### `DropzoneFile`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes |  |
-| `kind` | `string` |  | Short type tag shown in the row chip, e.g. "pdf". |
-| `size` | `string` |  |  |
-| `progress` | `number` |  | 0–100. Omit for a finished upload. |
-| `error` | `string` |  |  |
-| `removeHref` | `string` |  | POST endpoint that removes the upload and answers with the re-rendered `Dropzone` (it is swapped `outer` into `#<id>`). Removal is a state change, so it is a POST, never a GET link — and never a form of its own, because a Dropzone sits inside the upload form and HTML has no nested forms. The control is a submit button: with rAPId's runtime its `data-action` makes the POST swap; without it (or without JS) its `formaction` posts the surrounding form's fields there instead (urlencoded, so no file is uploaded, and unvalidated), which is how the form's CSRF field reaches the route. FileInput differs on purpose: it holds one stored file that the next save replaces, so its removal is a `<name>-remove` field of that save; a Dropzone's rows are uploads already on the server, each removed on its own, at once. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes |  |  |
+| `kind` | `string` |  |  | Short type tag shown in the row chip, e.g. "pdf". |
+| `size` | `string` |  |  |  |
+| `progress` | `number` |  |  | 0–100. Omit for a finished upload. |
+| `error` | `string` |  |  |  |
+| `removeHref` | `string` |  |  | POST endpoint that removes the upload and answers with the re-rendered `Dropzone` (it is swapped `outer` into `#<id>`). Removal is a state change, so it is a POST, never a GET link — and never a form of its own, because a Dropzone sits inside the upload form and HTML has no nested forms. The control is a submit button: with rAPId's runtime its `data-action` makes the POST swap; without it (or without JS) its `formaction` posts the surrounding form's fields there instead (urlencoded, so no file is uploaded, and unvalidated), which is how the form's CSRF field reaches the route. FileInput differs on purpose: it holds one stored file that the next save replaces, so its removal is a `<name>-remove` field of that save; a Dropzone's rows are uploads already on the server, each removed on its own, at once. |
 
 ### `DropzoneLabels`
 
 The words a `Dropzone` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `prompt` | `string` | yes | The area's prompt when `label` gives none; `{browse}` is where the underlined word goes. @default "Drop files, or {browse}" |
-| `browse` | `string` | yes | The underlined word in the prompt. @default "browse" |
-| `remove` | `string` | yes | Accessible name of a row's Remove button; `{name}` is the file's name. @default "Remove {name}" |
-| `progress` | `string` | yes | Accessible name of a server-rendered row's progress bar. @default "Upload progress" |
-| `uploading` | `string` | yes | Accessible name of the bar of a file being uploaded (dropzone.js); `{name}` is the file's name. @default "Uploading {name}" |
-| `failed` | `string` | yes | Shown on a row whose upload failed (dropzone.js). @default "Upload failed" |
-| `sizeBytes` | `string` | yes | The size of a picked file under 1 KB (dropzone.js); `{n}` is the number. @default "{n} B" |
-| `sizeKb` | `string` | yes | The size of a picked file under 1 MB. @default "{n} KB" |
-| `sizeMb` | `string` | yes | The size of a larger picked file, one decimal. @default "{n} MB" |
-| `tooLarge` | `string` | yes | Validation: a file over `maxSize`. `{name}`, `{size}`, `{max}`. @default "{name} is larger than {max}." |
-| `wrongType` | `string` | yes | Validation: a file `accept` does not list (a drop gets past the picker's filter). `{name}`. @default "{name} is not an accepted file type." |
-| `tooMany` | `string` | yes | Validation: more files than `maxFiles`. `{max}`. @default "Choose at most {max} files." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `prompt` | `string` | yes | `"Drop files, or {browse}"` | The area's prompt when `label` gives none; `{browse}` is where the underlined word goes. |
+| `browse` | `string` | yes | `"browse"` | The underlined word in the prompt. |
+| `remove` | `string` | yes | `"Remove {name}"` | Accessible name of a row's Remove button, a picked file's too (dropzone.js); `{name}` is the file's name. |
+| `progress` | `string` | yes | `"Upload progress"` | Accessible name of a server-rendered row's progress bar. |
+| `uploading` | `string` | yes | `"Uploading {name}"` | Accessible name of the bar of a file being uploaded (dropzone.js); `{name}` is the file's name. |
+| `failed` | `string` | yes | `"Upload failed"` | Shown on a row whose upload failed (dropzone.js). |
+| `sizeBytes` | `string` | yes | `"{n} B"` | The size of a picked file under 1 KB (dropzone.js); `{n}` is the number. |
+| `sizeKb` | `string` | yes | `"{n} KB"` | The size of a picked file under 1 MB. |
+| `sizeMb` | `string` | yes | `"{n} MB"` | The size of a larger picked file, one decimal. |
+| `tooLarge` | `string` | yes | `"{name} is larger than {max}."` | Validation: a file over `maxSize`. `{name}`, `{size}`, `{max}`. |
+| `wrongType` | `string` | yes | `"{name} is not an accepted file type."` | Validation: a file `accept` does not list (a drop gets past the picker's filter). `{name}`. |
+| `tooMany` | `string` | yes | `"Too many files. The limit is {max}."` | Validation: more files than `maxFiles`. `{max}`. |
 
 ### `DropzoneProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `name` | `string` | yes |  |
-| `accept` | `string` |  | The native `accept` list. The picker filters by it, a drop does not: dropzone.js checks every dropped or picked file against it and refuses the rest with `labels.wrongType` (a custom validity the validator and a plain form both report). The server checks again. |
-| `multiple` | `boolean` |  |  |
-| `maxSize` | `number` |  | The largest file accepted, in bytes (`labels.tooLarge`). Checked in the page; the server checks again. |
-| `maxFiles` | `number` |  | With `multiple`: the most files at once (`labels.tooMany`). |
-| `required` | `boolean` |  | A file must be chosen. The validator reports on the area (`requiredMessage`, else the browser's words). |
-| `requiredMessage` | `string` |  | The message for an empty `required` dropzone. |
-| `disabled` | `boolean` |  |  |
-| `invalid` | `boolean` |  | The danger frame (a server error shown elsewhere, or `FormField({ error })` around it). |
-| `describedBy` | `string` |  | Ids for the file input's `aria-describedby` (a FormField's help or error), after the hint. |
-| `label` | `Html | string` |  | The area's prompt. @default `labels.prompt` with `labels.browse` underlined |
-| `hint` | `string` |  |  |
-| `attrs` | `Attrs` |  | Attributes on the root (`class` merges). |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link DropzoneLabels}). |
-| `files` | `DropzoneFile[]` |  | Server-rendered upload records. A file input is never echoed back into re-rendered markup (keptValues() strips it), so this list must come from your own store, not the submitted form values. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `name` | `string` | yes |  |  |
+| `accept` | `string` |  |  | The native `accept` list. The picker filters by it, a drop does not: dropzone.js checks every dropped or picked file against it and refuses the rest with `labels.wrongType` (a custom validity the validator and a plain form both report). The server checks again. |
+| `multiple` | `boolean` |  |  |  |
+| `maxSize` | `number` |  |  | The largest file accepted, in bytes (`labels.tooLarge`). Checked in the page; the server checks again. |
+| `maxFiles` | `number` |  |  | With `multiple`: the most files at once (`labels.tooMany`). |
+| `required` | `boolean` |  |  | A file must be chosen. The validator reports on the area (`requiredMessage`, else the browser's words). |
+| `requiredMessage` | `string` |  |  | The message for an empty `required` dropzone. |
+| `disabled` | `boolean` |  |  |  |
+| `invalid` | `boolean` |  |  | The danger frame (a server error shown elsewhere, or `FormField({ error })` around it). |
+| `describedBy` | `string` |  |  | Ids for the file input's `aria-describedby` (a FormField's help or error), after the hint. |
+| `ariaLabel` | `string` |  |  | Accessible name of the file input, instead of the prompt; wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names it (a FormField passes it): the input is that label, then the prompt. |
+| `label` | `Html \| string` |  | `labels.prompt` with `labels.browse` underlined | The area's prompt. |
+| `hint` | `string` |  |  |  |
+| `attrs` | `Attrs` |  |  | Attributes on the root (`class` merges). |
+| `labels` | `Partial<DropzoneLabels>` |  |  | Built-in text, any subset replaced (see [`DropzoneLabels`](#dropzonelabels)). |
+| `files` | `DropzoneFile[]` |  |  | Server-rendered upload records. A file input is never echoed back into re-rendered markup (keptValues() strips it), so this list must come from your own store, not the submitted form values. |
 
 ## Constants
 
-- `DROPZONE_LABELS`: `DropzoneLabels` — English defaults of {@link DropzoneLabels}.
+- `DROPZONE_LABELS`: `DropzoneLabels` — English defaults of [`DropzoneLabels`](#dropzonelabels).
 
 ## Usage
 
@@ -102,13 +105,13 @@ Dropzone({
 ```
 
 ```html
-<div class="dropzone" id="attachments" data-dropzone data-label-uploading="Uploading {name}" data-label-failed="Upload failed" data-label-size-bytes="{n} B" data-label-size-kb="{n} KB" data-label-size-mb="{n} MB">
+<div class="dropzone" id="attachments" data-dropzone data-label-remove="Remove {name}" data-label-uploading="Uploading {name}" data-label-failed="Upload failed" data-label-size-bytes="{n} B" data-label-size-kb="{n} KB" data-label-size-mb="{n} MB">
   <div class="dropzone__area">
-    <input class="dropzone__input" id="attachments-input" type="file" name="files" aria-labelledby="attachments-label" accept=".pdf,.png" multiple="" aria-describedby="attachments-hint" data-msg-accept="{name} is not an accepted file type.">
+    <input class="dropzone__input" id="attachments-input" type="file" name="files" aria-labelledby="attachments-prompt" data-field-control="" accept=".pdf,.png" multiple="" aria-describedby="attachments-hint" data-msg-accept="{name} is not an accepted file type.">
     <span class="dropzone__icon">
-      <svg width="19" height="19" width="2" …>…</svg>
+      <svg width="19" height="19" …>…</svg>
     </span>
-    <span class="dropzone__label" id="attachments-label">
+    <span class="dropzone__label" id="attachments-prompt">
       Drop files, or
       <span class="dropzone__browse">browse</span>
     </span>
@@ -117,7 +120,7 @@ Dropzone({
   <div class="dropzone__files">
     <div class="dropzone__file dropzone__file--done">
       <span class="dropzone__file-icon">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </span>
       <span class="dropzone__file-body">
         <span class="dropzone__file-row">
@@ -126,7 +129,7 @@ Dropzone({
         </span>
       </span>
       <button type="submit" class="dropzone__remove" aria-label="Remove contract.pdf" data-action="/invoices/INV-2048/attachments/1/delete" data-method="post" data-target="#attachments" data-swap="outer" formaction="/invoices/INV-2048/attachments/1/delete" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate="">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
       </button>
     </div>
   </div>
@@ -140,6 +143,9 @@ Dropzone({
         </span>
         <progress class="dropzone__bar" max="100"></progress>
       </span>
+      <button type="button" class="dropzone__remove" aria-label="Remove " data-dropzone-remove>
+        <svg width="15" height="15" …>…</svg>
+      </button>
     </div>
   </template>
 </div>
@@ -153,8 +159,6 @@ Classes defined by `components/dropzone/dropzone.css` — structural, token-driv
 
 ## Behaviour
 
-`components/dropzone/dropzone.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/dropzone/dropzone.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-dropzone`, `data-dropzone-remove`, `data-dropzone-row`, `data-label-failed`, `data-label-size-bytes`, `data-label-size-kb`, `data-label-size-mb`, `data-label-uploading`, `data-max-files`, `data-max-size`, `data-msg-accept`, `data-msg-max-files`, `data-msg-max-size`, `data-target`.
-
-Events: `rapid:error`, `rapid:progress`, `rapid:swapped`.
+Attributes it reads or writes: `data-action`, `data-dropzone`, `data-dropzone-picked`, `data-dropzone-remove`, `data-dropzone-row`, `data-label-failed`, `data-label-remove`, `data-label-size-bytes`, `data-label-size-kb`, `data-label-size-mb`, `data-label-uploading`, `data-max-files`, `data-max-size`, `data-msg-accept`, `data-msg-max-files`, `data-msg-max-size`.

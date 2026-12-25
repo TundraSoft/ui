@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { Sheet } from "../../components/sheet/sheet.ts";
 import { frameHeader, type LayoutWidth } from "../header.ts";
 
@@ -32,19 +33,20 @@ export type RailItem = {
   /** The link's accessible name and tooltip. Defaults to `label`; the rail shows only the icon, so give one of the two. */
   ariaLabel?: string;
   /**
-   * The words under the icon on the phone tab bar when `tabBar.labels` is on
+   * The words under the icon on the phone tab bar when `tabBar.showLabels` is on
    * (the desktop rail stays icon-only), and in the "More" sheet. Also the
    * link's name when there is no `ariaLabel`.
    */
   label?: string;
-  icon: Html;
+  /** A kit icon by name, or markup. */
+  icon: IconSlot;
   active?: boolean;
 };
 
 /** The phone (< 768px) tab bar. */
 export type RailTabBar = {
   /** Show each item's `label` under its icon. @default false */
-  labels?: boolean;
+  showLabels?: boolean;
   /**
    * The most tabs the bar holds, the "More" tab included: with more items
    * than this, the first `max - 1` stay on the bar and the rest move into
@@ -97,6 +99,7 @@ export type RailLayoutProps = {
   tabBar?: RailTabBar;
   /** Built-in text; see `RailLayoutLabels`. */
   labels?: Partial<RailLayoutLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -107,7 +110,7 @@ const itemText = (item: RailItem): string => item.label ?? item.ariaLabel ?? "";
 export function RailLayout(props: RailLayoutProps): Html {
   const l = resolveLabels(RAIL_LAYOUT_LABELS, props.labels);
   const bar = props.tabBar;
-  const showLabels = bar?.labels === true;
+  const showLabels = bar?.showLabels === true;
   const max = Math.max(2, bar?.max ?? 5);
   const overflow = bar && bar.more !== false && props.items.length > max ? props.items.slice(max - 1) : [];
   const moreId = bar?.moreId ?? "rail-more";
@@ -122,7 +125,7 @@ export function RailLayout(props: RailLayoutProps): Html {
             title: itemName(item),
             "aria-current": item.active ? "page" : undefined,
           },
-        )}>${item.icon}${showLabels && html`<span class="layout__rail-label">${itemText(item)}</span>`}</a>
+        )}>${iconOf(item.icon, 20)}${showLabels && html`<span class="layout__rail-label">${itemText(item)}</span>`}</a>
     `;
 
   const more = overflow.length
@@ -154,7 +157,7 @@ export function RailLayout(props: RailLayoutProps): Html {
             renderAttrs({
               "aria-current": item.active ? "page" : undefined,
             })
-          }>${item.icon}<span>${itemText(item)}</span></a></li>`
+          }>${iconOf(item.icon, 20)}<span>${itemText(item)}</span></a></li>`
         )
       }</ul>`,
     })

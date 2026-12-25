@@ -26,7 +26,7 @@
  *
  * Wording comes from the markup (Input({ labels, passwordLabels })); the
  * English here is for hand-written markup that left it out: the toggle's
- * data-label-show / data-label-hide, the strength levels' data-levels,
+ * data-label-show / data-label-hide, the strength levels' data-label-level-1 … -4,
  * data-label-too-weak on a password input with a floor (a field's own
  * data-msg-strength wins), data-label-mask on a date or time mask (a
  * field's own data-msg-mask wins) and data-label-counter on the counter
@@ -73,7 +73,12 @@
       strength.hidden = level === 0;
       const label = strength.querySelector("[data-password-label]");
       if (label) {
-        const levels = (label.getAttribute("data-levels") || "Too weak|Weak|Good|Strong").split("|");
+        const levels = [
+          label.getAttribute("data-label-level-1") ?? "Too weak",
+          label.getAttribute("data-label-level-2") ?? "Weak",
+          label.getAttribute("data-label-level-3") ?? "Good",
+          label.getAttribute("data-label-level-4") ?? "Strong",
+        ];
         label.textContent = level ? levels[level - 1] : "";
       }
     }
@@ -83,7 +88,7 @@
       input.setCustomValidity(
         weak
           ? input.getAttribute("data-msg-strength") || input.getAttribute("data-label-too-weak") ||
-            "Choose a stronger password"
+            "Choose a stronger password."
           : "",
       );
     }
@@ -207,7 +212,7 @@
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-    if (event.key.length !== 1) return;
+    if (event.key?.length !== 1) return;
     const at = event.target;
     if (at instanceof Element && at.closest(TYPING)) return;
     // A modal dialog owns the keyboard: only a search inside it answers.
@@ -314,8 +319,9 @@
   // the same way — and the caret is put back after the same number of
   // significant characters it followed before. Backspace over a literal
   // the mask inserted skips it and deletes the character before it.
-  // Impossible dates and times become a custom validity, set in the
-  // capture phase so form.js reads it fresh on the same keystroke.
+  // Impossible dates and times, and a fixed shape left half typed, become
+  // a custom validity, set in the capture phase so form.js reads it fresh
+  // on the same keystroke.
   const DIGIT = /[0-9]/;
   // A pattern's slots and what each takes; any other character is a literal.
   const SLOTS = { "#": DIGIT, A: /\p{L}/u, "*": /[0-9\p{L}]/u };
@@ -374,6 +380,9 @@
     }
   }
 
+  /** The decimals the field's currency has (`data-mask-decimals`; two without it). */
+  const decimalsOf = (input) => Number(input.getAttribute("data-mask-decimals") ?? 2);
+
   /** The formatted text and, per character, whether it is one the person typed. */
   function format(input, text) {
     const kind = input.getAttribute("data-mask");
@@ -405,9 +414,10 @@
       // "1.234,5" (de-DE) and "1,234.5" (en-US) both read as 1234.5.
       const ungrouped = group === decimal ? text : text.split(group).join("");
       const cleaned = ungrouped.replace(new RegExp(`[^0-9${decimal.replace(/[.\\]/g, "\\$&")}]`, "g"), "");
+      const places = decimalsOf(input);
       const dot = cleaned.indexOf(decimal);
       const int = (dot < 0 ? cleaned : cleaned.slice(0, dot)).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-      const frac = dot < 0 ? null : cleaned.slice(dot + 1).replace(/\D/g, "").slice(0, 2);
+      const frac = dot < 0 || !places ? null : cleaned.slice(dot + 1).replace(/\D/g, "").slice(0, places);
       let out = int.replace(/\B(?=(\d{3})+(?!\d))/g, group);
       if (frac !== null) out += decimal + frac;
       return { text: out, sig: sigOf(out, DIGIT) };
@@ -431,21 +441,27 @@
 
   function checkMask(input, text) {
     const kind = input.getAttribute("data-mask");
-    if (kind !== "date" && kind !== "time") return;
-    let bad = ""; // the English for a refused value; a complete value only
-    if (kind === "date" && text.length === (input.getAttribute("data-mask-pattern") || "").length) {
+    const length = (input.getAttribute("data-mask-pattern") || "").length;
+    if (!length) return;
+    let bad = ""; // the English for a refused value
+    let rule = "mask";
+    if (text && text.length < length) {
+      bad = "Complete this field.";
+      rule = "incomplete";
+    } else if (kind === "date" && text) {
       const order = input.getAttribute("data-mask-order") || "mdy";
       const nums = text.split("/").map(Number);
       const d = nums[order.indexOf("d")];
       const m = nums[order.indexOf("m")];
       const y = nums[order.indexOf("y")];
       const days = new Date(y, m, 0).getDate();
-      if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= days)) bad = "Enter a real date";
-    } else if (kind === "time" && text.length === 5) {
+      if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= days)) bad = "Enter a real date.";
+    } else if (kind === "time" && text) {
       const [h, mi] = text.split(":").map(Number);
-      if (h > 23 || mi > 59) bad = "Enter a time between 00:00 and 23:59";
+      if (h > 23 || mi > 59) bad = "Enter a time between 00:00 and 23:59.";
     }
-    const msg = input.getAttribute("data-msg-mask") || input.getAttribute("data-label-mask");
+    const msg = input.getAttribute(`data-msg-${rule}`) ||
+      input.getAttribute(rule === "mask" ? "data-label-mask" : "data-label-mask-incomplete");
     input.setCustomValidity(bad && (msg || bad));
   }
 
@@ -474,7 +490,10 @@
     }
     checkMask(input, text);
     const raw = input.nextElementSibling;
-    if (input.hasAttribute("data-mask-raw") && raw?.matches("[data-mask-value]")) raw.value = rawOf(input, text);
+    if (input.hasAttribute("data-mask-raw") && raw?.matches("[data-mask-value]")) {
+      raw.value = rawOf(input, text);
+      raw.disabled = input.disabled;
+    }
   }
 
   // With `data-mask-raw` the name moves to a hidden input the script
@@ -487,6 +506,7 @@
       hidden.type = "hidden";
       hidden.name = input.name;
       hidden.setAttribute("data-mask-value", "");
+      hidden.disabled = input.disabled; // a disabled field posts nothing
       input.removeAttribute("name");
       input.after(hidden);
     }
@@ -520,34 +540,30 @@
     }
   });
 
-  // Currency: pad to two decimals once the field is left.
+  // Currency: pad to its decimals once the field is left.
   document.addEventListener("focusout", (event) => {
     const input = event.target;
     if (!input?.matches?.("[data-mask='currency']") || !input.value) return;
     const { decimal } = separators(input);
+    const places = decimalsOf(input);
     const i = input.value.indexOf(decimal);
     const frac = i < 0 ? "" : input.value.slice(i + 1);
-    if (frac.length < 2) {
-      input.value = (i < 0 ? input.value : input.value.slice(0, i)) + decimal + frac.padEnd(2, "0");
+    if (frac.length < places) {
+      input.value = (i < 0 ? input.value : input.value.slice(0, i)) + decimal + frac.padEnd(places, "0");
       applyMask(input, { caret: false });
     }
   });
 
-  // A form reset changes values without an `input` event: the counter, the
-  // clear button, the strength bar and an autosized box follow it.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      for (const control of form.elements) {
-        if (!control.matches?.("input, textarea")) continue;
-        if (control.hasAttribute("data-counter")) updateCounter(control);
-        if (control.closest("[data-input-clear]")) updateClear(control);
-        if (control.matches("[data-password] .password__input")) updateStrength(control);
-        if (control.hasAttribute("data-autosize")) autosize(control);
-      }
-    }, 0);
+  // A form reset changes values without an `input` event: the mask (its
+  // hidden raw value and its verdict, for an emptied field too), the
+  // counter, the clear button, the strength bar and an autosized box
+  // follow it.
+  uiReset("input, textarea", (control) => {
+    if (control.hasAttribute("data-mask")) applyMask(control, { caret: false });
+    if (control.hasAttribute("data-counter")) updateCounter(control);
+    if (control.closest("[data-input-clear]")) updateClear(control);
+    if (control.matches("[data-password] .password__input")) updateStrength(control);
+    if (control.hasAttribute("data-autosize")) autosize(control);
   });
 
   uiInit("[data-mask]", prepareMask);

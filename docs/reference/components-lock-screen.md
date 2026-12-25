@@ -21,7 +21,7 @@ It shows who is signed in, the unlock form and a sign-out form inside
 an `UnlockSequence`. lock-screen.js locks it after `idle` minutes
 without input, on a `[data-lock-now]` click, or on load with `locked`;
 a 200 reply holding `UnlockOpen()` plays the sequence and closes it,
-a 422 shows the error. `lock:locked` and `lock:unlocked` bubble from the
+a 422 shows the error. `lock-screen:lock` and `lock-screen:unlock` bubble from the
 dialog. Without JS a `locked` one renders open over the page and its
 form posts normally. The server decides what a locked session may do —
 this is a cover, not the gate.
@@ -32,43 +32,43 @@ this is a cover, not the gate.
 
 The text a `LockScreen` prints of its own. The pill's words are `unlockLabels`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | yes | The heading (it names the dialog). @default "Session locked" |
-| `text` | `string` | yes | Under the name. @default "Unlock to carry on. Nothing on the page is lost." |
-| `signOut` | `string` | yes | The sign-out button. @default "Sign out" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` | yes | `"Session locked"` | The heading (it names the dialog). |
+| `text` | `string` | yes | `"Unlock to carry on. Nothing on the page is lost."` | Under the name. |
+| `signOut` | `string` | yes | `"Sign out"` | The sign-out button. |
 
 ### `LockScreenUser`
 
 Who is signed in, shown on the lock screen.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string | Html` | yes | The person's name. |
-| `detail` | `string | Html` |  | A line under it: an email address, an organisation. |
-| `avatar` | `Omit` |  | Their avatar: a picture or initials (`size` is the lock screen's). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string \| Html` | yes |  | The person's name. |
+| `detail` | `string \| Html` |  |  | A line under it: an email address, an organisation. |
+| `avatar` | `Omit<AvatarProps, "size">` |  |  | Their avatar: a picture or initials (`size` is the lock screen's). |
 
 ### `LockScreenProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The dialog's id; the unlock frame is `<id>-unlock`, and the slot the unlock form lives in (and the 422 reply replaces) is `<id>-form`. Default: "lock-screen". |
-| `user` | `LockScreenUser` | yes |  |
-| `content` | `Html` | yes | The ways to unlock: the form (a password field, a passkey button). Its form posts with `unlockFormAttrs({ action, target: "#<id>-form" })`; the route answers `UnlockOpen()` (200) to unlock, or the form again with its error (422). Rendered into a `<template>` and copied into the slot on every lock, so each lock starts with an empty form. |
-| `signOut` | `{ action: string; csrfToken?: string; csrfField?: string }` |  | A sign-out form under the card: a POST (signing out changes state, so never a GET link) with the CSRF field when `csrfToken` is given. |
-| `mark` | `Html | "false"` |  | The seal above the card; `false` for none. @default the padlock |
-| `effect` | `UnlockEffect` |  | Default: "doors". |
-| `locked` | `boolean` |  | Render it locked: the server knows the session is locked (a reload while locked). |
-| `idle` | `number` |  | Lock after this many minutes without input (pointer, keys, wheel, scroll, touch; fractions allowed). The clock is wall time and keeps running in a hidden tab, which locks when it is shown again if the time is up. Omit to lock only on demand (`[data-lock-now]`, `locked`). |
-| `lockAction` | `string` |  | A route lock-screen.js POSTs to (empty body, CSRF header) when the browser locks — idle or on demand — so the server knows the session is locked and renders `locked: true` on the next page. |
-| `sync` | `boolean` |  | Share locking across this site's tabs (BroadcastChannel): a lock or an unlock in one tab does the same in the others, and input in any tab keeps every tab's idle clock awake. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link LockScreenLabels}). |
-| `unlockLabels` | `Partial` |  | The unlock sequence's words (the pill), see `UnlockLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"lock-screen"` | The dialog's id; the unlock frame is `<id>-unlock`, and the slot the unlock form lives in (and the 422 reply replaces) is `<id>-form`. |
+| `user` | `LockScreenUser` | yes |  |  |
+| `content` | `Html` | yes |  | The ways to unlock: the form (a password field, a passkey button). Its form posts with `unlockFormAttrs({ action, target: "#<id>-form" })`; the route answers `UnlockOpen()` (200) to unlock, or the form again with its error (422). Rendered into a `<template>` and copied into the slot on every lock, so each lock starts with an empty form. |
+| `signOut` | `{ action: string; csrfToken?: string; csrfField?: string }` |  |  | A sign-out form under the card: a POST (signing out changes state, so never a GET link) with the CSRF field when `csrfToken` is given. |
+| `mark` | `Html \| false` |  | the padlock | The seal above the card; `false` for none. |
+| `effect` | `UnlockEffect` |  | `"doors"` |  |
+| `locked` | `boolean` |  |  | Render it locked: the server knows the session is locked (a reload while locked). |
+| `idle` | `number` |  |  | Lock after this many minutes without input (pointer, keys, wheel, scroll, touch; fractions allowed). The clock is wall time and keeps running in a hidden tab, which locks when it is shown again if the time is up. Omit to lock only on demand (`[data-lock-now]`, `locked`). |
+| `lockAction` | `string` |  |  | A route lock-screen.js POSTs to (empty body, CSRF header) when the browser locks — idle or on demand — so the server knows the session is locked and renders `locked: true` on the next page. |
+| `sync` | `boolean` |  |  | Share locking across this site's tabs (BroadcastChannel): a lock or an unlock in one tab does the same in the others, and input in any tab keeps every tab's idle clock awake. |
+| `labels` | `Partial<LockScreenLabels>` |  |  | Built-in text, any subset replaced (see [`LockScreenLabels`](#lockscreenlabels)). |
+| `unlockLabels` | `Partial<UnlockLabels>` |  |  | The unlock sequence's words (the pill), see `UnlockLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `LOCK_SCREEN_LABELS`: `LockScreenLabels` — English defaults of {@link LockScreenLabels}.
+- `LOCK_SCREEN_LABELS`: `LockScreenLabels` — English defaults of [`LockScreenLabels`](#lockscreenlabels).
 
 ## Usage
 
@@ -109,7 +109,7 @@ LockScreen({
     <div class="unlock__stage">
       <div class="unlock__seal" tabindex="-1">
         <span class="unlock__mark">
-          <svg width="40" height="40" width="28" height="18" …>…</svg>
+          <svg width="40" height="40" …>…</svg>
         </span>
         <span class="badge badge--neutral badge--lg unlock__pill" id="lock-screen-unlock-status" role="status">
           <span class="badge__dot" aria-hidden="true"></span>
@@ -119,11 +119,11 @@ LockScreen({
       <div class="unlock__alert" data-unlock-alert hidden>
         <div class="alert alert--danger" role="alert">
           <span class="alert__icon">
-            <svg width="17" height="17" width="2" …>…</svg>
+            <svg width="17" height="17" …>…</svg>
           </span>
           <div class="alert__body">
             <div class="alert__text">
-              <span data-unlock-alert-text>That didn’t go through. Try again.</span>
+              <span data-unlock-alert-text>Could not unlock. Try again.</span>
             </div>
           </div>
         </div>
@@ -147,13 +147,13 @@ LockScreen({
                     <label class="form-field__label" for="unlock-password" id="unlock-password-label">Password</label>
                     <div class="password" data-password data-strength-level="0">
                       <div class="password__field">
-                        <input type="password" class="input password__input" id="unlock-password" name="password" autocomplete="current-password">
+                        <input type="password" class="input password__input" autocapitalize="none" spellcheck="false" id="unlock-password" name="password" autocomplete="current-password">
                         <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="unlock-password" data-label-show="Show password" data-label-hide="Hide password">
                           <span class="password__reveal-icon" data-icon-show>
-                            <svg width="16" height="16" width="2" …>…</svg>
+                            <svg width="16" height="16" …>…</svg>
                           </span>
                           <span class="password__reveal-icon" data-icon-hide hidden>
-                            <svg width="16" height="16" width="2" …>…</svg>
+                            <svg width="16" height="16" …>…</svg>
                           </span>
                           <span class="sr-only" data-password-reveal-label>Show password</span>
                         </button>
@@ -201,8 +201,13 @@ Classes defined by `components/lock-screen/lock-screen.css` — structural, toke
 
 ## Behaviour
 
-`components/lock-screen/lock-screen.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/lock-screen/lock-screen.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-lock-action`, `data-lock-form`, `data-lock-idle`, `data-lock-locked`, `data-lock-now`, `data-lock-open`, `data-lock-screen`, `data-lock-slot`, `data-lock-sync`, `data-unlock`.
 
-Events: `lock:locked`, `lock:unlocked`, `unlock:open`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `lock-screen:lock` |  | `reason` | on the dialog when the screen locks |
+| `lock-screen:unlock` |  | `reason` | on the dialog when it opens again |

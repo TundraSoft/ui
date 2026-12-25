@@ -1,5 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /**
@@ -197,12 +197,12 @@ export type ChartProps = {
   toolbar?: boolean;
   /**
    * How values read: the value axis (the y axis; the x axis of horizontal
-   * bars), the tooltip and the data labels; for a circular chart, the
-   * tooltip and a donut's centre value. Without it the value axis still
+   * bars), the tooltip, the data labels and the data table; for a circular
+   * chart, the tooltip, a donut's centre value and the table. Without it the value axis still
    * uses `"number"`. See {@link ChartFormat}.
    */
   format?: ChartFormat;
-  /** How a numeric x axis reads (scatter, bubble, histogram) — its labels and the tooltip's x. */
+  /** How a numeric x axis reads (scatter, bubble, histogram) — its labels, the tooltip's x and the table's row names. */
   xFormat?: ChartFormat;
   /**
    * Anything else, verbatim ApexCharts options (apexcharts.com/docs/
@@ -230,6 +230,7 @@ export type ChartProps = {
   table?: boolean;
   /** Built-in text, any subset replaced (see {@link ChartText}) — what other components call `labels`. */
   text?: Partial<ChartText>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -315,24 +316,61 @@ export function Chart(props: ChartProps): Html {
   const table = props.table === false ? undefined : dataTable(props, props.title ?? t.data, tableId);
   const described = [summaryId, table && tableId].filter(Boolean).join(" ") || undefined;
   return html`
-    <div class="chart" data-chart="${JSON.stringify(options)}" data-chart-type="${props
-      .type}"
-      ${renderAttrs(mergeAttrs(attrs, { "aria-describedby": described }))}>${reserve}${props.summary
-        ? html`
-          <p class="chart__summary sr-only" ${renderAttrs({ id: summaryId })}>${props.summary}</p>
-        `
-        : ""}${table ?? ""}</div>
+    <div${classAttrs("chart", mergeAttrs(attrs, { "aria-describedby": described }))} data-chart="${JSON.stringify(
+      options,
+    )}" data-chart-type="${props.type}">${reserve}${props.summary
+      ? html`
+        <p class="chart__summary sr-only" ${renderAttrs({ id: summaryId })}>${props.summary}</p>
+      `
+      : ""}${table ?? ""}</div>
   `;
 }
 
+/**
+ * `Intl` options for a {@link ChartFormat}: the server's half of
+ * shared/js/format.js, whose names and digits it repeats (test-catalogue.ts
+ * compares the two for every name).
+ */
+function intlOptions(format: ChartFormat): Intl.NumberFormatOptions {
+  if (typeof format === "object") return format.intl ?? { maximumFractionDigits: 2 };
+  const [kind, arg] = format.split(":");
+  switch (kind) {
+    case "integer":
+      return { maximumFractionDigits: 0 };
+    case "compact":
+      return { notation: "compact", maximumFractionDigits: 1 };
+    case "percent":
+      return { style: "percent", maximumFractionDigits: 1 };
+    case "currency":
+      return { style: "currency", currency: arg || "USD" };
+    case "unit":
+      return { style: "unit", unit: arg, maximumFractionDigits: 2 };
+    default:
+      return { maximumFractionDigits: 2 };
+  }
+}
+
+/** A number as `format` prints it; without one, grouped and unrounded to three places. */
+function numberText(value: number, format: ChartFormat | undefined): string {
+  if (format === undefined) return value.toLocaleString("en-US");
+  const { prefix = "", suffix = "" } = typeof format === "object" ? format : {};
+  let text: string;
+  try {
+    text = new Intl.NumberFormat("en-US", intlOptions(format)).format(value);
+  } catch { // an unknown currency or unit: the browser falls back to "number" too
+    text = new Intl.NumberFormat("en-US", intlOptions("number")).format(value);
+  }
+  return `${prefix}${text}${suffix}`;
+}
+
 /** A cell's text: a number, a string, an `{ x, y }` point's y, a range's two ends. */
-function cellText(value: unknown): string {
+function cellText(value: unknown, format?: ChartFormat): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "number") return value.toLocaleString("en-US");
-  if (Array.isArray(value)) return value.map(cellText).join(" – ");
+  if (typeof value === "number") return numberText(value, format);
+  if (Array.isArray(value)) return value.map((v) => cellText(v, format)).join(" – ");
   if (isObj(value)) {
-    if ("y" in value) return cellText(value.y);
-    if ("value" in value) return cellText(value.value);
+    if ("y" in value) return cellText(value.y, format);
+    if ("value" in value) return cellText(value.value, format);
   }
   return String(value);
 }
@@ -347,8 +385,8 @@ function tabular(value: unknown): boolean {
 }
 
 /** A data point's row name: its `x` when it carries one. */
-function pointName(value: unknown): string | undefined {
-  return isObj(value) && "x" in value ? cellText(value.x) : undefined;
+function pointName(value: unknown, format: ChartFormat | undefined): string | undefined {
+  return isObj(value) && "x" in value ? cellText(value.x, format) : undefined;
 }
 
 /**
@@ -371,7 +409,7 @@ function dataTable(props: ChartProps, caption: string, id: string | undefined): 
             html`
               <tr>
                 <th scope="row">${props.labels?.[i] ?? String(i + 1)}</th>
-                <td>${cellText(value)}</td>
+                <td>${cellText(value, props.format)}</td>
               </tr>
             `
           )}</tbody>
@@ -385,8 +423,10 @@ function dataTable(props: ChartProps, caption: string, id: string | undefined): 
   if (length === 0 || length > 400) return undefined;
   const rowName = (i: number) =>
     props.categories?.[i] !== undefined
-      ? String(props.categories[i])
-      : named.map((s) => pointName(s.data[i])).find((x) => x !== undefined) ?? String(i + 1);
+      ? (typeof props.categories[i] === "number" && props.xFormat
+        ? cellText(props.categories[i], props.xFormat)
+        : String(props.categories[i]))
+      : named.map((s) => pointName(s.data[i], props.xFormat)).find((x) => x !== undefined) ?? String(i + 1);
   return html`
     <div class="chart__data" ${attrs}>
       <table>
@@ -397,7 +437,9 @@ function dataTable(props: ChartProps, caption: string, id: string | undefined): 
         <tbody>${Array.from(
           { length },
           (_, i) =>
-            html`<tr><th scope="row">${rowName(i)}</th>${named.map((s) => html`<td>${cellText(s.data[i])}</td>`)}</tr>`,
+            html`<tr><th scope="row">${rowName(i)}</th>${
+              named.map((s) => html`<td>${cellText(s.data[i], props.format)}</td>`)
+            }</tr>`,
         )}</tbody>
       </table>
     </div>

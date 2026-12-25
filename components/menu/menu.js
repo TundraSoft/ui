@@ -23,8 +23,12 @@
  * ContextMenu, Menubar): `uiMenu.items(container)` lists the usable items
  * in order, `uiMenu.key(event, container, { wrap })` handles ↑ ↓ Home End,
  * type-ahead, → on a parent (opens its submenu, focus on its first item)
- * and ← inside a submenu (closes it, focus back on its parent), returning
- * whether it took the key.
+ * and ← inside a submenu (closes it, focus back on its parent), the two
+ * swapped on a right-to-left page (uiKeys), returning whether it took the
+ * key.
+ *
+ * @event menu:check { checked, name, value }: on a checkbox or radio item when
+ *   it is ticked or cleared
  */
 (() => {
   const NAV_LINK = '.menu__link[href]:not([role="menuitem"])';
@@ -54,12 +58,16 @@
     clear(scopeOf(link) ?? link.parentElement);
     link.classList.add("menu__link--active");
     link.setAttribute("aria-current", "page");
-    const sublist = link.closest(".menu__sublist");
-    if (sublist && !sublist.classList.contains("menu__sublist--flyout")) {
+    // Every section above it opens (a rail's flyouts stay collapse-sidebar.js's).
+    let sublist = link.closest(".menu__sublist");
+    for (; sublist; sublist = sublist.parentElement.closest(".menu__sublist")) {
+      if (sublist.classList.contains("menu__sublist--flyout")) break;
       sublist.hidden = false;
       sublist.classList.add("is-open");
+      // In the collapsed rail an open section still shows nothing.
+      const shown = getComputedStyle(sublist).display !== "none";
       document.querySelectorAll(`[data-toggle="#${CSS.escape(sublist.id)}"]`).forEach((t) =>
-        t.setAttribute("aria-expanded", "true")
+        t.setAttribute("aria-expanded", String(shown))
       );
     }
     markParents(link);
@@ -147,57 +155,29 @@
   const ITEM = 'a[href], a[role="menuitem"], button, [role^="menuitem"]';
   const usable = (el) => !el.matches(':disabled, [aria-disabled="true"]') && el.getClientRects().length > 0;
   const items = (container) => Array.from(container.querySelectorAll(ITEM)).filter(usable);
-  const labelOf = (el) => (el.querySelector(".menu__link-label") ?? el).textContent.trim().toLowerCase();
-
-  let typed = "";
-  let typedAt = 0;
+  const labelOf = (el) => (el.querySelector(".menu__link-label") ?? el).textContent;
 
   function key(event, container, { wrap = true } = {}) {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return false;
+    const { uiKeys } = globalThis;
     const list = items(container);
     const at = event.target.closest?.(ITEM);
-    const i = list.indexOf(at);
-    if (i < 0) return false;
-    let next;
-    switch (event.key) {
-      case "ArrowDown":
-        next = list[i + 1] ?? (wrap ? list[0] : undefined);
-        break;
-      case "ArrowUp":
-        next = list[i - 1] ?? (wrap ? list[list.length - 1] : undefined);
-        break;
-      case "Home":
-        next = list[0];
-        break;
-      case "End":
-        next = list[list.length - 1];
-        break;
-      case "ArrowRight": {
-        const id = at.getAttribute("aria-controls");
-        const sub = at.hasAttribute("data-toggle") && id ? document.getElementById(id) : null;
-        if (!sub || !container.contains(sub) || !sub.classList.contains("menu__sublist")) return false;
-        if (sub.hidden) at.click();
-        next = items(sub)[0];
-        if (!next) return false;
-        break;
-      }
-      case "ArrowLeft": {
-        const sub = at.closest(".menu__sublist");
-        if (!sub || !container.contains(sub) || sub === container) return false;
-        next = container.querySelector(`[aria-controls="${CSS.escape(sub.id)}"]`);
-        if (!next) return false;
-        if (!sub.hidden) next.click();
-        break;
-      }
-      default: {
-        if (event.key.length !== 1 || !/\S/.test(event.key)) return false;
-        const now = Date.now();
-        typed = now - typedAt < 600 ? typed + event.key.toLowerCase() : event.key.toLowerCase();
-        typedAt = now;
-        const order = list.slice(i + (typed.length > 1 ? 0 : 1)).concat(list.slice(0, i + 1));
-        next = order.find((el) => labelOf(el).startsWith(typed));
-        if (!next) return true; // a letter in a menu is never typing
-      }
+    if (!list.includes(at)) return false;
+    let next = uiKeys.move(event, list, { axis: "y", within: container, wrap, current: at });
+    const into = next ? 0 : uiKeys.step(event, { within: container });
+    if (into > 0) {
+      const id = at.getAttribute("aria-controls");
+      const sub = at.hasAttribute("data-toggle") && id ? document.getElementById(id) : null;
+      if (!sub || !container.contains(sub) || !sub.classList.contains("menu__sublist")) return false;
+      if (sub.hidden) at.click();
+      next = items(sub)[0];
+    } else if (into < 0) {
+      const sub = at.closest(".menu__sublist");
+      if (!sub || !container.contains(sub) || sub === container) return false;
+      next = container.querySelector(`[aria-controls="${CSS.escape(sub.id)}"]`);
+      if (next && !sub.hidden) next.click();
+    } else if (!next) {
+      next = uiKeys.typeahead(event, list, { label: labelOf, within: container, current: at });
+      if (next === null) return true; // a letter in a menu is never typing
     }
     if (!next) return false;
     event.preventDefault();

@@ -30,7 +30,7 @@ built-in focus-trapping and `::backdrop` for free.
 ### `ConfirmModal`
 
 ```ts
-ConfirmModal(props = …: ConfirmModalProps): Html
+ConfirmModal(props?: ConfirmModalProps): Html
 ```
 
 The page's one confirmation dialog. Any link, button or submit button
@@ -60,12 +60,12 @@ OK button, else the trigger's own text), `data-confirm-type="<word>"`
 
 The text `Modal` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `close` | `string` | yes | Accessible name of the × button in the header. Default "Close". |
-| `guardTitle` | `string` | yes | With `guard`: the heading of the question asked before unsaved input is thrown away. Default "Discard changes?" |
-| `guardText` | `string` | yes | With `guard`: the question's text. Default "What you entered here will be lost." |
-| `guardConfirm` | `string` | yes | With `guard`: the button that closes anyway. Default "Discard" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `close` | `string` | yes | `"Close"` | Accessible name of the × button in the header. |
+| `guardTitle` | `string` | yes |  | With `guard`: the heading of the question asked before unsaved input is thrown away. Default "Discard changes?" |
+| `guardText` | `string` | yes |  | With `guard`: the question's text. Default "What you entered here will be lost." |
+| `guardConfirm` | `string` | yes |  | With `guard`: the button that closes anyway. Default "Discard" |
 
 ### `ModalSize`
 
@@ -90,53 +90,55 @@ beyond that); `center` keeps the floating box; `full` fills the screen.
 
 The heading level of a dialog's title.
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `ModalProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `title` | `string | Html` |  |  |
-| `body` | `string | Html` | yes |  |
-| `footer` | `string | Html` |  |  |
-| `ariaLabel` | `string` |  | Accessible name when there is no visible title. |
-| `describedBy` | `string` |  | Ids (space-separated) of what describes the dialog — read after its name when it opens (`aria-describedby`). Give the intro paragraph of a body an id and name it here. |
-| `headingLevel` | `DialogHeadingLevel` |  | The title's heading level. @default 2 |
-| `size` | `ModalSize` |  | Default: "md". |
-| `phone` | `ModalPhone` |  | How it sits on a phone (below 576px). @default "sheet" |
-| `dismissible` | `boolean` |  | `false`: only its own buttons close it — the ×, `[data-modal-close]`, a submit's reply. The backdrop and Escape do nothing, so a misclick never throws away a half-filled form. Make sure it has a way out. Default: true. |
-| `guard` | `boolean` |  | Ask before closing it while it holds unsaved input: typing in it marks it dirty, and the backdrop, Escape, the × or Cancel then ask in the page's `ConfirmModal` ("Discard changes?", `labels.guard*`) first. A valid submit or a reset clears the mark. |
-| `labels` | `Partial` |  | Built-in text; see `ModalLabels`. |
-| `open` | `boolean` |  | Open as soon as it is on the page — on load, and when a swap puts it there (modal.js). Re-render a form's modal with `open` after a failed submit so its errors are in front of the person, not behind a click. |
-| `resetOnClose` | `boolean` |  | Put the forms inside back to how they rendered whenever the dialog closes (Cancel, the close button, Escape, the backdrop): values, and the validator's state with them — touched marks, inline errors, `aria-invalid`. A quick-create dialog then opens clean the second time. modal.js calls `form.reset()`; every kit control follows a reset. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  |  |
+| `title` | `string \| Html` |  |  | Heading in the header. Without one the header holds only the ×: give `ariaLabel`. A dialog with no header at all is `closable: false`, which also turns off Escape and the backdrop. |
+| `body` | `string \| Html` | yes |  |  |
+| `footer` | `string \| Html` |  |  |  |
+| `ariaLabel` | `string` |  |  | Accessible name when there is no visible title. |
+| `describedBy` | `string` |  |  | Ids (space-separated) of what describes the dialog — read after its name when it opens (`aria-describedby`). Give the intro paragraph of a body an id and name it here. |
+| `headingLevel` | `DialogHeadingLevel` |  | `2` | The title's heading level. |
+| `size` | `ModalSize` |  | `"md"` |  |
+| `phone` | `ModalPhone` |  | `"sheet"` | How it sits on a phone (below 576px). |
+| `closable` | `boolean` |  | `true` | `false`: a flow that must finish — no × in the header, and the backdrop and Escape do nothing either. Its own buttons (a footer's Cancel, `[data-modal-close]`) are the only way out, so give it one. |
+| `dismissible` | `boolean` |  | `true` | `false`: the × stays, but the backdrop and Escape do nothing, so a misclick never throws away a half-filled form. |
+| `guard` | `boolean` |  |  | Ask before closing it while it holds unsaved input: typing in it marks it dirty, and the backdrop, Escape, the × or Cancel then ask in the page's `ConfirmModal` ("Discard changes?", `labels.guard*`) first. A valid submit or a reset clears the mark. |
+| `labels` | `Partial<ModalLabels>` |  |  | Built-in text; see `ModalLabels`. |
+| `open` | `boolean` |  |  | Open as soon as it is on the page — on load, and when a swap puts it there (modal.js). Re-render a form's modal with `open` after a failed submit so its errors are in front of the person, not behind a click. |
+| `resetOnClose` | `boolean` |  |  | Put the forms inside back to how they rendered whenever the dialog closes (Cancel, the close button, Escape, the backdrop): values, and the validator's state with them — touched marks, inline errors, `aria-invalid`. A quick-create dialog then opens clean the second time. modal.js calls `form.reset()`; every kit control follows a reset. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `ConfirmModalLabels`
 
 The text `ConfirmModal` prints of its own.
 
-Extends `Pick`.
+Extends `Pick<ModalLabels, "close">`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | yes | The dialog's heading, when `title` is not given. Default "Are you sure?". |
-| `confirm` | `string` | yes | The OK button when the trigger says nothing better: a trigger's `data-confirm-label` wins, then the trigger's own text ("Delete folder" asks with a "Delete folder" button), then this. Also sent to modal.js (`data-label-confirm`). Default "Confirm". |
-| `cancel` | `string` | yes | The button that drops the action. Default "Cancel". |
-| `type` | `string` | yes | Above the field of a type-to-confirm question (`data-confirm-type`); `{value}` is what has to be typed. Default "Type {value} to confirm." |
-| `hold` | `string` | yes | Read after the OK button's name when it must be held (`data-confirm-hold`). Default "press and hold to confirm" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` | yes | `"Are you sure?"` | The dialog's heading, when `title` is not given. |
+| `confirm` | `string` | yes | `"Confirm"` | The OK button when the trigger says nothing better: a trigger's `data-confirm-label` wins, then the trigger's own text ("Delete folder" asks with a "Delete folder" button), then this. Also sent to modal.js (`data-label-confirm`). |
+| `cancel` | `string` | yes | `"Cancel"` | The button that drops the action. |
+| `type` | `string` | yes |  | Above the field of a type-to-confirm question (`data-confirm-type`); `{value}` is what has to be typed. Default "Type {value} to confirm." |
+| `hold` | `string` | yes |  | Read after the OK button's name when it must be held (`data-confirm-hold`). Default "Press and hold to confirm" |
 
 ### `ConfirmModalProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "confirm-dialog". |
-| `title` | `string` |  | The dialog's heading. @default `labels.title` ("Are you sure?") |
-| `labels` | `Partial` |  | Built-in text; see `ConfirmModalLabels`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"confirm-dialog"` |  |
+| `title` | `string` |  | `labels.title` ("Are you sure?") | The dialog's heading. |
+| `labels` | `Partial<ConfirmModalLabels>` |  |  | Built-in text; see `ConfirmModalLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; a `class` merges. |
 
 ## Constants
 
@@ -168,13 +170,13 @@ html`
   <div class="modal__header">
     <h2 class="modal__title" id="confirm-dialog-title">Are you sure?</h2>
     <button type="button" class="modal__close" data-modal-close aria-label="Close">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </button>
   </div>
   <div class="modal__body" data-dropdown-clip>
     <p class="modal__text" id="confirm-dialog-text" data-confirm-text></p>
     <label class="modal__type" data-confirm-type-field hidden>
-      <span class="modal__type-label" data-confirm-type-label data-label-type="Type {value} to confirm."></span>
+      <span class="modal__type-label" data-label-type="Type {value} to confirm."></span>
       <input class="input" type="text" autocomplete="off" spellcheck="false" data-confirm-type-input>
     </label>
   </div>
@@ -183,7 +185,7 @@ html`
     <button type="button" class="btn" data-confirm-ok>
       <span data-confirm-ok-text>Confirm</span>
       <span class="btn__hold" aria-hidden="true" data-confirm-ok-fill></span>
-      <span class="sr-only" data-confirm-hold-hint hidden>, press and hold to confirm</span>
+      <span class="sr-only" data-confirm-hold-hint hidden>. Press and hold to confirm</span>
     </button>
   </div>
 </dialog>
@@ -209,7 +211,7 @@ Modal({
   <div class="modal__header">
     <h2 class="modal__title" id="new-key-title">New API key</h2>
     <button type="button" class="modal__close" data-modal-close aria-label="Close">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </button>
   </div>
   <div class="modal__body" data-dropdown-clip>
@@ -256,7 +258,7 @@ html`
   <div class="modal__header">
     <h2 class="modal__title" id="confirm-delete-title">Delete INV-2048?</h2>
     <button type="button" class="modal__close" data-modal-close aria-label="Close">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </button>
   </div>
   <div class="modal__body" data-dropdown-clip>
@@ -273,12 +275,17 @@ html`
 
 Classes defined by `components/modal/modal.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox--creating`, `.float-escaped`, `.is-closing`, `.modal`, `.modal--confirm`, `.modal--full`, `.modal--lg`, `.modal--phone-center`, `.modal--phone-full`, `.modal--sm`, `.modal__body`, `.modal__close`, `.modal__footer`, `.modal__header`, `.modal__text`, `.modal__title`, `.modal__type`
+`.btn`, `.btn--icon`, `.combobox--creating`, `.float-escaped`, `.is-closing`, `.modal`, `.modal--confirm`, `.modal--full`, `.modal--lg`, `.modal--phone-center`, `.modal--phone-full`, `.modal--sm`, `.modal__body`, `.modal__close`, `.modal__footer`, `.modal__header`, `.modal__text`, `.modal__title`, `.modal__type`
 
 ## Behaviour
 
-`components/modal/modal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/modal/modal.js` and `shared/js/dialog.js` ship in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-confirm`, `data-confirm-`, `data-confirm-dialog`, `data-confirm-hold`, `data-confirm-hold-hint`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-ok-fill`, `data-confirm-ok-text`, `data-confirm-text`, `data-confirm-title`, `data-confirm-title-default`, `data-confirm-tone`, `data-confirm-type`, `data-confirm-type-field`, `data-confirm-type-input`, `data-confirm-type-label`, `data-dialog-dismiss`, `data-hold-confirm`, `data-label-confirm`, `data-label-type`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-validate`.
+Attributes it reads or writes: `data-confirm`, `data-confirm-dialog`, `data-confirm-hold`, `data-confirm-hold-hint`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-ok-fill`, `data-confirm-ok-text`, `data-confirm-text`, `data-confirm-title`, `data-confirm-title-default`, `data-confirm-tone`, `data-confirm-type`, `data-confirm-type-field`, `data-confirm-type-input`, `data-dialog-dismiss`, `data-hold-confirm`, `data-label-confirm`, `data-label-type`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-validate`.
 
-Events: `modal:close`, `modal:open`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `modal:close` |  |  | on the dialog once it has closed |
+| `modal:open` |  | `opener` | on the dialog once it is open |

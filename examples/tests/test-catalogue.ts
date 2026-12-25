@@ -47,6 +47,22 @@ const catalogued = new Set(entries.map((e) => e.name));
 const unionNames =
   /^export type ([A-Za-z]+(?:Variant|Size|Tone|Status|Orientation|Tag|Ratio|Type|Width|Mode|Span))\s*=\s*([^;]+);/gm;
 
+// A union may be one of the shared vocabulary's (shared/vocabulary.ts):
+// `BadgeTone = Tone`, `SwipeActionTone = Exclude<Tone, "info">`. Its values
+// are then that union's, less the excluded ones, so an alias is covered
+// like a union written out.
+const vocabulary = new Map(
+  [...(await readTextFile("shared/vocabulary.ts")).matchAll(/^export type ([A-Za-z]+)\s*=\s*([^;]+);/gm)]
+    .map((m) => [m[1], [...m[2].matchAll(/"([a-zA-Z0-9-]+)"/g)].map((l) => l[1])] as const),
+);
+function unionValues(rhs: string): string[] {
+  const own = [...rhs.matchAll(/"([a-zA-Z0-9-]+)"/g)].map((m) => m[1]);
+  const excluded = /^\s*Exclude<\s*([A-Za-z]+)\s*,[^>]+>\s*$/.exec(rhs);
+  if (excluded && vocabulary.has(excluded[1])) return vocabulary.get(excluded[1])!.filter((v) => !own.includes(v));
+  const shared = [...vocabulary.keys()].filter((name) => new RegExp(`(^|[^A-Za-z"])${name}($|[^A-Za-z"])`).test(rhs));
+  return [...own, ...shared.flatMap((name) => vocabulary.get(name)!)];
+}
+
 for await (const dir of readDir("components", { includeFiles: false })) {
   const path = `components/${dir.name}/${dir.name}.ts`;
   let src: string;
@@ -63,7 +79,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     }
   }
   for (const u of src.matchAll(unionNames)) {
-    for (const lit of [...u[2].matchAll(/"([a-zA-Z0-9-]+)"/g)].map((m) => m[1])) {
+    for (const lit of unionValues(u[2])) {
       // As a string literal, or as an object key (`chartSamples` keys types).
       if (!new RegExp(`"${lit}"|\\b${lit}\\s*:`).test(source)) {
         fail(`coverage: ${dir.name}.${u[1]} value "${lit}" is never used by the catalogue`);
@@ -1083,7 +1099,8 @@ async function brevilyDesignFixes(group: string): Promise<void> {
       const labels = await w.$eval(
         stripId,
         (strip) =>
-          [...strip.querySelectorAll<HTMLElement>(".data-table__row-actions-items a")].map((a) =>
+          // Links, and the one that deletes: a button in a form of its own, since it posts.
+          [...strip.querySelectorAll<HTMLElement>(".data-table__row-actions-items :is(a, button)")].map((a) =>
             a.textContent!.trim()
           ),
       );
@@ -1092,7 +1109,7 @@ async function brevilyDesignFixes(group: string): Promise<void> {
         const clickable = await w.$eval(
           stripId,
           (strip) =>
-            [...strip.querySelectorAll<HTMLElement>(".data-table__row-actions-items a")].filter((a) => {
+            [...strip.querySelectorAll<HTMLElement>(".data-table__row-actions-items :is(a, button)")].filter((a) => {
               const r = a.getBoundingClientRect();
               const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
               return !!hit && a.contains(hit);
@@ -1438,7 +1455,8 @@ async function brevilyDesignFixes(group: string): Promise<void> {
         return {
           nav: sb.querySelector(".sidebar__nav")!.getAttribute("aria-label"),
           groups,
-          order: [...sb.children].map((c) => c.className.split(" ")[0]),
+          // (The flyout title's <template> is not a part anyone sees.)
+          order: [...sb.children].filter((c) => c.tagName !== "TEMPLATE").map((c) => c.className.split(" ")[0]),
           edge: Math.round((t.left + t.width / 2 - r.right) * 10) / 10,
           top: Math.round(t.top - r.top),
           foot: shown(".sidebar__foot"),
@@ -2698,7 +2716,11 @@ async function playbookAsks(group: string): Promise<void> {
         const hero = document.getElementById("cat-hero-fill")!;
         const b = hero.getBoundingClientRect();
         const foot = hero.querySelector(".hero__footer")!.getBoundingClientRect();
-        const offset = parseFloat(getComputedStyle(hero).getPropertyValue("--hero-fill-offset")) * 16;
+        // The offset in pixels, whatever unit it is written in (a token in rem, a measured header in px).
+        const probe = hero.appendChild(document.createElement("div"));
+        probe.style.height = "var(--hero-fill-offset)";
+        const offset = probe.getBoundingClientRect().height;
+        probe.remove();
         return {
           height: Math.round(b.height),
           want: Math.round(innerHeight - offset),
@@ -5764,7 +5786,7 @@ async function tokenFields(group: string): Promise<void> {
         const d = (e as CustomEvent).detail;
         const id = (e.target as HTMLElement).querySelector("input[id]")?.id;
         w.__ev.push(
-          `${type.slice(9)}@${id}:${type === "combobox:change" ? d.values.join("|") : d.value}${d.created ? "*" : ""}`,
+          `${type.slice(9)}@${id}:${d.values?.join("|") ?? d.value}${d.created ? "*" : ""}`,
         );
       });
     }
@@ -5851,7 +5873,7 @@ async function tokenFields(group: string): Promise<void> {
         error: box.querySelector(".form-field__error")?.textContent ?? null,
         invalid: input.getAttribute("aria-invalid"),
         message: input.validationMessage,
-        status: box.querySelector("[data-combobox-status]")?.textContent ?? null,
+        status: document.querySelector("[data-ui-announcer]")?.textContent ?? null,
         summary: box.querySelector("[data-combobox-selected]")?.textContent ?? null,
       };
     }, id);
@@ -5897,7 +5919,7 @@ async function tokenFields(group: string): Promise<void> {
   const typedEvents = await events(p);
   check(
     typed.tokens.join() === "design,ops,urgent,Q4 launch" && typed.text === "" && typed.focus === "box" &&
-      typed.status === "Q4 launch added." && typed.summary === "4 added: design, ops, urgent, Q4 launch." &&
+      typed.status!.endsWith("Q4 launch added.") && typed.summary === "4 added: design, ops, urgent, Q4 launch." &&
       typedEvents.join() ===
         "create@cat-tags:urgent,change@cat-tags:design|ops|urgent,create@cat-tags:Q4 launch,change@cat-tags:design|ops|urgent|Q4 launch",
     `forms: Combobox tags Enter / separator (${j({ typed, typedEvents })})`,
@@ -5912,7 +5934,7 @@ async function tokenFields(group: string): Promise<void> {
     (el) => getComputedStyle(el.closest("[data-combobox]")!.querySelector(".combobox__token")!).outlineStyle,
   );
   check(
-    dup.tokens.length === 4 && dup.text === "" && dup.status === "design is already added." &&
+    dup.tokens.length === 4 && dup.text === "" && dup.status!.endsWith("design is already added.") &&
       dupOutline === "solid" && (await events(p)).length === 0,
     `forms: Combobox tags takes a duplicate (${j({ dup, dupOutline })})`,
   );
@@ -5924,7 +5946,7 @@ async function tokenFields(group: string): Promise<void> {
   const pasted = await state(p, "cat-tags");
   check(
     !single && listed && pasted.tokens.slice(4).join() === "alpha,beta,gamma" && pasted.text === "" &&
-      pasted.status === "3 added.",
+      pasted.status!.endsWith("3 added."),
     `forms: Combobox tags paste (${j({ single, listed, pasted })})`,
   );
   await events(p);
@@ -5942,7 +5964,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     selected.tokens.length === 7 && selected.focus === "x:gamma" && ring === "solid" &&
       removed.tokens.length === 6 && !removed.tokens.includes("gamma") && removed.focus === "box" &&
-      removed.status === "gamma removed." && (await events(p)).join() ===
+      removed.status!.endsWith("gamma removed.") && (await events(p)).join() ===
         "change@cat-tags:design|ops|urgent|Q4 launch|alpha|beta",
     `forms: Combobox tags Backspace selects, then removes (${j({ selected, ring, removed })})`,
   );
@@ -5964,7 +5986,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     onLast === "x:beta" && onPrev === "x:alpha" && backInBox === "box" && deleted.focus === "box" &&
       !deleted.tokens.includes("beta") && clicked.tokens.join() === "design,ops,Q4 launch,alpha" &&
-      clicked.focus === "box" && clicked.status === "urgent removed.",
+      clicked.focus === "box" && clicked.status!.endsWith("urgent removed."),
     `forms: Combobox tags keyboard between tokens (${j({ onLast, onPrev, backInBox, deleted, clicked })})`,
   );
   // A finger tap on × (as Safari sends it: the click carries no
@@ -6150,6 +6172,8 @@ async function tokenFields(group: string): Promise<void> {
 
   // Other separators, other words, no token on blur.
   await into(p, "cat-tags-sep");
+  await p.click("#cat-tags-sep"); // a press opens it; a script's focus does not
+  await pause();
   const sepFocus = await state(p, "cat-tags-sep");
   await p.keyboard.type("grace@acme.io;a,b ");
   await pause(120);
@@ -6164,7 +6188,7 @@ async function tokenFields(group: string): Promise<void> {
   const sepBlur = await state(p, "cat-tags-sep");
   check(
     sepFocus.open && sepFocus.rows.join() === "grace@acme.io,alan@acme.io" &&
-      sep.tokens.join() === "ada@acme.io,grace@acme.io,a,b" && sep.status === "a,b is in." &&
+      sep.tokens.join() === "ada@acme.io,grace@acme.io,a,b" && sep.status!.endsWith("a,b is in.") &&
       sep.summary === "3 recipients: ada@acme.io, grace@acme.io, a,b." && sepName === "Drop a,b" &&
       sepBlur.tokens.length === 3 && sepBlur.text === "later" && !sepBlur.open,
     `forms: Combobox tags separators / labels / addOnBlur: false (${j({ sepFocus, sep, sepName, sepBlur })})`,
@@ -6234,8 +6258,8 @@ async function tokenFields(group: string): Promise<void> {
   const axBox = await ax("#cat-tags");
   const axCombo = await ax("#cat-tags-suggest");
   const axChip = await ax('#cat-tags-label ~ .combobox__anchor [data-combobox-remove="design"]');
-  const axStatus = await p.$eval("#cat-tags", (el) => {
-    const status = el.closest("[data-combobox]")!.querySelector("[data-combobox-status]")!;
+  const axStatus = await p.evaluate(() => {
+    const status = document.querySelector("[data-ui-announcer]")!;
     return {
       role: status.getAttribute("role"),
       tag: status.tagName,
@@ -6267,7 +6291,7 @@ async function tokenFields(group: string): Promise<void> {
         id: "cat-tags-late",
         name: "late",
         label: "Arrived late",
-        selected: ["one", "two"],
+        value: ["one", "two"],
       }),
     ),
   );
@@ -6324,6 +6348,7 @@ async function tokenFields(group: string): Promise<void> {
   // the row makes the text the value, marked as new.
   await events(p);
   await into(p, "cat-cb-new");
+  await p.click("#cat-cb-new"); // a press opens it; a script's focus does not
   await pause();
   const newFocus = await state(p, "cat-cb-new");
   await p.keyboard.type("Acc");
@@ -6353,7 +6378,9 @@ async function tokenFields(group: string): Promise<void> {
       newOffer.rows.join() === '+Create "Zanzibar"' && newOffer.active === "Zanzibar" && newOffer.notes.length === 0 &&
       createRow.role === "option" && createRow.owner === createRow.id && createRow.ground !== createRow.plain &&
       !newMade.open && newMade.text === "Zanzibar" && newMade.posted.join() === "city=Zanzibar,city-new=Zanzibar" &&
-      newEvents.join() === "create@cat-cb-new:Zanzibar,pick@cat-cb-new:Zanzibar*",
+      // The field focus came from says its own change as it is left; only this field's events count here.
+      newEvents.filter((e) => e.includes("@cat-cb-new:")).join() ===
+        "create@cat-cb-new:Zanzibar,pick@cat-cb-new:Zanzibar*,change@cat-cb-new:Zanzibar",
     `forms: creatable Combobox, single (${
       j({ newFocus, newPartial, newExact, newOffer, createRow, newMade, newEvents })
     })`,
@@ -6402,7 +6429,7 @@ async function tokenFields(group: string): Promise<void> {
       manyStart.summary === "2 selected: Accra, Zanzibar." && manyTaken.rows.length === 0 &&
       manyMade.tokens.join() === "Accra,Zanzibar,Lagos" &&
       manyMade.posted.slice(3).join() === "stops=Lagos,stops-new=Lagos" && manyMade.text === "" &&
-      manyMade.status === "Lagos added." &&
+      manyMade.status!.endsWith("Lagos added.") &&
       manyEvents.join() === "create@cat-cb-new-many:Lagos,change@cat-cb-new-many:accra|Zanzibar|Lagos",
     `forms: creatable Combobox, multi (${j({ manyStart, manyTaken, manyMade, manyEvents })})`,
   );
@@ -7999,7 +8026,7 @@ async function pickerAsks(group: string): Promise<void> {
       w.picks = [];
       document.addEventListener("monthpicker:change", (e) => {
         const d = (e as CustomEvent).detail;
-        w.picks.push(`picker ${(e.target as HTMLElement).id} ${d.value}${d.end ? `..${d.end}` : ""}`);
+        w.picks.push(`picker ${(e.target as HTMLElement).id} ${d.value}${d.valueEnd ? `..${d.valueEnd}` : ""}`);
       });
       document.addEventListener("change", (e) => {
         const t = e.target as HTMLInputElement;
@@ -9344,7 +9371,11 @@ async function labelsAndTemplates(group: string): Promise<void> {
       .querySelector("[data-day]");
     blank?.setAttribute("data-probe", "");
     picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
-    const cells = [...picker.querySelectorAll<HTMLButtonElement>(".datepicker__days > [data-day]")];
+    const cells = [
+      ...picker.querySelectorAll<HTMLButtonElement>(
+        ".datepicker__days > .datepicker__row > .datepicker__cell > [data-day]",
+      ),
+    ];
     return {
       template: !!blank,
       cells: cells.length,
@@ -10813,7 +10844,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
         };
       }, id);
     await page.$eval("#cat-cb-hide", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    await page.focus("#cat-cb-hide");
+    await page.click("#cat-cb-hide");
     await pause();
     const hideFirst = await cbList("cat-cb-hide");
     await clickIn("#cat-cb-hide-list [data-value=amsterdam]");
@@ -11016,7 +11047,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
       open: !document.getElementById("cat-cb-focus-list")!.hasAttribute("hidden"),
     }));
     check(
-      focusLoad.attr && focusLoad.loaded && focusLoad.open,
+      focusLoad.attr && focusLoad.loaded && !focusLoad.open,
       `forms: combobox loadOnFocus (${JSON.stringify(focusLoad)})`,
     );
     await page.keyboard.press("Escape");
@@ -11120,7 +11151,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
     await pause();
     const dropped = await bar();
     check(
-      ticked.count === "2 accounts selected" && ticked.offer === "Select all 240" && ticked.all === "" &&
+      ticked.count === "2 accounts selected" && ticked.offer === "Select all 240 matching" && ticked.all === "" &&
         taken.count === "All 240 selected" && taken.offer === "Clear selection" && taken.all === "1" &&
         dropped.count === "1 account selected" && dropped.offer === "" && dropped.all === "",
       `data: select all (${JSON.stringify({ ticked, taken, dropped })})`,
@@ -11215,7 +11246,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
       "#cat-alert-roles > .alert",
       (els) => els.map((e) => e.getAttribute("role")).join(),
     );
-    check(roles === "status,alert,alert,,note", `feedback: alert roles by variant / override / none / note (${roles})`);
+    check(roles === "status,alert,alert,,note", `feedback: alert roles by tone / override / none / note (${roles})`);
     const slots = await page.$eval("#cat-alert-slots", (box) => {
       const [deadline, billing, prose] = [...box.querySelectorAll(":scope > .alert")];
       const body = deadline.querySelector(".alert__body")!.getBoundingClientRect();
@@ -11603,7 +11634,7 @@ async function formsBatch(group: string): Promise<void> {
           addWhy: add.getAttribute("aria-describedby"),
           noteShown: note ? !note.hidden && note.getBoundingClientRect().height > 0 : false,
           focus: active?.id || active?.getAttribute("aria-label") || active?.textContent?.trim() || "",
-          status: root.querySelector("[data-repeater-status]")!.textContent,
+          status: document.querySelector('[data-ui-announcer="polite"]')?.textContent ?? "",
           // deno-lint-ignore no-explicit-any
           events: ((globalThis as any).__rp as string[]).join(" "),
         };
@@ -11650,7 +11681,7 @@ async function formsBatch(group: string): Promise<void> {
         s.names ===
           "lines-0-desc+lines-0-qty+lines-0-price|lines-1-desc+lines-1-qty+lines-1-price|lines-2-desc+lines-2-qty+lines-2-price" &&
         s.wired && s.removeLabels === "Remove line 1|Remove line 2|Remove line 3" && s.focus === "lines-1-desc" &&
-        s.status === "Line 2 removed" && s.addOff === null && !s.noteShown && s.events.endsWith("remove:1:3"),
+        s.status === "Line 2 removed." && s.addOff === null && !s.noteShown && s.events.endsWith("remove:1:3"),
       `repeater: Remove does not renumber, refocus and announce (${json(s)})`,
     );
     // The last row's Remove sends focus to Add.
@@ -11691,7 +11722,7 @@ async function formsBatch(group: string): Promise<void> {
       s.values === "Review|Draft|Publish" && s.names === "steps-0|steps-1|steps-2" && s.numbers === "1,2,3" &&
         s.wired &&
         s.focus === "Move step 1 up" && upOff === "true,-,-,-,-,true" &&
-        s.status === "Step 2 moved to position 1" && s.events.endsWith("move:0:3"),
+        s.status === "Step 2 moved to position 1." && s.events.endsWith("move:0:3"),
       `repeater: move up does not swap, renumber and keep focus (${json(s)}, ${upOff})`,
     );
     await p.click('#cat-rp-steps [data-repeater-row][data-repeater-index="0"] [data-repeater-down]');
@@ -12580,7 +12611,11 @@ async function editingBatch(group: string): Promise<void> {
     }));
   const clean = (r: Awaited<ReturnType<typeof residue>>) =>
     !r.sorting && r.select !== "none" && r.marked === 0 && !r.captured;
-  const status = (p: Page) => p.$eval("[data-sortable-status]", (el) => el.textContent ?? "").catch(() => "");
+  // A move is said once the arrows rest, and the announcer speaks a beat later.
+  const status = async (p: Page) => {
+    await pause(250);
+    return await p.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? "");
+  };
   /** Records sortable:change details, the pointer id in use, and (trapped) submits. */
   const instrument = (p: Page) =>
     p.evaluate(() => {
@@ -12873,7 +12908,7 @@ async function editingBatch(group: string): Promise<void> {
     const wholeKeys = { order: await ids(p, whole), said: await status(p), ...(await residue(p)) };
     check(
       grab.tab === "0" && grab.grab && grab.handles === 0 && grab.described && wholeDrag === "p2,p3,p1,p4" &&
-        wholeKeys.order === "p2,p1,p3,p4" && wholeKeys.said === "Reliability dropped at position 2 of 4." &&
+        wholeKeys.order === "p2,p1,p3,p4" && wholeKeys.said.endsWith("Reliability dropped at position 2 of 4.") &&
         clean(wholeKeys),
       `data: a handle-less sortable item is not its own grip (${JSON.stringify({ grab, wholeDrag, wholeKeys })})`,
     );
@@ -13813,7 +13848,7 @@ async function realtimeKit(group: string): Promise<void> {
       await pause(120);
       const back = await status(p, "cat-live-bar");
       check(
-        back.shown && back.state === "restored" && back.text === "Back online" && back.ground !== lost.ground,
+        back.shown && back.state === "restored" && back.text === "Back online." && back.ground !== lost.ground,
         `feedback: LiveStatus does not say the connection is back (${JSON.stringify(back)})`,
       );
       await pause(1600);
@@ -15759,7 +15794,7 @@ async function cardMocks(group: string): Promise<void> {
       };
     });
     check(
-      !before.active && before.all === "Select all 6" && !before.actions,
+      !before.active && before.all === "Select 6 on this page" && !before.actions,
       `card grid: at rest the bar offers Select all and nothing else (${JSON.stringify(before)})`,
     );
     check(
@@ -17427,7 +17462,7 @@ async function asks038(group: string): Promise<void> {
     await p.keyboard.type(" Corp");
     await new Promise((done) => setTimeout(done, 400));
     const dirty = await read();
-    const live = await p.$eval("#cat-form-savebar [data-form-savebar-live]", (el) => el.textContent);
+    const live = await p.evaluate(() => document.querySelector('[data-ui-announcer="polite"]')?.textContent ?? "");
     await p.click("#cat-form-savebar .form-savebar button[type=reset]");
     await new Promise((done) => setTimeout(done, 400));
     const after = await read();
@@ -17737,13 +17772,23 @@ async function actionCollapseRound4(group: string): Promise<void> {
     const kWalk = await state(p, "cat-as-fold");
     await p.keyboard.press("End");
     const kEnd = await state(p, "cat-as-fold");
+    // Escape closes one thing at a time: the focused icon's tip first, then the strip.
+    await pause(600);
+    const tipShown = () => p.evaluate(() => !!document.querySelector("#ui-tip")?.matches(":popover-open"));
+    const tipBefore = await tipShown();
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const kTip = { ...(await state(p, "cat-as-fold")), tip: await tipShown() };
     await p.keyboard.press("Escape");
     await pause(300);
     const kShut = await state(p, "cat-as-fold");
-    if (kOpen.focus !== 0 || kWalk.focus !== 1 || kEnd.focus !== 3 || kShut.open || kShut.focus !== "more") {
+    if (
+      kOpen.focus !== 0 || kWalk.focus !== 1 || kEnd.focus !== 3 || !tipBefore || kTip.tip || !kTip.open ||
+      kTip.focus !== 3 || kShut.open || kShut.focus !== "more"
+    ) {
       fail(
-        `action-strip collapse: keyboard open, arrows, Escape back to the ⋮ (${
-          JSON.stringify({ kOpen, kWalk, kEnd, kShut })
+        `action-strip collapse: keyboard open, arrows, Escape closes the tip, then folds back to the ⋮ (${
+          JSON.stringify({ kOpen, kWalk, kEnd, tipBefore, kTip, kShut })
         })`,
       );
     }
@@ -18976,7 +19021,7 @@ async function editorMocksA(group: string): Promise<void> {
     p.$eval(`#${id}-editor [data-editor-save]`, (el) => ({
       state: el.getAttribute("data-state"),
       text: el.querySelector("[data-editor-save-text]")!.textContent,
-      live: el.querySelector("[data-editor-save-live]")!.textContent,
+      live: document.querySelector('[data-ui-announcer="polite"]')?.textContent ?? "",
       retry: !el.querySelector<HTMLElement>("[data-editor-save-retry]")!.hidden,
     }));
   await p.click("#cat-ed-live-editor [data-editor-surface]");
@@ -18993,6 +19038,7 @@ async function editorMocksA(group: string): Promise<void> {
     () => document.querySelector("#cat-ed-live-editor [data-editor-save]")!.getAttribute("data-state") === "saved",
     { timeout: 3000 },
   ).catch(() => {});
+  await pause(120);
   const saved = await saveState("cat-ed-live");
   check(
     typed.state === "pending" && typed.live === "" && saving.state === "saving" && saving.text === "Saving…" &&
@@ -19006,6 +19052,7 @@ async function editorMocksA(group: string): Promise<void> {
     () => document.querySelector("#cat-ed-offline-editor [data-editor-save]")!.getAttribute("data-state") === "error",
     { timeout: 4000 },
   ).catch(() => {});
+  await pause(120);
   const refused = await saveState("cat-ed-offline");
   await p.click("#cat-ed-offline-editor [data-editor-save-retry]");
   await pause(60);
@@ -19144,9 +19191,9 @@ async function uiReviewActions(group: string): Promise<void> {
     if (r.outline[0] === r.outline[1]) {
       fail(`button: a disabled outline button should keep its own frame (${r.outline[0]})`);
     }
-    if (r.loading[0] !== "true" || r.loading[1] !== "true" || !/loading/.test(r.loading[2] ?? "")) {
+    if (r.loading[0] !== "true" || r.loading[1] !== "true" || !/Loading…/.test(r.loading[2] ?? "")) {
       fail(
-        `button: a loading button should be aria-disabled + aria-busy and read "loading" (${r.loading.join(" | ")})`,
+        `button: a loading button should be aria-disabled + aria-busy and read "Loading…" (${r.loading.join(" | ")})`,
       );
     }
     await p.evaluate(() => {
@@ -19723,7 +19770,7 @@ async function uiReviewFeedback(group: string): Promise<void> {
       p.evaluate(() => {
         const card = document.querySelector<HTMLElement>("#cat-tour-1 .tour__card")!;
         return {
-          title: document.getElementById(card.getAttribute("aria-labelledby") ?? "")?.textContent,
+          title: document.getElementById(card.getAttribute("aria-labelledby")?.split(" ").at(-1) ?? "")?.textContent,
           described: !!document.getElementById(card.getAttribute("aria-describedby") ?? ""),
         };
       });
@@ -20120,8 +20167,9 @@ async function uiReviewFields(group: string): Promise<void> {
       document.querySelector<HTMLButtonElement>("#cat-ed-req-go")!.click();
       await new Promise((r) => setTimeout(r, 300));
       out.invalid = surface.getAttribute("aria-invalid");
-      out.error = document.querySelector("#cat-ed-req")!.closest(".form-field")!.querySelector(".form-field__error")
-        ?.textContent?.trim();
+      // The field's own slot: the editor's link form has a message slot of its own further in.
+      out.error = document.querySelector("#cat-ed-req")!.closest(".form-field")!
+        .querySelector(":scope > .form-field__error")?.textContent?.trim();
       out.focused = document.activeElement === surface;
       out.posted = location.search.includes("editor");
       const bar = document.querySelector<HTMLElement>("#cat-ed-req")!.closest(".editor")!
@@ -21099,7 +21147,7 @@ async function uiReviewStructure(group: string): Promise<void> {
     const t = await open(fileOf("toolbar"));
     const w = await t.evaluate(() => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const field = document.querySelector<HTMLElement>("#cat-toolbar .input-clear, #cat-toolbar .input")!;
+      const field = document.querySelector<HTMLElement>("#cat-toolbar-bar .input-clear, #cat-toolbar-bar .input")!;
       return field.getBoundingClientRect().width / rem;
     });
     if (w < 9 || w > 20.1) fail(`Toolbar: the default search sizes like any field, 12–20rem (got ${w.toFixed(1)}rem)`);
@@ -21364,9 +21412,9 @@ async function uiReviewMarketing(group: string): Promise<void> {
     const r = await p.evaluate(async () => {
       const root = document.getElementById("cat-carousel-shots")!;
       root.scrollIntoView({ block: "center", behavior: "instant" });
-      const status = root.querySelector<HTMLElement>("[data-carousel-status]")!;
+      const status = document.querySelector<HTMLElement>('[data-ui-announcer="polite"]');
       const rotate = root.querySelector<HTMLButtonElement>("[data-carousel-rotate]")!;
-      const quiet = status.textContent;
+      const quiet = status?.textContent ?? "";
       rotate.click();
       const stopped = root.hasAttribute("data-carousel-stopped") && rotate.getAttribute("aria-label");
       root.querySelector<HTMLButtonElement>("[data-carousel-next]")!.click();
@@ -21384,14 +21432,13 @@ async function uiReviewMarketing(group: string): Promise<void> {
       return {
         quiet,
         stopped,
-        said: status.textContent,
-        live: status.getAttribute("aria-live"),
+        said: document.querySelector('[data-ui-announcer="polite"]')?.textContent,
         dot: (a + 0.05) / (b + 0.05),
       };
     });
     check(r.quiet === "", `marketing: the carousel announced its first slide on load (${r.quiet})`);
     check(r.stopped === "Start the slides", `marketing: the carousel's stop control (${JSON.stringify(r)})`);
-    check(r.live === "polite" && /2 of/.test(r.said ?? ""), `marketing: a carousel step is not announced (${r.said})`);
+    check(/2 of/.test(r.said ?? ""), `marketing: a carousel step is not announced (${r.said})`);
     check(r.dot >= 3, `marketing: carousel dots are under 3:1 (${r.dot.toFixed(2)})`);
     await p.close();
   });
@@ -21423,7 +21470,7 @@ async function uiReviewMarketing(group: string): Promise<void> {
       document.getElementById("cat-lb-thumb-0")!.click();
       await new Promise((d) => setTimeout(d, 400));
       const dialog = document.getElementById("cat-lb")!;
-      const status = dialog.querySelector<HTMLElement>("[data-lightbox-status]")!;
+      const status = dialog.querySelector<HTMLElement>('[data-ui-dialog-announcer="polite"]')!;
       const opened = status.textContent;
       dialog.querySelector<HTMLElement>("[data-lightbox-next]")!.click();
       await new Promise((d) => setTimeout(d, 400));
@@ -21595,7 +21642,7 @@ async function round4Gaps(group: string): Promise<void> {
       const root = document.getElementById("cat-stack-event")!;
       const deck = root.querySelector<HTMLElement>("[data-card-stack-deck], [tabindex='0']")!;
       const picks: string[] = [];
-      root.addEventListener("cardstack:choose", (e) => {
+      root.addEventListener("card-stack:choose", (e) => {
         picks.push((e as CustomEvent).detail.choice);
         e.preventDefault();
       });
@@ -21641,8 +21688,8 @@ async function round4Gaps(group: string): Promise<void> {
 
     const live = await p.evaluate(async (id) => {
       const board = document.getElementById("cat-kanban-client")!;
-      board.setAttribute("data-kanban-live", "cat-kanban-test");
-      board.setAttribute("data-kanban-live-action", "/kanban/board");
+      board.setAttribute("data-live-channel", "cat-kanban-test");
+      board.setAttribute("data-live-action", "/kanban/board");
       const calls: string[] = [];
       const w = window as unknown as { rapid?: Record<string, unknown> };
       w.rapid = {
@@ -22210,7 +22257,11 @@ async function kanbanRound4(group: string): Promise<void> {
         empty: !col.querySelector<HTMLElement>("[data-kanban-empty]")!.hidden,
       }));
     }, id);
-  const live = () => p.evaluate(() => document.querySelector("[data-kanban-live]")?.textContent ?? "");
+  // A move is said once the arrows rest, and the announcer speaks a beat later.
+  const live = async () => {
+    await pause(250);
+    return await p.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? "");
+  };
   await p.evaluate(() => {
     const w = globalThis as unknown as { kanbanMoves: unknown[]; kanbanRefuse: boolean };
     w.kanbanMoves = [];
@@ -22329,7 +22380,7 @@ async function kanbanRound4(group: string): Promise<void> {
   const home = await board("cat-kanban-client");
   if (
     away.cards.length !== 0 || !away.empty || JSON.stringify(home[0].cards) !== '["c3"]' || home[0].empty ||
-    cancelled !== "Move cancelled. Pin ApexCharts 7.5 is back in To do, position 1 of 1."
+    !cancelled.endsWith("Move cancelled. Pin ApexCharts 7.5 is back in To do, position 1 of 1.")
   ) {
     fail(`kanban: Escape did not put the lifted card back (${JSON.stringify({ away, home, cancelled })})`);
   }
@@ -22342,7 +22393,7 @@ async function kanbanRound4(group: string): Promise<void> {
   await p.evaluate(() => ((globalThis as unknown as { kanbanRefuse: boolean }).kanbanRefuse = false));
   if (
     JSON.stringify(refused[0].cards) !== '["c3"]' || refused[1].count !== "4" ||
-    !refusedSaid.startsWith("Move cancelled")
+    !refusedSaid.includes("Move cancelled")
   ) {
     fail(`kanban: a refused kanban:move did not send the card back (${JSON.stringify({ refused, refusedSaid })})`);
   }
@@ -22511,7 +22562,7 @@ async function gesturesRound4(group: string): Promise<void> {
         cueOpacity: Number(getComputedStyle(cue).opacity),
         spinner: getComputedStyle(spinner).display !== "none",
         text: el.querySelector("[data-pull-refresh-text]")!.textContent,
-        status: el.querySelector("[data-pull-refresh-status]")!.textContent,
+        status: [...document.querySelectorAll("[data-ui-announcer]")].map((e) => e.textContent).join(""),
         first: (content.querySelector("li")?.textContent ?? "").replace(/\s+/g, " ").trim(),
         scrollTop: el.querySelector<HTMLElement>(".pull-refresh__viewport")!.scrollTop,
       };
@@ -22622,7 +22673,7 @@ async function gesturesRound4(group: string): Promise<void> {
         event.preventDefault();
         setTimeout(() => detail.done(), 300);
       };
-      document.addEventListener("pullrefresh:refresh", answer, { once: true });
+      document.addEventListener("pull-refresh:refresh", answer, { once: true });
     });
     const c = await center(p, "#cat-pull-event .pull-refresh__viewport");
     await mouseDrag(p, { x: c.x, y: c.top + 24 }, 0, 220, { steps: 16 });
@@ -22634,7 +22685,7 @@ async function gesturesRound4(group: string): Promise<void> {
     check(
       during.state === "refreshing" && seen.join() === "cat-pull-event>cat-pull-event-content" &&
         done.status === "Updated" && done.state === "idle",
-      `pull-refresh: without the runtime the pullrefresh:refresh event refreshes, done() settles it (${
+      `pull-refresh: without the runtime the pull-refresh:refresh event refreshes, done() settles it (${
         JSON.stringify({ during, done, seen })
       })`,
     );
@@ -22673,7 +22724,8 @@ async function gesturesRound4(group: string): Promise<void> {
     const failed = await pr(p, "cat-pull-event");
     const refreshed = await p.evaluate(() => (window as unknown as { refreshed: string[] }).refreshed);
     check(
-      refreshed.join() === "cat-pull-event-content" && failed.status === "Couldn't refresh" && failed.state === "idle",
+      refreshed.join() === "cat-pull-event-content" && failed.status.includes("Could not refresh. Try again.") &&
+        failed.state === "failed",
       `pull-refresh: rapid.refresh(target) runs on the content region and a rapid:error says so (${
         JSON.stringify({ refreshed, failed })
       })`,
@@ -22683,7 +22735,7 @@ async function gesturesRound4(group: string): Promise<void> {
       const w = window as unknown as { rapid: unknown; fell: number };
       w.fell = 0;
       w.rapid = { refresh: () => Promise.resolve(false) };
-      document.addEventListener("pullrefresh:refresh", (e) => {
+      document.addEventListener("pull-refresh:refresh", (e) => {
         w.fell++;
         e.preventDefault();
         (e as CustomEvent).detail.done();
@@ -22789,7 +22841,7 @@ async function gesturesRound4(group: string): Promise<void> {
       return {
         top: top?.getAttribute("data-card-stack-card") ?? null,
         position: el.querySelector(".card-stack__position")!.textContent,
-        status: el.querySelector("[data-card-stack-status]")!.textContent,
+        status: document.querySelector("[data-ui-announcer]")?.textContent ?? "",
         result: (el.querySelector(".card-stack__result")?.textContent ?? "").replace(/\s+/g, " ").trim(),
         x: top ? parseFloat(top.style.getPropertyValue("--card-stack-x")) || 0 : 0,
         rotate: top ? parseFloat(top.style.getPropertyValue("--card-stack-rotate")) || 0 : 0,
@@ -22898,7 +22950,7 @@ async function gesturesRound4(group: string): Promise<void> {
     await p.evaluate(() => {
       const w = window as unknown as { chosen: unknown[] };
       w.chosen = [];
-      document.addEventListener("cardstack:choose", (e) => {
+      document.addEventListener("card-stack:choose", (e) => {
         const d = (e as CustomEvent).detail;
         w.chosen.push({ card: d.card, choice: d.choice, element: d.element.id, cancelable: e.cancelable });
       });
@@ -22923,7 +22975,7 @@ async function gesturesRound4(group: string): Promise<void> {
             cancelable: true,
           }]) &&
         after.top === "docs" && after.status === "Saved Product launch page. Card 2 of 3: Docs home" && width <= 0,
-      `card-stack: a finger swipe fires cardstack:choose and keeps the page width (${
+      `card-stack: a finger swipe fires card-stack:choose and keeps the page width (${
         JSON.stringify({ chosen, after, width })
       })`,
     );
@@ -22934,14 +22986,14 @@ async function gesturesRound4(group: string): Promise<void> {
     const vertical = await cs(p, "cat-stack-event");
     check(vertical.top === "docs", `card-stack: a vertical finger drag decided a card (${JSON.stringify(vertical)})`);
     // Cancelled: the card stays.
-    await p.evaluate(() => document.addEventListener("cardstack:choose", (e) => e.preventDefault(), { once: true }));
+    await p.evaluate(() => document.addEventListener("card-stack:choose", (e) => e.preventDefault(), { once: true }));
     await p.focus("#cat-stack-event [data-card-stack-deck]");
     await p.keyboard.press("ArrowLeft");
     await pause(200);
     const kept = await cs(p, "cat-stack-event");
     check(
       kept.top === "docs",
-      `card-stack: a cancelled cardstack:choose still took the card (${JSON.stringify(kept)})`,
+      `card-stack: a cancelled card-stack:choose still took the card (${JSON.stringify(kept)})`,
     );
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(overflow <= 0, `card-stack: the page overflows sideways at 375 (${overflow}px)`);
@@ -23008,7 +23060,7 @@ async function effectPartials(group: string): Promise<void> {
         label: getComputedStyle(el.querySelector(".btn__face")!).visibility,
         text: face.textContent!.trim(),
         drawn: Number.parseFloat(getComputedStyle(el.querySelector(".btn__tick polyline")!).strokeDashoffset),
-        said: document.querySelector("#toast-region")?.textContent?.includes("Done") ?? false,
+        said: [...document.querySelectorAll("[data-ui-announcer]")].some((el) => el.textContent?.includes("Done")),
       };
     });
     check(
@@ -26047,7 +26099,7 @@ async function brevilyRound5Auth(group: string): Promise<void> {
   await lp.evaluate(() => {
     const w = window as unknown as { lockLog: string[] };
     w.lockLog = [];
-    for (const t of ["lock:locked", "lock:unlocked"]) {
+    for (const t of ["lock-screen:lock", "lock-screen:unlock"]) {
       document.addEventListener(t, (e) => w.lockLog.push(`${t}:${(e as CustomEvent).detail?.reason}`));
     }
   });
@@ -26069,7 +26121,7 @@ async function brevilyRound5Auth(group: string): Promise<void> {
   let s = await state();
   check(
     s.modal && s.frame === "locked" && s.focus === "cat-lockpw-form-password" && s.slot === 1 &&
-      s.log === "lock:locked:demand",
+      s.log === "lock-screen:lock:demand",
     `lock-screen: Lock now did not open the modal with focus in a fresh form (${JSON.stringify(s)})`,
   );
   await axePass(lp, "components/lock-screen.html (locked)");
@@ -26093,7 +26145,7 @@ async function brevilyRound5Auth(group: string): Promise<void> {
   const back = await lp.evaluate(() => document.activeElement?.getAttribute("data-lock-now"));
   check(
     !s.modal && s.slot === 0 && s.draft === "half a sentence" && back === "#cat-lock" &&
-      s.log === "lock:locked:demand,lock:unlocked:demand",
+      s.log === "lock-screen:lock:demand,lock-screen:unlock:demand",
     `lock-screen: the right password did not unlock, empty the form, return focus and keep the draft (${
       JSON.stringify({ ...s, back })
     })`,
@@ -26110,7 +26162,7 @@ async function brevilyRound5Auth(group: string): Promise<void> {
     log: (window as unknown as { lockLog: string[] }).lockLog.at(-1),
   }));
   check(
-    idle.modal && idle.log === "lock:locked:idle",
+    idle.modal && idle.log === "lock-screen:lock:idle",
     `lock-screen: an idle page did not lock itself (${JSON.stringify(idle)})`,
   );
   await lp.close();
@@ -26426,12 +26478,5377 @@ async function brevilyRound5Display(group: string): Promise<void> {
   }
 }
 
+/* ============================================================================
+ * Review round 3 (2026-12-25). One block per area, each in a region of its
+ * own. `r3At` opens a component's page in a tab of its own and closes it,
+ * so a media emulation (touch, print, reduced motion, scripting off) never
+ * leaks into the next check; `r3Page` does the same for any other demo
+ * page. CATALOGUE_BLOCK=review3A runs one block alone (no render pass).
+ * ========================================================================== */
+type R3Open = {
+  width?: number;
+  height?: number;
+  rtl?: boolean;
+  reduced?: boolean;
+  js?: boolean;
+  print?: boolean;
+  touch?: boolean;
+  scheme?: "light" | "dark";
+  /** No transitions: the state under test, not a frame of the way to it. */
+  still?: boolean;
+};
+async function r3Open(path: string, opts: R3Open, measure: (p: Page) => Promise<void>, where: string): Promise<void> {
+  const p = await browser.newPage();
+  await p.emulateMediaFeatures([
+    { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    { name: "prefers-color-scheme", value: opts.scheme ?? "light" },
+  ]);
+  await p.setViewport({ width: opts.width ?? 1280, height: opts.height ?? 900, hasTouch: !!opts.touch });
+  if (opts.js === false) await p.setJavaScriptEnabled(false);
+  if (opts.print) await p.emulateMediaType("print");
+  p.on("pageerror", (e) => fail(`${path} (${where}): pageerror: ${e}`));
+  p.on("dialog", (d) => d.accept().catch(() => {}));
+  // file:// pages share one localStorage: start from the defaults.
+  await p.evaluateOnNewDocument(() => {
+    try {
+      localStorage.clear();
+    } catch { /* about:blank */ }
+  });
+  await p.goto(`file://${root}/${path}`, { waitUntil: "networkidle0", timeout: 30000 });
+  await p.bringToFront();
+  if (opts.still) await p.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+  if (opts.rtl) await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+  await measure(p).catch((e) => fail(`${where}: ${path} threw: ${e}`));
+  await p.close();
+}
+/** A component's page (`demo/components/<name>.html`). Runs only in that component's own group. */
+async function r3At(group: string, name: string, opts: R3Open, measure: (p: Page) => Promise<void>): Promise<void> {
+  if (entries.find((e) => e.name === name)?.group !== group) return;
+  await r3Open(fileOf(name), opts, measure, `${group}, review round 3`);
+}
+/** Any other demo page (`admin/tables.html`, `frames/sidebar.html`). Runs when the loop is on `when`. */
+async function r3Page(
+  group: string,
+  when: string,
+  path: string,
+  opts: R3Open,
+  measure: (p: Page) => Promise<void>,
+): Promise<void> {
+  if (group !== when) return;
+  await r3Open(path, opts, measure, `${group}, review round 3`);
+}
+
+/* ---------------------------------------------------------------------------
+ * review3Renames: kit-wide renames: the old names are gone, the new ones work.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3Renames(group: string): Promise<void> {
+  /** Counts each event name from now on; `prevent` cancels the ones the page would otherwise act on. */
+  const listen = (p: Page, names: string[], prevent = false) =>
+    p.evaluate(
+      (list, cancel) => {
+        const heard: Record<string, number> = {};
+        (window as unknown as { r3Heard: Record<string, number> }).r3Heard = heard;
+        for (const name of list) {
+          heard[name] = 0;
+          document.addEventListener(name, (event) => {
+            heard[name]++;
+            if (cancel) event.preventDefault();
+          });
+        }
+      },
+      names,
+      prevent,
+    );
+  const heard = (p: Page) =>
+    p.evaluate(() => ({ ...(window as unknown as { r3Heard: Record<string, number> }).r3Heard }));
+  const once = async (p: Page, name: string, old: string, what: string) => {
+    const seen = await heard(p);
+    check(
+      seen[name] === 1 && seen[old] === 0,
+      `${what}: ${name} fired ${seen[name]} times (expected 1), the old ${old} ${seen[old]} times (expected 0)`,
+    );
+  };
+  const push = (p: Page, channel: string, data: unknown) =>
+    p.evaluate(
+      (c, d) => document.dispatchEvent(new CustomEvent("rapid:push", { detail: { channel: c, data: d } })),
+      channel,
+      data,
+    );
+
+  await r3At(group, "card-stack", {}, async (p) => {
+    await listen(p, ["card-stack:choose", "cardstack:choose"]);
+    await p.focus("#cat-stack-event [data-card-stack-deck]");
+    await p.keyboard.press("ArrowRight");
+    await pause(500);
+    await once(p, "card-stack:choose", "cardstack:choose", "card-stack: a card kept with the arrow key");
+  });
+
+  await r3At(group, "pull-refresh", {}, async (p) => {
+    await listen(p, ["pull-refresh:refresh", "pullrefresh:refresh"]);
+    await p.$eval("#cat-pull-event [data-pull-refresh-button]", (el) => (el as HTMLElement).click());
+    await pause(300);
+    await once(p, "pull-refresh:refresh", "pullrefresh:refresh", "pull-refresh: the refresh button");
+  });
+
+  await r3At(group, "like-button", {}, async (p) => {
+    await listen(p, ["like-button:change", "like:change"]);
+    await p.$eval("#cat-like-size-sm", (el) => {
+      (el as HTMLElement).click();
+    });
+    await pause(200);
+    await once(p, "like-button:change", "like:change", "like-button: a press");
+  });
+
+  await r3At(group, "split-pane", {}, async (p) => {
+    await listen(p, ["split-pane:change", "split:change"]);
+    await p.focus("[data-catalogue] [data-split-separator]");
+    await p.keyboard.press("ArrowRight");
+    await pause(100);
+    await once(p, "split-pane:change", "split:change", "split-pane: an arrow key on the separator");
+  });
+
+  await r3At(group, "streaming-text", {}, async (p) => {
+    await listen(p, ["streaming-text:done", "stream:done"]);
+    await push(p, "cat-stream", { text: "a few words" });
+    await push(p, "cat-stream", { done: true });
+    await pause(100);
+    await once(p, "streaming-text:done", "stream:done", "streaming-text: the end of a reply");
+  });
+
+  await r3At(group, "shortcuts", {}, async (p) => {
+    await listen(p, ["shortcuts:activate", "shortcut:activate"], true);
+    await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await p.keyboard.press("c");
+    await pause(200);
+    await once(p, "shortcuts:activate", "shortcut:activate", "shortcuts: the key of a page action");
+  });
+
+  await r3At(group, "lock-screen", {}, async (p) => {
+    await listen(p, ["lock-screen:lock", "lock:locked", "lock-screen:unlock", "lock:unlocked"]);
+    await p.$eval('[data-lock-now="#cat-lock"]', (el) => (el as HTMLElement).click());
+    await p.waitForSelector("#cat-lockpw-form-password", { visible: true, timeout: 5000 });
+    await pause(400);
+    await once(p, "lock-screen:lock", "lock:locked", "lock-screen: Lock now");
+    await p.type("#cat-lockpw-form-password", "letmein");
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => !(document.getElementById("cat-lock") as HTMLDialogElement).open, { timeout: 8000 });
+    await pause(100);
+    await once(p, "lock-screen:unlock", "lock:unlocked", "lock-screen: the right password");
+  });
+
+  // One attribute for a channel: a Presence nested in a LiveFeed follows its
+  // own, and the feed never takes the stack's pushes for its own.
+  await r3At(group, "live-feed", {}, async (p) => {
+    const { Presence } = await import("../../components/presence/presence.ts");
+    const { render } = await import("@tundralibs/rapid/ui");
+    const markup = render(Presence({ id: "r3-people", channel: "r3-room", users: [{ id: "ada", name: "Ada" }] }));
+    await p.$eval("#cat-feed-auto", (el, m) => el.insertAdjacentHTML("afterbegin", m), markup);
+    await pause(150);
+    const read = () =>
+      p.evaluate(() => ({
+        items: document.querySelectorAll("#cat-feed-auto [data-live-feed-list] > *").length,
+        people: document.querySelectorAll("#r3-people [data-presence-stack] > [data-presence-user]").length,
+      }));
+    const start = await read();
+    await push(p, "r3-room", { join: { id: "bo", name: "Bo" } });
+    await pause(300);
+    const joined = await read();
+    await push(p, "cat-feed-auto", { id: "r3-1", title: "New", text: "pushed", href: "#" });
+    await pause(300);
+    const added = await read();
+    check(
+      start.people === 1 && joined.people === 2 && joined.items === start.items,
+      `data-live-channel: a push to a nested Presence's channel must reach it and not the feed around it (${
+        JSON.stringify({ start, joined })
+      })`,
+    );
+    check(
+      added.items === joined.items + 1 && added.people === 2,
+      `data-live-channel: a push to the feed's channel must add one item and leave the nested Presence alone (${
+        JSON.stringify({ joined, added })
+      })`,
+    );
+  });
+
+  // The renamed words still reach the page.
+  await r3At(group, "tour", { reduced: true }, async (p) => {
+    const tour = await p.evaluate(() => {
+      const root = document.querySelector("[data-tour]:has([data-tour-target])") as HTMLElement;
+      document.querySelector<HTMLElement>(`[data-tour-start="#${root.id}"]`)?.click();
+      const next = root.querySelector("[data-tour-next]") as HTMLElement;
+      const progress = root.querySelector("[data-tour-progress]") as HTMLElement;
+      const total = root.querySelectorAll("[data-tour-step]").length;
+      const first = {
+        progress: progress.textContent,
+        next: next.textContent,
+        spot: !!root.querySelector(".tour__spot"),
+      };
+      for (let i = 1; i < total; i++) next.click();
+      return { total, first, last: { progress: progress.textContent, next: next.textContent } };
+    });
+    check(
+      tour.first.progress === `1 of ${tour.total}` && tour.last.progress === `${tour.total} of ${tour.total}` &&
+        tour.first.next !== tour.last.next && !!tour.last.next,
+      `tour: the step count or the Next / Done words did not come from data-label-* (${JSON.stringify(tour)})`,
+    );
+  });
+  await r3At(group, "data-table", {}, async (p) => {
+    const bar = await p.evaluate(() => {
+      const offer = [...document.querySelectorAll<HTMLElement>("[data-bulk-select-all]")].find((el) =>
+        !el.closest("template")
+      )!;
+      const table = offer.closest(".data-table") as HTMLElement;
+      table.querySelector<HTMLInputElement>("[data-select-all]")!.click();
+      const label = offer.textContent;
+      offer.click();
+      const words = (name: string) => offer.getAttribute(`data-label-${name}`);
+      return {
+        label: label === words("select-all"),
+        clear: offer.textContent === words("clear-selection"),
+        all: table.querySelector("[data-bulk-count]")!.textContent === words("all-selected"),
+        said: [label, offer.textContent],
+      };
+    });
+    check(
+      bar.label && bar.clear && bar.all && bar.said.every(Boolean),
+      `data-table: the bulk bar's words did not come from data-label-* (${JSON.stringify(bar)})`,
+    );
+  });
+  await r3At(group, "modal", {}, async (p) => {
+    const asked = await p.evaluate(() => {
+      const trigger = document.querySelector("[data-catalogue] [data-confirm-type]") as HTMLElement;
+      trigger.click();
+      const dialog = document.querySelector("dialog[data-confirm-dialog][open]");
+      return {
+        word: trigger.getAttribute("data-confirm-type"),
+        text: dialog?.querySelector("[data-label-type]")?.textContent ?? "",
+      };
+    });
+    check(
+      asked.text === `Type ${asked.word} to confirm.`,
+      `modal: the type-to-confirm line did not come from data-label-type (${JSON.stringify(asked)})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3Fields: the field contract: every field control takes and honours the same props.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3Fields(group: string): Promise<void> {
+  const where = `${group}: field contract`;
+  type Field = { key: string; label: string; focus: string | null; ids: string[] };
+  /** Names Chrome computes for elements, by selector. */
+  const namesOf = async (p: Page, selectors: string[]): Promise<Record<string, string>> => {
+    const cdp = await p.createCDPSession();
+    const { root: dom } = await cdp.send("DOM.getDocument", { depth: 0 });
+    const names: Record<string, string> = {};
+    for (const selector of selectors) {
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: dom.nodeId, selector });
+      const { nodes } = await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+      names[selector] = String(nodes[0]?.name?.value ?? "").replace(/\s+/g, " ").trim();
+    }
+    await cdp.detach();
+    return names;
+  };
+  const judge = (p: Page, fields: Field[], mode: string) =>
+    namesOf(p, fields.flatMap((f) => f.ids.map((id) => `[data-r3="${id}"]`))).then((names) => {
+      for (const f of fields) {
+        const said = f.ids.map((id) => names[`[data-r3="${id}"]`]);
+        // A radio is named by its own option; its group carries the field's label.
+        check(
+          said.some((name) => name.startsWith(f.label)) &&
+            said.every((name) => name.split(f.label).length <= 2),
+          `${where} (${mode}): ${f.key} is not named "${f.label}…" once (${JSON.stringify(said)})`,
+        );
+      }
+    });
+
+  // With the script: a click on the label lands in the control, which it names.
+  await r3At(group, "form-field", { still: true }, async (p) => {
+    const fields: Field[] = await p.evaluate(() => {
+      let n = 0;
+      const mark = (el: Element) => (el.setAttribute("data-r3", String(++n)), String(n));
+      return [...document.querySelectorAll<HTMLElement>("#cat-ff-all .form-field")]
+        .filter((field) => field.querySelector(":scope > label[id^='cat-ff-all-']"))
+        .map((field) => {
+          const label = field.querySelector<HTMLLabelElement>(":scope > label")!;
+          (document.activeElement as HTMLElement | null)?.blur();
+          label.click();
+          const on = document.activeElement as HTMLElement;
+          const inside = field.contains(on) && on !== field;
+          const groups: Element[] = [];
+          for (let el = inside ? on.parentElement : null; el && el !== field; el = el.parentElement) {
+            if (el.matches("[role=group], [role=radiogroup]")) groups.push(el);
+          }
+          return {
+            key: label.htmlFor.replace("cat-ff-all-", ""),
+            label: label.textContent!.trim(),
+            focus: inside ? on.id || on.className : null,
+            // A label on a button presses it: the Select and the colour picker open, focus goes into the panel.
+            ids: inside ? [label.control?.matches("button") ? label.control : on, ...groups].map(mark) : [],
+          };
+        });
+    });
+    check(fields.length === 28, `${where}: 28 controls in #cat-ff-all (${fields.length})`);
+    for (const f of fields) check(f.focus, `${where}: a click on "${f.label}" does not reach the ${f.key} control`);
+    await judge(p, fields, "script");
+  });
+
+  // Without it: the native field on show has the label's name.
+  await r3At(group, "form-field", { js: false }, async (p) => {
+    const fields: Field[] = await p.evaluate(() => {
+      let n = 0;
+      const mark = (el: Element) => (el.setAttribute("data-r3", String(++n)), String(n));
+      return [...document.querySelectorAll<HTMLElement>("#cat-ff-all .form-field")]
+        .filter((field) => field.querySelector(":scope > label[id^='cat-ff-all-']"))
+        .map((field) => {
+          const label = field.querySelector<HTMLLabelElement>(":scope > label")!;
+          const shown = [...field.querySelectorAll<HTMLElement>("input:not([type=hidden]), select, textarea")]
+            .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden");
+          const group = shown[0]?.closest("[role=group], [role=radiogroup]");
+          return {
+            key: label.htmlFor.replace("cat-ff-all-", ""),
+            label: label.textContent!.trim(),
+            focus: shown[0]?.id ?? null,
+            ids: [...shown.slice(0, 2), ...(group && field.contains(group) ? [group] : [])].map(mark),
+          };
+        });
+    });
+    // A toggle group is buttons only: nothing to fill in without the script.
+    await judge(p, fields.filter((f) => f.key !== "toggle"), "no script");
+  });
+
+  // Read-only pickers show their value and never open or change.
+  await r3At(group, "form-field", { still: true }, async (p) => {
+    const read = () =>
+      p.evaluate(() => ({
+        open: document.querySelectorAll(
+          "#cat-ff-readonly :is(.datepicker__panel, .timepicker__list, .monthpicker__panel):not([hidden])",
+        ).length,
+        expanded: document.querySelectorAll('#cat-ff-readonly [aria-expanded="true"]').length,
+        values: ["date", "month", "time"].map((t) =>
+          document.querySelector<HTMLInputElement>(`#cat-ff-readonly [name="ro_${t}"]`)?.value
+        ),
+      }));
+    const before = await read();
+    for (const id of ["cat-ff-ro-date-trigger", "cat-ff-ro-month-trigger", "cat-ff-ro-time"]) {
+      await p.evaluate(
+        (sel) => document.getElementById(sel)?.scrollIntoView({ block: "center", behavior: "instant" }),
+        id,
+      );
+      await p.click(`#${id}`);
+      for (const key of ["ArrowDown", "ArrowUp", "ArrowUp", "F4", "7", "Backspace"] as const) {
+        await p.keyboard.press(key);
+      }
+      const after = await read();
+      check(
+        after.open === 0 && after.expanded === 0 && JSON.stringify(after.values) === JSON.stringify(before.values) &&
+          before.values.every(Boolean),
+        `${where}: the read-only #${id} opened or changed (${JSON.stringify({ before, after })})`,
+      );
+    }
+  });
+
+  // An invalid slider, colour picker and toggle group wear the danger colour, and drop it with the attribute.
+  await r3At(group, "form-field", { still: true }, async (p) => {
+    const seen = await p.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--color-danger)";
+      document.body.append(probe);
+      const danger = getComputedStyle(probe).color;
+      const at = (id: string) => document.getElementById(`cat-ff-all-${id}`)!;
+      const look = (on: Element, paint: Element, prop: "borderTopColor" | "outlineColor") => {
+        const rest = getComputedStyle(paint)[prop];
+        on.setAttribute("aria-invalid", "true");
+        const bad = getComputedStyle(paint)[prop];
+        on.removeAttribute("aria-invalid");
+        return bad === danger && rest !== danger && (prop !== "outlineColor" || bad !== rest);
+      };
+      const slider = at("slider");
+      return {
+        slider: look(slider, slider.parentElement!.querySelector(".slider__thumb")!, "borderTopColor"),
+        color: look(at("color"), at("color"), "borderTopColor"),
+        toggle: look(at("toggle"), at("toggle"), "outlineColor"),
+      };
+    });
+    for (const [name, ok] of Object.entries(seen)) {
+      check(ok, `${where}: an invalid ${name} is not in the danger colour`);
+    }
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3Shared: shared helpers: keys, layers, dialogs, announcements, copy, dismissal.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3Shared(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { Dropdown } = await import("../../components/dropdown/dropdown.ts");
+  const { SwipeRow } = await import("../../components/effects/effects.ts");
+  type Ui = {
+    uiKeys: {
+      step: (e: Event, o?: object) => number;
+      edge: (e: Event) => string | null;
+      move: (e: Event, items: Element[], o?: object) => Element | null;
+      typeahead: (e: Event, items: Element[], o?: object) => Element | null | undefined;
+    };
+    uiFocus: { list: (root: Element) => Element[] };
+    uiFormat: { url: (t: string, v: object) => string | null };
+    uiLive: { announce: (t: string | string[], o?: object) => void };
+    uiLayer: { transient: (el: Element, close: () => void) => void };
+  };
+  const focused = (p: Page) =>
+    p.evaluate(() => {
+      const el = document.activeElement;
+      return !el || el === document.body ? "body" : el.id ? `#${el.id}` : `${el.localName}.${el.className}`;
+    });
+
+  // Scroll lock and focus return.
+  await r3At(group, "modal", {}, async (p) => {
+    const opener = '[data-modal-open="#cat-modal-1"]';
+    await p.$eval(opener, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(100);
+    const read = () => p.evaluate(() => ({ y: Math.round(scrollY) }));
+    const before = await read();
+    await p.click(opener);
+    await pause(500);
+    await p.mouse.move(5, 5);
+    await p.mouse.wheel({ deltaY: 300 });
+    await pause(200);
+    const wheeled = await read();
+    check(
+      wheeled.y === before.y,
+      `modal: a wheel over the backdrop scrolled the page behind it (${before.y} to ${wheeled.y})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(500);
+    const after = await read();
+    check(
+      after.y === before.y,
+      `modal: closing it did not leave the page where it was (${JSON.stringify({ before, after })})`,
+    );
+    await p.mouse.wheel({ deltaY: 200 });
+    await pause(300);
+    check((await read()).y !== after.y, "modal: the page still does not scroll after the dialog closed");
+
+    // A reset the app cancelled leaves the dialog's edits, so also its guard.
+    const dirty = await p.evaluate(() => {
+      const dialog = document.createElement("dialog");
+      dialog.setAttribute("data-dialog-guard", "");
+      dialog.setAttribute("data-dialog-dirty", "");
+      const form = dialog.appendChild(document.createElement("form"));
+      document.body.append(dialog);
+      form.addEventListener("reset", (e) => e.preventDefault(), { once: true });
+      form.reset();
+      const kept = dialog.hasAttribute("data-dialog-dirty");
+      form.reset();
+      const cleaned = !dialog.hasAttribute("data-dialog-dirty");
+      dialog.remove();
+      return kept && cleaned;
+    });
+    check(dirty, "dialog guard: a cancelled reset must keep the dirty mark, a real one clears it");
+
+    // An open dialog that a swap takes away must not leave the page locked.
+    await p.$eval(opener, (el) => (el as HTMLElement).click());
+    await pause(400);
+    const lock = await p.evaluate(async () => {
+      const held = () => getComputedStyle(document.documentElement).overflowY;
+      const open = held();
+      document.querySelector("#cat-modal-1")!.remove();
+      await new Promise((r) => setTimeout(r, 50));
+      return { open, gone: held() };
+    });
+    check(
+      lock.open === "hidden" && lock.gone !== "hidden",
+      `modal: removing the open dialog left the page locked (${JSON.stringify(lock)})`,
+    );
+  });
+
+  // Nothing moves sideways when the scrollbar goes. Headless Chrome hides
+  // scrollbars by a flag, so this needs a browser started without it.
+  if (group === "feedback") {
+    const { CHROME_PATH } = await import("./browser.ts");
+    const { default: puppeteer } = await import("puppeteer-core");
+    const own = await puppeteer.launch({
+      headless: true,
+      executablePath: CHROME_PATH,
+      ignoreDefaultArgs: ["--hide-scrollbars"],
+      args: getEnv().CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : [],
+    });
+    try {
+      const p = await own.newPage();
+      await p.goto(`file://${await realPath("demo/components/modal.html")}`);
+      await p.addStyleTag({ content: "::-webkit-scrollbar { width: 15px; }" });
+      await pause(400);
+      const read = () =>
+        p.evaluate(() => ({
+          bar: innerWidth - document.documentElement.clientWidth,
+          right: document.querySelector("#main-content")!.getBoundingClientRect().right,
+          held: getComputedStyle(document.documentElement).overflowY === "hidden",
+        }));
+      const before = await read();
+      await p.$eval('[data-modal-open="#cat-modal-1"]', (el) => (el as HTMLElement).click());
+      await pause(500);
+      const open = await read();
+      await p.keyboard.press("Escape");
+      await pause(500);
+      const after = await read();
+      check(
+        before.bar > 0 && open.held && open.right === before.right && !after.held && after.right === before.right,
+        `modal: the page moved sideways as its scrollbar went and came back (${
+          JSON.stringify({ before, open, after })
+        })`,
+      );
+    } finally {
+      await own.close();
+    }
+  }
+
+  // A confirmation asked by an item of a menu that closes.
+  const menu = render(Dropdown({
+    id: "r3-menu",
+    trigger: "Row",
+    items: [{ label: "Edit", href: "#" }, { label: "Delete", attrs: { id: "r3-del", "data-confirm": "Sure?" } }],
+  }));
+  const item = render(Dropdown({
+    id: "r3-open",
+    trigger: "New",
+    items: [{ label: "Form", attrs: { id: "r3-form", "data-modal-open": "#cat-modal-1" } }],
+  }));
+  await r3At(group, "modal", {}, async (p) => {
+    await p.evaluate((a, b) => document.querySelector("main")!.insertAdjacentHTML("afterbegin", a + b), menu, item);
+    for (const [panel, pick] of [["r3-menu", "r3-del"], ["r3-open", "r3-form"]]) {
+      await p.focus(`[data-toggle="#${panel}-panel"]`);
+      await p.keyboard.press("Enter");
+      await pause(300);
+      await p.focus(`#${pick}`);
+      await p.keyboard.press("Enter");
+      await pause(500);
+      const shown = await p.evaluate(() => !!document.querySelector("dialog:modal"));
+      await p.keyboard.press("Escape");
+      await pause(600);
+      const back = await p.evaluate((id) => {
+        const el = document.activeElement;
+        return el?.getAttribute("data-toggle") === `#${id}-panel`;
+      }, panel);
+      check(shown && back, `modal: closed after #${pick} in a menu opened it, focus went to ${await focused(p)}`);
+    }
+  });
+
+  await r3At(group, "sheet", { width: 390, touch: true }, async (p) => {
+    const y = () => p.evaluate(() => Math.round(scrollY));
+    await p.$eval("[data-sheet-open]", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).click();
+    });
+    await pause(600);
+    const before = await y();
+    await p.mouse.move(5, 5);
+    await p.mouse.wheel({ deltaY: 300 });
+    await pause(200);
+    check(await y() === before, "sheet: a wheel over the backdrop scrolled the page behind it");
+  });
+
+  // Escape closes one thing.
+  await r3At(group, "modal", {}, async (p) => {
+    const row = render(SwipeRow({
+      id: "r3-swipe",
+      item: "Draft",
+      content: html`Draft`,
+      actions: { end: [{ label: "Archive", post: "archive" }] },
+    }));
+    await p.$eval('[data-modal-open="#cat-modal-1"]', (el) => (el as HTMLElement).click());
+    await p.evaluate((h) => {
+      document.querySelector("#cat-modal-1 .modal__body")!.insertAdjacentHTML("beforeend", h);
+    }, row);
+    await pause(400);
+    const state = () =>
+      p.evaluate(() => ({
+        row: !!document.querySelector("#cat-modal-1 [data-swipe-opened]"),
+        dialog: document.querySelector<HTMLDialogElement>("#cat-modal-1")!.open,
+      }));
+    await p.$eval("#cat-modal-1 [data-swipe-toggle]", (el) => (el as HTMLElement).click());
+    await pause(300);
+    const open = await state();
+    await p.keyboard.press("Escape");
+    await pause(500);
+    const first = await state();
+    check(
+      open.row && !first.row && first.dialog,
+      `swipe row in a modal: one Escape must close the row and leave the dialog (${JSON.stringify({ open, first })})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(500);
+    check(!(await state()).dialog, "swipe row in a modal: the second Escape did not close the dialog");
+  });
+  await r3Page(group, "cards", "frames/docs.html", { width: 800 }, async (p) => {
+    const toc = ".layout__toc-toggle";
+    const nav = "[data-toggle-class]:not(.layout__toc-toggle)";
+    const state = () =>
+      p.evaluate(
+        (a, b) => [a, b].map((s) => document.querySelector(s)!.getAttribute("aria-expanded")).join(),
+        toc,
+        nav,
+      );
+    await p.click(toc);
+    await p.click(nav);
+    await pause(500);
+    const both = await state();
+    await p.keyboard.press("Escape");
+    await pause(500);
+    const one = await state();
+    const onOpener = await p.evaluate((s) => document.activeElement === document.querySelector(s), nav);
+    check(
+      both === "true,true" && one === "true,false" && onOpener,
+      `docs layout: Escape must close the drawer alone, focus on its toggle (${both}, then ${one}, ${await focused(
+        p,
+      )})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(300);
+    check(await state() === "false,false", "docs layout: the second Escape did not close the table of contents");
+  });
+
+  // Dismissing from the keyboard keeps the place; a press moves nothing.
+  await r3At(group, "alert", {}, async (p) => {
+    const buttons = "[data-dismissible] [data-dismiss]";
+    await p.focus(`#cat-alert-stored [data-dismiss]`);
+    await p.keyboard.press("Enter");
+    await pause(500);
+    check(
+      await p.evaluate(() => !document.querySelector("#cat-alert-stored")) && await focused(p) !== "body",
+      `alert: dismissed from the keyboard, focus fell to ${await focused(p)}`,
+    );
+    await p.evaluate((s) => {
+      const box = document.querySelector(s)!.closest("[data-dismissible]")!;
+      box.id = "r3-named";
+      box.setAttribute("data-dismiss-return", "#r3-back");
+      box.insertAdjacentHTML("afterend", '<button id="r3-back">Back</button>');
+    }, buttons);
+    await p.focus("#r3-named [data-dismiss]");
+    await p.keyboard.press("Enter");
+    await pause(500);
+    check(await focused(p) === "#r3-back", `alert: data-dismiss-return was not followed (${await focused(p)})`);
+  });
+
+  // Copying is heard, and so is a copy that fails.
+  await r3At(group, "button", {}, async (p) => {
+    const copy = (works: boolean, command: boolean) =>
+      p.evaluate(
+        async (works, command) => {
+          Object.defineProperty(navigator, "clipboard", {
+            configurable: true,
+            value: { writeText: () => works ? Promise.resolve() : Promise.reject(new Error("refused")) },
+          });
+          let taken = "";
+          document.execCommand = () => {
+            taken = (document.activeElement as HTMLTextAreaElement).value;
+            return command;
+          };
+          const heard: string[] = [];
+          const seen = new MutationObserver((records) => {
+            for (const r of records) {
+              const live = (r.target as Element).closest?.("[aria-live]");
+              const text = live?.textContent?.trim();
+              if (text && live!.getAttribute("aria-live") !== "off") {
+                heard.push(`${live!.getAttribute("aria-live")}:${text}`);
+              }
+            }
+          });
+          seen.observe(document.body, { childList: true, subtree: true });
+          const events: string[] = [];
+          const note = (e: Event) => events.push(e.type);
+          document.addEventListener("copy:done", note);
+          document.addEventListener("copy:error", note);
+          const button = document.querySelector<HTMLElement>("#cat-copy")!;
+          button.focus();
+          button.click();
+          await new Promise((r) => setTimeout(r, 300));
+          seen.disconnect();
+          document.removeEventListener("copy:done", note);
+          document.removeEventListener("copy:error", note);
+          return {
+            heard,
+            events: events.join(),
+            taken,
+            copied: button.hasAttribute("data-copied"),
+            failed: button.hasAttribute("data-copy-failed"),
+            kept: document.activeElement === button,
+          };
+        },
+        works,
+        command,
+      );
+    const done = await copy(true, false);
+    check(
+      done.events === "copy:done" && done.copied && done.heard.includes("polite:Copied"),
+      `copy: a copy must be announced from a region that is read out (${JSON.stringify(done)})`,
+    );
+    const refused = await copy(false, false);
+    check(
+      refused.events === "copy:error" && refused.failed && !refused.copied && refused.kept &&
+        refused.heard.some((t) => t.startsWith("assertive:")),
+      `copy: a refused copy must say so and fire copy:error (${JSON.stringify(refused)})`,
+    );
+    const older = await copy(false, true);
+    check(
+      older.events === "copy:done" && older.copied && !older.failed && older.taken === "https://go.acme.com/spring",
+      `copy: the older copy command must be tried when the Clipboard API refuses (${JSON.stringify(older)})`,
+    );
+    const said = await p.evaluate(async () => {
+      const ui = globalThis as unknown as Ui;
+      await new Promise((r) => setTimeout(r, 5200));
+      ui.uiLive.announce(["Invite sent", "ada@example.com"]);
+      ui.uiLive.announce("Saved");
+      await new Promise((r) => setTimeout(r, 150));
+      return document.querySelector("[data-ui-announcer=polite]")!.textContent;
+    });
+    check(said === "Invite sent. ada@example.com. Saved", `announce: parts must read as sentences (${said})`);
+  });
+
+  // The pickers' shared keys.
+  for (
+    const [name, trigger] of [["datepicker", "[data-datepicker-trigger]"], [
+      "color-picker",
+      "[data-color-picker-trigger]",
+    ]]
+  ) {
+    await r3At(group, name, {}, async (p) => {
+      const root = await p.evaluateHandle(
+        (s) =>
+          [...document.querySelectorAll<HTMLButtonElement>(s)].find((t) => !t.disabled && t.ariaExpanded === "false"),
+        trigger,
+      );
+      const read = () =>
+        p.evaluate((t) => {
+          const id = t!.getAttribute("aria-controls");
+          return {
+            open: t!.ariaExpanded,
+            inside: !!document.activeElement?.closest(`#${id}`),
+            on: document.activeElement === t,
+          };
+        }, root);
+      await p.evaluate((t) => t!.focus(), root);
+      await p.keyboard.down("Alt");
+      await p.keyboard.press("ArrowDown");
+      await pause(300);
+      const open = await read();
+      await p.keyboard.press("ArrowUp");
+      await p.keyboard.up("Alt");
+      await pause(300);
+      const shut = await read();
+      check(
+        open.open === "true" && open.inside && shut.open === "false" && shut.on,
+        `${name}: Alt+Down opens it with focus inside, Alt+Up closes it with focus back (${
+          JSON.stringify({ open, shut })
+        })`,
+      );
+    });
+  }
+  await r3At(group, "select", {}, async (p) => {
+    await p.evaluate(() => {
+      const button = [...document.querySelectorAll<HTMLButtonElement>(".select__button")].find((b) => !b.disabled)!;
+      button.id = "r3-select";
+      button.focus();
+      button.click();
+    });
+    await pause(300);
+    const open = await p.$eval("#r3-select", (b) => b.getAttribute("aria-expanded"));
+    await p.keyboard.down("Alt");
+    await p.keyboard.press("ArrowUp");
+    await p.keyboard.up("Alt");
+    await pause(300);
+    const shut = await p.$eval("#r3-select", (b) => b.getAttribute("aria-expanded"));
+    check(
+      open === "true" && shut === "false" && await focused(p) === "#r3-select",
+      `select: Alt+Up must close the list with focus on the button (${open}, ${shut}, ${await focused(p)})`,
+    );
+  });
+
+  // The helpers themselves.
+  await r3At(group, "tabs", {}, async (p) => {
+    const r = await p.evaluate(() => {
+      const { uiKeys, uiFocus, uiFormat } = globalThis as unknown as Ui;
+      const box = document.createElement("div");
+      box.innerHTML =
+        "<button>Alpha</button><button>Delta</button><button>Dental</button><button disabled>Off</button>" +
+        '<button hidden>Gone</button><div inert><button>Inert</button></div><a href="#">Link</a>';
+      document.body.append(box);
+      const items = [...box.querySelectorAll("button")].slice(0, 3);
+      const press = (key: string, target: Element, more = {}) => {
+        let event!: KeyboardEvent;
+        target.addEventListener("keydown", (e) => (event = e as KeyboardEvent), { once: true });
+        const sent = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more });
+        target.dispatchEvent(sent);
+        return event;
+      };
+      const name = (el: Element | null | undefined) => el?.textContent ?? String(el);
+      const at = (i: number, key: string, more = {}) => {
+        let out: Element | null = null;
+        items[i].addEventListener("keydown", (e) => (out = uiKeys.move(e, items)), { once: true });
+        items[i].dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...more }));
+        return name(out);
+      };
+      const type = (i: number, key: string) => {
+        let out: Element | null | undefined;
+        items[i].addEventListener("keydown", (e) => (out = uiKeys.typeahead(e, items)), { once: true });
+        items[i].dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+        return name(out);
+      };
+      const ltr = [at(0, "ArrowRight"), at(0, "ArrowLeft"), at(0, "End"), at(0, "ArrowLeft", { altKey: true })];
+      const typed = [type(0, "d"), type(1, "e"), type(1, "n")];
+      box.dir = "rtl";
+      const rtl = [at(0, "ArrowRight"), at(0, "ArrowLeft")];
+      const down = uiKeys.step(press("ArrowDown", items[0]), { axis: "both" });
+      const list = uiFocus.list(box).map(name);
+      box.remove();
+      return {
+        ltr: ltr.join(),
+        rtl: rtl.join(),
+        typed: typed.join(),
+        down,
+        list: list.join(),
+        url: [uiFormat.url("/r/{id}?q={q}", { id: 7, q: "a b" }), uiFormat.url("/r/{id}", {})].join(),
+      };
+    });
+    const want = {
+      ltr: "Delta,Dental,Dental,null",
+      rtl: "Dental,Delta",
+      typed: "Delta,Delta,Dental",
+      down: 1,
+      list: "Alpha,Delta,Dental,Link",
+      url: "/r/7?q=a%20b,",
+    };
+    check(
+      JSON.stringify(r) === JSON.stringify(want),
+      `shared helpers: ${JSON.stringify(r)}, expected ${JSON.stringify(want)}`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3Css: the CSS sweep: grounds, offsets, disabled looks, touch, print queries.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3Css(group: string): Promise<void> {
+  const catalogue = "[data-catalogue]";
+  const TYPED = ':is(textarea.input, input, [contenteditable="true"])' +
+    ":not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=hidden], [type=submit])";
+
+  // A-05 and its siblings: iOS zooms the page in on a field under 16px.
+  for (
+    const name of [
+      ...["input", "textarea", "combobox", "select", "timepicker", "datetimepicker", "number-input", "otp", "editor"],
+      ...["chat", "inline-edit", "color-picker", "card-fields", "transfer", "dropdown", "command", "data-table"],
+      ...["pricing", "shortcuts", "explorer"],
+    ]
+  ) {
+    await r3At(group, name, { touch: true, width: 390 }, async (p) => {
+      const small = await p.$$eval(`${catalogue} ${TYPED}`, (els) => ({
+        coarse: matchMedia("(pointer: coarse)").matches,
+        n: els.length,
+        small: els.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+          .map((el) => `${el.className} ${getComputedStyle(el).fontSize}`),
+      }));
+      check(small.coarse && small.n > 0, `${name}: the touch pass found nothing to measure`);
+      check(
+        small.small.length === 0,
+        `${name}: a typed-into field under 16px on a touch screen makes iOS zoom in: ${
+          [...new Set(small.small)].slice(0, 4).join(", ")
+        } — font-size: max(var(--field-font-size-min), …)`,
+      );
+    });
+  }
+  await r3At(group, "input", {}, async (p) => {
+    const sizes = await p.$$eval(`${catalogue} :is(.input--sm, .input:not(.input--sm, .input--lg))`, (els) => [
+      ...new Set(els.map((el) => getComputedStyle(el).fontSize)),
+    ]);
+    check(sizes.sort().join() === "13px,15px", `input: with a mouse the text keeps its sizes (${sizes})`);
+  });
+
+  // X2-09, E-19, F-18, G-15: 44px targets. [page, control, sides that reach out]
+  const targets: [string, string, "both" | "height"][] = [
+    ["select", ".select__clear", "height"],
+    ["combobox", ".combobox__create-open", "height"],
+    ["datepicker", ".datepicker__clear", "both"],
+    ["datepicker", ".datepicker__nav", "height"],
+    ["datepicker", ".datepicker__preset", "height"],
+    ["datepicker", ".datepicker__apply", "height"],
+    ["timepicker", ".timepicker__clear", "height"],
+    ["timepicker", ".timepicker__toggle", "height"],
+    ["input", ".input-clear__button", "both"],
+    ["input", ".password__reveal", "both"],
+    ["file-input", ".file-input__clear", "both"],
+    ["dropzone", ".dropzone__remove", "both"],
+    ["tooltip", ".info-tip__button", "both"],
+    ["tree", ".tree__toggle", "height"],
+    ["tree", ".tree__row", "both"],
+    ["data-table", ".data-table__sort", "height"],
+    ["explorer", ".explorer__view", "height"],
+    ["breadcrumb", ".breadcrumb__more-button", "both"],
+    ["menu", ".menu__disclosure", "both"],
+    ["menubar", ".menubar__button", "both"],
+    ["scrollspy", ".scrollspy__link", "both"],
+    ["wizard", ".wizard__step-link", "both"],
+    ["command", ".command__item", "both"],
+    ["toast", ".toast__action", "height"],
+    ["banner", ".banner__action", "both"],
+    ["action-strip", ".action-strip__more", "both"],
+    ["carousel", ".carousel__rotate", "both"],
+    ["site-footer", ".site-footer__social-link", "both"],
+    ["testimonial", "a.testimonial__source", "both"],
+    ["logo-cloud", ".logo-cloud__pause", "both"],
+    ["compare-table", ".compare-table__action > .btn", "height"],
+  ];
+  for (const name of new Set(targets.map(([n]) => n))) {
+    await r3At(group, name, { touch: true, width: 390, height: 844, still: true }, async (p) => {
+      for (const [, selector, sides] of targets.filter(([n]) => n === name)) {
+        const got = await p.$$eval(`${catalogue} ${selector}`, (els, sides) => {
+          const el = els.find((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility === "visible" &&
+              !e.matches(":disabled");
+          });
+          if (!el) return "none on show";
+          el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+          const r = el.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          // Just inside each edge of a 44px box centred on the control.
+          const points: [string, number, number][] = [["top", cx, cy - 21], ["bottom", cx, cy + 21]];
+          if (sides === "both") points.push(["left", cx - 21, cy], ["right", cx + 21, cy]);
+          const missed = points.filter(([, x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            return !(hit && (el === hit || el.contains(hit)));
+          }).map(([side]) => side);
+          return missed.length ? `missed at the ${missed.join(", ")} (${r.width}x${r.height})` : "";
+        }, sides);
+        check(got === "", `${name}: ${selector} has no 44px target on a touch screen: ${got}`);
+      }
+    });
+  }
+  await r3At(group, "select", {}, async (p) => {
+    const before = await p.$eval(`${catalogue} .select__clear`, (el) => getComputedStyle(el, "::before").content);
+    check(before === "none", "select: the 44px target is a touch screen's only");
+  });
+
+  // X2-08: one clear button.
+  for (
+    const [name, selector] of [
+      ["select", ".select__clear"],
+      ["datepicker", ".datepicker__clear"],
+      ["timepicker", ".timepicker__clear"],
+      ["input", ".input-clear__button"],
+      ["file-input", ".file-input__clear:not(.file-input__clear--text)"],
+    ]
+  ) {
+    await r3At(group, name, {}, async (p) => {
+      const boxes = await p.$$eval(`${catalogue} ${selector}`, (els) => [
+        ...new Set(
+          els.filter((el) => el.getClientRects().length > 0).map((el) => {
+            const c = getComputedStyle(el);
+            const icon = el.querySelector("svg")!.getBoundingClientRect();
+            return `${c.width} ${c.height} icon ${icon.width} radius ${c.borderRadius} ${c.transitionProperty}`;
+          }),
+        ),
+      ]);
+      check(
+        boxes.length === 1 && boxes[0] === "24px 24px icon 14 radius 5px scale",
+        `${name}: the clear button is not the kit's one (24px, 14px icon, gives on a press): ${boxes.join(" | ")}`,
+      );
+    });
+  }
+
+  // X2-07: a Select's and a Combobox's text starts where an Input's does.
+  const inset = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => {
+      const frame = (el.closest(".combobox__field") ?? el).getBoundingClientRect();
+      return el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingInlineStart) - frame.left;
+    });
+  for (const [size, x] of [["sm", 8], ["md", 12], ["lg", 16]] as const) {
+    for (const name of ["select", "combobox"]) {
+      await r3At(group, name, {}, async (p) => {
+        await p.evaluate((size) => {
+          const host = document.createElement("div");
+          host.id = "r3-css-inset";
+          const size_ = size === "md" ? "" : size;
+          host.innerHTML = `<input class="input ${size_ && `input--${size_}`}">
+            <div class="select ${size_ && `select--${size_}`}"><div class="combobox select__ui"><div
+              class="combobox__field"><button type="button" class="combobox__input select__button">A</button></div></div></div>
+            <div class="combobox ${size_ && `combobox--${size_}`}"><div class="combobox__field"><input
+              class="combobox__input"></div></div>
+            <div class="combobox combobox--multi ${size_ && `combobox--${size_}`}"><div class="combobox__field"><input
+              class="combobox__input"></div></div>`;
+          document.querySelector("[data-catalogue]")!.append(host);
+        }, size);
+        const field = await inset(p, "#r3-css-inset > .input");
+        const border = await p.$eval(
+          "#r3-css-inset > .input",
+          (el) => parseFloat(getComputedStyle(el).borderLeftWidth),
+        );
+        const others = [
+          await inset(p, "#r3-css-inset .select__button"),
+          await inset(p, "#r3-css-inset > .combobox:not(.combobox--multi) .combobox__input"),
+          await inset(p, "#r3-css-inset > .combobox--multi .combobox__input"),
+        ];
+        // The input's own edge is outside its border; the wrapped ones count it already.
+        check(
+          field === x && others.every((o) => o === x + border),
+          `${name} ${size}: Select, Combobox and multi text start at ${others}, an Input's at ${field + border}`,
+        );
+      });
+    }
+  }
+
+  // X2-04: a hovered row answers on the page's own ground, in both schemes.
+  for (
+    const [name, selector] of [
+      ["menu", "button.menu__link:not([aria-current], :disabled), a.menu__link:not([aria-current])"],
+      ["pagination", 'a.pagination__link:not([aria-current="page"], [aria-disabled="true"])'],
+      ["tree", ".tree__item:not(.tree__item--selected) > .tree__row"],
+    ]
+  ) {
+    for (const scheme of ["light", "dark"] as const) {
+      await r3At(group, name, { scheme, still: true }, async (p) => {
+        const el = (await p.$(`${catalogue} :is(${selector})`))!;
+        await el.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+        const ground = () =>
+          el.evaluate((e) => {
+            for (let n: Element | null = e; n; n = n.parentElement) {
+              const bg = getComputedStyle(n).backgroundColor;
+              if (bg !== "rgba(0, 0, 0, 0)") return bg;
+            }
+            return "";
+          });
+        await p.mouse.move(0, 0);
+        const rest = await ground();
+        await el.hover();
+        const over = await ground();
+        check(rest !== over, `${name} (${scheme}): a hovered row keeps its resting ground (${rest})`);
+      });
+    }
+  }
+
+  // X2-11, A-15: disabled looks.
+  await r3At(group, "input", {}, async (p) => {
+    const look = await p.evaluate(() => {
+      const host = document.createElement("div");
+      host.innerHTML = `<input class="input" disabled><div class="input-group"><span class="input-group__addon">$</span
+        ><input class="input input-group__control" disabled></div>`;
+      document.querySelector("[data-catalogue]")!.append(host);
+      return [...host.children].map((el) => {
+        const c = getComputedStyle(el);
+        return [c.backgroundColor, c.borderTopColor, c.boxShadow, c.cursor, c.color].join(" ");
+      });
+    });
+    check(look[0] === look[1], `input: a disabled InputGroup does not look disabled (${look.join(" | ")})`);
+  });
+  await r3At(group, "tabs", {}, async (p) => {
+    const off = await p.$$eval(`${catalogue} .tabs__tab[aria-disabled="true"]`, (els) =>
+      els.map((el) => {
+        const c = getComputedStyle(el);
+        return `${c.opacity} ${c.cursor}`;
+      }));
+    const token = await p.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--disabled-opacity")
+    );
+    check(
+      off.length > 0 && off.every((o) => o === `${parseFloat(token)} not-allowed`),
+      `tabs: a disabled tab fades by --disabled-opacity (${off}, ${token})`,
+    );
+  });
+  await r3At(group, "rating", {}, async (p) => {
+    const same = await p.evaluate(() => {
+      const host = document.createElement("div");
+      host.innerHTML = '<div class="rating rating--disabled"></div><i style="color: var(--color-disabled-text)"></i>';
+      document.body.append(host);
+      return getComputedStyle(host.children[0]).color === getComputedStyle(host.children[1]).color;
+    });
+    check(same, "rating: a disabled Rating's empty stars take the disabled text colour, not its ground");
+  });
+
+  // D-01, A-22: code and codes read left to right on a right-to-left page.
+  for (const [name, selector] of [["code", ".code__pre"], ["diff", ".diff__text"], ["prose", ".prose pre"]]) {
+    await r3At(group, name, { rtl: true }, async (p) => {
+      const read = await p.$$eval(`${catalogue} ${selector}`, (els) =>
+        els.map((el) => {
+          const c = getComputedStyle(el);
+          return `${c.direction} ${c.textAlign}`;
+        }));
+      check(
+        read.length > 0 && read.every((r) => r === "ltr left"),
+        `${name}: ${selector} follows the page right to left (${[...new Set(read)].join(", ")})`,
+      );
+    });
+  }
+  await r3At(group, "otp", { rtl: true }, async (p) => {
+    const cells = await p.$$eval(
+      `${catalogue} .otp:first-of-type .otp__cell`,
+      (els) => els.slice(0, 2).map((el) => el.getBoundingClientRect().left),
+    );
+    check(cells[0] < cells[1], `otp: the first digit is not the leftmost right to left (${cells})`);
+  });
+
+  // X2 minor: a panel grows from its trigger's side right to left too.
+  await r3At(group, "popover", { rtl: true }, async (p) => {
+    const start = await p.evaluate(() => {
+      const root = document.createElement("div");
+      root.className = "popover popover--start";
+      root.innerHTML = '<div class="popover__panel">A panel</div>';
+      document.querySelector("[data-catalogue]")!.append(root);
+      const panel = root.firstElementChild as HTMLElement;
+      return [parseFloat(getComputedStyle(panel).transformOrigin), panel.offsetWidth];
+    });
+    check(Math.abs(start[0] - start[1]) < 1, `popover: right to left the panel still grows from its left (${start})`);
+  });
+
+  // X2-06: paper is about 718px wide and is not a phone.
+  await r3At(group, "transfer", { print: true, width: 718 }, async (p) => {
+    const columns = await p.$eval(`${catalogue} .transfer__ui`, (el) => getComputedStyle(el).gridTemplateColumns);
+    check(columns.split(" ").length === 3, `transfer: paper gets the phone's one column (${columns})`);
+  });
+  await r3At(group, "explorer", { print: true, width: 718 }, async (p) => {
+    const picker = await p.$eval(`${catalogue} .explorer__picker`, (el) => getComputedStyle(el).display);
+    check(picker === "none", "explorer: paper gets the phone's folder picker");
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3A: slice A: fields and forms.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3A(group: string): Promise<void> {
+  type Handle = import("puppeteer-core").ElementHandle<Element>;
+  /**
+   * The reset contract: whatever a person did to a form, its reset button
+   * puts back what it posts and what it shows. Takes the component pages to
+   * walk; on a page with controls outside any form, they get one. Every
+   * control is changed by a real key, click or pick.
+   */
+  async function resetContract(names: string[]): Promise<void> {
+    type State = { data: string[]; shown: string[]; text: string };
+    /** The forms of the page, controls that belong to none tied to one of the test's own. */
+    const prepare = (p: Page) =>
+      p.evaluate(() => {
+        // Nothing here may leave the page: a code completed by typing submits its form.
+        for (const type of ["submit", "click"]) {
+          addEventListener(type, (event) => {
+            if (type === "submit" || (event.target as Element).closest?.("a[href]")) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          }, true);
+        }
+        const section = document.querySelector("[data-catalogue]")!;
+        // A message the server rendered is about the values it came with: a reset drops it by design.
+        section.querySelectorAll(".form-field__error").forEach((el) => {
+          const help = el.parentElement!.querySelector<HTMLElement>(":scope > .form-field__help");
+          if (help) help.hidden = false;
+          el.remove();
+        });
+        const loose = [...section.querySelectorAll<HTMLInputElement>("input, select, textarea")]
+          .filter((el) => !el.form && !el.hasAttribute("form") && !el.closest("[data-editor-surface]"));
+        if (loose.length) {
+          const own = document.createElement("form");
+          own.id = "r3-loose";
+          section.append(own);
+          loose.forEach((el) => el.setAttribute("form", own.id));
+        }
+        const forms = [...section.querySelectorAll("form")].filter((f) =>
+          [...f.elements].some((el) => el.matches("input:not([type=hidden]), select, textarea"))
+        );
+        forms.forEach((form, i) => {
+          form.setAttribute("data-r3-form", String(i));
+          let reset = [...form.elements].find((el) => el.matches("button[type=reset]"));
+          if (!reset || !reset.getClientRects().length) {
+            reset = document.createElement("button");
+            reset.setAttribute("type", "reset");
+            reset.textContent = "Reset";
+            form.append(reset);
+          }
+          reset.setAttribute("data-r3-reset", String(i));
+        });
+        return forms.length;
+      });
+    const state = (p: Page, i: number): Promise<State> =>
+      p.evaluate((n) => {
+        const form = document.querySelector<HTMLFormElement>(`[data-r3-form="${n}"]`)!;
+        const controls = [...form.elements].filter((el): el is HTMLInputElement =>
+          el.matches("input, select, textarea") && !el.closest("[data-editor-surface]")
+        );
+        const shown = controls.filter((el) => el.getClientRects().length).map((el) =>
+          `${el.id || el.name} (${el.type}) ${el.checked ? "checked " : ""}${el.value}${
+            el.type === "number" ? "" : ` ${el.validationMessage}`
+          }`
+        );
+        const roots = form.id === "r3-loose"
+          ? [
+            ...new Set(
+              controls.map((el) =>
+                el.closest("[data-dropzone], [data-file-input], [data-editor], .form-field, .cat-case")
+              ),
+            ),
+          ]
+          : [form];
+        for (const root of roots) {
+          root?.querySelectorAll("[data-editor-surface]").forEach((el) => shown.push(el.innerHTML));
+          root?.querySelectorAll("[data-select-text]").forEach((el) => {
+            if (!el.closest(".editor__toolbar")) shown.push(el.textContent ?? "");
+          });
+        }
+        // An editor's toolbar names the caret's line, which a reset does not put back.
+        const words = (el: Element) => (el as HTMLElement).innerText.replace(/\s+/g, " ").trim();
+        const visible = (el: Element | null) =>
+          !el
+            ? ""
+            : [...el.querySelectorAll(".editor__toolbar")].reduce((t, bar) => t.replace(words(bar), ""), words(el));
+        return {
+          data: [...new FormData(form)].map(([k, v]) => `${k}=${typeof v === "string" ? v : v.name}`),
+          shown,
+          text: roots.map(visible).join(" | "),
+        };
+      }, i);
+
+    for (const name of names) {
+      await r3At(group, name, { still: true }, async (p) => {
+        const count = await prepare(p);
+        await pause(200);
+        check(count > 0, `reset contract: ${name} has no form to reset`);
+        for (let i = 0; i < count; i++) {
+          const before = await state(p, i);
+          const controls = await p.evaluateHandle((n) => {
+            const form = document.querySelector<HTMLFormElement>(`[data-r3-form="${n}"]`)!;
+            const usable = (el: Element) => el.getClientRects().length > 0 && !el.matches(":disabled, [readonly]");
+            const extra = form.id === "r3-loose"
+              ? document.querySelectorAll("[data-catalogue] [data-editor-surface]")
+              : form.querySelectorAll("[data-editor-surface]");
+            return [...form.elements, ...extra].filter((el) =>
+              usable(el) && el.matches(
+                "input:not([type=hidden]), select, textarea, button[role=combobox], [data-editor-surface], [data-number-step=up]",
+              ) && !el.closest(".editor__toolbar, [data-editor-popover]")
+            );
+          }, i);
+          for (const handle of (await controls.getProperties()).values()) {
+            const el = handle.asElement() as Handle | null;
+            if (!el) continue;
+            const kind = await el.evaluate((c) => {
+              if (!c.isConnected || !c.getClientRects().length) return "";
+              c.scrollIntoView({ block: "center", behavior: "instant" });
+              if (c.matches("[role=combobox]")) return "pick";
+              if (c.matches("button")) return "press";
+              return c.matches("textarea, [data-editor-surface]") ? "text" : (c as HTMLInputElement).type;
+            });
+            if (!kind) continue;
+            if (kind === "file") {
+              await (el as import("puppeteer-core").ElementHandle<HTMLInputElement>).uploadFile(`${root}/deno.json`);
+            } else if (kind === "checkbox" || kind === "radio" || kind === "press") {
+              await el.evaluate((c) => (c as HTMLElement).click());
+            } else {
+              await el.evaluate((c) => (c as HTMLElement).focus());
+              if (kind === "range") await p.keyboard.press("ArrowLeft");
+              else if (kind === "pick") {
+                for (const key of ["ArrowDown", "ArrowDown", "Enter"]) await p.keyboard.press(key as "Enter");
+                // A multi list stays open after a pick and would cover what is under it, the reset button included.
+                if (await el.evaluate((c) => c.getAttribute("aria-expanded") === "true")) {
+                  await p.keyboard.press("Escape");
+                }
+              } else {
+                // Over what is there: a digit fits every mask, a letter every text.
+                await el.evaluate((c) => (c as HTMLInputElement).select?.());
+                await p.keyboard.type(kind === "number" || kind === "tel" ? "7" : "3a", { delay: 0 });
+              }
+              await el.evaluate((c) => (c as HTMLElement).blur());
+            }
+          }
+          // Rows of a Repeater: one more, then the first one away.
+          for (const selector of ["[data-repeater-add]", "[data-repeater-remove]"]) {
+            await p.evaluate(
+              (n, s) => {
+                document.querySelectorAll<HTMLElement>(`[data-r3-form="${n}"] [data-repeater]`).forEach((r) =>
+                  r.querySelector<HTMLElement>(s)?.click()
+                );
+              },
+              i,
+              selector,
+            );
+            await pause(250);
+          }
+          await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+          await pause(150);
+          const during = await state(p, i);
+          check(
+            JSON.stringify(during) !== JSON.stringify(before),
+            `reset contract: ${name}, form ${i}: nothing the test did changed the form`,
+          );
+          await p.evaluate((n) => {
+            document.querySelector(`[data-r3-reset="${n}"]`)!.scrollIntoView({ block: "center", behavior: "instant" });
+          }, i);
+          await p.click(`[data-r3-reset="${i}"]`);
+          await pause(350);
+          await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+          const after = await state(p, i);
+          const diff = (a: string[], b: string[]) =>
+            JSON.stringify([a.filter((x, n) => b[n] !== x).slice(0, 4), b.filter((x, n) => a[n] !== x).slice(0, 4)]);
+          check(
+            before.data.join("&") === after.data.join("&"),
+            `reset contract: ${name}, form ${i} posts something else after a reset: ${diff(before.data, after.data)}`,
+          );
+          check(
+            before.shown.join("\n") === after.shown.join("\n"),
+            `reset contract: ${name}, form ${i} shows something else after a reset: ${diff(before.shown, after.shown)}`,
+          );
+          check(
+            before.text === after.text,
+            `reset contract: ${name}, form ${i} reads differently after a reset: ${
+              diff(before.text.split(" "), after.text.split(" "))
+            }`,
+          );
+        }
+      });
+    }
+  }
+  await resetContract([
+    "input",
+    "textarea",
+    "number-input",
+    "otp",
+    "card-fields",
+    "file-input",
+    "dropzone",
+    "editor",
+    "form",
+    "repeater",
+    // The choices and pickers the walk can change by a key or a click. The
+    // ones it cannot (a calendar, a colour panel, two lists, a pressed
+    // button) have a reset check of their own: review3B and issueAsks.
+    "select",
+    "combobox",
+    "choice",
+    "choice-card",
+    "switch",
+    "segmented",
+    "rating",
+    "slider",
+    "timepicker",
+    "datetimepicker",
+  ]);
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { Button } = await import("../../components/button/button.ts");
+  const { CardFields } = await import("../../components/card-fields/card-fields.ts");
+  const { Dropzone } = await import("../../components/dropzone/dropzone.ts");
+  const { Editor } = await import("../../components/editor/editor.ts");
+  const { Form } = await import("../../components/form/form.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Input } = await import("../../components/input/input.ts");
+  const { NumberInput } = await import("../../components/number-input/number-input.ts");
+  const { Otp } = await import("../../components/otp/otp.ts");
+  const { Repeater } = await import("../../components/repeater/repeater.ts");
+  type Markup = Parameters<typeof render>[0];
+  const json = (v: unknown) => JSON.stringify(v);
+  /** The markup in a box of the page's own, over everything else; submits are counted and stay here. */
+  const put = async (p: Page, markup: Markup) => {
+    await p.evaluate((text) => {
+      const w = window as unknown as { r3Submits: number; r3Bound?: boolean };
+      w.r3Submits = 0;
+      if (!w.r3Bound) {
+        w.r3Bound = true;
+        document.addEventListener("submit", (event) => {
+          w.r3Submits++;
+          event.preventDefault();
+        });
+      }
+      document.querySelector("#r3-box")?.remove();
+      const box = document.createElement("div");
+      box.id = "r3-box";
+      box.className = "cat-case";
+      box.innerHTML = text;
+      document.querySelector("[data-catalogue]")!.prepend(box);
+      // No smooth scroll still running under a click.
+      document.documentElement.style.scrollBehavior = "auto";
+      box.scrollIntoView({ block: "start", behavior: "instant" });
+    }, render(markup));
+    await pause(120);
+  };
+  const submits = (p: Page) => p.evaluate(() => (window as unknown as { r3Submits: number }).r3Submits);
+  const value = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLInputElement).value);
+  const focused = (p: Page) => p.evaluate(() => document.activeElement?.id || document.activeElement?.className || "");
+  const problem = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLInputElement).validationMessage);
+  const said = (p: Page) => p.evaluate(() => document.querySelector('[data-ui-announcer="polite"]')?.textContent ?? "");
+  /** A field's text replaced by what is typed. */
+  const retype = async (p: Page, selector: string, text: string) => {
+    await p.$eval(selector, (el) => {
+      (el as HTMLInputElement).focus();
+      (el as HTMLInputElement).select();
+    });
+    await p.keyboard.type(text);
+  };
+
+  await r3At(group, "form", { still: true }, async (p) => {
+    // A-01: the blur that takes the error line away waits for the press on Save to end.
+    await put(
+      p,
+      Form({
+        validate: true,
+        attrs: { id: "r3-f" },
+        content: html`${
+          FormField({
+            id: "r3-mail",
+            label: "Email",
+            error: "That address is taken.",
+            control: Input({ id: "r3-mail", name: "mail", type: "email", value: "a@b.co", invalid: true }),
+          })
+        }${Button({ type: "submit", label: "Save", attrs: { id: "r3-save" } })}`,
+      }),
+    );
+    await p.click("#r3-mail");
+    await p.click("#r3-save");
+    await pause(80);
+    const left = await p.$$eval("#r3-f .form-field__error", (els) => els.length);
+    check(
+      await submits(p) === 1 && left === 0,
+      `form: a press on Save from a field with an error (${await submits(p)} submits, ${left} errors left)`,
+    );
+    // Announced through the page's announcer.
+    await put(p, Form({ saveBar: true, content: Input({ id: "r3-g", name: "g", value: "x" }) }));
+    await p.click("#r3-g");
+    await p.keyboard.type("y");
+    await pause(150);
+    check((await said(p)).includes("Unsaved changes"), `form: the save bar is not announced ("${await said(p)}")`);
+  });
+
+  await r3At(group, "input", { still: true }, async (p) => {
+    // A-09, A-27, X3-02.
+    await put(
+      p,
+      html`<form>${Input({ id: "r3-day", name: "day", mask: "date" })}${
+        Input({ id: "r3-yen", name: "yen", mask: "currency", maskCurrency: "JPY" })
+      }${
+        Input({ id: "r3-bhd", name: "bhd", mask: "currency", maskCurrency: "BHD" })
+      }<button type="reset" id="r3-reset">Reset</button></form>`,
+    );
+    await retype(p, "#r3-day", "0102");
+    const half = await problem(p, "#r3-day");
+    await retype(p, "#r3-day", "01022030");
+    const whole = await problem(p, "#r3-day");
+    check(half === "Complete this field." && whole === "", `input: a half-typed mask (${json({ half, whole })})`);
+    await retype(p, "#r3-yen", "1234");
+    await retype(p, "#r3-bhd", "1.2345");
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    const money = [await value(p, "#r3-yen"), await value(p, "#r3-bhd")];
+    check(!/[.,]\d\d$/.test(money[0]) && /1\.234$/.test(money[1]), `input: currency decimals (${json(money)})`);
+    // A-25: the small group's corners are the small control's.
+    await put(p, html`${Input({ id: "r3-s", size: "sm", prefix: "€" })}${Input({ id: "r3-s2", size: "sm" })}`);
+    const radii = await p.evaluate(() =>
+      [document.querySelector("#r3-s")!.closest(".input-group")!, document.querySelector("#r3-s2")!].map((el) =>
+        getComputedStyle(el).borderRadius
+      )
+    );
+    check(radii[0] === radii[1], `input: a small group's radius (${json(radii)})`);
+  });
+
+  await r3At(group, "number-input", { still: true, touch: true }, async (p) => {
+    // A-21, A-25.
+    await put(
+      p,
+      html`${NumberInput({ id: "r3-n", name: "n", value: 2 })}${NumberInput({ id: "r3-ns", name: "ns", size: "sm" })}${
+        Input({ id: "r3-is", size: "sm" })
+      }${NumberInput({ id: "r3-nl", name: "nl", size: "lg" })}${Input({ id: "r3-il", size: "lg" })}`,
+    );
+    await p.tap("#r3-box [data-number-step=up]");
+    await pause(80);
+    check(
+      await value(p, "#r3-n") === "3" && await focused(p) !== "r3-n",
+      `number-input: a tap on the stepper (${await value(p, "#r3-n")}, focus "${await focused(p)}")`,
+    );
+    const sizes = await p.evaluate(() =>
+      ["ns", "is", "nl", "il"].map((id) => getComputedStyle(document.querySelector(`#r3-${id}`)!).fontSize)
+    );
+    check(sizes[0] === sizes[1] && sizes[2] === sizes[3], `number-input: the font size of a size (${json(sizes)})`);
+  });
+
+  await r3At(group, "otp", { still: true }, async (p) => {
+    await put(p, Otp({ id: "r3-o", name: "o", mode: "alphanumeric", length: 4 }));
+    await p.focus("#r3-o-1");
+    await p.keyboard.press("End");
+    const end = await focused(p);
+    await p.keyboard.press("Home");
+    const names = await p.$eval("#r3-o-2", (el) => el.getAttribute("aria-label"));
+    check(
+      end === "r3-o-4" && await focused(p) === "r3-o-1" && names === "Character 2 of 4",
+      `otp: Home, End and the cell's name (${json([end, await focused(p), names])})`,
+    );
+    await p.$eval("#r3-o", (el) => el.setAttribute("data-otp-state", "checking"));
+    await pause(30);
+    const busy = await p.$eval("#r3-o .otp__cells", (el) => el.getAttribute("aria-busy"));
+    check(busy === "true", `otp: aria-busy while checking is "${busy}"`);
+  });
+
+  await r3At(group, "card-fields", { still: true }, async (p) => {
+    // A-11.
+    await put(p, CardFields({ name: "r3c" }));
+    const expiry = "#r3-box [data-card-expiry]";
+    const read: string[] = [];
+    for (const text of ["12/2049", "1249", "12/2020", "13/49"]) {
+      await retype(p, expiry, text);
+      read.push(`${await value(p, expiry)} ${await problem(p, expiry)}`.trim());
+    }
+    check(
+      json(read) === json(["12/49", "12/49", "12/20 This card has expired.", "13/49 Enter MM/YY."]),
+      `card-fields: the expiry date (${json(read)})`,
+    );
+  });
+
+  await r3At(group, "dropzone", { still: true }, async (p) => {
+    // A-08.
+    await put(p, html`<form>${Dropzone({ id: "r3-d", name: "d", multiple: true })}</form>`);
+    const input = (await p.$("#r3-d input[type=file]")) as import("puppeteer-core").ElementHandle<HTMLInputElement>;
+    await input.uploadFile(`${root}/deno.json`, `${root}/package.json`);
+    await pause(80);
+    const rows = () =>
+      p.$$eval(
+        "#r3-d [data-dropzone-picked]",
+        (els) =>
+          els.map((el) =>
+            `${el.querySelector(".dropzone__file-name")!.textContent}|${
+              el.querySelector(".dropzone__remove")!.getAttribute("aria-label")
+            }`
+          ),
+      );
+    const picked = await rows();
+    await p.click("#r3-d .dropzone__remove");
+    await pause(80);
+    const kept = await p.$eval(
+      "#r3-d input[type=file]",
+      (el) => [...(el as HTMLInputElement).files!].map((f) => f.name),
+    );
+    check(
+      json(picked) === json(["deno.json|Remove deno.json", "package.json|Remove package.json"]) &&
+        json(await rows()) === json(["package.json|Remove package.json"]) && json(kept) === json(["package.json"]) &&
+        await focused(p) === "dropzone__remove" && await submits(p) === 0,
+      `dropzone: picked files (${json({ picked, rows: await rows(), kept, focus: await focused(p) })})`,
+    );
+  });
+
+  await r3At(group, "repeater", { still: true }, async (p) => {
+    // The page's announcer says it.
+    await put(
+      p,
+      html`<form>${
+        Repeater({ id: "r3-r", name: "r", rows: [{}, {}], row: (i) => Input({ name: `r-${i}-a`, ariaLabel: "A" }) })
+      }</form>`,
+    );
+    await p.click("#r3-r [data-repeater-remove]");
+    await pause(400);
+    check((await said(p)).includes("Row 1 removed."), `repeater: a removed row is not announced ("${await said(p)}")`);
+  });
+
+  await r3At(group, "editor", { still: true }, async (p) => {
+    const at = "#r3-e";
+    // A-06: Tab indents a list and still lets go.
+    await put(p, html`${Editor({ id: "r3-e", name: "e", value: "- item" })}<button id="r3-next">Next</button>`);
+    await p.click(at);
+    await p.keyboard.press("End");
+    await p.keyboard.press("Tab");
+    const indented = await value(p, at);
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Tab");
+    const out = await focused(p);
+    await p.focus(at);
+    for (let i = 0; i < 2; i++) {
+      await p.keyboard.down("Shift");
+      await p.keyboard.press("Tab");
+      await p.keyboard.up("Shift");
+    }
+    const back = await focused(p);
+    const help = await p.$eval(
+      at,
+      (el) => document.getElementById(el.getAttribute("aria-describedby")!)?.textContent ?? "",
+    );
+    check(
+      indented === "  - item" && out !== "r3-e" && back !== "r3-e" && await value(p, at) === "- item" &&
+        help.includes("Escape"),
+      `editor: Tab in a list (${json({ indented, out, back, value: await value(p, at), help })})`,
+    );
+
+    // A-17, A-18 in markdown.
+    await p.$eval(at, (el) => {
+      (el as HTMLTextAreaElement).value = "see here now";
+      (el as HTMLTextAreaElement).focus();
+      (el as HTMLTextAreaElement).setSelectionRange(4, 8);
+    });
+    const url = "#r3-e-editor [data-editor-field=url]";
+    const link = async () => {
+      await p.keyboard.down("Control");
+      await p.keyboard.press("k");
+      await p.keyboard.up("Control");
+      await pause(50);
+    };
+    await link();
+    await p.keyboard.press("Escape");
+    await pause(50);
+    const spot = await p.$eval(at, (el) => {
+      const ta = el as HTMLTextAreaElement;
+      return [document.activeElement === ta, ta.selectionStart, ta.selectionEnd];
+    });
+    check(json(spot) === "[true,4,8]", `editor: Escape from a link form opened in the text (${json(spot)})`);
+    await p.click('#r3-e-editor .editor__toolbar [data-editor-cmd="link"]');
+    await p.keyboard.press("Escape");
+    const tool = await p.evaluate(() => document.activeElement?.getAttribute("data-editor-cmd"));
+    check(tool === "link", `editor: Escape from a link form opened by its tool goes to "${tool}"`);
+    await p.focus(at);
+    await link();
+    const told: string[] = [];
+    for (const text of ["", "javascript:alert(1)", "nowhere"]) {
+      if (text) await retype(p, url, text);
+      await p.keyboard.press("Enter");
+      told.push(
+        await p.$eval("#r3-e-url-error", (el) => {
+          const field = document.querySelector("#r3-e-editor [data-editor-field=url]")!;
+          return `${(el as HTMLElement).innerText}|${field.getAttribute("aria-invalid")}|${
+            field === document.activeElement
+          }`;
+        }),
+      );
+    }
+    await retype(p, url, "example.com/a");
+    await p.keyboard.press("Enter");
+    await pause(50);
+    const wrong = "Enter an address that starts with https:// or /.|true|true";
+    check(
+      json(told) === json(["Enter an address.|true|true", wrong, wrong]) &&
+        await value(p, at) === "see [here](https://example.com/a) now",
+      `editor: the link form's address (${json(told)}, "${await value(p, at)}")`,
+    );
+
+    // A-19: past the limit the form does not submit and it is said once.
+    await put(
+      p,
+      Form({
+        validate: true,
+        content: html`${Editor({ id: "r3-e", name: "e", value: "twelve chars", maxLength: 14 })}${
+          Editor({ id: "r3-h", name: "h", mode: "html", value: "<p>short</p>", maxLength: 10 })
+        }${Button({ type: "submit", label: "Save", attrs: { id: "r3-save" } })}`,
+      }),
+    );
+    await p.click(at);
+    await p.$eval(at, (el) => (el as HTMLTextAreaElement).select());
+    await p.click('#r3-e-editor [data-editor-cmd="bold"]');
+    await pause(120);
+    const over = [await problem(p, at), await said(p)];
+    await p.click("#r3-save");
+    const held = await submits(p);
+    await p.click('#r3-e-editor [data-editor-cmd="bold"]');
+    const under = await problem(p, at);
+    await p.click("#r3-h-surface");
+    await p.keyboard.type(" and longer");
+    const rich = await problem(p, "#r3-h");
+    await p.click("#r3-save");
+    await pause(50);
+    check(
+      over[0] === "Use 14 characters or fewer." && over[1].includes(over[0]) && held === 0 && under === "" &&
+        rich === "Use 10 characters or fewer." && await submits(p) === 0 && await focused(p) === "r3-h-surface",
+      `editor: text past maxLength (${json({ over, held, under, rich, focus: await focused(p) })})`,
+    );
+
+    // A-12 and A-17 in html mode.
+    await put(p, Editor({ id: "r3-h", name: "h", mode: "html", value: "<p>one</p>" }));
+    const surface = "#r3-h-surface";
+    await p.click(`${surface} p`);
+    await p.click('#r3-h-editor [data-editor-cmd="ul"]');
+    await p.keyboard.press("End");
+    await p.keyboard.type("x");
+    const list = await value(p, "#r3-h");
+    check(list === "<ul><li>onex</li></ul>", `editor: a list in the submitted HTML (${list})`);
+    await link();
+    await p.keyboard.press("Escape");
+    await pause(50);
+    await p.keyboard.type("y");
+    const typedOn = await value(p, "#r3-h");
+    check(typedOn === "<ul><li>onexy</li></ul>", `editor: typing after Escape from the link form (${typedOn})`);
+    await link();
+    await retype(p, "#r3-h-editor [data-editor-field=url]", "javascript:alert(1)");
+    await p.keyboard.press("Enter");
+    check(!(await value(p, "#r3-h")).includes("javascript"), "editor: a script address became a link");
+
+    // X3-09: a waiting draft goes out with the page; the browser asks only after a failed save.
+    await put(p, Editor({ id: "r3-e", name: "e", autosave: { action: "/r3-draft", delay: 60000 } }));
+    const calls = await p.evaluate(async () => {
+      const sent: string[] = [];
+      let ok = true;
+      const real = globalThis.fetch;
+      globalThis.fetch = ((u: string, init: RequestInit) => {
+        sent.push(`${u} ${init.body} ${init.keepalive === true}`);
+        return Promise.resolve(new Response("", { status: ok ? 200 : 500 }));
+      }) as typeof fetch;
+      const ta = document.querySelector<HTMLTextAreaElement>("#r3-e")!;
+      const type = (text: string) => {
+        ta.value = text;
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      const asks = () => !dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      const settle = () => new Promise((done) => setTimeout(done, 80));
+      const asked = [];
+      type("draft");
+      asked.push(asks());
+      dispatchEvent(new Event("pagehide"));
+      await settle();
+      dispatchEvent(new Event("pagehide")); // saved: nothing more to send
+      ok = false;
+      ta.closest("[data-editor]")!.setAttribute("data-editor-autosave-delay", "0");
+      type("draft 2");
+      await settle();
+      asked.push(asks());
+      ok = true;
+      document.querySelector<HTMLElement>("#r3-e-editor [data-editor-save-retry]")!.click();
+      await settle();
+      asked.push(asks());
+      globalThis.fetch = real;
+      return { sent, asked };
+    });
+    check(
+      json(calls) === json({
+        sent: ["/r3-draft e=draft true", "/r3-draft e=draft+2 false", "/r3-draft e=draft+2 false"],
+        asked: [false, true, false],
+      }),
+      `editor: leaving with an unsaved draft (${json(calls)})`,
+    );
+  });
+
+  await r3At(group, "editor", { still: true, width: 375 }, async (p) => {
+    // A-16: the phone toolbar's edge says there is more.
+    await put(p, Editor({ id: "r3-e", name: "e" }));
+    const bar = "#r3-e-editor .editor__toolbar";
+    const read = () =>
+      p.$eval(
+        bar,
+        (el) =>
+          `${el.hasAttribute("data-more-start")},${el.hasAttribute("data-more-end")},${
+            getComputedStyle(el).maskImage !== "none"
+          }`,
+      );
+    const first = await read();
+    await p.$eval(bar, (el) => (el.scrollLeft = el.scrollWidth));
+    await pause(80);
+    const last = await read();
+    await p.$eval(bar, (el) => (el.scrollLeft = 0));
+    await pause(80);
+    await p.click("#r3-e-level");
+    await pause(80);
+    const list = await p.$eval("#r3-e-level-list", (el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.left + 20, box.top + box.height / 2));
+    });
+    check(
+      first === "false,true,true" && last === "true,false,true" && list,
+      `editor: the phone toolbar's edges (${json({ first, last, list })})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3B: slice B: choices and pickers.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3B(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { Choice, ChoiceGroup } = await import("../../components/choice/choice.ts");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { Combobox } = await import("../../components/combobox/combobox.ts");
+  const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { Form } = await import("../../components/form/form.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Modal } = await import("../../components/modal/modal.ts");
+  const { MonthPicker } = await import("../../components/monthpicker/monthpicker.ts");
+  const { Rating } = await import("../../components/rating/rating.ts");
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
+  const { Select } = await import("../../components/select/select.ts");
+  const { Slider } = await import("../../components/slider/slider.ts");
+  const { Switch } = await import("../../components/switch/switch.ts");
+  const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+  const { Toggle, ToggleGroup } = await import("../../components/toggle/toggle.ts");
+  const { Transfer } = await import("../../components/transfer/transfer.ts");
+  type Markup = Parameters<typeof render>[0];
+  const j = (value: unknown) => JSON.stringify(value);
+
+  /** Markup of this block's own at the top of the page, set up by the bundle as it arrives. */
+  const put = async (p: Page, markup: Markup) => {
+    await p.evaluate((text) => {
+      const host = document.createElement("div");
+      host.id = "r3b";
+      host.innerHTML = text;
+      (document.querySelector("main") ?? document.body).prepend(host);
+    }, render(markup));
+    await pause(120);
+  };
+  const press = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click(selector);
+  };
+  const focus = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus();
+    });
+  // (By key: a message shown on blur moves the button from under a pointer.)
+  const submit = async (p: Page) => {
+    await focus(p, "#go");
+    await p.keyboard.press("Enter");
+  };
+  const value = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLInputElement).value);
+  const at = (p: Page) =>
+    p.evaluate(() => {
+      const el = document.activeElement!;
+      return el.id || el.getAttribute("data-day") || el.getAttribute("data-value") || el.getAttribute("aria-label") ||
+        el.textContent?.trim() || el.tagName;
+    });
+  const spoken = (p: Page) => p.$eval("[data-ui-announcer]", (el) => el.textContent ?? "");
+  const reset = async (p: Page, form = "#r3b form") => {
+    await p.$eval(form, (el) => (el as HTMLFormElement).reset());
+    await pause(80);
+  };
+  const letters = ["a", "b", "c", "d"].map((v) => ({ value: v, label: v.toUpperCase() }));
+  const chosen = letters.map((o) => ({ ...o, selected: o.value === "b" }));
+  const today = "2026-09-14";
+
+  /* Every change event: once per change, with its value, never on a reset.
+     [event, what is on the page, how a person changes it, the detail]. */
+  const changes: [string, Markup, (p: Page) => Promise<void>, Record<string, unknown>][] = [
+    ["select:change", Select({ id: "e", name: "e", options: letters, value: "a" }), async (p) => {
+      await focus(p, "#e");
+      await p.keyboard.type("c");
+      await p.keyboard.press("Enter");
+    }, { value: "c" }],
+    ["combobox:change", Combobox({ id: "e", name: "e", options: letters }), async (p) => {
+      await press(p, "#e");
+      await p.keyboard.type("b");
+      await p.keyboard.press("Enter");
+    }, { value: "b" }],
+    ["combobox:change", Combobox({ id: "e", name: "e", options: letters, multi: true }), async (p) => {
+      await press(p, "#e");
+      await p.keyboard.type("b");
+      await p.keyboard.press("Enter");
+    }, { values: ["b"] }],
+    ["datepicker:change", DatePicker({ id: "e", name: "e", today, value: today }), async (p) => {
+      await press(p, "#e [data-datepicker-trigger]");
+      await press(p, '#e [data-day="2026-09-16"]');
+    }, { value: "2026-09-16" }],
+    ["datepicker:change", DatePicker({ id: "e", name: "e", today, value: today, range: true }), async (p) => {
+      await press(p, "#e [data-datepicker-trigger]");
+      await press(p, '#e [data-day="2026-09-20"]');
+    }, { value: "2026-09-14", valueEnd: "2026-09-20" }],
+    ["monthpicker:change", MonthPicker({ id: "e", name: "e", today, value: "2026-03" }), async (p) => {
+      await press(p, "#e [data-monthpicker-trigger]");
+      await press(p, '#e [data-value="2026-05"]');
+    }, { value: "2026-05" }],
+    ["monthpicker:change", MonthPicker({ id: "e", name: "e", today, value: "2026-03", range: true }), async (p) => {
+      await press(p, "#e [data-monthpicker-trigger]");
+      await press(p, '#e [data-value="2026-05"]');
+    }, { value: "2026-03", valueEnd: "2026-05" }],
+    ["timepicker:change", TimePicker({ id: "e", name: "e", value: "09:30" }), async (p) => {
+      await focus(p, "#e");
+      await p.keyboard.press("ArrowUp");
+    }, { value: "10:30" }],
+    [
+      "datetimepicker:change",
+      DateTimePicker({ id: "e", name: "e", today, value: "2026-09-14T09:00:00Z" }),
+      async (p) => {
+        await focus(p, "#e-time");
+        await p.keyboard.press("ArrowUp");
+      },
+      { value: "2026-09-14T10:00:00Z" },
+    ],
+    [
+      "datetimepicker:change",
+      DateTimePicker({ id: "e", name: "e", today, presets: [{ label: "P", value: "2026-09-20T08:00:00Z" }] }),
+      (p) => press(p, "#e [data-datetime-preset]"),
+      { value: "2026-09-20T08:00:00Z" },
+    ],
+    ["rating:change", Rating({ id: "e", name: "e", value: 2 }), async (p) => {
+      await focus(p, "#e-2");
+      await p.keyboard.press("ArrowRight");
+    }, { value: 3 }],
+    ["toggle:change", Toggle({ id: "e", name: "e", value: "x", label: "X" }), (p) => press(p, "#e"), {
+      pressed: true,
+      value: "x",
+    }],
+    ["transfer:change", Transfer({ id: "e", name: "e", options: chosen }), async (p) => {
+      await focus(p, '#e [data-value="a"]');
+      await p.keyboard.press("Enter");
+    }, { values: ["a", "b"] }],
+  ];
+  await r3At(group, "select", {}, async (p) => {
+    for (const [name, markup, act, want] of changes) {
+      await p.evaluate(() => document.getElementById("r3b")?.remove());
+      await put(p, html`<form>${markup}</form>`);
+      await p.evaluate((type) => {
+        const w = window as unknown as { heard: unknown[]; stop?: () => void };
+        w.stop?.();
+        w.heard = [];
+        const on = (event: Event) => w.heard.push((event as CustomEvent).detail);
+        document.addEventListener(type, on);
+        w.stop = () => document.removeEventListener(type, on);
+      }, name);
+      const heard = () => p.evaluate(() => (window as unknown as { heard: unknown[] }).heard);
+      await act(p);
+      await pause(60);
+      const got = await heard();
+      check(
+        j(got) === j([want]),
+        `forms: ${name} must fire once per change with its value (${j(got)}, want ${j(want)})`,
+      );
+      await reset(p);
+      check((await heard()).length === got.length, `forms: ${name} must not fire for a form reset`);
+    }
+  });
+
+  // The native control says `input`, then `change`, as a browser's select does (X3-15).
+  await r3At(group, "select", {}, async (p) => {
+    await put(
+      p,
+      html`<form>${Select({ id: "s", name: "s", options: letters })}${
+        Select({ id: "dis", name: "dis", options: [{ ...letters[0] }, { ...letters[1], disabled: true }, letters[2]] })
+      }</form>`,
+    );
+    await p.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      for (const type of ["input", "change", "select:change"]) {
+        document.getElementById("s-native")!.closest("[data-select]")!
+          .addEventListener(type, (event) => {
+            if ((event.target as Element).matches("select, [data-select]")) seen.push(type);
+          });
+      }
+    });
+    await focus(p, "#s");
+    await p.keyboard.type("b");
+    await p.keyboard.press("Enter");
+    await pause(50);
+    const seen = await p.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    check(
+      j(seen) === j(["input", "change", "select:change"]),
+      `forms: a Select pick fires input, change, select:change (${j(seen)})`,
+    );
+    // The arrows pass over a disabled option (B-23).
+    await press(p, "#dis");
+    await p.keyboard.press("ArrowDown");
+    const active = await p.$eval("#dis-list [data-active]", (el) => el.getAttribute("data-value"));
+    check(active === "c", `forms: ↓ in a Select must skip the disabled option (${active})`);
+  });
+
+  /* Reset of a Combobox: what the form posts, what each field shows and
+     says is invalid, and the words on the page, as they were at first. */
+  await r3At(group, "combobox", { still: true }, async (p) => {
+    const nameField =
+      html`<input class="input" aria-label="Name" data-combobox-create-text name="label" value="As rendered">`;
+    await put(
+      p,
+      html`
+        <form
+          data-validate>${Combobox({ id: "one", name: "one", label: "One", options: letters, value: "b" })}${Combobox({
+            id: "need",
+            name: "need",
+            label: "Need",
+            options: letters,
+            required: true,
+          })}${Combobox({
+            id: "many",
+            name: "many",
+            label: "Many",
+            options: letters,
+            multi: true,
+            creatable: true,
+            value: ["c", "New", "a"],
+          })}${Combobox({
+            id: "some",
+            name: "some",
+            label: "Some",
+            options: letters,
+            multi: true,
+            required: true,
+          })}${Combobox({
+            id: "made",
+            name: "made",
+            label: "Made",
+            options: letters,
+            multi: true,
+            creatable: true,
+            createForm: nameField,
+          })}${Combobox({ id: "text", name: "text", label: "Text", options: letters })}${Combobox({
+            id: "sought",
+            name: "sought",
+            label: "Sought",
+            options: letters,
+            query: "zzz",
+          })}${Select({ id: "sel", name: "sel", ariaLabel: "Sel", options: letters, value: "b" })}</form>${Combobox({
+            id: "away",
+            name: "away",
+            label: "Away",
+            options: letters,
+            multi: true,
+            value: ["a"],
+          })}
+      `,
+    );
+    // One tied to the form from outside it, too.
+    await p.evaluate(() => {
+      const form = document.querySelector("#r3b form")!;
+      form.id = "r3b-form";
+      document.querySelectorAll("#away, #r3b > .combobox .combobox__token input").forEach((el) =>
+        el.setAttribute("form", form.id)
+      );
+      const w = window as unknown as { r3bHeard: string[] };
+      w.r3bHeard = [];
+      for (const type of ["combobox:change", "select:change"]) {
+        document.addEventListener(type, () => w.r3bHeard.push(type));
+      }
+    });
+    const read = () =>
+      p.evaluate(() => {
+        const form = document.querySelector<HTMLFormElement>("#r3b form")!;
+        return {
+          posts: [...new FormData(form) as unknown as Iterable<[string, string]>].map((e) => e.join("=")).join("&"),
+          shows: [...form.elements].filter((el) => el.matches("input, select") && el.getClientRects().length)
+            .map((el) => {
+              const c = el as HTMLInputElement;
+              return `${c.id}:${c.value}:${c.checked}:${c.validationMessage}:${c.getAttribute("aria-invalid")}`;
+            }).join("|"),
+          marks: [...document.querySelectorAll("#r3b [role=option][aria-selected=true]")].map((el) => el.id).join(),
+          text: document.querySelector<HTMLElement>("#r3b")!.innerText.replace(/\s+/g, " ").trim(),
+        };
+      });
+    const loaded = await read();
+    const take = async (id: string, key: string) => {
+      await press(p, `#${id}`);
+      await p.$eval(`#${id}`, (el) => (el as HTMLInputElement).select());
+      await p.keyboard.type(key);
+      await p.keyboard.press("Enter");
+      await p.keyboard.press("Escape");
+      // (Not after the create form: opened again while it still fades out, it must stay.)
+      if (id !== "made") await pause(250);
+    };
+    await take("one", "d");
+    await take("need", "a");
+    await p.click('#r3b [data-combobox-remove="New"]');
+    await take("many", "Fresh");
+    await take("some", "b");
+    await take("away", "b");
+    await focus(p, "#sel");
+    await p.keyboard.type("d");
+    await p.keyboard.press("Enter");
+    await take("made", "Mine"); // opens the create form, and Escape shuts it
+    await press(p, "#made");
+    await p.keyboard.type("Mine");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const creating = await p.$eval("#made-create", (el) => !(el as HTMLElement).hidden);
+    await p.$eval("#text", (el) => (el as HTMLElement).focus());
+    await p.keyboard.type("nob");
+    const changed = await read();
+    await p.evaluate(() => (window as unknown as { r3bHeard: string[] }).r3bHeard.splice(0));
+    await reset(p);
+    await pause(300);
+    const after = await read();
+    const rest = await p.evaluate(() => ({
+      heard: (window as unknown as { r3bHeard: string[] }).r3bHeard,
+      open: [
+        ...document.querySelectorAll("#r3b .combobox--open [role=combobox], #r3b .combobox--creating [role=combobox]"),
+      ]
+        .map((el) => el.id),
+      panel: document.querySelector<HTMLElement>("#made-create")!.hidden,
+      field: document.querySelector<HTMLInputElement>("#made-create [name=label]")!.value,
+      errors: [...document.querySelectorAll("#r3b .form-field__error")].filter((el) =>
+        el.getClientRects().length
+      ).length,
+    }));
+    check(
+      creating && (["posts", "shows", "marks", "text"] as const).every((k) => loaded[k] !== changed[k]),
+      `forms: the Combobox reset check must change everything first (${creating}, ${j(changed)})`,
+    );
+    // The page's "zzz" was a search that found nothing, not a pick: it goes.
+    const want = { ...loaded, shows: loaded.shows.replace("sought:zzz:", "sought::") };
+    check(j(after) === j(want), `forms: a Combobox after a reset is what it was (${j(want)} → ${j(after)})`);
+    check(
+      j(rest) === j({ heard: [], open: [], panel: true, field: "As rendered", errors: 0 }),
+      `forms: a Combobox's reset is quiet, shuts its list and create form (${j(rest)})`,
+    );
+  });
+
+  /* Type-ahead over two words: the Space is a letter while typing goes on,
+     and the Space key otherwise. */
+  await r3At(group, "select", {}, async (p) => {
+    const cities = ["Newark", "New Delhi", "New York"].map((label) => ({ value: label, label }));
+    await put(
+      p,
+      html`${Select({ id: "city", name: "city", ariaLabel: "City", options: cities, searchable: false })}${
+        Transfer({ id: "x", name: "x", options: cities })
+      }`,
+    );
+    const now = () => p.$eval("#city", (el) => `${el.textContent?.trim()}:${el.getAttribute("aria-expanded")}`);
+    await focus(p, "#city");
+    await p.keyboard.type("new y");
+    const typed = await now();
+    await pause(700);
+    await p.keyboard.press("Space");
+    await pause(80);
+    const spaced = await now();
+    check(
+      typed === "New York:false" && spaced === "New York:true",
+      `forms: "new y" on a closed Select picks New York, and a later Space opens it (${typed}, ${spaced})`,
+    );
+    await p.keyboard.press("Escape");
+    await focus(p, '#x [data-value="Newark"]');
+    await p.keyboard.type("new y");
+    const marked = await p.$$eval("#x [aria-selected=true]", (all) => all.length);
+    const on = await at(p);
+    check(
+      on === "New York" && marked === 0,
+      `forms: "new y" in a Transfer goes to New York, marking nothing (${on}, ${marked})`,
+    );
+  });
+
+  /* Reset (B-01, X3-08, X3-03) */
+  await r3At(group, "rating", {}, async (p) => {
+    await put(
+      p,
+      html`<form>${ColorPicker({ id: "c", name: "c", value: "#3b82f6" })}${
+        Toggle({ id: "t", name: "t", value: "1", label: "T", pressed: true })
+      }${Segmented({ id: "s", name: "s", ariaLabel: "S", options: letters, value: "a" })}${
+        Rating({ id: "r", name: "r", value: 2 })
+      }${Transfer({ id: "x", name: "x", options: chosen })}</form>`,
+    );
+    const read = () =>
+      p.evaluate(() => {
+        const form = document.querySelector<HTMLFormElement>("#r3b form")!;
+        return {
+          posts: [...new FormData(form) as unknown as Iterable<[string, string]>].map((e) => e.join("=")).join("&"),
+          text: document.getElementById("c-text")!.textContent,
+          pressed: document.getElementById("t")!.getAttribute("aria-pressed"),
+          thumb: getComputedStyle(document.getElementById("s")!).getPropertyValue("--segmented-x"),
+          rating: document.getElementById("r")!.dataset.ratingValue,
+          target: [...document.querySelectorAll('#x [data-transfer-list="target"] .transfer__item')]
+            .map((li) => li.getAttribute("data-value")).join(),
+        };
+      });
+    const before = await read();
+    await press(p, "#c");
+    await focus(p, "#c-panel [data-color-picker-area]");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Escape");
+    await press(p, "#t");
+    await press(p, 'label[for="s-2"]');
+    await press(p, 'label[for="r-5"]');
+    await focus(p, '#x [data-value="a"]');
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const changed = await read();
+    await reset(p);
+    const after = await read();
+    const same = Object.keys(before).filter((k) =>
+      before[k as keyof typeof before] === changed[k as keyof typeof changed]
+    );
+    check(same.length === 0, `forms: the reset check must change every control first (${same.join()})`);
+    // (The rating's value attribute is written on the first change.)
+    check(
+      j({ ...before, rating: "2" }) === j({ ...after }),
+      `forms: a reset must put every picker back (${j(before)} → ${j(after)})`,
+    );
+  });
+
+  /* Combobox focus (B-02), a failed search (B-18), counted words */
+  await r3At(group, "combobox", {}, async (p) => {
+    await put(
+      p,
+      html`<button type="button" id="open" data-modal-open="#m">Open</button>${
+        Modal(
+          { id: "m", title: "M", body: Combobox({ id: "in", name: "in", label: "In", options: letters }) } as never,
+        )
+      }${Combobox({ id: "f", name: "f", label: "F", options: letters, hint: "Any letter." })}${
+        Combobox({ id: "srv", name: "srv", label: "Srv", options: letters, action: "/nowhere" })
+      }`,
+    );
+    const isOpen = (id: string) => p.$eval(`#${id}`, (el) => el.getAttribute("aria-expanded"));
+    await focus(p, "#f");
+    await pause(50);
+    const byScript = await isOpen("f");
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await press(p, "#f");
+    await pause(50);
+    const byPress = await isOpen("f");
+    await p.keyboard.press("Escape");
+    await focus(p, "#open");
+    for (let i = 0; i < 4 && (await at(p)) !== "f"; i++) await p.keyboard.press("Tab");
+    await pause(50);
+    const byTab = await isOpen("f");
+    check(
+      byScript === "false" && byPress === "true" && byTab === "true",
+      `forms: a Combobox opens for a press or Tab, not for a script's focus (${j({ byScript, byPress, byTab })})`,
+    );
+    await p.keyboard.press("Escape");
+    const described = await p.$eval(
+      "#f",
+      (el) =>
+        (el.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent)
+          .join(),
+    );
+    check(described.includes("Any letter."), `forms: a Combobox's hint must describe it (${described})`);
+
+    // The runtime answers `false` for a request that failed.
+    await p.evaluate(() => {
+      (window as unknown as { rapid: unknown }).rapid = { swap: () => Promise.resolve(false) };
+    });
+    await press(p, "#srv");
+    await p.keyboard.type("zz");
+    await pause(700);
+    const failed = await p.evaluate(() => {
+      const list = document.getElementById("srv-list")!;
+      const rows = [...list.querySelectorAll<HTMLElement>('[role="option"]')].filter((el) => el.offsetParent);
+      return {
+        rows: rows.map((el) => el.textContent!.trim()),
+        busy: !!document.querySelector("#r3b [aria-busy=true]"),
+        said: document.querySelector("[data-ui-announcer]")!.textContent,
+      };
+    });
+    check(
+      j(failed.rows) === j(["Could not search. Try again."]) && !failed.busy &&
+        failed.said === "Could not search. Try again.",
+      `forms: a failed server search must say so and stop looking busy (${j(failed)})`,
+    );
+  });
+
+  /* Colour picker: the value as written (B-04), focus out (B-10), disabled (B-05) */
+  await r3At(group, "color-picker", {}, async (p) => {
+    await put(
+      p,
+      html`<form>${ColorPicker({ id: "c", name: "c", value: "rgb(1 2 3 / 0.55)", format: "rgb", alpha: true })}${
+        ColorPicker({ id: "off", name: "off", value: "#3b82f6", inline: true, disabled: true })
+      }<button type="button" id="next">Next</button></form>`,
+    );
+    const input = '#r3b input[name="c"]';
+    const kept = await value(p, input);
+    await press(p, "#c");
+    await focus(p, "#c-panel [data-color-picker-area]");
+    await p.keyboard.press("ArrowUp");
+    const moved = await value(p, input);
+    check(
+      kept === "rgb(1 2 3 / 0.55)" && moved !== kept && moved.endsWith("/ 0.55)"),
+      `forms: ColorPicker must keep the value it was given, and two decimals of alpha (${kept} → ${moved})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(320);
+    await press(p, "#c");
+    const shown = await p.$eval("#c", (el) => el.getAttribute("aria-expanded"));
+    await p.$eval("#next", (el) => (el as HTMLElement).focus());
+    await pause(300);
+    const shut = await p.$eval("#c", (el) => el.getAttribute("aria-expanded"));
+    check(
+      shown === "true" && shut === "false" && (await at(p)) === "next",
+      `forms: ColorPicker must close when focus leaves it (${shown}, ${shut}, ${await at(p)})`,
+    );
+    const off = await p.evaluate(() => {
+      const root = document.getElementById("off")!;
+      const area = root.querySelector<HTMLElement>("[data-color-picker-area]")!;
+      const was = root.querySelector<HTMLInputElement>("[name=off]")!.value;
+      area.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      return {
+        stops: [...root.querySelectorAll<HTMLInputElement>("input, button, [tabindex]")]
+          .filter((el) => el.offsetParent && !el.disabled && el.tabIndex >= 0).length,
+        kept: root.querySelector<HTMLInputElement>("[name=off]")!.value === was,
+      };
+    });
+    check(off.stops === 0 && off.kept, `forms: a disabled inline ColorPicker takes no Tab stop and no key (${j(off)})`);
+  });
+
+  /* Toggle: disabled posts nothing (B-05), one Tab stop, arrows both ways */
+  for (const rtl of [false, true]) {
+    await r3At(group, "toggle", { rtl }, async (p) => {
+      await put(
+        p,
+        html`<form>${Toggle({ id: "off", name: "off", value: "1", label: "Off", pressed: true, disabled: true })}
+          <button type="button" id="before">Before</button>${
+          ToggleGroup({ id: "g", ariaLabel: "G", items: letters.map((o) => ({ ...o, disabled: o.value === "b" })) })
+        }<button type="button" id="after">After</button></form>`,
+      );
+      const posted = await p.$eval(
+        "#r3b form",
+        (form) =>
+          [...new FormData(form as HTMLFormElement) as unknown as Iterable<[string, string]>].map((e) => e.join("="))
+            .join(),
+      );
+      check(posted === "", `forms: a disabled pressed Toggle must post nothing (${posted})`);
+      const walk: string[] = [];
+      await focus(p, "#before");
+      for (
+        const key of [
+          "Tab",
+          rtl ? "ArrowLeft" : "ArrowRight",
+          "End",
+          rtl ? "ArrowRight" : "ArrowLeft",
+          "Tab",
+          "Shift+Tab",
+        ]
+      ) {
+        if (key === "Shift+Tab") {
+          await p.keyboard.down("Shift");
+          await p.keyboard.press("Tab");
+          await p.keyboard.up("Shift");
+        } else await p.keyboard.press(key as "Tab");
+        walk.push(await at(p));
+      }
+      check(
+        walk.map((id) => id.replace(/^g-/, "")).join() === "a,c,d,c,after,c" || walk.join() === "A,C,D,C,after,C",
+        `forms: ToggleGroup is one Tab stop walked by the arrows${rtl ? " (right to left)" : ""} (${walk.join()})`,
+      );
+    });
+
+    /* Arrow keys in every other widget that moves with them: towards the end of the line is next. */
+    await r3At(group, "rating", { rtl }, async (p) => {
+      const next = rtl ? "ArrowLeft" : "ArrowRight";
+      const back = rtl ? "ArrowRight" : "ArrowLeft";
+      const way = rtl ? " (right to left)" : "";
+      await put(
+        p,
+        html`<form>${Rating({ id: "r", name: "r", value: 2, clearable: true })}${
+          DatePicker({ id: "d", name: "d", today, value: today, inline: true, open: true })
+        }${MonthPicker({ id: "m", name: "m", today, value: "2026-03", inline: true, open: true })}${
+          Combobox({ id: "c", name: "c", options: letters, multi: true, value: ["a", "b"] })
+        }</form>`,
+      );
+      const rated = () => p.$eval("#r", (el) => el.querySelector<HTMLInputElement>(":checked")?.value ?? "");
+      const trail: string[] = [];
+      await focus(p, "#r-2");
+      for (const key of [next, back, back, back, "End", next, "Home", "ArrowUp", "ArrowDown", "Delete"]) {
+        await p.keyboard.press(key as "Home");
+        trail.push(await rated());
+      }
+      check(trail.join() === "3,2,1,1,5,5,1,2,1,", `forms: Rating keys${way} (${trail.join()})`);
+
+      await focus(p, '#d [data-day="2026-09-14"]');
+      await p.keyboard.press(next);
+      const day = await at(p);
+      await p.keyboard.press("End");
+      const end = await at(p);
+      await focus(p, '#m [data-value="2026-03"]');
+      await p.keyboard.press(next);
+      const month = await at(p);
+      check(
+        day === "2026-09-15" && end === "2026-09-20" && month === "2026-04",
+        `forms: the date and month grids' arrows${way} (${day}, ${end}, ${month})`,
+      );
+
+      await focus(p, "#c");
+      await p.keyboard.press(back);
+      const last = await p.evaluate(() => document.activeElement!.getAttribute("data-combobox-remove"));
+      await p.keyboard.press(back);
+      const first = await p.evaluate(() => document.activeElement!.getAttribute("data-combobox-remove"));
+      check(last === "b" && first === "a", `forms: the Combobox's tokens' arrows${way} (${last}, ${first})`);
+    });
+  }
+
+  /* Names and spoken values (B-08, B-09, minors) */
+  await r3At(group, "switch", {}, async (p) => {
+    await put(
+      p,
+      html`${Switch({ id: "w", name: "w", label: "Backups", hint: "Runs nightly." })}${
+        Slider(
+          { id: "l", name: "l", label: "L", min: 0, max: 2, value: 1, scale: ["Low", "Mid", "High"] } as never,
+        )
+      }${Slider({ id: "u", name: "u", label: "U", min: 0, max: 9, value: 2, unit: "GB" })}${
+        ChoiceGroup({
+          id: "g",
+          label: "Colour",
+          items: [Choice({ type: "radio", name: "k", value: "1", label: "Red" })],
+        })
+      }`,
+    );
+    const ax = async (selector: string) => {
+      const node = await p.accessibility.snapshot({ root: (await p.$(selector))!, interestingOnly: false });
+      return { role: node?.role, name: node?.name, description: node?.description, text: node?.valuetext };
+    };
+    const sw = await ax("#w");
+    check(
+      sw.role === "switch" && sw.name === "Backups" && sw.description === "Runs nightly.",
+      `forms: a Switch is a switch, and its hint describes it (${j(sw)})`,
+    );
+    await focus(p, "#u");
+    await p.keyboard.press("ArrowRight");
+    const unit = await p.$eval("#u", (el) => el.getAttribute("aria-valuetext"));
+    check(unit === "3 GB", `forms: a Slider speaks its unit (${unit})`);
+    const choices = await ax("#g");
+    check(
+      choices.role === "group" && choices.name === "Colour",
+      `forms: a labelled ChoiceGroup is a named group (${j(choices)})`,
+    );
+  });
+
+  /* Transfer: focus and the announcement (B-21), disabled (B-05) */
+  await r3At(group, "transfer", {}, async (p) => {
+    await put(
+      p,
+      html`${Transfer({ id: "x", name: "x", options: letters })}${
+        Transfer({ id: "off", name: "off", options: chosen, disabled: true })
+      }`,
+    );
+    await focus(p, '#x [data-transfer-move="all-to-target"]');
+    await p.keyboard.press("Enter");
+    await pause(120);
+    const now = await at(p);
+    const said = await spoken(p);
+    check(
+      now === "a" && /^4 items moved to .+\.$/.test(said),
+      `forms: a Transfer's move keeps the focus and is announced (${now}, ${said})`,
+    );
+    const stops = await p.$$eval(
+      "#off *",
+      (all) => (all as HTMLInputElement[]).filter((el) => el.tabIndex >= 0 && !el.disabled && el.offsetParent).length,
+    );
+    check(stops === 0, `forms: a disabled Transfer has no Tab stop (${stops})`);
+  });
+
+  /* Time: the page keys stay inside the bounds (B-22); Enter held is one press */
+  await r3At(group, "timepicker", {}, async (p) => {
+    await put(
+      p,
+      html`${TimePicker({ id: "a", name: "a", value: "09:00", min: "08:30", max: "09:20", step: 30 })}${
+        TimePicker({ id: "n", name: "n", value: "23:50", step: 30 })
+      }${TimePicker({ id: "pm", name: "pm", value: "15:00", step: 30, hour12: true })}`,
+    );
+    const go = async (id: string, key: "PageUp" | "PageDown") => {
+      await focus(p, `#${id}`);
+      await p.keyboard.press(key);
+      return await value(p, `#${id}-value`);
+    };
+    const got = [
+      await go("a", "PageUp"),
+      await go("a", "PageDown"),
+      await go("a", "PageDown"),
+      await go("n", "PageUp"),
+      await go("pm", "PageUp"),
+    ];
+    check(
+      got.join() === "09:20,08:50,08:30,23:59,15:30",
+      `forms: PageUp / PageDown in a TimePicker stop at min, max and midnight (${got.join()})`,
+    );
+  });
+  // A tap on a slot leaves focus on the toggle, not in a field that raises the keyboard (B-07).
+  await r3At(group, "timepicker", { width: 390, height: 800, touch: true }, async (p) => {
+    await put(p, TimePicker({ id: "a", name: "a", value: "09:00" }));
+    await p.$eval("#a", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.tap("#r3b [data-timepicker-toggle]");
+    await pause(350);
+    await p.tap("#a-slot-0930");
+    await pause(350);
+    const after = await p.evaluate(() => ({
+      value: document.querySelector<HTMLInputElement>("#a-value")!.value,
+      toggle: document.activeElement!.matches("[data-timepicker-toggle]"),
+    }));
+    check(after.value === "09:30" && after.toggle, `forms: a tapped time slot puts focus on the toggle (${j(after)})`);
+  });
+
+  /* Dates: the grid's roles and axe (B-12), the ends of min–max (B-14), the words (B-16) */
+  await r3At(group, "datepicker", {}, async (p) => {
+    await put(
+      p,
+      Form({
+        id: "f",
+        validate: true,
+        content: html`
+          ${FormField({
+            id: "d",
+            label: "Day",
+            control: DatePicker({ id: "d", name: "d", today, required: true, min: "2026-08-20", max: "2026-10-10" }),
+          })}${FormField({
+            id: "m",
+            label: "Month",
+            control: MonthPicker({ id: "m", name: "m", today, required: true }),
+          })}<button
+            id="go">Go</button>
+        `,
+      }),
+    );
+    const grid = await p.$eval("#d [role=grid]", (el) => ({
+      rows: el.querySelectorAll("[role=row]").length,
+      heads: [...el.querySelectorAll("[role=columnheader]")].map((h) => h.textContent).join(""),
+      cells: el.querySelectorAll("[role=row] > [role=gridcell] > [data-day]").length,
+      name: document.getElementById(el.getAttribute("aria-labelledby") ?? "")?.textContent,
+      orphans: [...el.querySelectorAll("[role=gridcell]")].filter((c) =>
+        !c.parentElement!.matches("[role=row]")
+      ).length,
+    }));
+    check(
+      grid.rows === 6 && grid.heads === "MTWTFSS" && grid.cells === 35 && grid.name === "September 2026" &&
+        grid.orphans === 0,
+      `forms: a DatePicker's month is a grid of rows and cells (${j(grid)})`,
+    );
+    const navs = () =>
+      p.$$eval(
+        "#d [data-nav]",
+        (all) => all.map((el) => `${el.getAttribute("data-nav")}:${el.getAttribute("aria-disabled") ?? ""}`).join(),
+      );
+    const start = await navs();
+    await press(p, "#d [data-datepicker-trigger]");
+    await press(p, '#d [data-nav="next"]');
+    const end = await navs();
+    await press(p, '#d [data-nav="next"]');
+    const heading = await p.$eval("#d .datepicker__month", (el) => el.textContent!.trim());
+    check(
+      start === "prev-year:true,prev:,next:,next-year:true" &&
+        end === "prev-year:true,prev:,next:true,next-year:true" &&
+        heading === "October 2026",
+      `forms: a DatePicker's nav stops at min and max (${start} / ${end} / ${heading})`,
+    );
+    await p.keyboard.press("Escape");
+    await submit(p);
+    await pause(60);
+    const errors = await p.$$eval("#f .form-field__error", (all) => all.map((el) => el.textContent).join("|"));
+    check(errors === "Pick a date.|Pick a month.", `forms: required pickers say what to pick (${errors})`);
+  });
+  // With a panel open: the render pass reads these pages untouched, where a
+  // floating calendar and a time list are hidden from axe.
+  for (const name of ["datepicker", "datetimepicker", "input"]) {
+    await r3At(group, name, { still: true }, async (p) => {
+      const opened = await p.evaluate(async () => {
+        const trigger = [...document.querySelectorAll<HTMLButtonElement>(
+          ".datepicker:not(.datepicker--inline) .datepicker__trigger",
+        )].find((el) => el.getClientRects().length && !el.disabled);
+        trigger?.scrollIntoView({ block: "center", behavior: "instant" });
+        trigger?.click();
+        await new Promise((r) => setTimeout(r, 400));
+        return !!trigger?.closest(".datepicker")?.querySelector(".datepicker__panel:not([hidden])");
+      });
+      check(opened, `${name}: no floating calendar opened for the axe pass`);
+      await axePass(p, `${fileOf(name)} (calendar open)`);
+    });
+  }
+  await r3At(group, "timepicker", { still: true }, async (p) => {
+    const opened = await p.evaluate(async () => {
+      const toggle = [...document.querySelectorAll<HTMLButtonElement>("[data-timepicker-toggle]")]
+        .find((el) => el.getClientRects().length && !el.disabled);
+      toggle?.scrollIntoView({ block: "center", behavior: "instant" });
+      toggle?.click();
+      await new Promise((r) => setTimeout(r, 400));
+      return !!toggle?.closest(".timepicker")?.querySelector(".timepicker__list:not([hidden])");
+    });
+    check(opened, "timepicker: no time list opened for the axe pass");
+    await axePass(p, `${fileOf("timepicker")} (list open)`);
+  });
+
+  /* Date-time: each half says what it lacks (B-13) */
+  await r3At(group, "datetimepicker", {}, async (p) => {
+    await put(
+      p,
+      Form({
+        id: "f",
+        validate: true,
+        content: html`${
+          FormField({ id: "w", label: "When", control: DateTimePicker({ id: "w", name: "w", today, required: true }) })
+        }<button id="go">Go</button>`,
+      }),
+    );
+    const read = () =>
+      p.evaluate(() => ({
+        errors: [...document.querySelectorAll("#f .form-field__error")].map((el) => el.textContent).join("|"),
+        date: document.getElementById("w-date-trigger")!.getAttribute("aria-invalid") === "true",
+        time: document.getElementById("w-time")!.getAttribute("aria-invalid") === "true",
+      }));
+    await submit(p);
+    await pause(60);
+    const none = { ...await read(), focus: await at(p) };
+    await press(p, "#w-date [data-datepicker-trigger]");
+    await press(p, '#w-date [data-day="2026-09-16"]');
+    await submit(p);
+    await pause(60);
+    const half = { ...await read(), focus: await at(p) };
+    await focus(p, "#w-time");
+    await p.keyboard.type("0930");
+    await pause(60);
+    const whole = await read();
+    check(
+      none.errors === "Pick a date." && none.date && !none.time && none.focus === "w-date-trigger" &&
+        half.time && !half.date && half.focus === "w-time" && !/date/i.test(half.errors) && half.errors !== "" &&
+        whole.errors === "" && !whole.date && !whole.time,
+      `forms: a DateTimePicker reports the missing half on that half (${j({ none, half, whole })})`,
+    );
+  });
+
+  /* Alt+↓ opens and Alt+↑ closes every picker, focus back on what opened it (B-11) */
+  await r3At(group, "select", {}, async (p) => {
+    await put(
+      p,
+      html`${Select({ id: "s", name: "s", options: letters })}${Combobox({ id: "c", name: "c", options: letters })}${
+        DatePicker({ id: "d", name: "d", today })
+      }${MonthPicker({ id: "m", name: "m", today })}${TimePicker({ id: "t", name: "t" })}${
+        ColorPicker({ id: "k", name: "k", value: "#3b82f6" })
+      }`,
+    );
+    for (
+      const [opener, panel] of [
+        ["#s", "#s-list"],
+        ["#c", "#c-list"],
+        ["#d-trigger", "#d [data-datepicker-panel], #d .datepicker__panel"],
+        ["#m-trigger", "#m-panel"],
+        ["#t", "#t-list"],
+        ["#k", "#k-panel"],
+      ]
+    ) {
+      const alt = async (key: "ArrowDown" | "ArrowUp") => {
+        await p.keyboard.down("Alt");
+        await p.keyboard.press(key);
+        await p.keyboard.up("Alt");
+        await pause(320);
+        return await p.$eval(panel, (el) => !(el as HTMLElement).hidden);
+      };
+      await focus(p, opener);
+      const was = await at(p);
+      const opened = await alt("ArrowDown");
+      const closed = !(await alt("ArrowUp"));
+      const back = await at(p);
+      check(
+        opened && closed && back === was,
+        `forms: Alt+↓ / Alt+↑ on ${opener} (${j({ opened, closed, was, back })})`,
+      );
+    }
+  });
+
+  /* One look for a preset, and the kit's button for Apply (X2-10) */
+  await r3At(group, "datepicker", {}, async (p) => {
+    await put(
+      p,
+      html`${
+        DatePicker({
+          id: "d",
+          name: "d",
+          today,
+          range: true,
+          inline: true,
+          open: true,
+          presets: [{ label: "P", href: "#p" }],
+        })
+      }${DateTimePicker({ id: "w", name: "w", today, presets: [{ label: "P", value: "2026-09-20T08:00:00Z" }] })}`,
+    );
+    const look = (selector: string) =>
+      p.$eval(selector, (el) => {
+        const s = getComputedStyle(el);
+        return [s.height, s.borderColor, s.backgroundColor, s.color, s.fontSize, s.paddingInlineStart, s.borderRadius]
+          .join();
+      });
+    const [link, button] = [await look("#d .datepicker__preset"), await look("#w [data-datetime-preset]")];
+    check(link === button, `forms: a DatePicker's preset and a DateTimePicker's look the same (${link} / ${button})`);
+    check(
+      await p.$eval("#d .datepicker__apply", (el) => el.matches(".btn.btn--primary.btn--sm")),
+      "forms: Apply must be the kit's button",
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3C: slice C: data and collections.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3C(group: string): Promise<void> {
+  /** Records what is announced from now on (`uiLive.announce`), whatever the region. */
+  const listen = (p: Page) =>
+    p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.r3Said = [];
+      const real = w.uiLive.announce;
+      w.uiLive.announce = (text: string | string[], opts: unknown) => {
+        w.r3Said.push([text].flat().join(" | "));
+        return real(text, opts);
+      };
+    });
+  const said = (p: Page) => p.evaluate(() => (globalThis as unknown as { r3Said: string[] }).r3Said);
+  const active = (p: Page) =>
+    p.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      return el === document.body ? "body" : el.id || el.getAttribute("aria-label") || el.textContent!.trim();
+    });
+  const centre = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+
+  // C-01, C-10, C-11: a filter hides the grid's cells, unticks them, and the bar counts and says what is left.
+  await r3At(group, "card-grid", {}, async (p) => {
+    await listen(p);
+    const grid = "#cat-cg-bulk";
+    const rest = await p.evaluate((sel) => {
+      const el = document.querySelector(sel)!;
+      const scope = el.parentElement!;
+      scope.setAttribute("data-filter-scope", "");
+      scope.insertAdjacentHTML("afterbegin", '<input id="r3-q" type="search" data-table-search>');
+      // A caller that marked its cards itself: the card is part of its cell, not an item more.
+      el.querySelectorAll(".card").forEach((card) => card.setAttribute("data-filter-item", ""));
+      el.querySelectorAll<HTMLInputElement>("[data-card-select], .card__select-input").forEach((box) =>
+        !box.checked && box.click()
+      );
+      return {
+        cards: el.querySelectorAll(".card-grid__item").length,
+        offer: el.querySelector("[data-card-grid-all]")?.textContent?.trim(),
+      };
+    }, grid);
+    await pause(450);
+    const all = await said(p);
+    await p.type("#r3-q", "launch");
+    await pause(600);
+    const left = await p.evaluate((sel) => {
+      const el = document.querySelector(sel)!;
+      const form = el.querySelector("form") as HTMLFormElement;
+      return {
+        shown: [...el.querySelectorAll<HTMLElement>(".card-grid__item")].filter((li) => li.offsetHeight > 0).length,
+        posted: [...new FormData(form)].filter(([name]) => name === "selected").length,
+        count: el.querySelector("[data-card-grid-count]")?.textContent?.trim(),
+      };
+    }, grid);
+    check(
+      rest.offer === `Select ${rest.cards} on this page`,
+      `card-grid: select all does not say which (${rest.offer})`,
+    );
+    check(all.includes(`${rest.cards} selected`), `card-grid: the selection is not announced (${all})`);
+    check(
+      left.shown > 0 && left.shown < rest.cards && left.posted === left.shown &&
+        left.count === `${left.shown} selected`,
+      `card-grid: filtered cards keep their cell or stay ticked and posted (${JSON.stringify(left)})`,
+    );
+    const words = await said(p);
+    check(words.includes(`${left.shown} selected`), `card-grid: the filtered selection is not said (${words})`);
+  });
+
+  // C-03: a held arrow answers one card.
+  await r3At(group, "card-stack", {}, async (p) => {
+    await listen(p);
+    await p.focus("#cat-stack-event [data-card-stack-deck]");
+    await p.keyboard.down("ArrowRight");
+    for (let i = 0; i < 4; i++) {
+      await pause(350);
+      await p.keyboard.down("ArrowRight");
+    }
+    await p.keyboard.up("ArrowRight");
+    await pause(500);
+    const position = await p.$eval("#cat-stack-event-position", (el) => el.textContent!.trim());
+    check(/^Card 2 /.test(position), `card-stack: a held arrow answered more than one card (${position})`);
+    const words = await said(p);
+    check(
+      words.length === 1 && / \| Card 2 of 3: /.test(words[0]),
+      `card-stack: the answer is not said once (${words})`,
+    );
+  });
+
+  // C-04, C-16, C-17: a live board keeps its markup when it speaks; a pointer drop and a cancel are said.
+  await r3At(group, "kanban", {}, async (p) => {
+    await listen(p);
+    const help = await p.$eval("#cat-kanban-client-help", (el) => el.textContent!);
+    check(/Home and End/.test(help), `kanban: the instructions leave out Home and End (${help})`);
+    await p.evaluate(() => {
+      const board = document.querySelector("#cat-kanban-client")!;
+      board.setAttribute("data-live-channel", "r3-board");
+      document.body.append(board);
+    });
+    await p.focus("#cat-kanban-client-card-c1");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowRight");
+    await pause(250);
+    await p.keyboard.press("Escape");
+    await pause(100);
+    const cards = await p.$$eval("#cat-kanban-client [data-kanban-card]", (els) => els.length);
+    const words = await said(p);
+    check(cards === 7, `kanban: a live board in <body> erased its cards when it spoke (${cards} of 7 left)`);
+    check(words.length === 3, `kanban: lift, move and cancel are not each said once (${JSON.stringify(words)})`);
+  });
+  await r3At(group, "sortable", {}, async (p) => {
+    await listen(p);
+    const drag = async (end: "drop" | "cancel") => {
+      const at = await centre(p, "#cat-sortable-lift-handle-l1");
+      await p.mouse.move(at.x, at.y);
+      await p.mouse.down();
+      for (let y = 20; y <= 120; y += 20) await p.mouse.move(at.x, at.y + y);
+      if (end === "cancel") await p.keyboard.press("Escape");
+      await p.mouse.up();
+      await pause(500);
+      return (await said(p)).at(-1) ?? "";
+    };
+    const cancelled = await drag("cancel");
+    const dropped = await drag("drop");
+    check(/cancel|back/i.test(cancelled), `sortable: a cancelled drag is not said (${cancelled || "nothing"})`);
+    check(/ dropped at position \d/.test(dropped), `sortable: a pointer drop is not said (${dropped || "nothing"})`);
+  });
+
+  await r3At(group, "data-table", {}, async (p) => {
+    // C-05: a hidden column leaves the totals under their own headings.
+    const foot = await p.evaluate(async () => {
+      const table = document.querySelector("#cat-dt-cols")!;
+      const cols = [...table.querySelectorAll("thead tr:first-child th")];
+      const col = table.querySelector<HTMLInputElement>("[data-col-toggle]:checked")!;
+      const key = col.getAttribute("data-col-toggle");
+      const tfoot = document.createElement("tfoot");
+      tfoot.innerHTML = `<tr>${
+        cols.map((th) => `<td data-col="${th.getAttribute("data-col") ?? ""}">x</td>`).join("")
+      }</tr>`;
+      table.querySelector("table")!.append(tfoot);
+      col.click();
+      await new Promise((done) => setTimeout(done, 100));
+      return tfoot.querySelector<HTMLElement>(`[data-col="${key}"]`)!.hidden;
+    });
+    check(foot, "data-table: a hidden column stays in the totals row");
+
+    // C-09: Clear selection hides the button pressed; focus goes to select-all.
+    const clear = async (selector: string) => {
+      await p.$eval("#invoices [data-select-row]", (el) => (el as HTMLElement).click());
+      await p.$eval(selector, (el) => (el as HTMLElement).focus());
+      await p.keyboard.press("Enter");
+      await pause(60);
+      return await p.evaluate(() => document.activeElement?.matches("#invoices [data-select-all]"));
+    };
+    check(await clear("#invoices [data-bulk-clear]"), `data-table: Clear drops focus (${await active(p)})`);
+
+    // C-09: Try again goes away with its notice; focus returns to what is tried again.
+    const retried = await p.evaluate(() => {
+      const table = document.querySelector("#cat-dt-review")!;
+      const link = table.querySelector<HTMLElement>(".data-table__sort")!;
+      const stay = (event: Event) => event.preventDefault();
+      addEventListener("click", stay);
+      link.click();
+      table.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }));
+      const retry = table.querySelector<HTMLElement>("[data-table-retry]")!;
+      const offered = !retry.hidden;
+      retry.focus();
+      retry.click();
+      removeEventListener("click", stay);
+      return { offered, back: document.activeElement === link };
+    });
+    check(retried.offered && retried.back, `data-table: Try again drops focus (${JSON.stringify(retried)})`);
+
+    // C-12: the offer changes its name, so it is no toggle as well.
+    const offer = await p.evaluate(() => {
+      const table = document.querySelector("#cat-dt-adv")!;
+      table.querySelector<HTMLElement>("[data-select-all]")!.click();
+      const button = table.querySelector<HTMLElement>("[data-bulk-select-all]")!;
+      const before = button.textContent!.trim();
+      button.click();
+      const out = { before, after: button.textContent!.trim(), pressed: button.getAttribute("aria-pressed") };
+      button.focus();
+      button.click();
+      return { ...out, focus: document.activeElement?.matches("#cat-dt-adv [data-select-all]") };
+    });
+    check(
+      /^Select all [\d,]+ matching$/.test(offer.before) && offer.after !== offer.before && offer.pressed === null &&
+        offer.focus,
+      `data-table: select all matching, its words, state or focus (${JSON.stringify(offer)})`,
+    );
+
+    // C-13 and the exit through uiMotion: focus leaving a strip shuts it; Escape on the kebab does too.
+    const opener = "#cat-dt-strip [data-row-actions]";
+    const open = async () => {
+      await p.$eval(opener, (el) => (el as HTMLElement).focus());
+      await p.keyboard.press("Enter");
+      await pause(300);
+    };
+    const shut = () =>
+      p.$eval(opener, (el) =>
+        el.getAttribute("aria-expanded") === "false" &&
+        document.querySelector<HTMLElement>(el.getAttribute("data-row-actions")!)!.hidden);
+    await open();
+    const was = !(await shut());
+    await p.$eval("#cat-dt-1 [data-table-search]", (el) => (el as HTMLElement).focus({ preventScroll: true }));
+    await pause(500);
+    check(was && await shut(), "data-table: a row strip stays open when focus leaves it");
+    await open();
+    await p.$eval(opener, (el) => (el as HTMLElement).focus());
+    await p.keyboard.press("Escape");
+    await pause(500);
+    check(await shut(), "data-table: Escape on the kebab leaves its strip open");
+    // Opened again in the middle of its exit, it is open and usable.
+    await open();
+    await p.evaluate((sel) => {
+      const kebab = document.querySelector<HTMLElement>(sel)!;
+      kebab.click();
+      kebab.click();
+    }, opener);
+    await pause(500);
+    check(!(await shut()), "data-table: a strip reopened during its exit ends up shut");
+    await p.keyboard.press("Escape");
+
+    // C-14: no destructive sample is a link or a form that does not ask.
+    const silent = await p.$$eval(
+      ".data-table__row-actions .btn--danger, .data-table__row-menu-item--danger, [data-bulk-bar] .btn--danger",
+      (els) => els.filter((el) => /delete|remove/i.test(el.textContent!) && !el.hasAttribute("data-confirm")).length,
+    );
+    check(silent === 0, `data-table: ${silent} destructive samples act without asking`);
+
+    // C-18: every heading cell says it heads its column.
+    const bare = await p.evaluate(() =>
+      [...document.querySelectorAll('.data-table thead th:not(:empty):not([scope="col"])')].filter((th) =>
+        !th.closest(".data-table__filters")
+      ).length
+    );
+    check(bare === 0, `data-table: ${bare} heading cells without scope`);
+  });
+
+  // The lead's knob: a ghost button on a hovered row shows its own hover, in both palettes.
+  for (const scheme of ["light", "dark"] as const) {
+    await r3At(group, "data-table", { scheme, still: true }, async (p) => {
+      const at = await centre(p, "#cat-dt-1 [data-row-actions]");
+      await p.mouse.move(at.x, at.y);
+      await pause(60);
+      const c = await p.$eval("#cat-dt-1 [data-row-actions]", (el) => ({
+        button: getComputedStyle(el).backgroundColor,
+        cell: getComputedStyle(el.closest("td")!).backgroundColor,
+        hover: el.matches(":hover"),
+      }));
+      check(
+        c.hover && c.button !== c.cell && !/, 0\)$/.test(c.button),
+        `data-table: ${scheme}: a hovered row's ghost button has no ground of its own (${JSON.stringify(c)})`,
+      );
+    });
+  }
+
+  // On a touch screen the bulk bar covers the taller header exactly, and what sticks under it follows.
+  await r3At(group, "data-table", { touch: true, width: 1024 }, async (p) => {
+    const m = await p.evaluate(() => {
+      document.querySelector<HTMLElement>("#invoices [data-select-row]")!.click();
+      const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      const bar = box("#invoices [data-bulk-bar]");
+      const head = box("#invoices thead th");
+      const filters = document.querySelector("#orders .data-table__filters > *")!;
+      const first = box("#orders thead tr:first-child th");
+      return {
+        head: head.height,
+        off: Math.abs(bar.top - head.top) + Math.abs(bar.height - head.height),
+        filters: parseFloat(getComputedStyle(filters).top) - first.height,
+      };
+    });
+    check(
+      m.head === 44 && m.off < 1 && Math.abs(m.filters) < 1,
+      `data-table: touch: the bulk bar or the filter row is off the header (${JSON.stringify(m)})`,
+    );
+  });
+
+  // C-09: a row trimmed from under focus hands it to the row at that end; a failed swap's retry hands it back.
+  await r3At(group, "data-table", {}, async (p) => {
+    const trimmed = await p.evaluate(async () => {
+      const table = document.querySelector("#cat-grid-live")!;
+      const body = table.querySelector("tbody")!;
+      const max = Number(table.getAttribute("data-live-max"));
+      const row = () => body.querySelector("tr[data-row-key]")!;
+      while (body.querySelectorAll("tr[data-row-key]").length < max) {
+        const copy = row().cloneNode(true) as HTMLElement;
+        copy.setAttribute("data-row-key", `r3-${body.children.length}`);
+        body.append(copy);
+      }
+      const last = [...body.querySelectorAll("tr[data-row-key]")].at(-1)!;
+      last.querySelector("td")!.innerHTML = '<a href="#x" id="r3-last">last</a>';
+      document.getElementById("r3-last")!.focus({ preventScroll: true });
+      document.querySelector<HTMLElement>("#cat-grid-live-new")!.click(); // no focus moves with it
+      await new Promise((done) => setTimeout(done, 1500));
+      return { gone: !last.isConnected, onBody: document.activeElement === document.body };
+    });
+    check(trimmed.gone && !trimmed.onBody, `data-table: a trimmed row drops focus (${JSON.stringify(trimmed)})`);
+  });
+
+  // C-08: in tiles and phone cards the sort links are out of sight, so out of the tab order.
+  const reachable = (p: Page, table: string) =>
+    p.$$eval(`${table} .data-table__sort`, (links) =>
+      links.filter((el) => {
+        (el as HTMLElement).focus({ preventScroll: true });
+        return document.activeElement === el;
+      }).length);
+  await r3At(group, "data-table", { width: 390 }, async (p) => {
+    const n = await p.evaluate(() => document.querySelectorAll(".data-table--cards .data-table__sort").length);
+    const got = await reachable(p, ".data-table--cards");
+    check(n > 0 && got === 0, `data-table: ${got} of ${n} sort links nobody sees take focus on a phone`);
+  });
+  await r3At(group, "explorer", {}, async (p) => {
+    const n = await p.evaluate(() => {
+      const root = document.querySelector("#cat-explorer-files")!;
+      root.setAttribute("data-view", "grid");
+      return root.querySelectorAll(".data-table__sort").length;
+    });
+    const got = await reachable(p, "#cat-explorer-files");
+    check(n > 0 && got === 0, `explorer: ${got} of ${n} sort links nobody sees take focus in the tile view`);
+    await p.$eval("#cat-explorer-files", (el) => el.setAttribute("data-view", "list"));
+
+    // C-07: a checkbox is named by the file. C-22: names show as the kit's tooltip.
+    const names = await p.evaluate(() => {
+      const root = document.querySelector("#cat-explorer-files")!;
+      return {
+        unnamed: [...root.querySelectorAll("[data-select-row]")].filter((box) => {
+          const label = box.closest("tr")!.querySelector(".explorer__label")!.textContent!.trim();
+          return !box.getAttribute("aria-label")!.includes(label);
+        }).map((box) => box.getAttribute("aria-label")),
+        titles:
+          root.querySelectorAll(".explorer__view[title], .explorer__quick [title], .explorer__quick[title]").length,
+        tips: root.querySelectorAll(".explorer__view[data-tip]").length,
+        silent: [...document.querySelectorAll('.btn--danger, [class*="item--danger"]')].filter((el) =>
+          /delete/i.test(el.textContent!) && !el.hasAttribute("data-confirm")
+        ).length,
+      };
+    });
+    check(names.unnamed.length === 0, `explorer: checkboxes not named by the file (${names.unnamed})`);
+    check(names.titles === 0 && names.tips === 2, `explorer: icon buttons still use title (${JSON.stringify(names)})`);
+    check(names.silent === 0, `explorer: ${names.silent} destructive samples act without asking`);
+  });
+  // The phone's folder picker is a layer: Escape shuts it with focus on its summary.
+  await r3At(group, "explorer", { width: 390 }, async (p) => {
+    const picker = "#cat-explorer-files .explorer__picker";
+    await p.$eval(`${picker} summary`, (el) => (el as HTMLElement).focus());
+    await p.keyboard.press("Enter");
+    await pause(100);
+    await p.$eval(`${picker} a`, (el) => (el as HTMLElement).focus());
+    await p.keyboard.press("Escape");
+    await pause(100);
+    const s = await p.$eval(picker, (el) => ({
+      open: (el as HTMLDetailsElement).open,
+      back: document.activeElement === el.querySelector("summary"),
+    }));
+    check(!s.open && s.back, `explorer: Escape in the folder picker (${JSON.stringify(s)})`);
+  });
+
+  // C-14 on the admin tables.
+  await r3Page(group, "data", "admin/tables.html", {}, async (p) => {
+    const silent = await p.$$eval(
+      ".btn--danger",
+      (els) =>
+        els.filter((el) => /remove|refund|deactivate/i.test(el.textContent!) && !el.hasAttribute("data-confirm"))
+          .length,
+    );
+    check(silent === 0, `admin tables: ${silent} destructive actions act without asking`);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3D: slice D: display, content, realtime.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3D(group: string): Promise<void> {
+  type Win = {
+    uiGauge: { set(el: Element, v: number, text?: string): void };
+    uiRolling: { set(el: Element, v: number): void };
+    uiFormat: { number(spec: unknown, o: { locale: string }): (v: number) => string };
+    rapid?: unknown;
+    r3?: unknown;
+  };
+  const push = (p: Page, channel: string, data: unknown) =>
+    p.evaluate(
+      (c, d) => document.dispatchEvent(new CustomEvent("rapid:push", { detail: { channel: c, data: d } })),
+      channel,
+      data,
+    );
+  /** What the accessibility tree calls an element. */
+  const nameOf = async (p: Page, selector: string) => {
+    const root = (await p.$(selector))!;
+    return ((await p.accessibility.snapshot({ root, interestingOnly: false }))?.name ?? "").replace(/\s+/g, " ").trim();
+  };
+
+  // D-03: the spoken value follows the drawn one.
+  await r3At(group, "liquid-gauge", {}, async (p) => {
+    const read = (sel: string) =>
+      p.$eval(sel, (el) => [el.getAttribute("aria-valuenow"), el.getAttribute("aria-valuetext")].join("|"));
+    const before = await read("#cat-gauge-md");
+    await p.evaluate(() => {
+      const w = window as unknown as Win;
+      w.uiGauge.set(document.querySelector("#cat-gauge-md")!, 9);
+      w.uiGauge.set(document.querySelector("#cat-gauge-sm")!, 9, "9 of 10 GB");
+    });
+    await push(p, "cat-gauge", { value: 25, valueText: "2.5 of 10 GB" });
+    const after = [await read("#cat-gauge-md"), await read("#cat-gauge-sm"), await read("#cat-gauge")];
+    check(
+      before === "7|7 of 10 GB" && after.join(" ") === "9|90% 9|9 of 10 GB 25|2.5 of 10 GB",
+      `review3D: a gauge's spoken value goes stale (${before} → ${after.join(" ")})`,
+    );
+  });
+
+  // D-04, D-24, D-25: the calendar's toggle, its empty month, its roles.
+  await r3At(group, "calendar", {}, async (p) => {
+    const more = "#cat-cal-month [data-calendar-more]";
+    const read = () =>
+      p.$eval(more, (b) => ({
+        open: b.getAttribute("aria-expanded"),
+        text: b.textContent!.trim(),
+        shown: [...b.parentElement!.querySelectorAll(".calendar__event")].filter((e) => e.getClientRects().length)
+          .length,
+        focus: document.activeElement === b,
+      }));
+    await p.focus(more);
+    const shut = await read();
+    await p.keyboard.press("Enter");
+    const open = await read();
+    await p.keyboard.press("Enter");
+    const again = await read();
+    check(
+      shut.shown === 3 && open.open === "true" && open.text === "Show less" && open.shown === 5 && open.focus &&
+        JSON.stringify(again) === JSON.stringify(shut),
+      `review3D: "+N more" is not a toggle that keeps focus (${JSON.stringify({ shut, open, again })})`,
+    );
+    const none = await p.$eval("#cat-cal-none .calendar__none", (e) => e.getClientRects().length);
+    check(none === 0, "review3D: the empty month's note shows beside the full grid on a wide page");
+    await axePass(p, `${fileOf("calendar")} (review3D)`);
+  });
+  await r3At(group, "calendar", { width: 390 }, async (p) => {
+    const none = await p.$eval("#cat-cal-none .calendar__none", (e) => [e.getClientRects().length, e.textContent]);
+    check(none[0] === 1 && none[1] === "No events this month.", `review3D: an empty month on a phone (${none})`);
+  });
+
+  await r3At(group, "chart", {}, async (p) => {
+    // D-05: the table's formatter is a second copy of uiFormat.number's rules.
+    const { Chart } = await import("../../components/chart/chart.ts");
+    const { render } = await import("@tundralibs/rapid/ui");
+    const formats = [
+      "number",
+      "integer",
+      "compact",
+      "percent",
+      "currency:EUR",
+      "currency:JPY",
+      "unit:kilobyte",
+      { intl: { maximumFractionDigits: 1 }, prefix: "~", suffix: " sh" },
+      { suffix: "%" },
+    ] as const;
+    const values = [0.256, 1234.5678, 15250, -3];
+    for (const format of formats) {
+      const markup = String(render(Chart({ type: "bar", format, series: [{ name: "A", data: values }] })));
+      const table = [...markup.matchAll(/<td>([^<]+)<\/td>/g)].map((m) => m[1]);
+      const script = await p.evaluate(
+        (f, vs) => vs.map((window as unknown as Win).uiFormat.number(f, { locale: "en-US" })),
+        format as unknown,
+        values,
+      );
+      check(
+        table.join("|") === script.join("|"),
+        `review3D: format ${JSON.stringify(format)}: the data table says ${table.join("|")}, the axis ${
+          script.join("|")
+        }`,
+      );
+    }
+    // D-06
+    check(
+      await p.$eval(
+        "#cat-chart-attrs",
+        (e) => e.matches(".chart.cat-chart-own") && !!e.querySelector("svg.apexcharts-svg"),
+      ),
+      "review3D: a chart with a class of its own is not drawn",
+    );
+  });
+
+  // G-02, X2-01, X2-02: gridlines, tooltip and menu wear the theme, and follow it both ways.
+  for (const scheme of ["light", "dark"] as const) {
+    await r3At(group, "chart", { scheme }, async (p) => {
+      const read = async () => {
+        const at = await p.$eval("#cat-chart-attrs", (el) => {
+          el.scrollIntoView({ block: "center", behavior: "instant" });
+          const b = el.querySelector(".apexcharts-inner")!.getBoundingClientRect();
+          return { x: b.x + b.width / 2, y: b.y + b.height * 0.8 };
+        });
+        await p.mouse.move(at.x - 8, at.y);
+        await p.mouse.move(at.x, at.y);
+        await pause(400);
+        return await p.$eval("#cat-chart-attrs", (el) => {
+          const probe = document.createElement("i");
+          el.append(probe);
+          const token = (name: string) => {
+            probe.style.color = `var(${name})`;
+            return getComputedStyle(probe).color;
+          };
+          const tip = el.querySelector(".apexcharts-tooltip")!;
+          const menu = getComputedStyle(el.querySelector(".apexcharts-menu")!);
+          const t = getComputedStyle(tip);
+          const title = getComputedStyle(tip.querySelector(".apexcharts-tooltip-title")!);
+          const got = {
+            grid: getComputedStyle(el.querySelector(".apexcharts-gridline")!).stroke,
+            tip: [t.backgroundColor, t.color, t.borderTopColor].join(),
+            title: title.backgroundColor,
+            menu: [menu.backgroundColor, menu.color, menu.borderTopColor].join(),
+          };
+          const panel = [token("--color-surface"), token("--color-text"), token("--color-border")].join();
+          const want = {
+            grid: token("--color-border"),
+            tip: panel,
+            title: token("--color-surface-sunken"),
+            menu: panel,
+          };
+          probe.remove();
+          return { got, want, active: tip.classList.contains("apexcharts-active") };
+        });
+      };
+      const other = scheme === "light" ? "dark" : "light";
+      const first = await read();
+      await p.evaluate((t) => (document.documentElement.dataset.theme = t), other);
+      await pause(1500);
+      const switched = await read();
+      await p.evaluate((t) => (document.documentElement.dataset.theme = t), scheme);
+      await pause(1500);
+      const back = await read();
+      for (const [when, r] of [[scheme, first], [`${scheme} → ${other}`, switched], ["and back", back]] as const) {
+        check(
+          r.active && JSON.stringify(r.got) === JSON.stringify(r.want),
+          `review3D: a chart's gridlines, tooltip and menu in ${when} (${JSON.stringify(r)})`,
+        );
+      }
+      check(first.want.grid !== switched.want.grid, "review3D: the theme did not change under the chart");
+    });
+  }
+
+  // D-29: a chart that arrives after load, with no engine, shows its table.
+  await r3At(group, "chart", {}, async (p) => {
+    const shown = await p.evaluate(async () => {
+      delete (window as unknown as { ApexCharts?: unknown }).ApexCharts;
+      const box = document.createElement("div");
+      box.innerHTML =
+        `<div class="chart" id="r3-late" data-chart='{"chart":{"type":"bar"},"series":[]}'><div class="chart__data"><table><tr><td>1</td></tr></table></div></div>`;
+      document.querySelector("main")!.append(box);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const el = document.querySelector("#r3-late")!;
+      return [el.classList.contains("chart--fallback"), el.querySelector(".chart__data")!.clientWidth > 50].join();
+    });
+    check(shown === "true,true", `review3D: a late chart without its engine shows nothing (${shown})`);
+  });
+
+  // D-07, D-08: the failure can be read, the button is busy meanwhile, focus stays.
+  await r3At(group, "pull-refresh", {}, async (p) => {
+    await p.evaluate(() => {
+      const root = document.querySelector("#cat-pull-event")!;
+      root.addEventListener("pull-refresh:refresh", (e) => {
+        e.preventDefault();
+        const { detail } = e as CustomEvent;
+        setTimeout(() => detail.done(false), 400);
+      });
+    });
+    const read = () =>
+      p.$eval("#cat-pull-event", (el) => {
+        const button = el.querySelector("[data-pull-refresh-button]")!;
+        const text = el.querySelector("[data-pull-refresh-text]")!;
+        return {
+          state: el.getAttribute("data-pull-refresh-state"),
+          words: text.textContent!.trim(),
+          seen: Number(getComputedStyle(el.querySelector(".pull-refresh__cue")!).opacity) > 0.9,
+          busy: button.classList.contains("btn--loading") && button.getAttribute("aria-busy") === "true",
+          focus: document.activeElement === button,
+        };
+      });
+    await p.focus("#cat-pull-event [data-pull-refresh-button]");
+    await p.keyboard.press("Enter");
+    await pause(200);
+    const during = await read();
+    await pause(1500);
+    const failed = await read();
+    await pause(1500);
+    const rest = await read();
+    check(during.busy && during.focus, `review3D: the Refresh button is not busy (${JSON.stringify(during)})`);
+    check(
+      failed.words === "Could not refresh. Try again." && failed.seen && !failed.busy && failed.focus,
+      `review3D: the failure cannot be read (${JSON.stringify(failed)})`,
+    );
+    check(rest.state === "idle" && !rest.seen, `review3D: the cue never settled (${JSON.stringify(rest)})`);
+  });
+
+  // D-09, D-10: one bubble per point, and the points in words.
+  await r3At(group, "stat", {}, async (p) => {
+    const spark = "#cat-stat-spark";
+    const at = await p.$eval(`${spark} .stat__spark-hit`, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const b = el.getBoundingClientRect();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    });
+    await p.mouse.move(at.x, at.y);
+    await pause(700);
+    const tips = await p.$eval(spark, (el) => ({
+      own: el.querySelectorAll(".stat__spark-tip, title").length,
+      bubble: document.querySelector("#ui-tip")?.textContent ?? "",
+      points: el.querySelectorAll("ul.sr-only > li").length,
+    }));
+    check(
+      tips.own === 0 && tips.bubble.includes("Jan") && tips.points === 12,
+      `review3D: a sparkline point's tip or its list (${JSON.stringify(tips)})`,
+    );
+  });
+
+  // D-15: the name says what is measured and how many days are there to walk.
+  for (const [width, days] of [[1280, 90], [390, 45]] as const) {
+    await r3At(group, "uptime-bar", { width }, async (p) => {
+      const name = await nameOf(p, "#cat-uptime .uptime__bars");
+      check(
+        name === `Redirects Uptime over the last ${days} days`,
+        `review3D: UptimeBar's name at ${width} is "${name}"`,
+      );
+    });
+  }
+  // D-16, D-17: arrows as the page reads, Alt+arrow left to the browser, the line follows focus.
+  for (const rtl of [false, true]) {
+    await r3At(group, "uptime-bar", { rtl }, async (p) => {
+      const out = await p.evaluate(() => {
+        const days = [...document.querySelectorAll<HTMLElement>("#cat-uptime .uptime__day")];
+        const line = document.querySelector("#cat-uptime [data-uptime-detail]")!;
+        const list = document.querySelector("#cat-uptime .uptime__bars")!;
+        const key = (k: string, altKey = false) => {
+          const e = new KeyboardEvent("keydown", { key: k, altKey, bubbles: true, cancelable: true });
+          document.activeElement!.dispatchEvent(e);
+          return e.defaultPrevented;
+        };
+        days.at(-1)!.focus();
+        const alt = key("ArrowLeft", true);
+        key(getComputedStyle(list).direction === "rtl" ? "ArrowRight" : "ArrowLeft");
+        const at = days.indexOf(document.activeElement as HTMLElement);
+        days[3].dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+        const hovered = line.textContent;
+        list.dispatchEvent(new PointerEvent("pointerleave"));
+        return { alt, back: days.length - 1 - at, moved: hovered !== line.textContent, line: line.textContent };
+      });
+      check(
+        !out.alt && out.back === 1 && out.moved && out.line!.startsWith("Yesterday"),
+        `review3D: UptimeBar keys or detail line${rtl ? ", right to left" : ""} (${JSON.stringify(out)})`,
+      );
+    });
+    await r3At(group, "activity-heatmap", { rtl }, async (p) => {
+      const out = await p.evaluate(() => {
+        const grid = document.querySelector<HTMLElement>(".heatmap__grid")!;
+        const days = [...grid.querySelectorAll<HTMLElement>(".heatmap__day")];
+        const key = (k: string, altKey = false) => {
+          const e = new KeyboardEvent("keydown", { key: k, altKey, bubbles: true, cancelable: true });
+          document.activeElement!.dispatchEvent(e);
+          return e.defaultPrevented;
+        };
+        days.at(-1)!.focus();
+        const alt = key("ArrowLeft", true);
+        key(getComputedStyle(grid).direction === "rtl" ? "ArrowRight" : "ArrowLeft");
+        const captions = [...document.querySelectorAll(".heatmap:not(.heatmap--sunday) .heatmap__weekdays > span")]
+          .slice(0, 7).filter((s) => getComputedStyle(s).visibility === "visible").map((s) => s.textContent!.trim());
+        return { alt, week: days.length - 1 - days.indexOf(document.activeElement as HTMLElement), captions };
+      });
+      check(
+        !out.alt && out.week === 7 && out.captions.join() === "Mon,Wed,Fri",
+        `review3D: ActivityHeatmap keys or captions${rtl ? ", right to left" : ""} (${JSON.stringify(out)})`,
+      );
+    });
+  }
+
+  // D-19, D-22: the composer's own words for an empty send, tied to the field.
+  await r3At(group, "chat", {}, async (p) => {
+    const form = await p.$$eval("form[data-chat-composer]", (forms) => {
+      const f = forms.find((x) => !x.querySelector<HTMLTextAreaElement>("[data-chat-input]")!.disabled)!;
+      f.id ||= "r3-chat";
+      return `#${f.id}`;
+    });
+    await p.$eval(`${form} [data-chat-send]`, (b) => b.scrollIntoView({ block: "center", behavior: "instant" }));
+    const read = () =>
+      p.$eval(form, (f) => {
+        const input = f.querySelector<HTMLTextAreaElement>("[data-chat-input]")!;
+        const line = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+        return {
+          bubble: !(f as HTMLFormElement).noValidate,
+          invalid: input.getAttribute("aria-invalid"),
+          line: line && line.getClientRects().length ? line.textContent!.trim() : null,
+          focus: document.activeElement === input,
+        };
+      });
+    await p.click(`${form} [data-chat-send]`);
+    const empty = await read();
+    await p.keyboard.type("H");
+    const typed = await read();
+    check(
+      !empty.bubble && empty.invalid === "true" && empty.line === "Write a message first." && empty.focus &&
+        typed.invalid === null && typed.line === null,
+      `review3D: an empty send (${JSON.stringify({ empty, typed })})`,
+    );
+  });
+
+  // D-23, X3-06: the broken picture, the fan-out's Escape.
+  await r3At(group, "avatar", { touch: true }, async (p) => {
+    await pause(200);
+    const face = await p.$eval("#cat-avatar-broken", (el) => ({
+      img: el.querySelector("img")!.getClientRects().length,
+      text: (el as HTMLElement).innerText.trim(),
+    }));
+    check(
+      face.img === 0 && face.text.startsWith("AL"),
+      `review3D: a picture that failed keeps its broken box (${JSON.stringify(face)})`,
+    );
+    const group = "[data-avatar-fanout]";
+    await p.$eval(group, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.tap(group);
+    const open = await p.$eval(group, (el) => el.classList.contains("is-open"));
+    await p.keyboard.press("Escape");
+    const shut = await p.$eval(group, (el) => !el.classList.contains("is-open"));
+    check(open && shut, `review3D: the fan-out opens on a tap and Escape closes it (${open}, ${shut})`);
+  });
+
+  // D-26: punctuation on a highlighted line, in both themes.
+  for (const scheme of ["light", "dark"] as const) {
+    await r3At(group, "code", { scheme }, async (p) => {
+      const ratio = await p.evaluate(() => {
+        const el = document.querySelector(".code__line--hl .tok-punct");
+        if (!el) return 0;
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        const lum = (colours: string[]) => {
+          for (const c of colours) {
+            ctx.fillStyle = c;
+            ctx.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
+            const s = v / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ground = lum([getComputedStyle(el.closest(".code__line--hl")!).backgroundColor]);
+        const ink = lum([getComputedStyle(el).color]);
+        return (Math.max(ground, ink) + 0.05) / (Math.min(ground, ink) + 0.05);
+      });
+      check(ratio >= 4.5, `review3D: punctuation on a highlighted line, ${scheme}: ${ratio.toFixed(2)}:1`);
+    });
+  }
+
+  // D-27, D-28 and the odd format.
+  await r3At(group, "rolling-number", {}, async (p) => {
+    const out = await p.evaluate(async () => {
+      const { uiRolling } = window as unknown as Win;
+      const el = document.querySelector("#cat-rolling-badge")!; // 12
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      uiRolling.set(el, 123);
+      const cols = [...el.querySelectorAll(".rolling-number__column")];
+      const strips = () =>
+        cols.map((c) =>
+          getComputedStyle(c.firstElementChild!).translate + getComputedStyle(c.firstElementChild!).transform
+        );
+      const start = strips();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const end = strips();
+      const text = el.querySelector(".rolling-number__text")!.textContent;
+      const odd = el.cloneNode(true) as HTMLElement;
+      odd.id = "r3-odd";
+      odd.dataset.format = '{"style":"currency"}';
+      el.after(odd);
+      let threw = "";
+      try {
+        uiRolling.set(odd, 7);
+      } catch (error) {
+        threw = String(error);
+      }
+      return {
+        n: cols.length,
+        rolled: start[0] !== end[0],
+        text,
+        threw,
+        odd: odd.querySelector(".rolling-number__text")!.textContent,
+      };
+    });
+    check(
+      out.n === 3 && out.rolled && out.text === "123" && !out.threw && out.odd === "7",
+      `review3D: a new digit does not roll in, or an odd format throws (${JSON.stringify(out)})`,
+    );
+  });
+  // A page in another language: the number keeps the locale it was rendered in.
+  await r3At(group, "rolling-number", {}, async (p) => {
+    const text = await p.evaluate(async () => {
+      document.documentElement.lang = "de";
+      (window as unknown as Win).uiRolling.set(document.querySelector("#cat-odometer")!, 2500);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return document.querySelector("#cat-odometer .rolling-number__text")!.textContent;
+    });
+    check(text === "2,500", `review3D: server and script format a number differently ("${text}")`);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3E: slice E: navigation, structure, layouts.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3E(group: string): Promise<void> {
+  const press = async (p: Page, ...keys: string[]) => {
+    for (const key of keys) await p.keyboard.press(key as Parameters<Page["keyboard"]["press"]>[0]);
+  };
+  const focus = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus({ preventScroll: true });
+    });
+  const at = (p: Page) =>
+    p.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return el?.id || (el?.querySelector(".menu__link-label") ?? el)?.textContent?.trim().slice(0, 40) || el?.tagName;
+    });
+  const has = async (p: Page, want: string, what: string) => {
+    const got = await at(p);
+    check(got === want, `${what}: focus is on "${got}", expected "${want}"`);
+  };
+
+  // E-01, E-04, E-15: the collapsed rail.
+  await r3At(group, "sidebar", { still: true }, async (p) => {
+    const NESTED = "#cat-sb-nested";
+    const state = () =>
+      p.evaluate((root) => {
+        const sub = document.querySelector<HTMLElement>(`${root}-menu-sub-1`)!;
+        const deep = document.querySelector<HTMLElement>(`${root}-menu-sub-1-1`)!;
+        const shown = (el: HTMLElement) => !el.hidden && el.getClientRects().length > 0;
+        return {
+          open: shown(sub) && sub.classList.contains("menu__sublist--flyout"),
+          deep: shown(deep),
+          title: sub.querySelector(".menu__flyout-title")?.textContent?.trim(),
+          labels: [...sub.querySelectorAll<HTMLElement>(".menu__link-label")].filter((el) =>
+            el.offsetWidth > 20
+          ).length,
+          expanded: [...document.querySelectorAll(`${root} [aria-controls="${sub.id}"]`)]
+            .map((el) => el.getAttribute("aria-expanded")).join(),
+        };
+      }, NESTED);
+    const rest = await state();
+    check(
+      !rest.open && !rest.expanded.includes("true"),
+      `rail: a closed parent says expanded (${JSON.stringify(rest)})`,
+    );
+
+    await p.$eval(NESTED, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(150);
+    const parent = `${NESTED} a[aria-expanded], ${NESTED} li:has(> [aria-controls="cat-sb-nested-menu-sub-1"]) > a`;
+    await p.hover(parent);
+    await pause(250);
+    const open = await state();
+    check(
+      open.open && !open.deep && open.title === "Library" && open.labels >= 2,
+      `rail: the flyout of a parent that is a link (${JSON.stringify(open)})`,
+    );
+    await p.click(`${NESTED} [aria-controls="cat-sb-nested-menu-sub-1-1"]`);
+    await pause(250);
+    const nested = await state();
+    check(nested.open && nested.deep, `rail: a parent inside the flyout closes it (${JSON.stringify(nested)})`);
+
+    await p.mouse.move(900, 5);
+    await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await pause(600);
+    check(!(await state()).open, "rail: the flyout stays once the pointer left it");
+    // In view already: a scroll closes a flyout.
+    await p.$eval(parent, (el) => (el as HTMLElement).focus({ preventScroll: true }));
+    await pause(200);
+    check((await state()).open, "rail: focusing a split parent opens no flyout");
+    await press(p, "Escape");
+    await pause(250);
+    const closed = await state();
+    const kept = await p.evaluate((root) => !!document.activeElement?.closest(root), NESTED);
+    check(!closed.open && kept, `rail: one Escape (closed: ${!closed.open}, focus kept: ${kept})`);
+    check(!closed.expanded.includes("true"), `rail: aria-expanded after Escape (${closed.expanded})`);
+  });
+
+  // E-25: Enter puts a resized sidebar back.
+  await r3At(group, "sidebar", { still: true }, async (p) => {
+    const width = () => p.$eval("#cat-sb-resize", (el) => Math.round(el.getBoundingClientRect().width));
+    const before = await width();
+    await focus(p, "#cat-sb-resize [role=separator]");
+    await press(p, "ArrowRight", "ArrowRight");
+    await pause(100);
+    const wide = await width();
+    await press(p, "Enter");
+    await pause(100);
+    check(
+      wide > before && await width() === before,
+      `sidebar: Enter on the handle (${before}, ${wide}, ${await width()})`,
+    );
+  });
+
+  // The drawer's name, its button's name in both states.
+  await r3At(group, "sidebar", { width: 390, still: true }, async (p) => {
+    const read = () =>
+      p.evaluate(() => {
+        const b = [...document.querySelectorAll('[data-toggle="#cat-sb-1"]')].at(-1)!;
+        const s = document.querySelector("#cat-sb-1")!;
+        return {
+          button: b.getAttribute("aria-label"),
+          role: s.getAttribute("role"),
+          drawer: s.getAttribute("aria-label"),
+        };
+      });
+    const shut = await read();
+    await p.evaluate(() => ([...document.querySelectorAll('[data-toggle="#cat-sb-1"]')].at(-1) as HTMLElement).click());
+    await pause(150);
+    const open = await read();
+    check(
+      shut.button === "Open navigation" && open.button === "Close navigation" && open.role === "dialog" &&
+        open.drawer === "Navigation",
+      `drawer: names (${JSON.stringify({ shut, open })})`,
+    );
+    await press(p, "Escape");
+    await pause(150);
+    check((await read()).button === "Open navigation", "drawer: the button keeps saying Close");
+  });
+
+  // E-09: arrows follow the reading direction.
+  for (const rtl of [false, true]) {
+    const [next, back] = rtl ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+    const way = rtl ? "right to left" : "left to right";
+    await r3At(group, "tabs", { rtl, still: true }, async (p) => {
+      await focus(p, "#tab-a");
+      await press(p, next);
+      await has(p, "tab-b", `tabs ${way}: next`);
+      await press(p, back, back);
+      await has(p, "tab-c", `tabs ${way}: back past the first`);
+      await press(p, "Home");
+      await has(p, "tab-a", `tabs ${way}: Home`);
+      await p.keyboard.down("Alt");
+      await press(p, next);
+      await p.keyboard.up("Alt");
+      await has(p, "tab-a", `tabs ${way}: Alt+arrow is the browser's`);
+    });
+    await r3At(group, "menubar", { rtl, still: true }, async (p) => {
+      await focus(p, "#cat-menubar-1-button-0");
+      await press(p, next);
+      await has(p, "cat-menubar-1-button-1", `menubar ${way}: next`);
+      await press(p, back, "ArrowDown");
+      await pause(150);
+      await has(p, "New", `menubar ${way}: into the panel`);
+      await press(p, "ArrowDown", "ArrowDown", "ArrowDown", next);
+      await pause(150);
+      await has(p, "PDF", `menubar ${way}: into a submenu`);
+      await press(p, back);
+      await pause(150);
+      await has(p, "Export", `menubar ${way}: out of it`);
+      await press(p, back);
+      await pause(200);
+      const openNow = await p.evaluate(() =>
+        document.querySelector('#cat-menubar-1 [data-menubar-button][aria-expanded="true"]')?.textContent?.trim()
+      );
+      check(openNow === "Help", `menubar ${way}: ${back} past File opens "${openNow}"`);
+    });
+    await r3At(group, "menubar", { rtl, still: true }, async (p) => {
+      await focus(p, "#cat-menubar-page-button-0");
+      await press(p, "ArrowDown", next);
+      await pause(150);
+      const lead = await p.evaluate(() => (document.activeElement as HTMLAnchorElement).getAttribute("href"));
+      check(lead === "#sales", `menubar ${way}: a parent's submenu does not lead with its own page (${lead})`);
+    });
+    // E-13: selection carries aria-current and says so.
+    await r3At(group, "tree", { rtl, still: true }, async (p) => {
+      const out = await p.evaluate(([next, back]) => {
+        const tree = document.querySelector<HTMLElement>("[data-tree]")!;
+        const heard: string[] = [];
+        for (const name of ["tree:select", "tree:toggle"]) {
+          tree.addEventListener(name, (e) => heard.push(`${name} ${JSON.stringify((e as CustomEvent).detail)}`));
+        }
+        const press = (key: string) =>
+          document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+        const text = () => document.activeElement!.querySelector(".tree__text")?.textContent;
+        const seen: (string | null | undefined)[] = [];
+        const folder = [...tree.querySelectorAll<HTMLElement>('[aria-expanded="false"]')]
+          .find((el) => el.querySelector(".tree__text")?.textContent === "tree")!;
+        folder.focus();
+        press(next);
+        seen.push(folder.getAttribute("aria-expanded"));
+        press(next);
+        seen.push(text());
+        press("ArrowDown");
+        seen.push(text());
+        const link = document.activeElement!.querySelector<HTMLElement>("a.tree__link")!;
+        press("Enter");
+        const current = [...tree.querySelectorAll("a[aria-current]")];
+        press(back);
+        seen.push(text());
+        press(back);
+        seen.push(folder.getAttribute("aria-expanded"));
+        return { seen, one: current.length === 1 && current[0] === link, heard };
+      }, [next, back]);
+      check(
+        out.seen.join() === "true,tree.ts,tree.css,tree,false" && out.one,
+        `tree ${way}: arrows and aria-current (${JSON.stringify(out)})`,
+      );
+      check(
+        out.heard.length === 3 && out.heard[0].includes('"expanded":true') &&
+          out.heard[1].includes('"href":"#tree-css"') &&
+          out.heard[2].includes('"expanded":false'),
+        `tree ${way}: events (${out.heard.join(" | ")})`,
+      );
+    });
+  }
+
+  // E-10, E-11, E-27, X3-17: the palette.
+  await r3At(group, "command", { still: true }, async (p) => {
+    const read = () =>
+      p.evaluate(() => {
+        const root = document.querySelector<HTMLElement>("[data-command]:not(.command--inline)")!;
+        const outside = [...document.querySelectorAll<HTMLElement>("main a[href], header button")]
+          .find((el) => !root.contains(el))!;
+        const rows = [...root.querySelectorAll<HTMLElement>("[role=option]:not([aria-disabled])")].filter((r) =>
+          !r.hidden
+        );
+        return {
+          open: !root.hidden,
+          inert: !!outside.closest("[inert]"),
+          own: !!root.closest("[inert]"),
+          locked: getComputedStyle(document.documentElement).overflowY === "hidden" ||
+            getComputedStyle(document.body).overflowY === "hidden",
+          stops: rows.filter((r) => r.tabIndex >= 0).length,
+          rows: rows.length,
+          active: rows.findIndex((r) => r.hasAttribute("data-active") || r.getAttribute("aria-selected") === "true"),
+          empty: [...root.querySelectorAll<HTMLElement>(".command__empty")].filter((e) => !e.hidden).length,
+          inside: root.contains(document.activeElement),
+        };
+      });
+    await p.keyboard.down("Control");
+    await p.evaluate(() =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "K", ctrlKey: true, bubbles: true, cancelable: true }),
+      )
+    );
+    await p.keyboard.up("Control");
+    await pause(150);
+    const open = await read();
+    check(
+      open.open && open.inside && open.inert && !open.own && open.locked && open.stops === 0 && open.rows === 1 &&
+        open.empty === 0,
+      `palette: open over a quiet page (${JSON.stringify(open)})`,
+    );
+    await p.keyboard.type("zzzz");
+    await pause(150);
+    const none = await read();
+    check(none.empty === 1 && none.rows === 0, `palette: the empty note (${JSON.stringify(none)})`);
+    // The first Escape clears the text, the second closes.
+    await press(p, "Escape", "Escape");
+    await pause(150);
+    const shut = await read();
+    check(!shut.open && !shut.inert && !shut.locked, `palette: the page after closing (${JSON.stringify(shut)})`);
+
+    // Home and End in an empty field; Tab leaves the results alone.
+    await focus(p, "#cat-cmd-1 input");
+    const active = () =>
+      p.$$eval(
+        "#cat-cmd-1 a[role=option], #cat-cmd-1 button[role=option]",
+        (rows) =>
+          `${
+            rows.findIndex((el) => el.hasAttribute("data-active") || el.getAttribute("aria-selected") === "true")
+          }/${rows.length}`,
+      );
+    await press(p, "End");
+    const last = await active();
+    await press(p, "Home");
+    check(last === "2/3" && await active() === "0/3", `palette: End ${last}, Home ${await active()}`);
+    await press(p, "Tab");
+    check(
+      await p.evaluate(() => !document.activeElement?.closest("#cat-cmd-1 [role=option]")),
+      "palette: Tab stops on a result",
+    );
+  });
+
+  // E-07, E-08: connectors join the marks and cross nothing.
+  await r3At(group, "wizard", { width: 390, still: true }, async (p) => {
+    const bad = await p.evaluate(() => {
+      const out: string[] = [];
+      document.querySelectorAll<HTMLElement>(".wizard").forEach((w) => {
+        if (!w.getClientRects().length) return;
+        const vertical = w.classList.contains("wizard--vertical");
+        const steps = [...w.querySelectorAll<HTMLElement>(".wizard__step")];
+        steps.forEach((step, i) => {
+          const mark = step.querySelector(".wizard__step-index")!.getBoundingClientRect();
+          const next = steps[i + 1]?.querySelector(".wizard__step-index")?.getBoundingClientRect();
+          if (!next) return;
+          if (vertical) {
+            const line = getComputedStyle(step, "::after");
+            const height = parseFloat(line.height);
+            const left = step.getBoundingClientRect().left + parseFloat(line.left);
+            if (line.position !== "absolute" || height < 8 || Math.abs(left - (mark.left + mark.width / 2)) > 2) {
+              out.push(`vertical ${i}: ${line.position} ${height} at ${left}`);
+            }
+            if (next.top - mark.bottom < height) out.push(`vertical ${i}: the line is longer than the gap`);
+          } else if (step.scrollWidth > step.clientWidth + 1 || next.left < mark.right) {
+            out.push(`narrow ${i}: ${step.scrollWidth} in ${step.clientWidth}`);
+          }
+        });
+      });
+      return out;
+    });
+    check(!bad.length, `wizard: connectors (${bad.join("; ")})`);
+  });
+
+  // Wave 0: Escape closes the phone menu through the shared layers.
+  await r3At(group, "navbar", { width: 390, still: true }, async (p) => {
+    const toggle = "nav.navbar .navbar__toggle[data-toggle]";
+    await focus(p, toggle);
+    const name = () => p.$eval(toggle, (el) => `${el.getAttribute("aria-label")}/${el.getAttribute("aria-expanded")}`);
+    const seen = [await name()];
+    await press(p, "Enter");
+    await pause(150);
+    seen.push(await name());
+    await press(p, "Tab", "Escape");
+    await pause(200);
+    seen.push(await name());
+    const back = await p.$eval(toggle, (el) => el === document.activeElement);
+    check(
+      seen.join() === "Open menu/false,Close menu/true,Open menu/false" && back,
+      `navbar: the phone menu's name and Escape (${seen.join()}, focus back: ${back})`,
+    );
+  });
+
+  // Wave 0: a ghost button on a hovered row still answers the pointer.
+  for (const scheme of ["light", "dark"] as const) {
+    await r3At(group, "list-group", { scheme, still: true }, async (p) => {
+      const sel = ".list-group__item--stretched .list-group__actions .btn--ghost";
+      if (!await p.$(sel)) return void fail("list-group: no row with a ghost action in the catalogue");
+      await p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await pause(100);
+      await p.hover(sel);
+      await pause(100);
+      const [button, row] = await p.$eval(sel, (el) => [
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el.closest(".list-group__item")!).backgroundColor,
+      ]);
+      check(button !== row, `list-group ${scheme}: the action hovers in the row's ground (${button})`);
+    });
+  }
+
+  // Minors: a threshold of 0 is a threshold.
+  await r3At(group, "back-to-top", { still: true }, async (p) => {
+    const shown = await p.evaluate(async () => {
+      const own = document.querySelector<HTMLElement>("[data-back-to-top]")!;
+      const zero = own.cloneNode(true) as HTMLElement;
+      zero.setAttribute("data-back-to-top-threshold", "0");
+      zero.removeAttribute("id");
+      zero.hidden = true;
+      document.body.append(zero);
+      await new Promise((r) => setTimeout(r, 100));
+      document.body.style.minHeight = "3000px";
+      scrollTo({ top: 40, behavior: "instant" });
+      await new Promise((r) => setTimeout(r, 400));
+      return !zero.hidden && getComputedStyle(zero).visibility !== "hidden" &&
+        getComputedStyle(zero).display !== "none";
+    });
+    check(shown, "back-to-top: a threshold of 0 still waits for 600px");
+  });
+
+  // X2-14: the folded crumbs are menu rows.
+  await r3At(group, "breadcrumb", { still: true }, async (p) => {
+    const rows = await p.$$eval(".breadcrumb__menu-link", (links) =>
+      links.map((el) => {
+        const cs = getComputedStyle(el);
+        return `${cs.minHeight} ${cs.paddingInlineStart} ${cs.fontSize}`;
+      }));
+    check(rows.length > 0 && rows.every((r) => r === "36px 12px 15px"), `breadcrumb: folded rows (${rows.join("; ")})`);
+  });
+
+  // No id twice on the tabs page.
+  await r3At(group, "tabs", {}, async (p) => {
+    const twice = await p.evaluate(() => {
+      const ids = [...document.querySelectorAll("[role=tab], [role=tabpanel]")].map((el) => el.id);
+      return ids.filter((id, i) => id && ids.indexOf(id) !== i);
+    });
+    check(!twice.length, `tabs: ids used twice (${twice.join()})`);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3F: slice F: actions, overlays, feedback.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3F(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { Dropdown } = await import("../../components/dropdown/dropdown.ts");
+  const { Button } = await import("../../components/button/button.ts");
+  const { SwipeRow } = await import("../../components/effects/effects.ts");
+  const { Tour } = await import("../../components/tour/tour.ts");
+  type Ui = {
+    uiLive: { announce: (t: string | string[], o?: object) => void };
+    uiIsland: { show: (el: Element, o: object) => void };
+  };
+  const focused = (p: Page) =>
+    p.evaluate(() => {
+      const el = document.activeElement;
+      return !el || el === document.body ? "body" : el.id ? `#${el.id}` : `${el.localName}.${el.className}`;
+    });
+  const add = (p: Page, markup: string) =>
+    p.evaluate((h) => document.querySelector("main")!.insertAdjacentHTML("afterbegin", h), markup).then(() =>
+      pause(100)
+    );
+  const dom = (p: Page, sel: string) => p.$eval(sel, (el) => (el as HTMLElement).click());
+  /** Focus `sel` and press Enter: how a person at the keyboard opens it. */
+  const enter = async (p: Page, sel: string, wait = 500) => {
+    await p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.focus(sel);
+    await p.keyboard.press("Enter");
+    await pause(wait);
+  };
+  /** Counts the clicks that reach `sel` past the document's own guards. */
+  const count = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => {
+      const w = window as unknown as { r3Clicks: number };
+      w.r3Clicks = 0;
+      el.addEventListener("click", () => w.r3Clicks++);
+    });
+  const clicks = (p: Page) => p.evaluate(() => (window as unknown as { r3Clicks: number }).r3Clicks);
+  /** Collects what the live regions are given from now on. */
+  const listen = (p: Page) =>
+    p.evaluate(() => {
+      const heard: string[] = [];
+      (window as unknown as { r3Heard: string[] }).r3Heard = heard;
+      new MutationObserver((records) => {
+        for (const r of records) {
+          const live = (r.target instanceof Element ? r.target : r.target.parentElement)?.closest("[aria-live]");
+          const mode = live?.getAttribute("aria-live");
+          const text = live?.textContent?.trim();
+          if (text && mode !== "off") heard.push(`${mode}:${text}`);
+        }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  const heard = (p: Page) => p.evaluate(() => (window as unknown as { r3Heard: string[] }).r3Heard.splice(0));
+
+  /**
+   * Opens `opener` from the keyboard, closes it each way, and expects it
+   * closed with focus somewhere the person can go on from.
+   */
+  const returns = async (
+    p: Page,
+    what: string,
+    opener: string,
+    open: string,
+    ways: Record<string, (p: Page) => Promise<unknown>>,
+    start: (p: Page) => Promise<unknown> = (q) => enter(q, opener),
+  ) => {
+    for (const [way, close] of Object.entries(ways)) {
+      await start(p);
+      const was = await p.evaluate((s) => !!document.querySelector(s), open);
+      await close(p);
+      await pause(600);
+      const still = await p.evaluate((s) => !!document.querySelector(s), open);
+      const at = await focused(p);
+      check(
+        was && !still && at !== "body",
+        `${what}: closed by ${way}, focus is on ${at} (open ${was}, then ${still})`,
+      );
+    }
+  };
+  const escape = (p: Page) => p.keyboard.press("Escape");
+  const outside = (p: Page) => p.mouse.click(3, 3);
+
+  /* Modal, its confirmation */
+  await r3At(group, "modal", {}, async (p) => {
+    await returns(p, "modal", '[data-modal-open="#cat-modal-1"]', "#cat-modal-1:modal", {
+      Escape: escape,
+      "its ×": (q) => enter(q, "#cat-modal-1 .modal__close", 0),
+      "the backdrop": outside,
+    });
+
+    // F-19: an untitled modal has a ×; closable: false has none, and only its buttons close it.
+    await dom(p, '[data-modal-open="#cat-modal-2"]');
+    await pause(400);
+    check(
+      await p.evaluate(() =>
+        (document.querySelector("#cat-modal-2 .modal__close")?.getBoundingClientRect().width ?? 0) > 0
+      ),
+      "modal: an untitled dialog has no ×",
+    );
+    await escape(p);
+    await pause(500);
+    await enter(p, '[data-modal-open="#cat-modal-must"]');
+    await escape(p);
+    await escape(p);
+    await outside(p);
+    await pause(400);
+    const must = await p.evaluate(() => ({
+      open: document.querySelector<HTMLDialogElement>("#cat-modal-must")!.open,
+      close: !!document.querySelector("#cat-modal-must .modal__close"),
+    }));
+    check(must.open && !must.close, `modal: closable: false must hold (${JSON.stringify(must)})`);
+    await dom(p, "#cat-modal-must [data-modal-close]");
+    await pause(500);
+
+    // F-14: a held Enter opens the question and does not answer it.
+    await count(p, "#cat-confirm-plain");
+    await p.focus("#cat-confirm-plain");
+    await p.keyboard.down("Enter");
+    for (let i = 0; i < 6; i++) {
+      await pause(60);
+      await p.keyboard.down("Enter");
+    }
+    const asked = await p.evaluate(() => !!document.querySelector("dialog:modal"));
+    await p.keyboard.up("Enter");
+    check(asked && await clicks(p) === 0, `confirm: a held Enter answered the question (${await clicks(p)} clicks)`);
+    await escape(p);
+    await pause(500);
+
+    // F-25: a `$` in the question's own words stays as typed.
+    await p.$eval("#cat-confirm-type", (el) => el.setAttribute("data-confirm-type", "$& $1"));
+    await dom(p, "#cat-confirm-type");
+    await pause(400);
+    const typed = await p.evaluate(() => document.querySelector("dialog:modal")?.textContent ?? "");
+    check(
+      typed.includes("$& $1"),
+      `confirm: the word to type lost its $ (${typed.replace(/\s+/g, " ").slice(0, 160)})`,
+    );
+    await escape(p);
+    await pause(500);
+
+    // F-03: cancelled from a confirmation that a menu item asked.
+    await add(
+      p,
+      render(Dropdown({
+        id: "r3f-menu",
+        trigger: "Row",
+        items: [{ label: "Edit", href: "#" }, { label: "Delete", attrs: { id: "r3f-del", "data-confirm": "Sure?" } }],
+      })),
+    );
+    await enter(p, '[data-toggle="#r3f-menu-panel"]', 300);
+    await enter(p, "#r3f-del");
+    await escape(p);
+    await pause(600);
+    check(await focused(p) !== "body", "confirm: cancelled from a menu item, focus fell to the page");
+  });
+
+  // No dialog on the page: a typed word or a hold is never replaced by the browser's plain OK.
+  await r3At(group, "modal", {}, async (p) => {
+    const ran = await p.evaluate(() => {
+      document.querySelectorAll("dialog[data-confirm-dialog]").forEach((d) => d.remove());
+      globalThis.confirm = () => true;
+      globalThis.prompt = () => "wrong";
+      let clicks = 0;
+      const button = document.querySelector<HTMLElement>("#cat-confirm-type")!;
+      button.addEventListener("click", () => clicks++);
+      button.click();
+      return new Promise<number>((r) => setTimeout(() => r(clicks), 200));
+    });
+    check(ran === 0, "confirm: with no dialog on the page, a type-to-confirm action ran on one plain OK");
+  });
+
+  // F-18: a toast's and a banner's action take a tap 44px tall.
+  await r3At(group, "banner", { width: 390, height: 800, touch: true }, async (p) => {
+    const hits = await p.$eval("#cat-banner .banner__action", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return [-20, 20].map((dy) =>
+        document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy)?.closest(".banner__action") === el
+      );
+    });
+    check(hits.every(Boolean), `banner: its action is under 44px tall for a finger (${JSON.stringify(hits)})`);
+  });
+
+  // F-01: hold, then confirm: one click arrives, and the next hold asks again.
+  await r3At(group, "button", {}, async (p) => {
+    const sel = "#r3f-hold";
+    await add(
+      p,
+      render(html`${Button({ id: "r3f-hold", label: "Delete", hold: 300, attrs: { "data-confirm": "Sure?" } })}`),
+    );
+    await count(p, sel);
+    const hold = async () => {
+      const box = await (await p.$(sel))!.boundingBox();
+      await p.mouse.move(box!.x + 10, box!.y + 10);
+      await p.mouse.down();
+      await pause(600);
+      await p.mouse.up();
+      await pause(400);
+      return await p.evaluate(() => !!document.querySelector("dialog:modal"));
+    };
+    await p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const first = await hold();
+    await dom(p, "dialog:modal [data-confirm-ok]");
+    await pause(600);
+    const ran = await clicks(p);
+    await pause(1200); // the button keeps its filled look for 1.5 s and takes no new hold until then
+    const second = await hold();
+    const after = await clicks(p);
+    check(
+      first && ran === 1 && second && after === 1,
+      `hold + confirm: asked ${first}, ran ${ran} (1), asked again ${second}, ran ${after} (1)`,
+    );
+    await escape(p);
+    await pause(500);
+
+    // F-02: a progress button's outcome is heard; F-08: a refused copy is seen.
+    await listen(p);
+    await p.evaluate(() => {
+      const ui = globalThis as unknown as { uiButton: { state: (el: Element, s: string) => void } };
+      ui.uiButton.state(document.querySelector("#cat-btn-progress")!, "done");
+    });
+    await pause(400);
+    const done = await heard(p);
+    await p.evaluate(() => {
+      const ui = globalThis as unknown as { uiButton: { state: (el: Element, s: string) => void } };
+      ui.uiButton.state(document.querySelector("#cat-btn-progress-fail")!, "failed");
+    });
+    await pause(400);
+    const failed = await heard(p);
+    check(
+      done.some((t) => t.startsWith("polite:")) && failed.some((t) => t.startsWith("assertive:")),
+      `progress button: Done and Failed must be announced (${JSON.stringify({ done, failed })})`,
+    );
+    const copy = await p.evaluate(async () => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error("refused")) },
+      });
+      document.execCommand = () => false;
+      const button = document.querySelector<HTMLElement>("#cat-copy")!;
+      const shown = (s: string) => {
+        const el = button.querySelector(s);
+        const style = el && getComputedStyle(el);
+        return !!style && style.display !== "none" && style.visibility === "visible";
+      };
+      const rest = shown(".btn__copy-failed");
+      button.click();
+      await new Promise((r) => setTimeout(r, 500));
+      return {
+        rest,
+        words: shown(".btn__copy-failed"),
+        cross: shown(".btn__copy-cross"),
+        label: shown(".btn__copy-label"),
+        text: button.querySelector(".btn__copy-failed")?.textContent?.trim(),
+      };
+    });
+    check(
+      !copy.rest && copy.words && copy.cross && !copy.label && copy.text === "Could not copy.",
+      `copy: a refused copy must show its words and a cross (${JSON.stringify(copy)})`,
+    );
+  });
+
+  // F-10: long button labels in a phone dialog's footer stay on screen.
+  for (const name of ["modal", "sheet"]) {
+    await r3At(group, name, { width: 390, height: 800, touch: true }, async (p) => {
+      const opener = name === "modal" ? '[data-modal-open="#cat-modal-1"]' : '[data-sheet-open="#cat-sheet-form"]';
+      await dom(p, opener);
+      await pause(700);
+      const boxes = await p.evaluate((n) => {
+        const footer = document.querySelector(`dialog:modal .${n}__footer`)!;
+        footer.innerHTML = '<button class="btn btn--outline">Abbrechen</button>' +
+          '<button class="btn">Arbeitsbereich mit allen Projekten endgültig löschen lassen</button>';
+        const f = footer.getBoundingClientRect();
+        return [...footer.children].map((b) => {
+          const r = b.getBoundingClientRect();
+          return [r.left >= f.left, r.right <= f.right + 0.5, b.scrollWidth <= b.clientWidth + 1];
+        });
+      }, name);
+      check(boxes.flat().every(Boolean), `${name}: a long footer button is cut off at 390 (${JSON.stringify(boxes)})`);
+    });
+  }
+
+  await r3At(group, "sheet", {}, async (p) => {
+    await returns(p, "sheet", '[data-sheet-open="#cat-sheet-end"]', "#cat-sheet-end:modal", {
+      Escape: escape,
+      "its ×": (q) => enter(q, "#cat-sheet-end .sheet__close", 0),
+      "the backdrop": outside,
+    });
+  });
+
+  /* Dropdown */
+  await r3At(group, "dropdown", {}, async (p) => {
+    await returns(p, "dropdown", '[data-toggle="#cat-dd-plain-panel"]', "#cat-dd-plain-panel:not([hidden])", {
+      Escape: escape,
+      "a press outside": outside,
+    });
+    await add(
+      p,
+      render(Dropdown({
+        id: "r3f-dd",
+        trigger: "Actions",
+        searchable: false,
+        items: [{ label: "Edit", href: "#", attrs: { id: "r3f-first" } }, { label: "Copy", href: "#" }],
+      })),
+    );
+    const trigger = '[data-toggle="#r3f-dd-panel"]';
+    await enter(p, trigger);
+    const first = await p.evaluate(() => !!document.activeElement?.closest("#r3f-dd-panel li:first-child"));
+    const popup = await p.$eval(trigger, (el) => el.getAttribute("aria-haspopup"));
+    check(first, `dropdown: opened from the keyboard, focus is on ${await focused(p)}, not its first item`);
+    check(!!popup, "dropdown: the trigger does not say it opens a popup");
+    await escape(p);
+    await pause(400);
+    await p.click(trigger);
+    await pause(400);
+    check(
+      await p.evaluate(() => !document.activeElement?.closest("#r3f-dd-panel")),
+      "dropdown: opened with the mouse, focus must stay on the trigger",
+    );
+  });
+
+  // F-09: in a clipping box, right to left, the panel hangs from the same edge as outside one.
+  await r3At(group, "dropdown", { rtl: true }, async (p) => {
+    const one = (id: string, align: "start" | "end") =>
+      render(
+        Dropdown({ id, align, trigger: "Open the menu", searchable: false, items: [{ label: "Edit", href: "#" }] }),
+      );
+    for (const align of ["start", "end"] as const) {
+      await add(
+        p,
+        `<div style="padding-inline:300px">${one(`r3f-free-${align}`, align)}</div>` +
+          `<div data-dropdown-clip style="padding-inline:300px;overflow:auto">${one(`r3f-clip-${align}`, align)}</div>`,
+      );
+      const edges: number[] = [];
+      for (const id of [`r3f-free-${align}`, `r3f-clip-${align}`]) {
+        await p.click(`[data-toggle="#${id}-panel"]`);
+        await pause(400);
+        edges.push(
+          await p.evaluate(
+            (i, a) => {
+              const t = document.querySelector(`[data-toggle="#${i}-panel"]`)!.getBoundingClientRect();
+              const r = document.querySelector(`#${i}-panel`)!.getBoundingClientRect();
+              return Math.round(a === "start" ? r.right - t.right : r.left - t.left);
+            },
+            id,
+            align,
+          ),
+        );
+        await escape(p);
+        await pause(300);
+      }
+      check(
+        Math.abs(edges[0]) <= 1 && Math.abs(edges[1]) <= 1,
+        `dropdown right to left, align ${align}: panel off its trigger's edge by ${edges[0]}px, clipped ${edges[1]}px`,
+      );
+    }
+  });
+
+  await r3At(group, "context-menu", {}, async (p) => {
+    const card = "#cat-ctx-card";
+    const open = async (q: Page) => {
+      await q.$eval(card, (el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        const at = el.matches("a[href], button, [tabindex]")
+          ? el
+          : el.querySelector("a[href], button") ?? (el.setAttribute("tabindex", "0"), el);
+        (at as HTMLElement).focus();
+      });
+      await q.keyboard.down("Shift");
+      await q.keyboard.press("F10");
+      await q.keyboard.up("Shift");
+      await pause(400);
+    };
+    await returns(p, "context menu", card, "#cat-ctx-menu:not([hidden])", {
+      Escape: escape,
+      "the page scrolling": (q) => q.evaluate(() => scrollBy({ top: 80, behavior: "instant" })),
+    }, open);
+    // Opened from a link inside an element that takes no focus itself.
+    await add(p, '<div data-context-menu="#cat-ctx-menu"><a href="#" id="r3f-in">Row</a></div>');
+    await p.focus("#r3f-in");
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("F10");
+    await p.keyboard.up("Shift");
+    await pause(300);
+    await escape(p);
+    await pause(400);
+    check(
+      await focused(p) === "#r3f-in",
+      `context menu: focus went to ${await focused(p)}, not the link it opened from`,
+    );
+  });
+
+  /* Popover */
+  await r3At(group, "popover", {}, async (p) => {
+    const own = await p.evaluate(() => {
+      const t = document.querySelector("#cat-pop-center")!.closest("[data-popover]")!
+        .querySelector("[data-popover-trigger]")!;
+      t.id = "r3f-pop";
+      return t.getAttribute("aria-haspopup");
+    });
+    check(own === "dialog", `popover: the trigger's aria-haspopup is ${own}, not dialog`);
+    await returns(p, "popover", "#r3f-pop", "#cat-pop-center:not([hidden])", {
+      Escape: escape,
+      "a press outside": outside,
+    });
+    // F-21: named by the trigger that opened it.
+    await enter(p, "#r3f-pop");
+    const name = await p.$eval("#cat-pop-center", (el) => ({
+      own: el.getAttribute("aria-label"),
+      by: document.getElementById(el.getAttribute("aria-labelledby") ?? "")?.textContent?.trim(),
+    }));
+    check(!!(name.own || name.by), `popover: the panel has no name (${JSON.stringify(name)})`);
+    // F-12: focus moving on closes it.
+    for (
+      let i = 0;
+      i < 8 && await p.evaluate(() => !!document.activeElement?.closest("#cat-pop-center, #r3f-pop"));
+      i++
+    ) {
+      await p.keyboard.press("Tab");
+    }
+    await pause(400);
+    check(
+      await p.$eval("#cat-pop-center", (el) => (el as HTMLElement).hidden),
+      `popover: still open after focus moved on to ${await focused(p)}`,
+    );
+    // A detached panel takes focus from the keyboard and gives it back.
+    await p.evaluate(() => {
+      document.querySelector('[data-popover-trigger="#cat-pop-shared"]')!.id = "r3f-shared";
+    });
+    await enter(p, "#r3f-shared");
+    const inside = await p.evaluate(() => !!document.activeElement?.closest("#cat-pop-shared"));
+    await escape(p);
+    await pause(400);
+    check(
+      inside && await focused(p) === "#r3f-shared",
+      `popover: a detached panel opened by key: focus inside ${inside}, then on ${await focused(p)}`,
+    );
+  });
+
+  /* Tooltip */
+  await r3At(group, "modal", {}, async (p) => {
+    // F-17: one Escape closes the bubble, the next the dialog.
+    await p.$eval("#cat-modal-1 .modal__footer", (el) => {
+      el.insertAdjacentHTML("beforeend", '<button class="btn" id="r3f-tip" data-tip="More about this">?</button>');
+    });
+    await dom(p, '[data-modal-open="#cat-modal-1"]');
+    await pause(500);
+    await p.hover("#r3f-tip");
+    await pause(500);
+    const state = () =>
+      p.evaluate(() => ({
+        tip: !!document.querySelector("#ui-tip.is-open:not(.is-closing)"),
+        dialog: document.querySelector<HTMLDialogElement>("#cat-modal-1")!.open,
+      }));
+    const shown = await state();
+    await escape(p);
+    await pause(400);
+    const once = await state();
+    await escape(p);
+    await pause(500);
+    const twice = await state();
+    check(
+      shown.tip && !once.tip && once.dialog && !twice.dialog,
+      `tip in a modal: Escape must close the bubble, then the dialog (${JSON.stringify({ shown, once, twice })})`,
+    );
+  });
+
+  // D-02: a tap shows the tip of something a tap does not activate.
+  await r3At(group, "uptime-bar", { width: 390, height: 800, touch: true }, async (p) => {
+    const day = "#cat-uptime-tip [data-tip]:not(.uptime__day--older)";
+    await p.$eval(day, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(700);
+    const open = () =>
+      p.evaluate(() => {
+        const tip = document.querySelector("#ui-tip.is-open:not(.is-closing)");
+        return tip?.textContent ?? "";
+      });
+    await p.tap(day);
+    await pause(400);
+    const shown = await open();
+    await p.touchscreen.tap(200, 5);
+    await pause(500);
+    const gone = await open();
+    check(!!shown && !gone, `uptime day: a tap showed "${shown}", a tap elsewhere left "${gone}"`);
+  });
+
+  /* Tour */
+  await r3At(group, "tour", {}, async (p) => {
+    const starter = '[data-tour-start="#cat-tour-1"]';
+    const running = "#cat-tour-1:not([hidden])";
+    const scrim = async () => {
+      await p.mouse.move(4, 4);
+      await p.mouse.down();
+      await p.mouse.up();
+    };
+    const said = () => p.$eval("#cat-tour-1 [data-tour-progress]", (el) => el.textContent?.trim() ?? "");
+    await returns(p, "tour", starter, running, {
+      Escape: escape,
+      Skip: (q) => enter(q, "#cat-tour-1 [data-tour-skip]", 0),
+      "Escape after a press on its scrim": async (q) => {
+        await scrim();
+        await escape(q);
+      },
+    });
+    // F-06: the arrows too. F-04: the page stays put.
+    await enter(p, starter, 900);
+    const before = await said();
+    await scrim();
+    await p.keyboard.press("ArrowRight");
+    await pause(900);
+    const next = await said();
+    check(before !== next, `tour: → did nothing after a press on the scrim (${before})`);
+    const y = await p.evaluate(() => scrollY);
+    await p.mouse.wheel({ deltaY: 300 });
+    await pause(300);
+    check(await p.evaluate(() => scrollY) === y, "tour: a wheel over the scrim scrolled the page behind it");
+    await escape(p);
+    await pause(500);
+    // F-24: a step whose target is gone is not counted, and the count has no holes.
+    await p.evaluate(() => document.querySelector("#cat-tour-t2")!.remove());
+    await enter(p, starter, 700);
+    const counts = [await said()];
+    for (let i = 0; i < 2; i++) {
+      await p.keyboard.press("ArrowRight");
+      await pause(700);
+      counts.push(await said());
+    }
+    const numbers = counts.map((t) => (t.match(/\d+/g) ?? []).join("/"));
+    check(numbers.join() === "1/3,2/3,3/3", `tour: with one target missing it counts ${numbers.join()}`);
+    // Named once by the tour and the step's own title.
+    const name = await p.$eval("#cat-tour-1-card", (el) => ({
+      ids: el.getAttribute("aria-labelledby")?.split(" ") ?? [],
+      label: el.getAttribute("aria-label"),
+    }));
+    check(
+      !!name.label && name.ids[0] === "cat-tour-1-card" && /-title$/.test(name.ids[1] ?? ""),
+      `tour: its aria-label and its step's title must both name it (${JSON.stringify(name)})`,
+    );
+    await escape(p);
+  });
+  await r3At(group, "tour", {}, async (p) => {
+    await add(
+      p,
+      render(html`${Tour({ id: "r3f-tour", headingLevel: 2, steps: [{ title: "Cost $& more", body: "x" }] })}`),
+    );
+    check(await p.$("#r3f-tour h2#r3f-tour-step-1-title") !== null, "tour: headingLevel did not set the title's level");
+  });
+
+  /* Inbox, StatusIsland, LikeButton */
+  await r3At(group, "inbox", {}, async (p) => {
+    check(
+      await p.$eval("#cat-inbox-float .inbox__trigger", (el) => el.getAttribute("aria-haspopup")) === "dialog",
+      "inbox: the bell does not say it opens a dialog",
+    );
+    await returns(p, "inbox", "#cat-inbox-float .inbox__trigger", "#cat-inbox-float-panel:not([hidden])", {
+      Escape: escape,
+      "a press outside": outside,
+    });
+  });
+  await r3At(group, "status-island", {}, async (p) => {
+    const island = "#cat-island-bottom";
+    const show = (data: object) =>
+      p.evaluate(
+        (s, d) => (globalThis as unknown as Ui).uiIsland.show(document.querySelector(s)!, d),
+        island,
+        data,
+      ).then(() => pause(400));
+    await show({ state: "busy", text: "Uploading", detail: ["a.png", "b.png"], progress: 0.42 });
+    const bar = await p.$eval(`${island} [role="progressbar"]`, (el) => ({
+      now: el.getAttribute("aria-valuenow"),
+      hidden: (el as HTMLElement).hidden,
+      named: !!(el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")),
+    }));
+    check(bar.now === "42" && !bar.hidden && bar.named, `status island: its progress reads ${JSON.stringify(bar)}`);
+    await returns(p, "status island", `${island} [data-island-toggle]`, `${island}-detail:not([hidden])`, {
+      Escape: escape,
+      "a press outside": outside,
+    });
+  });
+  await r3At(group, "like-button", {}, async (p) => {
+    // F-16: what the press changed goes back when the post fails.
+    const read = () =>
+      p.$eval("#cat-like-form", (el) => {
+        const b = el.matches("button") ? el : el.querySelector("button")!;
+        return [b.getAttribute("aria-pressed"), (b as HTMLButtonElement).value, b.textContent?.replace(/\s+/g, " ")];
+      });
+    await p.evaluate(() => {
+      const el = document.querySelector("#cat-like-form")!;
+      const form = el.closest("form")!;
+      // Only this check's events answer the press, not the page's stand-in runtime.
+      form.setAttribute("data-action", "?r3f-like");
+      form.addEventListener("submit", (e) => (e.preventDefault(), e.stopPropagation()));
+    });
+    const before = await read();
+    await dom(p, (await p.$("button#cat-like-form")) ? "#cat-like-form" : "#cat-like-form button");
+    await pause(300);
+    const pressed = await read();
+    await p.evaluate(() => {
+      const form = document.querySelector("#cat-like-form")!.closest("form")!;
+      const url = form.getAttribute("data-action") ?? form.action;
+      form.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true, detail: { url, method: "POST" } }));
+      form.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }));
+    });
+    await pause(900);
+    const after = await read();
+    check(
+      pressed[0] !== before[0] && after[0] === before[0] && after[1] === before[1],
+      `like: a failed post was not rolled back (${JSON.stringify({ before, pressed, after })})`,
+    );
+  });
+
+  /* Toast, Alert, Banner, Consent: dismissed from the keyboard */
+  await r3At(group, "toast", {}, async (p) => {
+    await listen(p);
+    await p.evaluate(() => {
+      document.querySelector("#toast-region")!.dispatchEvent(
+        new CustomEvent("rapid:notice", { bubbles: true, detail: { text: "Saved <b>$&</b>", kind: "success" } }),
+      );
+      document.body.dispatchEvent(
+        new CustomEvent("rapid:notice", { bubbles: true, detail: { text: "Not sent", kind: "error" } }),
+      );
+    });
+    await pause(600);
+    const notices = await p.$$eval("#toast-region > .toast", (els) =>
+      els.map((el) =>
+        [
+          el.className.match(/toast--(success|danger|info|warning)/)?.[1],
+          el.querySelector("[data-toast-text]")?.textContent?.trim(),
+        ].join(":")
+      ));
+    check(
+      notices.includes("success:Saved <b>$&</b>") && notices.includes("danger:Not sent"),
+      `toast: rapid:notice showed ${JSON.stringify(notices)}`,
+    );
+    check((await heard(p)).some((t) => t.includes("Not sent")), "toast: a notice was not announced");
+    await p.focus("#cat-toast-hotkey");
+    await p.$eval("#toast-region > .toast:last-of-type [data-dismiss]", (el) => (el as HTMLElement).focus());
+    await p.keyboard.press("Enter");
+    await pause(600);
+    check(await focused(p) !== "body", "toast: dismissed from the keyboard, focus fell to the page");
+
+    // F-11: text and meta are two sentences.
+    await heard(p);
+    await dom(p, '[data-toast-open="#cat-toast-text-template"]');
+    await pause(700);
+    const parts = await p.$eval("#toast-region > .toast:last-of-type", (el) => ({
+      text: el.querySelector("[data-toast-text]")?.textContent?.trim() ?? "",
+      meta: el.querySelector("[data-toast-meta]")?.textContent?.trim() ?? "",
+    }));
+    const line = (await heard(p)).join(" | ");
+    check(
+      !!parts.meta && line.includes(`${parts.text.replace(/\.$/, "")}. ${parts.meta}`),
+      `toast: the announcement runs its parts together (${line}; ${JSON.stringify(parts)})`,
+    );
+  });
+  await r3At(group, "banner", {}, async (p) => {
+    await enter(p, "#cat-banner-dismiss [data-dismiss]");
+    check(await focused(p) !== "body", "banner: dismissed from the keyboard, focus fell to the page");
+  });
+  await r3At(group, "consent", {}, async (p) => {
+    await p.$eval(
+      "#cat-consent-banner [data-consent-reject], #cat-consent-banner button",
+      (el) => (el as HTMLElement).focus(),
+    );
+    await p.keyboard.press("Enter");
+    await pause(600);
+    const left = await p.$eval("#cat-consent-banner", (el) => (el as HTMLElement).hidden);
+    check(
+      left && await focused(p) !== "body",
+      `consent: answered by key (hidden ${left}), focus on ${await focused(p)}`,
+    );
+  });
+
+  // F-22, F-23: the accent alert is its own colour; danger does not wear warning's icon.
+  await r3At(group, "alert", { still: true }, async (p) => {
+    const seen = await p.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--color-accent)";
+      document.body.append(probe);
+      const accent = getComputedStyle(probe).color;
+      const at = (tone: string) =>
+        [...document.querySelectorAll(`#cat-alert .alert--${tone}`)]
+          .find((el) => tone === "accent" || el.querySelector(".alert__icon svg"))!;
+      const look = (tone: string) => getComputedStyle(at(tone));
+      const plain = at("accent").cloneNode(true) as Element;
+      plain.classList.remove("alert--accent");
+      at("accent").after(plain);
+      const ground = getComputedStyle(plain).backgroundColor;
+      const icon = (tone: string) => at(tone).querySelector(".alert__icon svg")!.innerHTML;
+      return {
+        edge: look("accent").borderInlineStartColor === accent,
+        ground: look("accent").backgroundColor !== ground,
+        icons: icon("danger") !== icon("warning"),
+      };
+    });
+    check(seen.edge && seen.ground, `alert: the accent tone draws no accent (${JSON.stringify(seen)})`);
+    check(seen.icons, "alert: danger and warning share one icon");
+  });
+
+  /* Unlock, LockScreen */
+  await r3At(group, "unlock", { reduced: true }, async (p) => {
+    for (const effect of ["doors", "vanish", "dust", "fold"]) {
+      const root = `#cat-unlock-${effect}`;
+      const field = `${root} input[type="password"]`;
+      await p.$eval(root, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.focus(field);
+      await p.keyboard.type("nope");
+      await p.keyboard.press("Enter");
+      await pause(1500);
+      // Focus was in the field before the submit too, so also see the refusal itself: the field comes back empty.
+      const [on, left] = await p.evaluate((s) => {
+        const input = document.querySelector<HTMLInputElement>(s);
+        return [document.activeElement === input, input?.value ?? null] as const;
+      }, field);
+      check(
+        left === "",
+        `unlock ${effect}, reduced motion: the wrong passphrase was not refused (field holds "${left}")`,
+      );
+      check(on, `unlock ${effect}, reduced motion: refused, focus is on ${await focused(p)}, not the field`);
+    }
+  });
+  for (const reduced of [false, true]) {
+    await r3At(group, "lock-screen", { reduced }, async (p) => {
+      const lock = '[data-lock-now="#cat-lock"]';
+      const y = () => p.evaluate(() => Math.round(scrollY));
+      await enter(p, lock, 900);
+      const top = await y();
+      await p.mouse.move(5, 5);
+      await p.mouse.wheel({ deltaY: 300 });
+      await pause(200);
+      check(await y() === top, "lock screen: a wheel scrolled the page behind it");
+      const field = '#cat-lock input[type="password"]';
+      await p.focus(field);
+      await p.keyboard.type("nope");
+      await p.keyboard.press("Enter");
+      await pause(1800);
+      check(
+        await p.evaluate((s) => document.activeElement === document.querySelector(s), field),
+        `lock screen (reduced ${reduced}): refused, focus is on ${await focused(p)}`,
+      );
+      const word = await p.$eval(
+        "#cat-lock",
+        (el) =>
+          el.closest(".cat-case")?.querySelector("[data-demo-match]")?.getAttribute("data-demo-match") ??
+            document.querySelector("[data-demo-match]")?.getAttribute("data-demo-match") ?? "",
+      );
+      await p.$eval(field, (el) => (el as HTMLInputElement).value = "");
+      await p.focus(field);
+      await p.keyboard.type(word.split("=").at(-1)!);
+      await p.keyboard.press("Enter");
+      await pause(3500);
+      const open = await p.$eval("#cat-lock", (el) => (el as HTMLDialogElement).open);
+      check(!open && await focused(p) !== "body", `lock screen: unlocked (open ${open}), focus on ${await focused(p)}`);
+    });
+  }
+
+  // X1-11: a swipe action that posts asks first, by the same dialog.
+  await r3At(group, "effects", {}, async (p) => {
+    await add(
+      p,
+      render(SwipeRow({
+        id: "r3f-swipe",
+        item: "Draft",
+        content: html`Draft`,
+        actions: { end: [{ label: "Delete", tone: "info", post: "/x", confirm: "The draft goes for good." }] },
+      })),
+    );
+    const seen = await p.evaluate(async () => {
+      let sent = 0;
+      document.querySelector("#r3f-swipe")!.addEventListener("submit", (e) => (e.preventDefault(), sent++));
+      document.querySelector<HTMLElement>("#r3f-swipe .swipe-row__action")!.click();
+      await new Promise((r) => setTimeout(r, 400));
+      const dialog = document.querySelector("dialog:modal");
+      const asked = !!dialog?.textContent?.includes("The draft goes for good.");
+      const early = sent;
+      dialog?.querySelector<HTMLElement>("[data-confirm-ok]")?.click();
+      await new Promise((r) => setTimeout(r, 600));
+      return { asked, early, sent };
+    });
+    check(
+      seen.asked && seen.early === 0 && seen.sent === 1,
+      `swipe action: confirm must ask, then post once (${JSON.stringify(seen)})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3G: slice G: marketing, media, admin demo, sample themes.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3G(group: string): Promise<void> {
+  /** Records what the page says to a screen reader from now on. */
+  const listen = (p: Page) =>
+    p.evaluate(() => {
+      const w = window as unknown as {
+        r3Said: string[];
+        uiLive: { announce: (text: string | string[], options?: unknown) => void };
+      };
+      w.r3Said = [];
+      const say = w.uiLive.announce;
+      w.uiLive.announce = (text, options) => {
+        w.r3Said.push([text].flat().join(" "));
+        say(text, options);
+      };
+    });
+  const said = (p: Page) => p.evaluate(() => (window as unknown as { r3Said: string[] }).r3Said.splice(0).join(" | "));
+  const centre = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+
+  /* ---------------------------------------------------- BeforeAfter */
+  // A finger's drag: the range it lands on loses its implicit capture as the
+  // drag takes over, which used to end the drag at its first step.
+  await r3At(group, "before-after", { touch: true }, async (p) => {
+    const cdp = await p.createCDPSession();
+    for (const side of ["horizontal", "vertical"]) {
+      const sel = `#cat-ba-${side}`;
+      await centre(p, sel);
+      const box = await p.$eval(sel, (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      });
+      const at = (share: number) =>
+        side === "horizontal"
+          ? { x: box.x + box.w * share, y: box.y + box.h / 2 }
+          : { x: box.x + box.w / 2, y: box.y + box.h * share };
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(0.3)] });
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [at(0.3 + i * 0.05)] });
+        await pause(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      const value = await p.$eval(`${sel} .before-after__range`, (el) => Number((el as HTMLInputElement).value));
+      check(Math.abs(value - 80) <= 2, `before-after ${side}: a touch drag to 80% left the divider at ${value}%`);
+    }
+    await cdp.detach();
+  });
+  // A cancelled reset leaves the divider; a real one takes it back.
+  await r3At(group, "before-after", {}, async (p) => {
+    const r = await p.evaluate(async () => {
+      const root = document.getElementById("cat-ba-scene")!;
+      const form = document.createElement("form");
+      root.before(form);
+      form.append(root);
+      const range = root.querySelector<HTMLInputElement>(".before-after__range")!;
+      const drawn = () => root.style.getPropertyValue("--before-after-pos");
+      range.value = "90";
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+      form.addEventListener("reset", (event) => event.preventDefault(), { once: true });
+      form.reset();
+      await new Promise((d) => setTimeout(d, 30));
+      const kept = drawn();
+      form.reset();
+      await new Promise((d) => setTimeout(d, 30));
+      return { kept, back: drawn(), text: range.getAttribute("aria-valuetext") };
+    });
+    check(
+      r.kept === "90%" && r.back === "50%" && r.text === "50% after",
+      `before-after: a form reset (${JSON.stringify(r)})`,
+    );
+  });
+
+  /* ------------------------------------------------------- Carousel */
+  const cards = "#cat-carousel-cards";
+  const row = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => {
+      const track = el.querySelector<HTMLElement>("[data-carousel-track]")!;
+      const button = (name: string) => el.querySelector<HTMLButtonElement>(`[data-carousel-${name}]`);
+      return {
+        dot: Number(el.querySelector("[data-carousel-to][aria-current]")?.getAttribute("data-carousel-to") ?? -1),
+        prev: button("prev")?.disabled,
+        next: button("next")?.disabled,
+        x: Math.round(Math.abs(track.scrollLeft)),
+        end: Math.round(track.scrollWidth - track.clientWidth),
+        focus: document.activeElement === track,
+        tab: track.getAttribute("tabindex"),
+        bar: !!el.querySelector<HTMLElement>(".carousel__bar")?.getClientRects().length,
+      };
+    });
+  for (const width of [1024, 1280, 1920]) {
+    await r3At(group, "carousel", { width, reduced: true }, async (p) => {
+      await listen(p);
+      await centre(p, cards);
+      await p.focus(`${cards} [data-carousel-next]`);
+      for (let i = 0; i < 6; i++) {
+        await p.keyboard.press("Enter");
+        await pause(60);
+      }
+      const end = await row(p, cards);
+      check(
+        end.dot === 5 && end.next === true && Math.abs(end.x - end.end) <= 2,
+        `carousel (${width}): at the end of a row of three (${JSON.stringify(end)})`,
+      );
+      check(end.focus, `carousel (${width}): focus is lost with the Next button that ran out`);
+      await pause(300);
+      const words = await said(p);
+      check(words === "6 of 6", `carousel (${width}): the last slide is announced once (${words})`);
+      // Back from the end moves the row, though the slides before the last are on screen already.
+      await p.$eval(`${cards} [data-carousel-prev]`, (el) => (el as HTMLElement).click());
+      await pause(80);
+      const back = await row(p, cards);
+      check(back.x < end.x - 50 && !back.next, `carousel (${width}): Previous from the end (${JSON.stringify(back)})`);
+    });
+  }
+  await r3At(group, "carousel", { reduced: true }, async (p) => {
+    await p.focus(`${cards} [data-carousel-track]`);
+    await p.keyboard.press("End");
+    await pause(80);
+    const end = await row(p, cards);
+    await p.keyboard.press("Home");
+    await pause(80);
+    const home = await row(p, cards);
+    check(end.dot === 5 && home.dot === 0 && home.x <= 2, `carousel: Home/End (${JSON.stringify({ end, home })})`);
+    const inside = await p.evaluate((sel) => {
+      const button = document.createElement("button");
+      button.textContent = "In a slide";
+      document.querySelector(`${sel} [data-carousel-slide]`)!.append(button);
+      button.focus();
+      const event = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, cards);
+    await pause(80);
+    check(!inside && (await row(p, cards)).x <= 2, "carousel: it takes the arrow keys from a control inside a slide");
+    const named = await p.$eval(`${cards} [data-carousel-track]`, (el) => [el.getAttribute("role"), el.ariaLabel]);
+    check(named.join() === "group,Slides", `carousel: the track has no role or name (${named})`);
+    // Reduced motion stacks this one: a list, no tab stop.
+    const stacked = await row(p, "#cat-carousel-sides");
+    check(stacked.tab === null, "carousel: a stacked carousel's track is still a tab stop");
+  });
+  await r3At(group, "carousel", {}, async (p) => {
+    const fits = await row(p, "#cat-carousel-auto");
+    check(!fits.bar && fits.tab === null, `carousel: every slide fits, yet it has controls (${JSON.stringify(fits)})`);
+    await p.setViewport({ width: 375, height: 800 });
+    await pause(200);
+    const over = await row(p, "#cat-carousel-auto");
+    check(over.bar && over.tab === "0", `carousel: no controls once the slides overflow (${JSON.stringify(over)})`);
+  });
+  await r3At(group, "carousel", { rtl: true, reduced: true }, async (p) => {
+    await p.$eval(`${cards} [data-carousel-next]`, (el) => (el as HTMLElement).click());
+    await pause(80);
+    const r = await row(p, cards);
+    check(r.x > 50 && r.dot === 1, `carousel: Next right to left (${JSON.stringify(r)})`);
+  });
+  // An explicit start runs with focus still on the button, until focus enters the slides.
+  await r3At(group, "carousel", {}, async (p) => {
+    const shots = "#cat-carousel-shots";
+    await centre(p, shots);
+    await pause(200);
+    await p.focus(`${shots} [data-carousel-rotate]`);
+    const paused = () => p.$eval(shots, (el) => el.hasAttribute("data-carousel-paused"));
+    const focused = await paused();
+    await p.keyboard.press("Enter");
+    const stopped = await paused();
+    await p.keyboard.press("Enter");
+    const started = !(await paused());
+    await p.focus(`${shots} [data-carousel-track]`);
+    const held = await paused();
+    check(
+      focused && stopped && started && held,
+      `carousel: Start the slides (${JSON.stringify({ focused, stopped, started, held })})`,
+    );
+  });
+
+  /* ------------------------------------------------------- Lightbox */
+  await r3At(group, "lightbox", { reduced: true }, async (p) => {
+    await listen(p);
+    await p.evaluate(() => {
+      const heard: string[] = [];
+      (window as unknown as { r3Heard: string[] }).r3Heard = heard;
+      for (const name of ["lightbox:open", "lightbox:close"]) {
+        document.addEventListener(name, (event) => heard.push(`${name} ${(event.target as HTMLElement).id}`));
+      }
+    });
+    const link = await p.$eval("#cat-lb-thumb-1", (el) => el.getAttribute("aria-haspopup"));
+    await p.click("#cat-lb-thumb-1");
+    const counter = () => p.$eval("#cat-lb [data-lightbox-counter]", (el) => el.textContent);
+    await p.keyboard.press("End");
+    const last = await counter();
+    await p.keyboard.press("Home");
+    const first = await counter();
+    const words = await said(p);
+    await p.keyboard.press("Escape");
+    await pause(200);
+    check(link === "dialog", "lightbox: the link does not say it opens a dialog");
+    check(last === "6 / 6" && first === "1 / 6", `lightbox: Home/End (${last}, ${first})`);
+    check(/^Image 6 of 6: .* \| Image 1 of 6: /.test(words), `lightbox: steps announced (${words})`);
+    const heard = await p.evaluate(() => (window as unknown as { r3Heard: string[] }).r3Heard.join());
+    check(heard === "lightbox:open cat-lb,lightbox:close cat-lb", `lightbox: its events (${heard})`);
+    const one = await p.evaluate(() => {
+      document.querySelector<HTMLElement>('[data-lightbox="#cat-lb-one"]')!.click();
+      return {
+        // A closed dialog shows none of them either.
+        open: document.querySelector<HTMLDialogElement>("#cat-lb-one")!.open,
+        shown: [...document.querySelectorAll("#cat-lb-one :is([data-lightbox-counter], .lightbox__nav)")]
+          .filter((el) => el.getClientRects().length).length,
+      };
+    });
+    check(one.open, "lightbox: the single-image one did not open");
+    check(one.shown === 0, `lightbox: a single image shows ${one.shown} of its counter and arrows`);
+  });
+
+  /* -------------------------------------------------------- Pricing */
+  await r3At(group, "pricing", {}, async (p) => {
+    const gaps = await p.$$eval("#cat-pricing-3 .pricing__plan", (plans) =>
+      plans.map((plan) => {
+        const price = plan.querySelector(".pricing__amount")!.getBoundingClientRect();
+        return Math.round(plan.querySelector(".pricing__features")!.getBoundingClientRect().top - price.bottom);
+      }));
+    check(gaps.length > 1 && gaps.every((g) => g === 24), `pricing: a hole between price and features (${gaps})`);
+    await listen(p);
+    const pick = (value: string) =>
+      p.$eval(`#cat-pricing-roll [data-pricing-period][value=${value}]`, (el) => (el as HTMLElement).click());
+    await pick("yearly");
+    const words = await said(p);
+    check(/^\S.* prices shown$/.test(words), `pricing: the period change is not announced (${words})`);
+    // Options Intl refuses, in a build without rolling-number.js: the plain figure, no throw.
+    await p.evaluate(() => {
+      delete (window as unknown as { uiRolling?: unknown }).uiRolling;
+      document.querySelectorAll("#cat-pricing-roll [data-rolling-number]").forEach((el) =>
+        el.setAttribute("data-format", '{"style":"currency"}')
+      );
+    });
+    await pick("monthly");
+    const plain = await p.$eval("#cat-pricing-roll [data-pricing-price]", (el) => el.textContent!.trim());
+    check(/^\d+$/.test(plain), `pricing: options Intl refuses (${plain})`);
+  });
+  // Where the plans wrap, the rows of cards keep their gap.
+  await r3At(group, "pricing", { width: 800 }, async (p) => {
+    const gap = await p.evaluate(() => {
+      const plans = [...document.querySelectorAll(".pricing--4 .pricing__plan")].map((el) =>
+        el.getBoundingClientRect()
+      );
+      const below = plans.find((r) => r.top >= plans[0].bottom);
+      return below ? Math.round(below.top - plans[0].bottom) : -1;
+    });
+    check(gap === 16, `pricing: ${gap}px between wrapped rows of plans`);
+  });
+  await r3At(group, "pricing", { rtl: true }, async (p) => {
+    const off = await p.$$eval(".pricing__badge", (badges) =>
+      badges.map((badge) => {
+        const b = badge.getBoundingClientRect();
+        const c = badge.parentElement!.getBoundingClientRect();
+        return Math.round(Math.abs(b.left + b.width / 2 - (c.left + c.width / 2)));
+      }));
+    check(off.length > 0 && off.every((n) => n <= 1), `pricing: the badge is off centre right to left (${off})`);
+  });
+
+  /* ----------------------------------------------------------- Hero */
+  await r3At(group, "hero", {}, async (p) => {
+    const r = await p.$eval(".hero--accent", (el) => {
+      const image = () => getComputedStyle(el).backgroundImage;
+      const own = image();
+      (el as HTMLElement).style.setProperty("--hero-backdrop", "radial-gradient(red, blue)");
+      return { own, set: image() };
+    });
+    check(
+      r.own.startsWith("linear-gradient") && r.set.startsWith("radial-gradient"),
+      `hero: the accent ground ignores --hero-backdrop (${JSON.stringify(r)})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3Docs: docs and the demo site.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3Docs(group: string): Promise<void> {
+  // The theme builder with the system in dark mode and no choice stored: the page shows the dark palette, so
+  // that is the one a colour edits, and the edit is on screen at once.
+  await r3Page(group, "forms", "foundations/theme-builder.html", { scheme: "dark" }, async (p) => {
+    const got = await p.evaluate(() => {
+      const root = document.documentElement;
+      const swatch = document.querySelector<HTMLInputElement>("[data-tb-kind=color][data-tb-token='--color-accent']")!;
+      const palette = document.querySelector<HTMLInputElement>("#tb-scheme input:checked")?.value;
+      swatch.value = "#12ab34";
+      swatch.dispatchEvent(new Event("input", { bubbles: true }));
+      return { palette, accent: getComputedStyle(root).getPropertyValue("--color-accent").trim() };
+    });
+    if (got.palette !== "dark") fail(`theme builder: a dark system edits the ${got.palette} palette`);
+    if (got.accent !== "#12ab34") {
+      fail(`theme builder: a colour edited under a dark system does not show (${got.accent})`);
+    }
+  });
+  // Text written with backticks in a case label, a note or a blurb is drawn as code.
+  await r3Page(group, "forms", "components/input.html", {}, async (p) => {
+    const raw = await p.$$eval(
+      ".cat-case__label, .site-usage__title, .site-usage .text-muted, .page-header",
+      (els) => els.map((el) => el.textContent ?? "").filter((text) => text.includes("`")),
+    );
+    if (raw.length) fail(`input page: raw backticks in ${raw.join(" | ")}`);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3J: what the second review found in scripts and templates.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3J(group: string): Promise<void> {
+  // A theme switch redraws a chart with the x labels it had, both ways.
+  await r3At(group, "chart", {}, async (p) => {
+    const read = () =>
+      p.evaluate(() =>
+        Object.fromEntries(
+          ["line", "area", "format", "xformat", "hformat", "iformat", "summary"].map((id) => [
+            id,
+            [...document.querySelectorAll(`#cat-chart-${id} .apexcharts-xaxis-label`)]
+              .map((label) => label.querySelector("title")?.textContent ?? label.textContent).join("|"),
+          ]),
+        )
+      );
+    const flip = async (theme: string) => {
+      await p.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+      }, theme);
+      await pause(2500);
+    };
+    await pause(800);
+    const drawn = await read();
+    for (const [id, labels] of Object.entries(drawn)) check(labels, `chart: #cat-chart-${id} drew no x labels`);
+    for (const theme of ["dark", "light"]) {
+      await flip(theme);
+      const now = await read();
+      for (const id of Object.keys(drawn)) {
+        check(
+          now[id] === drawn[id],
+          `chart: switching to ${theme} changed #cat-chart-${id}'s x labels (${drawn[id]} → ${now[id]})`,
+        );
+      }
+    }
+  });
+
+  // A keydown with no `key` (an autofill tool's) is not an error: r3Open fails on any page error.
+  await r3At(group, "input", {}, async (p) => {
+    await p.evaluate(() => {
+      const field = document.querySelector("input[type=text]")!;
+      field.dispatchEvent(new Event("keydown", { bubbles: true }));
+      document.body.dispatchEvent(new Event("keydown", { bubbles: true }));
+    });
+    await pause(50);
+
+    // A disabled masked field posts nothing, and its hidden value follows `disabled`.
+    const { Input } = await import("../../components/input/input.ts");
+    const { render } = await import("@tundralibs/rapid/ui");
+    const field = (name: string, disabled: boolean) =>
+      render(Input({ mask: "currency", id: `r3j-${name}`, name, value: "12.50", disabled }));
+    const posted = await p.evaluate(async (markup) => {
+      document.querySelector("main")!.insertAdjacentHTML("afterbegin", `<form id="r3j-mask">${markup}</form>`);
+      await new Promise((r) => setTimeout(r, 100));
+      const form = document.getElementById("r3j-mask") as HTMLFormElement;
+      const sent = () => [...new FormData(form)].map(([k, v]) => `${k}=${v}`).join("&");
+      const first = sent();
+      const off = document.getElementById("r3j-off") as HTMLInputElement;
+      off.disabled = false;
+      off.dispatchEvent(new Event("input", { bubbles: true }));
+      return { first, enabled: sent() };
+    }, field("on", false) + field("off", true));
+    check(
+      posted.first === "on=12.50" && posted.enabled === "on=12.50&off=12.50",
+      `input: a disabled masked field must post nothing until it is enabled (${JSON.stringify(posted)})`,
+    );
+  });
+
+  // A press with another button, or one whose end is never heard, does not hold a check back.
+  await r3At(group, "form", {}, async (p) => {
+    const { Form } = await import("../../components/form/form.ts");
+    const { FormField } = await import("../../components/form-field/form-field.ts");
+    const { Input } = await import("../../components/input/input.ts");
+    const { html, render } = await import("@tundralibs/rapid/ui");
+    const markup = render(Form({
+      id: "r3j-press",
+      validate: true,
+      content: html`${
+        ["a", "b", "c", "d"].map((id) =>
+          FormField({
+            id: `r3j-${id}`,
+            label: id,
+            control: Input({ id: `r3j-${id}`, name: id, required: true }),
+          })
+        )
+      }`,
+    }));
+    const states = await p.evaluate(async (markup) => {
+      document.querySelector("main")!.insertAdjacentHTML("afterbegin", markup);
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      await wait(100);
+      const at = (id: string) => document.getElementById(`r3j-${id}`)!;
+      const down = (el: Element, button: number) =>
+        el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button }));
+      const blurred = async (id: string) => {
+        at(id).focus();
+        at(id).blur();
+        await wait(60);
+        return at(id).getAttribute("aria-invalid");
+      };
+      const out: Record<string, string | null> = {};
+      down(at("a"), 2);
+      out.rightClick = await blurred("a");
+      down(at("b"), 0);
+      out.held = await blurred("b"); // a primary press still holds it
+      at("b").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+      await wait(60);
+      out.contextmenu = at("b").getAttribute("aria-invalid");
+      down(at("c"), 0);
+      await blurred("c");
+      dispatchEvent(new Event("blur"));
+      await wait(60);
+      out.windowBlur = at("c").getAttribute("aria-invalid");
+      down(at("d"), 0);
+      await blurred("d");
+      at("d").dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }));
+      await wait(60);
+      out.cancelled = at("d").getAttribute("aria-invalid");
+      return out;
+    }, markup);
+    check(
+      states.held === null && states.rightClick === "true" && states.contextmenu === "true" &&
+        states.windowBlur === "true" && states.cancelled === "true",
+      `form: a press that never ends holds the field checks back (${JSON.stringify(states)})`,
+    );
+  });
+
+  // DateTimePicker and TimePicker: what an empty one says, and that leaving one is no edit.
+  await r3At(group, "datetimepicker", {}, async (p) => {
+    const { Button } = await import("../../components/button/button.ts");
+    const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+    const { Form } = await import("../../components/form/form.ts");
+    const { FormField } = await import("../../components/form-field/form-field.ts");
+    const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+    const { html, render } = await import("@tundralibs/rapid/ui");
+    const form = render(Form({
+      id: "r3j-when",
+      validate: true,
+      guard: true,
+      content: html`${
+        FormField({
+          id: "r3j-w",
+          label: "Publish",
+          control: (a) =>
+            DateTimePicker({
+              ...a,
+              id: "r3j-w",
+              name: "w",
+              required: true,
+              requiredMessage: "Choose when to publish.",
+              today: "2026-12-02",
+            }),
+        })
+      }${
+        FormField({
+          id: "r3j-t",
+          label: "Start",
+          control: (a) => TimePicker({ ...a, id: "r3j-t", name: "t", required: true, requiredMessage: "Start when?" }),
+        })
+      }${Button({ id: "r3j-go", label: "Save", type: "submit" })}`,
+    }));
+    await p.evaluate((markup) => {
+      document.querySelector("main")!.insertAdjacentHTML("afterbegin", markup);
+      document.getElementById("r3j-when")!.scrollIntoView({ block: "center", behavior: "instant" });
+    }, form);
+    await pause(150);
+    const state = () =>
+      p.evaluate(() => {
+        const at = document.getElementById("r3j-when")!;
+        const says = (sel: string) =>
+          [...(at.querySelector(sel)?.closest(".form-field")?.querySelectorAll(".form-field__error") ?? [])]
+            .map((e) => e.textContent).join("|");
+        return { dirty: at.hasAttribute("data-dirty"), when: says("#r3j-w"), start: says("#r3j-t") };
+      });
+    // By keyboard through both, touching nothing.
+    await p.focus("#r3j-w-date-trigger");
+    for (let i = 0; i < 12; i++) {
+      await p.keyboard.press("Tab");
+      if (await p.evaluate(() => document.activeElement?.id === "r3j-go")) break;
+    }
+    await pause(100);
+    const left = await state();
+    check(
+      left.when === "Choose when to publish." && left.start === "Start when?",
+      `datetimepicker: an empty required picker must say so when it is left (${JSON.stringify(left)})`,
+    );
+    check(!left.dirty, "timepicker/datetimepicker: leaving an untouched picker marks a guarded form unsaved");
+
+    await p.keyboard.press("Enter");
+    await pause(100);
+    const sent = await state();
+    check(
+      sent.when === "Choose when to publish.",
+      `datetimepicker: an empty submit must show requiredMessage (${JSON.stringify(sent)})`,
+    );
+    await p.click("#r3j-w-date-trigger");
+    await pause();
+    await p.click("#r3j-w-date [data-day='2026-12-10']");
+    await pause();
+    await p.focus("#r3j-go");
+    await p.keyboard.press("Enter");
+    await pause(100);
+    const dated = await state();
+    check(
+      dated.when === "Enter a time." && dated.dirty,
+      `datetimepicker: a date without a time asks for the time, and a pick is an edit (${JSON.stringify(dated)})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * review3S: what the second review found in stylesheets.
+ * Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function review3S(group: string): Promise<void> {
+  // A compact table on touch: the sort link's 44px target stays inside the header row.
+  await r3At(group, "data-table", { width: 1024, touch: true }, async (p) => {
+    const seen = await p.evaluate(() => {
+      const root = document.getElementById("cat-dt-1")!;
+      root.classList.add("data-table--compact");
+      const row = root.querySelector<HTMLElement>("tbody tr")!;
+      const sort = root.querySelector<HTMLElement>("thead .data-table__sort")!;
+      sort.scrollIntoView({ block: "center", behavior: "instant" });
+      const top = row.getBoundingClientRect().top;
+      const at = sort.getBoundingClientRect();
+      return {
+        coarse: matchMedia("(pointer: coarse)").matches,
+        hits: [1, 4].map((y) => document.elementFromPoint(at.left + at.width / 2, top + y)?.closest("tr") === row),
+      };
+    });
+    check(seen.coarse, "data-table: the touch page does not report a coarse pointer");
+    check(
+      seen.hits.every(Boolean),
+      "data-table: on a touch screen a tap on the top of a compact table's first row hits the sort link",
+    );
+  });
+  await r3At(group, "data-table", {}, async (p) => {
+    const height = await p.$eval("#cat-dt-card thead th", (el) => el.getBoundingClientRect().height);
+    check(height < 30, `data-table: a compact header is ${height}px tall with a mouse, expected 28`);
+  });
+
+  // An open row menu inside a hovered row keeps the menu's own hover ground.
+  await r3At(group, "data-table", { still: true }, async (p) => {
+    await p.$eval("#cat-dt-menu", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.hover("#cat-dt-menu tbody tr");
+    await p.click("#cat-dt-menu tbody tr [data-row-actions]");
+    await pause(400);
+    const item = "#cat-dt-menu tbody tr .data-table__row-menu-item:not(.data-table__row-menu-item--danger)";
+    await p.hover(item);
+    await pause(100);
+    const seen = await p.$eval(item, (el) => {
+      const probe = document.createElement("i");
+      document.body.append(probe);
+      const colour = (name: string) => {
+        probe.style.background = `var(${name})`;
+        return getComputedStyle(probe).backgroundColor;
+      };
+      const out = {
+        hovered: el.matches(":hover") && el.closest("tr")!.matches(":hover"),
+        ground: getComputedStyle(el).backgroundColor,
+        menu: colour("--color-surface-sunken"),
+        row: colour("--color-border"),
+      };
+      probe.remove();
+      return out;
+    });
+    check(
+      seen.hovered && seen.ground === seen.menu && seen.menu !== seen.row,
+      `data-table: a row menu's item hovers in the row's ground (${JSON.stringify(seen)})`,
+    );
+  });
+
+  // A multi combobox's side paddings mirror.
+  for (const rtl of [false, true]) {
+    await r3At(group, "combobox", { rtl }, async (p) => {
+      const [left, right] = await p.$eval(".combobox--multi .combobox__field", (el) => {
+        const style = getComputedStyle(el);
+        return [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)];
+      });
+      check(
+        rtl ? left > right : left < right,
+        `combobox: a multi field's paddings do not follow the direction (rtl ${rtl}: left ${left}, right ${right})`,
+      );
+    });
+  }
+
+  // The colour picker's panel: the same distance from its field on either side.
+  await r3At(group, "color-picker", { still: true }, async (p) => {
+    const gaps = await p.evaluate(async () => {
+      const root = document.getElementById("cat-cp-1")!.closest<HTMLElement>("[data-color-picker]")!;
+      const panel = root.querySelector<HTMLElement>(".color-picker__panel")!;
+      root.scrollIntoView({ block: "center", behavior: "instant" });
+      panel.hidden = false;
+      await Promise.all(panel.getAnimations().map((a) => a.finished));
+      const below = panel.getBoundingClientRect().top - root.getBoundingClientRect().bottom;
+      root.classList.add("color-picker--above");
+      await Promise.all(panel.getAnimations().map((a) => a.finished));
+      return { below, above: root.getBoundingClientRect().top - panel.getBoundingClientRect().bottom };
+    });
+    check(
+      Math.abs(gaps.below - gaps.above) < 0.6 && gaps.below > 0,
+      `color-picker: the panel's gap differs by side (${JSON.stringify(gaps)})`,
+    );
+  });
+
+  // edge-fade: the side that holds more fades, in both directions.
+  for (const rtl of [false, true]) {
+    await r3At(group, "tabs", { rtl }, async (p) => {
+      const masks = await p.$eval(".tabs__list", (el) =>
+        [["end"], ["start"], ["start", "end"]].map((sides) => {
+          const copy = el.cloneNode(false) as HTMLElement;
+          copy.removeAttribute("data-more-start");
+          copy.removeAttribute("data-more-end");
+          for (const side of sides) copy.setAttribute(`data-more-${side}`, "");
+          el.after(copy);
+          const mask = getComputedStyle(copy).maskImage;
+          copy.remove();
+          return /to left/.test(mask)
+            ? "left"
+            : (mask.match(/transparent|rgba\(0, 0, 0, 0\)/g) ?? []).length === 2
+            ? "both"
+            : "right";
+        }));
+      const want = rtl ? "left right both" : "right left both";
+      check(masks.join(" ") === want, `tabs: more at end / start / both fades ${masks.join(" ")}, expected ${want}`);
+    });
+  }
+}
+
+const R3_BLOCKS: Record<string, (group: string) => Promise<void>> = {
+  review3Renames,
+  review3Fields,
+  review3Shared,
+  review3Css,
+  review3A,
+  review3B,
+  review3C,
+  review3D,
+  review3E,
+  review3F,
+  review3G,
+  review3Docs,
+  review3J,
+  review3S,
+};
+/** The older blocks, by name: each takes the group and skips the pages that are not in it. */
+const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
+  brevilyDesignFixes,
+  designAsks,
+  playbookAsks,
+  auditAsks,
+  pickerAsks,
+  navTabs,
+  reviewFixes,
+  issueAsks,
+  explorerChecks,
+  detailWidthAfterShrink,
+  perfFixes,
+  formsBatch,
+  editingBatch,
+  rangeAndProgress,
+  tokenFields,
+  sectionCompareLogoChat,
+  realtimeKit,
+  tableFeatures,
+  labelsAndTemplates,
+  rtlFixes,
+  printLayer,
+  sectionFiveFixes,
+  motionEffects,
+  editorMocksA,
+  brevilyAsks,
+  asks038,
+  inputGroupLists,
+  selectRefill,
+  navSidebarRound4,
+  motionRound3,
+  otpStates,
+  staticDemoResults,
+  pricingMocks,
+  cardMocks,
+  editorMocksB,
+  dataGridMocks,
+  effectPartials,
+  kanbanRound4,
+  inboxRound4,
+  gesturesRound4,
+  effectsRound4,
+  displayRound4,
+  actionCollapseRound4,
+  round4Gaps,
+  uiReviewActions,
+  uiReviewFeedback,
+  uiReviewFields,
+  uiReviewNavigation,
+  uiReviewData,
+  uiReviewStructure,
+  uiReviewMarketing,
+  uiReviewPickers,
+  cssRound,
+  brevilyRound5Nav,
+  brevilyRound5Forms,
+  brevilyRound5Auth,
+  brevilyRound5Display,
+};
+const r3Run = (name: string, group: string) =>
+  (R3_BLOCKS[name] ?? OLDER_BLOCKS[name] ?? (() => Promise.reject(new Error("no such block"))))(group).catch((e) =>
+    fail(`${group}: ${name} threw: ${e}`)
+  );
+/**
+ * CATALOGUE_BLOCK=review3A (or any block's name: tokenFields, issueAsks, …) runs that block alone, for
+ * every wanted group. The blocks in the big loop below that are written inline have no name to run by.
+ */
+const onlyBlock = (getEnv().CATALOGUE_BLOCK ?? "").trim();
+
 const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
 /* ------------------------------------------- every component's own page */
 // Several component pages at a time, each lane on one isolated tab.
 const lanes: Page[] = [];
-await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, worker) => {
+await pool(entries.filter((entry) => !onlyBlock && wanted(entry.group)), async (entry, _i, worker) => {
   const page = lanes[worker] ??= await openPage(true);
   const file = fileOf(entry.name);
   await go(page, entry.name);
@@ -26503,7 +31920,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 });
 for (const lane of lanes) await closeIsolated(lane);
-await forcedColours(entries.filter((entry) => wanted(entry.group)));
+if (!onlyBlock) await forcedColours(entries.filter((entry) => wanted(entry.group)));
 
 /* --------------------------------------------- behaviour, per group */
 // One tab, in order: consecutive steps on the same page build on its state.
@@ -26640,12 +32057,13 @@ async function displayRound4(group: string): Promise<void> {
           .split(" ").length,
       };
     });
+    // Weeks start on Monday unless told otherwise: Monday 15 December 2025 to Friday 18 December 2026.
     if (
-      shape.count !== 370 || shape.stops.join() !== "369" ||
+      shape.count !== 369 || shape.stops.join() !== "368" ||
       !/^\d+ contributions? on 18 December 2026$|^No contributions on 18 December 2026$/
         .test(shape.last) ||
-      !shape.first.endsWith("on 14 December 2025") || shape.levels.includes(false) ||
-      shape.name !== "cat-heatmap-year-label" || shape.rows !== 7
+      !shape.first.endsWith("on 15 December 2025") || shape.levels.includes(false) ||
+      shape.name !== "cat-heatmap-year-title" || shape.rows !== 7
     ) {
       fail(`activity-heatmap: grid shape, names or levels (${JSON.stringify(shape)})`);
     }
@@ -26670,7 +32088,7 @@ async function displayRound4(group: string): Promise<void> {
     await p.keyboard.press("End");
     const end = await state();
     if (
-      week.at !== 362 || day.at !== 361 || home.at !== 0 || end.at !== 369 ||
+      week.at !== 361 || day.at !== 360 || home.at !== 0 || end.at !== 368 ||
       [week, day, home, end].some((s) => s.stops !== 1 || s.detail !== s.text)
     ) {
       fail(`activity-heatmap: the roving keys or the detail line (${JSON.stringify({ week, day, home, end })})`);
@@ -26847,6 +32265,10 @@ async function displayRound4(group: string): Promise<void> {
 
 for (const group of catalogueGroups) {
   if (!wanted(group.id)) continue;
+  if (onlyBlock) {
+    await r3Run(onlyBlock, group.id);
+    continue;
+  }
   await page.goto("about:blank");
   if (group.id === "forms") {
     await go(page, "slider");
@@ -26869,9 +32291,9 @@ for (const group of catalogueGroups) {
     await go(page, "combobox");
     // combobox keyboard (server-driven case, filtered client-side without the runtime)
     await page.$eval("#reviewer-list", (el) => el.setAttribute("hidden", ""));
-    await page.focus("#reviewer");
+    await page.click("#reviewer");
     await pause();
-    check(!(await page.$eval("#reviewer-list", (el) => el.hasAttribute("hidden"))), "forms: combobox opens on focus");
+    check(!(await page.$eval("#reviewer-list", (el) => el.hasAttribute("hidden"))), "forms: combobox opens on a press");
     await page.keyboard.press("ArrowDown");
     const active = await page.$eval("#reviewer-list [role=option][data-active]", (el) => el.id).catch(() => null);
     check(active === "reviewer-opt-0", `forms: ArrowDown activates first option (${active})`);
@@ -27257,7 +32679,12 @@ for (const group of catalogueGroups) {
     await picker!.uploadFile(samplePath);
     await page.evaluate(() => {
       document.addEventListener("submit", (e) => e.preventDefault());
-      (document.querySelector("#cat-dz-form") as HTMLFormElement).requestSubmit();
+      const form = document.querySelector("#cat-dz-form") as HTMLFormElement;
+      form.requestSubmit();
+      // The runtime says the request left; until then the file is only listed.
+      form.dispatchEvent(
+        new CustomEvent("rapid:request", { bubbles: true, detail: { url: form.getAttribute("data-action") } }),
+      );
     });
     await pause();
     const pending = await page.evaluate(() => {
@@ -27741,8 +33168,16 @@ for (const group of catalogueGroups) {
 
     await go(page, "datetimepicker");
     // date-time picker
-    const dateField = await page.$eval("#dtp-basic [data-datepicker-start]", (el) => (el as HTMLInputElement).type);
-    check(dateField === "hidden", `forms: client-mode date field enhanced to hidden (${dateField})`);
+    const dateField = await page.$eval("#dtp-basic [data-datepicker-start]", (el) => ({
+      type: (el as HTMLInputElement).type,
+      boxes: el.getClientRects().length,
+    }));
+    // It stays a date field so the browser can still check it (the trigger reports for it), and CSS keeps it
+    // off the page: a native date field beside the trigger would be a second control.
+    check(
+      dateField.type === "date" && dateField.boxes === 0,
+      `forms: the date half's field stays checkable and out of sight (${JSON.stringify(dateField)})`,
+    );
     const whole = () => value("#dtp-basic [data-datetime-value]");
     check((await whole()) === "2026-09-20T09:00:00Z", `forms: datetime posts one UTC instant (${await whole()})`);
     await page.click("#dtp-basic [data-datetime-preset]");
@@ -28214,6 +33649,7 @@ for (const group of catalogueGroups) {
   await brevilyRound5Forms(group.id).catch((e) => fail(`${group.id}: the round 5 forms checks threw: ${e}`));
   await brevilyRound5Auth(group.id).catch((e) => fail(`${group.id}: the round 5 auth checks threw: ${e}`));
   await brevilyRound5Display(group.id).catch((e) => fail(`${group.id}: the round 5 display checks threw: ${e}`));
+  for (const name of Object.keys(R3_BLOCKS)) await r3Run(name, group.id);
 }
 
 await browser.close();

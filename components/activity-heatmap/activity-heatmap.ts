@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { MONTH_NAMES, MONTH_NAMES_SHORT, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, MONTH_NAMES, MONTH_NAMES_SHORT, resolveLabels } from "../../shared/labels.ts";
 
 /** The text `ActivityHeatmap` prints of its own. */
 export type ActivityHeatmapLabels = {
@@ -12,10 +12,10 @@ export type ActivityHeatmapLabels = {
   dayNone: string;
   /** A date in a day's name: `{day}`, `{month}` (from `months`), `{year}`. @default "{day} {month} {year}" */
   date: string;
-  /** The total line: `{count}` is the sum over the days shown. @default "{count} contributions" */
-  total: string;
-  /** The total line when the sum is one. @default "{count} contribution" */
-  totalOne: string;
+  /** The line beside the title: `{count}` is the sum over the days shown. @default "{count} contributions" */
+  summary: string;
+  /** The same when the sum is one. @default "{count} contribution" */
+  summaryOne: string;
   /** The legend's low end. @default "Less" */
   less: string;
   /** The legend's high end. @default "More" */
@@ -34,8 +34,8 @@ export const ACTIVITY_HEATMAP_LABELS: ActivityHeatmapLabels = {
   dayOne: "{count} contribution on {date}",
   dayNone: "No contributions on {date}",
   date: "{day} {month} {year}",
-  total: "{count} contributions",
-  totalOne: "{count} contribution",
+  summary: "{count} contributions",
+  summaryOne: "{count} contribution",
   less: "Less",
   more: "More",
   months: MONTH_NAMES,
@@ -50,8 +50,11 @@ export type ActivityDay = {
   count: number;
 };
 
+/** Which day begins each column. */
+export type ActivityHeatmapWeekStart = "monday" | "sunday";
+
 export type ActivityHeatmapProps = {
-  /** Required: the title is `<id>-label`, the detail line `<id>-detail`. */
+  /** Required: the title is `<id>-title`, the detail line `<id>-detail`. */
   id: string;
   /** The counts, in any order. A date given twice adds up. */
   days: ActivityDay[];
@@ -71,15 +74,15 @@ export type ActivityHeatmapProps = {
    */
   levels?: number[];
   /** The visible title above the grid ("Contributions"), which also names it. */
-  label: string;
+  title: string;
   /** The grid's accessible name, when the title is not enough. */
   ariaLabel?: string;
-  /** The total line's text. @default `labels.total` with the sum */
-  total?: string | Html;
+  /** Beside the title. @default `labels.summary` with the sum */
+  summary?: string | Html;
   /** What the detail line says while no day is hovered or focused. */
   idle?: string;
-  /** The first day of each column: 0 Sunday, 1 Monday. @default 0 */
-  weekStart?: 0 | 1;
+  /** The first day of each column. @default "monday" */
+  weekStart?: ActivityHeatmapWeekStart;
   /**
    * `false` keeps the squares still: a grid below the fold does not grow in
    * when it comes into view (`data-heatmap-still`). @default true
@@ -97,9 +100,6 @@ const dayNumber = (iso: string): number => {
   const [y, m, d] = iso.split("-").map(Number);
   return Math.floor(Date.UTC(y, (m || 1) - 1, d || 1) / DAY);
 };
-
-const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all);
 
 const grouped = (n: number) => n.toLocaleString("en-US");
 
@@ -127,7 +127,7 @@ function defaultLevels(max: number): number[] {
 export function ActivityHeatmap(props: ActivityHeatmapProps): Html {
   const l = resolveLabels(ACTIVITY_HEATMAP_LABELS, props.labels);
   const weeks = Math.max(1, Math.floor(props.weeks ?? 53));
-  const weekStart = props.weekStart ?? 0;
+  const weekStart = props.weekStart === "sunday" ? 0 : 1;
 
   const counts = new Map<number, number>();
   for (const day of props.days) {
@@ -158,7 +158,7 @@ export function ActivityHeatmap(props: ActivityHeatmapProps): Html {
     const d = new Date(n * DAY);
     return {
       iso: d.toISOString().slice(0, 10),
-      words: fill(l.date, {
+      words: fillLabel(l.date, {
         day: String(d.getUTCDate()),
         month: l.months[d.getUTCMonth()] ?? "",
         year: String(d.getUTCFullYear()),
@@ -168,7 +168,7 @@ export function ActivityHeatmap(props: ActivityHeatmapProps): Html {
 
   const cells = shown.map((day, i) => {
     const when = dateOf(day.n);
-    const name = fill(day.count === 0 ? l.dayNone : day.count === 1 ? l.dayOne : l.day, {
+    const name = fillLabel(day.count === 0 ? l.dayNone : day.count === 1 ? l.dayOne : l.day, {
       count: grouped(day.count),
       date: when.words,
     });
@@ -206,19 +206,19 @@ export function ActivityHeatmap(props: ActivityHeatmapProps): Html {
         "data-heatmap-idle": props.idle,
         "data-heatmap-still": props.entrance === false ? "" : undefined,
       }),
-      weekStart === 1 && "heatmap--monday",
+      weekStart === 0 && "heatmap--sunday",
     )}>
       <div
-        class="heatmap__head"><span class="heatmap__title" id="${props.id}-label">${props
-          .label}</span><span class="heatmap__total">${props.total ??
-          fill(sum === 1 ? l.totalOne : l.total, { count: grouped(sum) })}</span></div>
+        class="heatmap__head"><span class="heatmap__title" id="${props.id}-title">${props
+          .title}</span><span class="heatmap__summary">${props.summary ??
+          fillLabel(sum === 1 ? l.summaryOne : l.summary, { count: grouped(sum) })}</span></div>
       <div class="heatmap__scroll">
         <div class="heatmap__frame">
           <div class="heatmap__months" aria-hidden="true">${months}</div>
           <div class="heatmap__weekdays" aria-hidden="true">${rows.map((name) => html`<span>${name}</span>`)}</div>
           <ol${renderAttrs({
             class: "heatmap__grid",
-            "aria-labelledby": props.ariaLabel ? undefined : `${props.id}-label`,
+            "aria-labelledby": props.ariaLabel ? undefined : `${props.id}-title`,
             "aria-label": props.ariaLabel,
           })}>${cells}</ol></div></div><div class="heatmap__foot"><p class="heatmap__detail" id="${props
             .id}-detail" aria-hidden="true" data-heatmap-detail>${props.idle ??

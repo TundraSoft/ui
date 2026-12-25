@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /** Slides per view from 768px up (always one on a phone); `auto` keeps each slide's own width. */
 export type CarouselPerView = "1" | "2" | "3" | "auto";
@@ -35,6 +35,8 @@ export type CarouselLabels = {
   carousel: string;
   /** What each slide is called (`aria-roledescription`). @default "slide" */
   slide: string;
+  /** Accessible name of the row that scrolls, inside the region. @default "Slides" */
+  track: string;
   /** Accessible name of the previous button. @default "Previous slide" */
   prev: string;
   /** Accessible name of the next button. @default "Next slide" */
@@ -53,6 +55,7 @@ export type CarouselLabels = {
 export const CAROUSEL_LABELS: CarouselLabels = {
   carousel: "carousel",
   slide: "slide",
+  track: "Slides",
   prev: "Previous slide",
   next: "Next slide",
   goTo: "Go to slide {n}",
@@ -138,6 +141,7 @@ export type CarouselProps = {
    * band's ends. @default 0.8
    */
   hold?: number;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -145,8 +149,9 @@ export type CarouselProps = {
  * A row of slides that snaps as it scrolls — cards, screenshots, quotes.
  * The track is a plain scroll container (`scroll-snap-type: x
  * mandatory`), so it scrolls by hand with no script and on any touch
- * screen; carousel.js adds the buttons, the dots, the keys and the
- * autoplay. Buttons and dots are hidden without it.
+ * screen; carousel.js adds the buttons, the dots, the keys (Left/Right,
+ * Home/End) and the autoplay, and announces each change. Buttons and dots
+ * are hidden without it, and while every slide fits.
  */
 export function Carousel(props: CarouselProps): Html {
   const l = resolveLabels(CAROUSEL_LABELS, props.labels);
@@ -193,10 +198,9 @@ export function Carousel(props: CarouselProps): Html {
     html`
       <div class="carousel__dots" data-carousel-dots>${props.items.map((_, i) =>
         html`
-          <button type="button" class="carousel__dot" data-carousel-to="${String(i)}" aria-label="${l.goTo.replace(
-            "{n}",
-            String(i + 1),
-          )}"
+          <button type="button" class="carousel__dot" data-carousel-to="${String(i)}" aria-label="${fillLabel(l.goTo, {
+            n: i + 1,
+          })}"
             ${renderAttrs({ "aria-current": i === 0 ? "true" : undefined })}></button>
         `
       )}</div>
@@ -214,18 +218,18 @@ export function Carousel(props: CarouselProps): Html {
           })}</span></button>
     `
     : "";
-  // Where a slide change is announced (politely, never while the slides
-  // rotate by themselves): the track scrolls, which no live region hears.
-  const status = html`<div class="sr-only" data-carousel-status aria-live="polite" aria-atomic="true"></div>`;
-  const track = html`<div class="carousel__track" data-carousel-track tabindex="0">${
-    props.items.map((item, i) =>
-      html`
-        <div class="carousel__slide" role="group" aria-roledescription="${l.slide}" aria-label="${l.position
-          .replace("{n}", String(i + 1)).replace("{total}", String(props.items.length))}"
-          data-carousel-slide>${item}</div>
-      `
-    )
-  }</div>`;
+  const track =
+    html`<div class="carousel__track" data-carousel-track role="group" aria-label="${l.track}" tabindex="0">${
+      props.items.map((item, i) =>
+        html`
+          <div class="carousel__slide" role="group" aria-roledescription="${l.slide}" aria-label="${fillLabel(
+            l.position,
+            { n: i + 1, total: props.items.length },
+          )}"
+            data-carousel-slide>${item}</div>
+        `
+      )
+    }</div>`;
   // Side buttons sit in a frame around the track, so they centre on the
   // slides, not on slides + bar; a pinned carousel's frame and bar share
   // the sticky `.carousel__pin`.
@@ -236,8 +240,8 @@ export function Carousel(props: CarouselProps): Html {
   return props.scroll === "page"
     ? html`
       <section${classAttrs(cls, attrs)}>
-        <div class="carousel__pin" data-carousel-pin>${frame}${bar}</div>${status}
+        <div class="carousel__pin" data-carousel-pin>${frame}${bar}</div>
         </section>
     `
-    : html`<section${classAttrs(cls, attrs)}>${frame}${bar}${status}</section>`;
+    : html`<section${classAttrs(cls, attrs)}>${frame}${bar}</section>`;
 }

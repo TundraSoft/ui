@@ -1,8 +1,10 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
+import { cx } from "../../shared/classnames.ts";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 import { Liquid } from "../../shared/liquid.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 
 export type RatingSize = "sm" | "md" | "lg";
 
@@ -30,6 +32,8 @@ export type RatingLabels = {
   value: string;
   /** The group's accessible name when neither `ariaLabel` nor `label` is given. Default "Rating". */
   name: string;
+  /** Read with a `clearable` rating as its description: the key that clears it. Default "Press Delete to clear." */
+  clear: string;
 };
 
 /** English defaults of `RatingLabels`. */
@@ -37,32 +41,31 @@ export const RATING_LABELS: RatingLabels = {
   star: "{n} of {max} stars",
   value: "{label}: {value} out of {max}",
   name: "Rating",
+  clear: "Press Delete to clear.",
 };
-
-/** Fill the `{name}` placeholders of a label. */
-const fill = (text: string, values: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
 export type RatingProps = {
   id: string;
   /** Field name; the picked star submits as its number. */
   name?: string;
-  /** Current value, 0–`max`; a half (4.5) shows as a half star when `readOnly`. */
+  /** Current value, 0–`max`; a half (4.5) shows as a half star when `readonly`. */
   value?: number;
   /** @default 5 */
   max?: number;
   /** Display only: no inputs, a `role="img"` with the value as its name. */
-  readOnly?: boolean;
+  readonly?: boolean;
   size?: RatingSize;
-  /** The group's accessible name ("Your rating", "Average rating"). @default `labels.name` ("Rating") */
+  /** The group's accessible name ("Your rating", "Average rating"); wins over `labelledBy`. @default `labels.name` ("Rating") */
   ariaLabel?: string;
+  /** Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. */
+  labelledBy?: string;
   /** Built-in text; see `RatingLabels` (`stars`: one accessible name per star). */
   labels?: Partial<RatingLabels>;
   /** How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. */
   effect?: RatingEffect;
   /** @default "star" — a heart also takes the danger colour. */
   shape?: RatingShape;
-  /** Clicking the picked star again clears the rating (rating.js). */
+  /** Clicking the picked star again clears the rating, as Delete and Backspace do (rating.js; `labels.clear` says so). */
   clearable?: boolean;
   disabled?: boolean;
   /** A star must be picked: every radio carries `required`, so the browser or `Form({ validate })` reports none. */
@@ -73,12 +76,13 @@ export type RatingProps = {
   invalid?: boolean;
   /** Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. */
   describedBy?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
 /**
  * Stars. Interactive, it is a real radiogroup — visually hidden radios,
- * star labels, arrows move the pick like any radio group — and the fill
+ * star labels, arrows move the pick (and stop at the ends) — and the fill
  * is pure CSS (the stars sit reversed in the DOM so the sibling
  * combinator can colour "every star up to the picked one"). Read-only, it
  * is an image with the value as its name, halves included. Nothing here
@@ -86,6 +90,7 @@ export type RatingProps = {
  */
 export function Rating(props: RatingProps): Html {
   const l = resolveLabels(RATING_LABELS, props.labels, { name: props.ariaLabel });
+  const labelledBy = props.ariaLabel ? undefined : props.labelledBy;
   const max = props.max ?? 5;
   const size = props.size ?? "md";
   const value = Math.max(0, Math.min(max, props.value ?? 0));
@@ -107,7 +112,7 @@ export function Rating(props: RatingProps): Html {
     effect && `rating--${effect}`,
   ];
 
-  if (props.readOnly) {
+  if (props.readonly) {
     const stars = Array.from({ length: max }, (_, i) => {
       const n = i + 1;
       if (effect === "liquid") {
@@ -134,7 +139,10 @@ export function Rating(props: RatingProps): Html {
         mergeAttrs(props.attrs, {
           id: props.id,
           role: "img",
-          "aria-label": fill(l.value, { label: l.name, value, max }),
+          "aria-label": fillLabel(l.value, { label: l.name, value, max }),
+          // The visible label, then the value it says itself.
+          "aria-labelledby": labelledBy && `${labelledBy} ${props.id}`,
+          "aria-describedby": props.describedBy,
         }),
         ...rootClasses,
       )
@@ -145,7 +153,7 @@ export function Rating(props: RatingProps): Html {
   // (later siblings) are the stars *below* the pick — the ones that fill.
   const items = Array.from({ length: max }, (_, i) => max - i).map((n) => {
     const inputId = `${props.id}-${n}`;
-    const name = l.stars?.[n - 1] ?? fill(l.star, { n, max });
+    const name = l.stars?.[n - 1] ?? fillLabel(l.star, { n, max });
     return html`
       <input type="radio" class="rating__input sr-only" id="${inputId}" ${renderAttrs({
         name: props.name,
@@ -169,18 +177,20 @@ export function Rating(props: RatingProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         role: "radiogroup",
-        "aria-label": l.name,
+        ...nameAttrs({ ariaLabel: labelledBy ? undefined : l.name, labelledBy }),
         "data-rating": "",
         "data-rating-clearable": props.clearable ? "" : undefined,
         "data-rating-value": String(value),
         disabled: props.disabled ? "" : undefined,
         "aria-invalid": props.invalid ? "true" : undefined,
-        "aria-describedby": props.describedBy,
+        "aria-describedby": cx(props.describedBy, props.clearable && `${props.id}-clear`) || undefined,
         "aria-required": props.required ? "true" : undefined,
       }),
       ...rootClasses,
       props.disabled && "rating--disabled",
       props.invalid && "rating--invalid",
     )
-  }><legend class="sr-only">${l.name}</legend>${items}</fieldset>`;
+  }>${labelledBy ? "" : html`<legend class="sr-only">${l.name}</legend>`}${items}${
+    props.clearable && html`<span class="sr-only" id="${props.id}-clear">${l.clear}</span>`
+  }</fieldset>`;
 }

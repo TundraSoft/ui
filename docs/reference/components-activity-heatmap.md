@@ -30,46 +30,53 @@ narrow screen the grid scrolls sideways and starts at the newest week.
 
 The text `ActivityHeatmap` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `day` | `string` | yes | A day's accessible name: `{count}` and `{date}` (from `date`). @default "{count} contributions on {date}" |
-| `dayOne` | `string` | yes | A day with a count of one. @default "{count} contribution on {date}" |
-| `dayNone` | `string` | yes | A day with nothing on it. @default "No contributions on {date}" |
-| `date` | `string` | yes | A date in a day's name: `{day}`, `{month}` (from `months`), `{year}`. @default "{day} {month} {year}" |
-| `total` | `string` | yes | The total line: `{count}` is the sum over the days shown. @default "{count} contributions" |
-| `totalOne` | `string` | yes | The total line when the sum is one. @default "{count} contribution" |
-| `less` | `string` | yes | The legend's low end. @default "Less" |
-| `more` | `string` | yes | The legend's high end. @default "More" |
-| `months` | `typeOperator` | yes | The twelve month names, January first, for the days' names. @default `MONTH_NAMES` |
-| `monthsShort` | `typeOperator` | yes | The twelve short month names over the columns. @default `MONTH_NAMES_SHORT` |
-| `weekdays` | `typeOperator` | yes | The seven row captions, Monday first (`weekStart` reorders them; every other one shows). @default "Mon" … "Sun" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `day` | `string` | yes | `"{count} contributions on {date}"` | A day's accessible name: `{count}` and `{date}` (from `date`). |
+| `dayOne` | `string` | yes | `"{count} contribution on {date}"` | A day with a count of one. |
+| `dayNone` | `string` | yes | `"No contributions on {date}"` | A day with nothing on it. |
+| `date` | `string` | yes | `"{day} {month} {year}"` | A date in a day's name: `{day}`, `{month}` (from `months`), `{year}`. |
+| `summary` | `string` | yes | `"{count} contributions"` | The line beside the title: `{count}` is the sum over the days shown. |
+| `summaryOne` | `string` | yes | `"{count} contribution"` | The same when the sum is one. |
+| `less` | `string` | yes | `"Less"` | The legend's low end. |
+| `more` | `string` | yes | `"More"` | The legend's high end. |
+| `months` | `readonly string[]` | yes | `MONTH_NAMES` | The twelve month names, January first, for the days' names. |
+| `monthsShort` | `readonly string[]` | yes | `MONTH_NAMES_SHORT` | The twelve short month names over the columns. |
+| `weekdays` | `readonly string[]` | yes | `"Mon"` … "Sun" | The seven row captions, Monday first (`weekStart` reorders them; every other one shows). |
 
 ### `ActivityDay`
 
 One day's count. Days missing from the list count as zero.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `date` | `string` | yes | ISO date, `YYYY-MM-DD`. |
-| `count` | `number` | yes |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `date` | `string` | yes |  | ISO date, `YYYY-MM-DD`. |
+| `count` | `number` | yes |  |  |
+
+### `ActivityHeatmapWeekStart`
+
+Which day begins each column.
+
+- `"monday"`
+- `"sunday"`
 
 ### `ActivityHeatmapProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the title is `<id>-label`, the detail line `<id>-detail`. |
-| `days` | `ActivityDay[]` | yes | The counts, in any order. A date given twice adds up. |
-| `end` | `string` |  | The last day shown (ISO), at the bottom of the newest column. Never read from the clock, so a page renders the same bytes every day. Default: the latest date in `days`. |
-| `weeks` | `number` |  | How many week columns. @default 53 |
-| `levels` | `number[]` |  | The lowest count of each coloured level, ascending (up to four): `[1, 4, 8, 13]` paints 1–3 the lightest and 13+ the darkest. Zero is always the empty level. @default `1` and a quarter, half and three quarters of the highest count shown |
-| `label` | `string` | yes | The visible title above the grid ("Contributions"), which also names it. |
-| `ariaLabel` | `string` |  | The grid's accessible name, when the title is not enough. |
-| `total` | `string | Html` |  | The total line's text. @default `labels.total` with the sum |
-| `idle` | `string` |  | What the detail line says while no day is hovered or focused. |
-| `weekStart` | `"0" | "1"` |  | The first day of each column: 0 Sunday, 1 Monday. @default 0 |
-| `entrance` | `boolean` |  | `false` keeps the squares still: a grid below the fold does not grow in when it comes into view (`data-heatmap-still`). @default true |
-| `labels` | `Partial` |  | Built-in text; see `ActivityHeatmapLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the title is `<id>-title`, the detail line `<id>-detail`. |
+| `days` | `ActivityDay[]` | yes |  | The counts, in any order. A date given twice adds up. |
+| `end` | `string` |  | the latest date in `days` | The last day shown (ISO), at the bottom of the newest column. Never read from the clock, so a page renders the same bytes every day. |
+| `weeks` | `number` |  | `53` | How many week columns. |
+| `levels` | `number[]` |  | `1` and a quarter, half and three quarters of the highest count shown | The lowest count of each coloured level, ascending (up to four): `[1, 4, 8, 13]` paints 1–3 the lightest and 13+ the darkest. Zero is always the empty level. |
+| `title` | `string` | yes |  | The visible title above the grid ("Contributions"), which also names it. |
+| `ariaLabel` | `string` |  |  | The grid's accessible name, when the title is not enough. |
+| `summary` | `string \| Html` |  | `labels.summary` with the sum | Beside the title. |
+| `idle` | `string` |  |  | What the detail line says while no day is hovered or focused. |
+| `weekStart` | `ActivityHeatmapWeekStart` |  | `"monday"` | The first day of each column. |
+| `entrance` | `boolean` |  | `true` | `false` keeps the squares still: a grid below the fold does not grow in when it comes into view (`data-heatmap-still`). |
+| `labels` | `Partial<ActivityHeatmapLabels>` |  |  | Built-in text; see `ActivityHeatmapLabels`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ## Constants
 
@@ -86,7 +93,7 @@ The counts come from your data, one entry per day with activity; missing days co
 ```ts
 ActivityHeatmap({
   id: "contributions",
-  label: "Contributions in the last year",
+  title: "Contributions in the last year",
   end: "2026-12-18",
   days: [
     { date: "2026-12-14", count: 3 },
@@ -101,8 +108,8 @@ ActivityHeatmap({
 ```html
 <div class="heatmap" id="contributions" data-heatmap="" data-heatmap-idle="Hover or focus a day for its count">
   <div class="heatmap__head">
-    <span class="heatmap__title" id="contributions-label">Contributions in the last year</span>
-    <span class="heatmap__total">27 contributions</span>
+    <span class="heatmap__title" id="contributions-title">Contributions in the last year</span>
+    <span class="heatmap__summary">27 contributions</span>
   </div>
   <div class="heatmap__scroll">
     <div class="heatmap__frame">
@@ -131,8 +138,8 @@ ActivityHeatmap({
         <span></span>
         <span></span>
         <span></span>
-        <span></span>
         <span>Jun</span>
+        <span></span>
         <span></span>
         <span></span>
         <span></span>
@@ -162,18 +169,15 @@ ActivityHeatmap({
         <span></span>
       </div>
       <div class="heatmap__weekdays" aria-hidden="true">
-        <span>Sun</span>
         <span>Mon</span>
         <span>Tue</span>
         <span>Wed</span>
         <span>Thu</span>
         <span>Fri</span>
         <span>Sat</span>
+        <span>Sun</span>
       </div>
-      <ol class="heatmap__grid" aria-labelledby="contributions-label">
-        <li class="heatmap__day heatmap__day--l0" tabindex="-1" data-date="2025-12-14">
-          <span class="sr-only">No contributions on 14 December 2025</span>
-        </li>
+      <ol class="heatmap__grid" aria-labelledby="contributions-title">
         <li class="heatmap__day heatmap__day--l0" tabindex="-1" data-date="2025-12-15">
           <span class="sr-only">No contributions on 15 December 2025</span>
         </li>
@@ -1299,15 +1303,15 @@ ActivityHeatmap({
 </div>
 ```
 
-### Weeks starting on Monday, your own levels and words
+### Weeks starting on Sunday, your own levels and words
 
 ```ts
 ActivityHeatmap({
   id: "deploys",
-  label: "Deploys",
+  title: "Deploys",
   end: "2026-12-18",
   weeks: 12,
-  weekStart: 1,
+  weekStart: "sunday",
   levels: [1, 3, 6, 10],
   days: [{ date: "2026-12-16", count: 4 }, { date: "2026-12-18", count: 11 }],
   labels: {
@@ -1319,10 +1323,10 @@ ActivityHeatmap({
 ```
 
 ```html
-<div class="heatmap heatmap--monday" id="deploys" data-heatmap="">
+<div class="heatmap heatmap--sunday" id="deploys" data-heatmap="">
   <div class="heatmap__head">
-    <span class="heatmap__title" id="deploys-label">Deploys</span>
-    <span class="heatmap__total">15 contributions</span>
+    <span class="heatmap__title" id="deploys-title">Deploys</span>
+    <span class="heatmap__summary">15 contributions</span>
   </div>
   <div class="heatmap__scroll">
     <div class="heatmap__frame">
@@ -1341,15 +1345,18 @@ ActivityHeatmap({
         <span></span>
       </div>
       <div class="heatmap__weekdays" aria-hidden="true">
+        <span>Sun</span>
         <span>Mon</span>
         <span>Tue</span>
         <span>Wed</span>
         <span>Thu</span>
         <span>Fri</span>
         <span>Sat</span>
-        <span>Sun</span>
       </div>
-      <ol class="heatmap__grid" aria-labelledby="deploys-label">
+      <ol class="heatmap__grid" aria-labelledby="deploys-title">
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1" data-date="2026-09-27">
+          <span class="sr-only">No deploys on 27 September 2026</span>
+        </li>
         <li class="heatmap__day heatmap__day--l0" tabindex="-1" data-date="2026-09-28">
           <span class="sr-only">No deploys on 28 September 2026</span>
         </li>
@@ -1618,10 +1625,10 @@ ActivityHeatmap({
 
 Classes defined by `components/activity-heatmap/activity-heatmap.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.heatmap`, `.heatmap--monday`, `.heatmap--rise`, `.heatmap__day`, `.heatmap__day--l0`, `.heatmap__day--l1`, `.heatmap__day--l2`, `.heatmap__day--l3`, `.heatmap__day--l4`, `.heatmap__detail`, `.heatmap__foot`, `.heatmap__frame`, `.heatmap__grid`, `.heatmap__head`, `.heatmap__legend`, `.heatmap__months`, `.heatmap__scroll`, `.heatmap__swatch`, `.heatmap__title`, `.heatmap__total`, `.heatmap__weekdays`, `.is-in`
+`.heatmap`, `.heatmap--rise`, `.heatmap--sunday`, `.heatmap__day`, `.heatmap__day--l0`, `.heatmap__day--l1`, `.heatmap__day--l2`, `.heatmap__day--l3`, `.heatmap__day--l4`, `.heatmap__detail`, `.heatmap__foot`, `.heatmap__frame`, `.heatmap__grid`, `.heatmap__head`, `.heatmap__legend`, `.heatmap__months`, `.heatmap__scroll`, `.heatmap__summary`, `.heatmap__swatch`, `.heatmap__title`, `.heatmap__weekdays`, `.is-in`
 
 ## Behaviour
 
-`components/activity-heatmap/activity-heatmap.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/activity-heatmap/activity-heatmap.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-heatmap`, `data-heatmap-detail`, `data-heatmap-idle`, `data-heatmap-still`.

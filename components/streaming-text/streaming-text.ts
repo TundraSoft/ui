@@ -20,6 +20,7 @@ export type StreamingTextProps = {
   channel?: string;
   /** Element to render. @default "div" */
   tag?: "div" | "p";
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 import {
   attr,
   Counter,
@@ -14,23 +15,39 @@ import {
 } from "../input/input.ts";
 
 export type TextareaProps = {
+  /** The control's id, for a label's `for`. */
   id?: string;
+  /** The form field it submits as. */
   name?: string;
+  /** The text it is rendered with. */
   value?: string;
+  /** Hint text while it is empty; not a replacement for a label. */
   placeholder?: string;
+  /** Visible lines of text (native `rows`). */
   rows?: number;
+  /** Cannot be used, and is left out of the submit. */
   disabled?: boolean;
+  /** The text shows and posts but cannot be changed. */
   readonly?: boolean;
+  /** Native constraint: the value cannot be empty. */
   required?: boolean;
+  /** Shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
+  /** Paint the error state (a server-side `RapidFormError` for this field): the danger frame and `aria-invalid`. */
   invalid?: boolean;
   /** Ids for the control's `aria-describedby` (a FormField's help or error), joined with the counter's. */
   describedBy?: string;
+  /** Id of the visible label that names the field (a FormField passes it) → `aria-labelledby`. */
+  labelledBy?: string;
+  /** Accessible name when no visible label names the field; wins over `labelledBy`. */
+  ariaLabel?: string;
   /** Text size and padding, matching `Input({ size })`. @default "md" */
   size?: InputSize;
   /** Native constraints; `Form({ validate: true })` shows them inline. */
   minLength?: number;
+  /** Native constraint: the longest value, in characters. */
   maxLength?: number;
-  /** Per-rule messages for the validator. */
+  /** Per-rule messages for the validator (`required` has its own prop, `requiredMessage`). */
   messages?: ValidationMessages;
   /** A route that checks the value on the server on blur — see `Input.validateAction`. */
   validateAction?: string;
@@ -45,10 +62,17 @@ export type TextareaProps = {
    * the box grows without limit (or up to `--textarea-autosize-max`).
    */
   maxRows?: number;
+  /** Extra classes on the `<textarea>`. */
   extraClass?: string;
+  /** Extra attributes on the `<textarea>`; a `class` merges. */
   attrs?: Attrs;
 };
 
+/**
+ * A multi-line text field: a native `<textarea>` in the kit's field frame,
+ * with an optional live character counter and a height that follows its
+ * content.
+ */
 export function Textarea(props: TextareaProps): Html {
   const className = cx(
     "input",
@@ -61,7 +85,8 @@ export function Textarea(props: TextareaProps): Html {
   );
 
   const attrs: Attrs = mergeAttrs(props.attrs, {
-    ...messageAttrs(props.messages),
+    ...messageAttrs(props.messages, props.requiredMessage),
+    ...nameAttrs(props, props.attrs),
     minlength: attr(props.minLength),
     maxlength: attr(props.maxLength),
     id: props.id,

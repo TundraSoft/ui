@@ -25,22 +25,21 @@ behind the figure.
 
 The text `Stat` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `point` | `string` | yes | What a sparkline point is called when `sparklineLabels` has no name for it; `{n}` and `{total}` are filled. Default "{n} of {total}". |
-| `tip` | `string` | yes | The tooltip of a sparkline point; `{label}` and `{value}` are filled. Default "{label}: {value}". |
-| `up` | `string` | yes | Read before a trend that went up (the arrow is decorative). Default "Up". |
-| `down` | `string` | yes | Read before a trend that went down. Default "Down". |
-| `flat` | `string` | yes | Read before a trend that did not move. Default "No change". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `point` | `string` | yes | `"{n} of {total}"` | What a sparkline point is called when `sparklineLabels` has no name for it; `{n}` and `{total}` are filled. |
+| `tip` | `string` | yes | `"{label}: {value}"` | The tooltip of a sparkline point; `{label}` and `{value}` are filled. |
+| `up` | `string` | yes | `"Up"` | Read before a trend that went up (the arrow is decorative). |
+| `down` | `string` | yes | `"Down"` | Read before a trend that went down. |
+| `flat` | `string` | yes | `"No change"` | Read before a trend that did not move. |
 
 ### `StatTone`
 
-- `"neutral"`
-- `"accent"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
+The tile's meaning, as the colour of its icon and sparkline: the kit's [`Tone`](package-shared-vocabulary.md#tone).
+
+```ts
+type StatTone = Tone
+```
 
 ### `StatTrendDirection`
 
@@ -66,28 +65,28 @@ colour says whether it is good news (`tone`), the arrow which way it
 went (`direction`) — two separate things, so a churn that rose reads as
 an up arrow in the danger colour.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes |  |
-| `direction` | `StatTrendDirection` |  | Default: "flat". |
-| `tone` | `StatTrendTone` |  | Default: `positive` for up, `negative` for down, `neutral` for flat. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  |  |
+| `direction` | `StatTrendDirection` |  | `"flat"` |  |
+| `tone` | `StatTrendTone` |  | `positive` for up, `negative` for down, `neutral` for flat |  |
 
 ### `StatProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `value` | `string | Html` | yes |  |
-| `icon` | `Html` |  |  |
-| `tone` | `StatTone` |  |  |
-| `trend` | `StatTrend` |  | A change beside the value, as a badge with an arrow — see {@link StatTrend}. |
-| `sparkline` | `number[]` |  | A small trend line under the value, drawn on the server as an inline SVG (a polyline and a soft fill) from these points — no chart engine, the same bytes on every render. Two or more numbers; the line fills the tile's width. Say what it shows in `sparklineLabel`. |
-| `sparklineLabel` | `string` |  | Accessible name of the sparkline, e.g. "Daily signups, rising". Without it the drawing is decorative. |
-| `sparklineLabels` | `string[]` |  | One label per point ("Mar", "Week 12"), shown with the value in the tooltip of that point's column (a native `<title>`, so no script). Without labels the tooltip reads "3 of 12: 48" (`labels.point`). |
-| `note` | `string | Html` |  | A line under the value — "of 10,000 · renews 1 Nov", "+6 this month". Muted, smaller than the label. |
-| `href` | `string` |  | Makes the figure a way into the list behind it ("Suspended" → `/organisations?status=suspended`). The label becomes the link and its hit area is stretched over the tile — over the whole `Card` when the stat is a card's body — so the link's name stays the label, not the label, value, trend and note read as one. |
-| `labels` | `Partial` |  | Built-in text; see `StatLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `value` | `string \| Html` | yes |  |  |
+| `icon` | `IconSlot` |  |  | In the chip at the tile's top end: a kit icon by name, or your own markup. |
+| `tone` | `StatTone` |  |  |  |
+| `trend` | `StatTrend` |  |  | A change beside the value, as a badge with an arrow — see [`StatTrend`](#stattrend). |
+| `sparkline` | `number[]` |  |  | A small trend line under the value, drawn on the server as an inline SVG (a polyline and a soft fill) from these points — no chart engine, the same bytes on every render. Two or more numbers; the line fills the tile's width. Say what it shows in `sparklineLabel`. |
+| `sparklineLabel` | `string` |  |  | Accessible name of the sparkline, e.g. "Daily signups, rising". Without it the drawing is decorative. |
+| `sparklineLabels` | `string[]` |  |  | One label per point ("Mar", "Week 12"), shown with the value in the tooltip of that point's column (a native `<title>` without script), and in a list only a screen reader reads, so the values do not need a pointer. Without labels the tooltip reads "3 of 12: 48" (`labels.point`) and there is no list. |
+| `note` | `string \| Html` |  |  | A line under the value — "of 10,000 · renews 1 Nov", "+6 this month". Muted, smaller than the label. |
+| `href` | `string` |  |  | Makes the figure a way into the list behind it ("Suspended" → `/organisations?status=suspended`). The label becomes the link and its hit area is stretched over the tile — over the whole `Card` when the stat is a card's body — so the link's name stays the label, not the label, value, trend and note read as one. |
+| `labels` | `Partial<StatLabels>` |  |  | Built-in text; see `StatLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -110,7 +109,7 @@ Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", direc
     <span class="stat__value">$48,200</span>
     <span class="stat__trend">
       <span class="badge badge--success stat__trend-badge stat__trend-badge--up" data-trend="positive">
-        <svg width="12" height="12" width="2" …>…</svg>
+        <svg width="12" height="12" …>…</svg>
         <span class="sr-only">Up</span>
         +12.4%
       </span>
@@ -153,13 +152,25 @@ Stat({
     <span class="stat__value">1,284</span>
     <span class="stat__trend">
       <span class="badge badge--success stat__trend-badge stat__trend-badge--up" data-trend="positive">
-        <svg width="12" height="12" width="2" …>…</svg>
+        <svg width="12" height="12" …>…</svg>
         <span class="sr-only">Up</span>
         +8.2%
       </span>
     </span>
   </span>
-  <svg width="2" height="32" height="32" height="32" height="32" height="32" height="32" height="32" height="32" height="32" height="32" …>…</svg>
+  <svg …>…</svg>
+  <ul class="sr-only">
+    <li>1 Sep: 12</li>
+    <li>4 Sep: 18</li>
+    <li>7 Sep: 14</li>
+    <li>10 Sep: 22</li>
+    <li>13 Sep: 26</li>
+    <li>16 Sep: 24</li>
+    <li>19 Sep: 31</li>
+    <li>22 Sep: 29</li>
+    <li>25 Sep: 36</li>
+    <li>28 Sep: 40</li>
+  </ul>
 </div>
 ```
 
@@ -187,7 +198,7 @@ Card({
         <a class="stat__label stat__link" href="/organisations?status=suspended">
           Suspended
           <span class="stat__link-icon" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
           </span>
         </a>
         <span class="stat__row">
@@ -204,10 +215,10 @@ Card({
 
 Classes defined by `components/stat/stat.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card__body`, `.stat`, `.stat--accent`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--success`, `.stat--warning`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__spark-tip`, `.stat__trend`, `.stat__value`
+`.card__body`, `.stat`, `.stat--accent`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--success`, `.stat--warning`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__trend`, `.stat__value`
 
 ## Behaviour
 
-`components/stat/stat.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/stat/stat.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-tip`.

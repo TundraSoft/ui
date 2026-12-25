@@ -11,7 +11,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         ActivityHeatmap({
           id: "contributions",
-          label: "Contributions in the last year",
+          title: "Contributions in the last year",
           end: "2026-12-18",
           days: [
             { date: "2026-12-14", count: 3 },
@@ -23,14 +23,14 @@ export const usage: Record<string, UsageExample[]> = {
         }),
     },
     {
-      title: "Weeks starting on Monday, your own levels and words",
+      title: "Weeks starting on Sunday, your own levels and words",
       render: () =>
         ActivityHeatmap({
           id: "deploys",
-          label: "Deploys",
+          title: "Deploys",
           end: "2026-12-18",
           weeks: 12,
-          weekStart: 1,
+          weekStart: "sunday",
           levels: [1, 3, 6, 10],
           days: [{ date: "2026-12-16", count: 4 }, { date: "2026-12-18", count: 11 }],
           labels: {

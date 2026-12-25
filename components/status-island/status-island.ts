@@ -38,6 +38,7 @@ export type StatusIslandProps = {
   channel?: string;
   /** Built-in text; see `StatusIslandLabels`. */
   labels?: Partial<StatusIslandLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -87,7 +88,7 @@ export function StatusIsland(props: StatusIslandProps = {}): Html {
         "status-island",
         attrs,
         props.position === "bottom" && "status-island--bottom",
-      )}><div class="status-island__bar"><span class="status-island__icon" aria-hidden="true">${ICONS}</span><span class="status-island__text" data-island-text>${props
+      )}><div class="status-island__bar"><span class="status-island__icon" aria-hidden="true">${ICONS}</span><span class="status-island__text" id="${id}-text" data-island-text>${props
         .text ??
         ""}</span><button type="button" class="status-island__toggle" data-island-toggle aria-expanded="false" aria-controls="${id}-detail" aria-label="${l
         .expand}"${props.detail ? "" : html`
@@ -95,6 +96,6 @@ export function StatusIsland(props: StatusIslandProps = {}): Html {
       `}>${Icon("chevronDown", {
         size: 14,
       })}</button></div><div class="status-island__detail" id="${id}-detail" data-island-detail hidden>${props.detail ??
-        ""}</div><span class="status-island__progress" aria-hidden="true"></span></div>
+        ""}</div><span class="status-island__progress" role="progressbar" aria-labelledby="${id}-text" aria-valuemin="0" aria-valuemax="100" hidden></span></div>
   `;
 }

@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { DATE_PICKER_LABELS } from "../datepicker/datepicker.ts";
 import type { InputSize } from "../input/input.ts";
 
@@ -26,10 +26,12 @@ export type MonthPickerLabels = {
   format: string;
   /**
    * Reported (by monthpicker.js) for a required range with a start and no
-   * end, unless `incompleteMessage` words it for this field.
+   * end, unless `messages.incomplete` words it for this field.
    * @default "Pick an end month."
    */
   incomplete: string;
+  /** Reported while a `required` picker is empty, unless `requiredMessage` words it. @default "Pick a month." */
+  required: string;
   /**
    * Twelve month names, January first (the `DatePicker`'s by default):
    * the cells' accessible names and the trigger's text. Set them (or
@@ -51,6 +53,8 @@ export type MonthPickerLabels = {
 export type YearPickerLabels = {
   /** The trigger's text while nothing is picked. @default "Pick a year" */
   placeholder: string;
+  /** Reported while a `required` picker is empty, unless `requiredMessage` words it. @default "Pick a year." */
+  required: string;
   /** Accessible name of the field a page without the script shows (when `ariaLabel` is not set). @default "Year" */
   field: string;
   /** Accessible name of the panel. @default "Years" */
@@ -76,6 +80,7 @@ export const MONTH_PICKER_LABELS: MonthPickerLabels = {
   next: "Next year",
   format: "YYYY-MM",
   incomplete: "Pick an end month.",
+  required: "Pick a month.",
   months: DATE_PICKER_LABELS.months,
   monthsShort: DATE_PICKER_LABELS.monthsShort,
   month: "{month} {year}",
@@ -85,6 +90,7 @@ export const MONTH_PICKER_LABELS: MonthPickerLabels = {
 /** English defaults of {@link YearPickerLabels}. */
 export const YEAR_PICKER_LABELS: YearPickerLabels = {
   placeholder: "Pick a year",
+  required: "Pick a year.",
   field: "Year",
   panel: "Years",
   previous: "Previous 12 years",
@@ -132,33 +138,49 @@ export type PeriodPickerProps = {
    * server must check it either way.
    */
   required?: boolean;
-  /** Text shown when `required` fails, instead of the browser's wording. */
+  /** This field's wording while nothing is picked. @default `labels.required` */
   requiredMessage?: string;
+  /**
+   * The value shows and posts but cannot be changed: the panel does not
+   * open (an `inline` one takes no pick) and there is no clear button.
+   * Not a disabled look, and a screen reader hears "read-only".
+   */
+  readonly?: boolean;
   /** Paint the error state on the trigger (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
   /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script fields'). */
   describedBy?: string;
   /**
-   * Id of the visible label that names the field (FormField passes it as
-   * `labelId`): the native field a page without the script shows takes it
-   * as `aria-labelledby`.
+   * Id of the visible label that names the picker (a FormField passes it):
+   * the trigger's `aria-labelledby`, the value shown following it, and
+   * that of the native field a page without the script shows.
    */
-  labelId?: string;
+  labelledBy?: string;
   /**
    * Accessible name for the control when no visible text names it (a
    * filter in a toolbar): the root becomes a named group and the
-   * no-script field takes the same name.
+   * no-script field takes the same name. Wins over `labelledBy`.
    */
   ariaLabel?: string;
   /** Extra attributes for the root (a caller's `class` is merged). */
   attrs?: Attrs;
 };
 
+/** Messages for a MonthPicker's rules besides `required` (`requiredMessage`). */
+export type MonthPickerMessages = {
+  /** A required range with a start and no end. @default `labels.incomplete` */
+  incomplete?: string;
+  /** A month before `min` (on a required field, which the browser checks). */
+  min?: string;
+  /** A month after `max`. */
+  max?: string;
+};
+
 export type MonthPickerProps = PeriodPickerProps & {
   /** The picked month, ISO `YYYY-MM` (a range: its start). Anything else renders empty. */
   value?: string;
   /** A range's end, ISO `YYYY-MM`. */
-  end?: string;
+  valueEnd?: string;
   /**
    * Pick a start and an end month: the first pick is the start, the next
    * one on or after it the end. Posts `name` and `<name>_end`.
@@ -172,8 +194,8 @@ export type MonthPickerProps = PeriodPickerProps & {
   today?: string;
   /** The year shown; defaults to the value's, else today's. */
   year?: number;
-  /** This field's wording for a required range with a start and no end. @default `labels.incomplete` */
-  incompleteMessage?: string;
+  /** Messages for the picker's other rules (see {@link MonthPickerMessages}). */
+  messages?: MonthPickerMessages;
   /**
    * Built-in text, any subset replaced (see {@link MonthPickerLabels});
    * `months` / `monthsShort` / `month` also stop the script from
@@ -198,9 +220,6 @@ export type YearPickerProps = PeriodPickerProps & {
 };
 
 const pad = (n: number, length = 2) => String(n).padStart(length, "0");
-/** `{name}` placeholders in a label, filled in. Unknown names are left as written. */
-const fill = (text: string, vars: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole));
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 /** `"2026-09"` (or a longer ISO date) → `"2026-09"`; anything else → undefined. */
 const monthOf = (value?: string) => (value && MONTH_RE.test(value.slice(0, 7)) ? value.slice(0, 7) : undefined);
@@ -221,7 +240,7 @@ export function formatMonth(
   pattern: string = MONTH_PICKER_LABELS.month,
 ): string {
   const m = value ? MONTH_RE.exec(value) : null;
-  return m ? fill(pattern, { month: names[Number(m[2]) - 1] ?? "?", year: m[1] }) : "";
+  return m ? fillLabel(pattern, { month: names[Number(m[2]) - 1] ?? "?", year: m[1] }) : "";
 }
 
 type Cell = {
@@ -256,11 +275,19 @@ type Shell = {
 
 const COLUMNS = 3;
 
+/** The label that names the picker, unless `ariaLabel` does. */
+const labelOf = (props: PeriodPickerProps): string | undefined => props.ariaLabel ? undefined : props.labelledBy;
+
 /** The markup both pickers share: the date picker's shell around a grid of twelve. */
 function shell(s: Shell): Html {
   const { props } = s;
   const triggerId = `${props.id}-trigger`;
   const headingId = `${props.id}-heading`;
+  const clearable = props.clearable && !props.readonly;
+  // A button has no read-only state; a combobox (which a trigger that opens
+  // a panel is) does, and it takes no name from its text.
+  const triggerNames = [labelOf(props), labelOf(props) || props.readonly ? `${triggerId}-text` : undefined]
+    .filter(Boolean).join(" ");
   // One tab stop in the grid: the pick, else the current cell, else the first that can be picked.
   const stop = s.cells.find((c) => c.selected && !c.disabled) ?? s.cells.find((c) => c.current && !c.disabled) ??
     s.cells.find((c) => !c.disabled);
@@ -310,7 +337,8 @@ function shell(s: Shell): Html {
         props.open && "datepicker--open",
         props.size === "sm" && "datepicker--sm",
         props.size === "lg" && "datepicker--lg",
-        props.clearable && "datepicker--clearable",
+        clearable && "datepicker--clearable",
+        props.readonly && "datepicker--readonly",
       ),
       mergeAttrs(props.attrs, {
         id: props.id,
@@ -319,6 +347,7 @@ function shell(s: Shell): Html {
         "data-monthpicker": s.unit,
         "data-monthpicker-view": String(s.view),
         "data-monthpicker-inline": props.inline ? "" : undefined,
+        "data-monthpicker-readonly": props.readonly ? "" : undefined,
         ...s.rootAttrs,
         "data-label-placeholder": s.labels.placeholder,
         "data-validate-group": props.required ? "" : undefined,
@@ -333,13 +362,17 @@ function shell(s: Shell): Html {
         "aria-controls": `${props.id}-panel`,
         "aria-invalid": props.invalid ? "true" : undefined,
         "aria-describedby": props.describedBy,
+        role: props.readonly ? "combobox" : undefined,
+        "aria-readonly": props.readonly ? "true" : undefined,
+        "aria-labelledby": triggerNames || undefined,
         "data-monthpicker-trigger": "",
         "data-field-control": "",
+        "data-field-named": props.ariaLabel ? "" : undefined,
       })}>
         <span class="datepicker__trigger-icon">${Icon("calendar", {
           size: 15,
-        })}</span><span data-monthpicker-label>${s.triggerText || s.labels.placeholder}</span>
-      </button>${props.clearable
+        })}</span><span id="${triggerId}-text" data-monthpicker-label>${s.triggerText || s.labels.placeholder}</span>
+      </button>${clearable
         ? html`
           <button type="button" class="datepicker__clear" aria-label="${s.labels.clear}"
             data-monthpicker-clear${renderAttrs({
@@ -380,6 +413,7 @@ function field(props: PeriodPickerProps, own: Attrs, reports: boolean): Html {
     renderAttrs({
       class: cx("input", "datepicker__native", props.invalid && "input--invalid"),
       disabled: props.disabled ? "" : undefined,
+      readonly: props.readonly ? "" : undefined,
       required: required ? "" : undefined,
       "aria-invalid": props.invalid ? "true" : undefined,
       // The one field that reports: the script leaves it in the page
@@ -387,7 +421,7 @@ function field(props: PeriodPickerProps, own: Attrs, reports: boolean): Html {
       // shows its message on the trigger.
       "data-validate-proxy": required && reports ? `#${props.id}-trigger` : undefined,
       "data-msg-required": required && reports ? props.requiredMessage : undefined,
-      "aria-labelledby": props.labelId,
+      "aria-labelledby": labelOf(props),
       "aria-describedby": props.describedBy,
       ...own,
     })
@@ -412,7 +446,7 @@ function field(props: PeriodPickerProps, own: Attrs, reports: boolean): Html {
  * carries a `pattern` and a `YYYY-MM` placeholder. monthpicker.js turns
  * it into a hidden input and runs the panel; month names follow the
  * page's language (`Intl`) unless `labels` sets them. Fires
- * `monthpicker:change` (`detail: { value, end }`) on the root, and
+ * `monthpicker:change` (`detail: { value, valueEnd }`) on the root, and
  * `change` on the field.
  */
 export function MonthPicker(props: MonthPickerProps): Html {
@@ -422,7 +456,7 @@ export function MonthPicker(props: MonthPickerProps): Html {
     L.month !== MONTH_PICKER_LABELS.month;
   const range = Boolean(props.range);
   const start = monthOf(props.value);
-  const end = range ? monthOf(props.end) : undefined;
+  const end = range ? monthOf(props.valueEnd) : undefined;
   const min = monthOf(props.min);
   const max = monthOf(props.max);
   const now = new Date();
@@ -437,7 +471,7 @@ export function MonthPicker(props: MonthPickerProps): Html {
     return {
       value,
       text,
-      label: fill(L.month, { month: L.months[m] ?? text, year }),
+      label: fillLabel(L.month, { month: L.months[m] ?? text, year }),
       selected: value === start || value === end,
       between: Boolean(start && end && value > start && value < end),
       current: value === today,
@@ -448,13 +482,13 @@ export function MonthPicker(props: MonthPickerProps): Html {
   const pattern = "\\d{4}-(0[1-9]|1[0-2])";
   // A range's two fields: the field's own label, then which end this is.
   const valueField = (own: Attrs, reports: boolean) =>
-    field(props, {
+    field({ ...props, requiredMessage: props.requiredMessage ?? L.required }, {
       type: "month",
       min,
       max,
       pattern,
       placeholder: L.format,
-      ...(range && props.labelId ? { "aria-labelledby": `${props.labelId} ${own.id}` } : {}),
+      ...(range && labelOf(props) ? { "aria-labelledby": `${labelOf(props)} ${own.id}` } : {}),
       ...own,
     }, reports);
   const fields = html`${
@@ -463,7 +497,9 @@ export function MonthPicker(props: MonthPickerProps): Html {
       name: props.name,
       value: start ?? "",
       "aria-label": props.ariaLabel ?? (range ? L.start : L.field),
-      "data-msg-incomplete": props.required && range ? props.incompleteMessage ?? L.incomplete : undefined,
+      "data-msg-incomplete": props.required && range ? props.messages?.incomplete ?? L.incomplete : undefined,
+      "data-msg-min": props.required ? props.messages?.min : undefined,
+      "data-msg-max": props.required ? props.messages?.max : undefined,
       "data-monthpicker-value": "",
     }, true)
   }${
@@ -561,7 +597,7 @@ export function YearPicker(props: YearPickerProps): Html {
     hasValue: Boolean(value),
     noPrevious: !within(first - 1),
     noNext: !within(first + 12),
-    fields: field(props, {
+    fields: field({ ...props, requiredMessage: props.requiredMessage ?? L.required }, {
       type: "number",
       id: `${props.id}-value`,
       name: props.name,

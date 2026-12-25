@@ -5,17 +5,18 @@
  * lists stack and the buttons turn sideways into a row.
  */
 .transfer {
-  --transfer-height: 16rem;
+  --transfer-height: 15rem;
   display: block;
   width: 100%;
 }
 
-.transfer--sm {
-  --transfer-height: 12rem;
+/* `maxHeight`: the kit's 15 / 24 / 36rem scale. */
+.transfer--md {
+  --transfer-height: 24rem;
 }
 
 .transfer--lg {
-  --transfer-height: 24rem;
+  --transfer-height: 36rem;
 }
 
 .transfer__native {
@@ -100,7 +101,7 @@
 }
 
 .transfer__items:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
   border-radius: var(--radius-sm);
 }
 
@@ -123,7 +124,7 @@
 }
 
 .transfer__item:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
 .transfer__check {
@@ -196,10 +197,6 @@
   gap: var(--space-2);
 }
 
-.transfer__move:disabled {
-  opacity: 0.5;
-}
-
 [data-transfer-disabled] .transfer__list {
   pointer-events: none;
 }
@@ -213,10 +210,10 @@
 /* A proxied required select reports on the chosen listbox (form.js). */
 .transfer__items[aria-invalid="true"] {
   outline: var(--ring-width) solid var(--color-danger);
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
-@media (max-width: 767.98px) {
+@media screen and (max-width: 767.98px) {
   .transfer__ui {
     grid-template-columns: minmax(0, 1fr);
   }

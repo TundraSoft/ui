@@ -10,10 +10,15 @@ export type { LayoutHeaderWidth, LayoutWidth } from "../header.ts";
 export type SidebarLayoutLabels = {
   /** Accessible name of the button that opens the sidebar drawer. Default "Open navigation". */
   drawerToggle: string;
+  /** That button's name while the drawer is open. Default "Close navigation". */
+  drawerClose: string;
 };
 
 /** English defaults of `SidebarLayoutLabels`. */
-export const SIDEBAR_LAYOUT_LABELS: SidebarLayoutLabels = { drawerToggle: "Open navigation" };
+export const SIDEBAR_LAYOUT_LABELS: SidebarLayoutLabels = {
+  drawerToggle: "Open navigation",
+  drawerClose: "Close navigation",
+};
 
 export type SidebarLayoutProps = {
   /** Usually a `Navbar`. The drawer toggle is added in front of it. */
@@ -57,7 +62,7 @@ export function SidebarLayout(props: SidebarLayoutProps): Html {
   const l = resolveLabels(SIDEBAR_LAYOUT_LABELS, props.labels);
   const toggle = props.drawerToggle === false ? "" : SidebarToggle({
     targetId: props.sidebarId,
-    labels: { name: l.drawerToggle },
+    labels: { name: l.drawerToggle, close: l.drawerClose },
     attrs: { class: "layout__drawer-toggle" },
   });
 

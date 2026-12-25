@@ -1,6 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs } from "../../shared/attrs.ts";
-import { cx } from "../../shared/classnames.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
 /** What a skeleton block says while it stands in for content. */
@@ -19,9 +18,15 @@ export const SKELETON_LABELS: SkeletonLabels = { loading: "Loading…" };
  */
 export type SkeletonWidth = "xs" | "sm" | "md" | "lg" | "xl" | "half" | "full";
 
+/** What the placeholder stands in for: a line of text, a heading, a picture, a face, an icon. */
+export type SkeletonVariant = "text" | "title" | "block" | "avatar" | "circle";
+
 export type SkeletonProps = {
-  variant?: "text" | "title" | "block" | "avatar" | "circle";
+  /** @default "text" */
+  variant?: SkeletonVariant;
   width?: SkeletonWidth;
+  /** Attributes for the element; a `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -29,9 +34,15 @@ export type SkeletonProps = {
  * swap in the real fragment. Match the real content's box or it will jump.
  */
 export function Skeleton(props: SkeletonProps = {}): Html {
-  return html`<span class="${
-    cx("skeleton", `skeleton--${props.variant ?? "text"}`, props.width && `skeleton--w-${props.width}`)
-  }" aria-hidden="true"></span>`;
+  return html`
+    <span${classAttrs(
+      "skeleton",
+      mergeAttrs(props.attrs, { "aria-hidden": "true" }),
+      `skeleton--${props.variant ?? "text"}`,
+      props.width && `skeleton--w-${props.width}`,
+    )}>
+      </span>
+  `;
 }
 
 export type SkeletonTableProps = {
@@ -54,7 +65,7 @@ export function SkeletonTable(props: SkeletonTableProps = {}): Html {
     [["lg", "sm"], ["md", "md"], ["xl", "xs"], ["lg", "md"]];
 
   return html`
-    <div ${classAttrs("skeleton-table", { role: "status", "aria-busy": "true", ...props.attrs })}><span
+    <div ${classAttrs("skeleton-table", mergeAttrs(props.attrs, { role: "status", "aria-busy": "true" }))}><span
         class="sr-only">${l.loading}</span><div class="skeleton-table__head">${Skeleton({ width: "sm" })}${Skeleton({
           width: "xs",
         })}</div>${Array.from({ length: rows }, (_, i) => {
@@ -75,7 +86,7 @@ export type SkeletonCardProps = {
 export function SkeletonCard(props: SkeletonCardProps = {}): Html {
   const l = resolveLabels(SKELETON_LABELS, props.labels);
   return html`<div${
-    classAttrs("skeleton-card", { role: "status", "aria-busy": "true", ...props.attrs })
+    classAttrs("skeleton-card", mergeAttrs(props.attrs, { role: "status", "aria-busy": "true" }))
   }><span class="sr-only">${l.loading}</span>${Skeleton({ variant: "block" })}${Skeleton({ variant: "title" })}${
     Skeleton({ width: "full" })
   }${Skeleton({ width: "half" })}</div>`;

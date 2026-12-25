@@ -28,13 +28,15 @@ motion or with `entrance: false`. On a phone only the newest half shows.
 
 The text `UptimeBar` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `list` | `string` | yes | The bar list's accessible name when there is no `ariaLabel`; `{n}` is the number of days. @default "Uptime over the last {n} days" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `list` | `string` | yes | `"Uptime over the last {n} days"` | The bar list's accessible name when there is no `ariaLabel`, after the `title`; `{n}` is the number of days shown (half of them on a phone). |
+| `listOne` | `string` | yes | `"Uptime over the last day"` | The same when one day is shown. |
 
 ### `UptimeTone`
 
-A day's state: up (`success`), degraded (`warning`), down (`danger`), or no data (`neutral`).
+A day's state: up (`success`), degraded (`warning`), down (`danger`), or
+no data (`neutral`). The kit's other tones say nothing about a day.
 
 - `"success"`
 - `"warning"`
@@ -50,29 +52,29 @@ Where a day's text shows while it is hovered or focused.
 
 ### `UptimeDay`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | The day in words, read by a screen reader for its bar: "29 days ago · Slower answers for 22 minutes". Also the hover text when there is no `text`. |
-| `tone` | `UptimeTone` |  | Default: "success". |
-| `text` | `string` |  | Shorter hover text, when the label is long. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  | The day in words, read by a screen reader for its bar: "29 days ago · Slower answers for 22 minutes". Also the hover text when there is no `text`. |
+| `tone` | `UptimeTone` |  | `"success"` |  |
+| `text` | `string` |  |  | Shorter hover text, when the label is long. |
 
 ### `UptimeBarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the detail slot is `<id>-detail`. |
-| `days` | `UptimeDay[]` | yes | Oldest first, one bar each (90 for a quarter). |
-| `title` | `string | Html` |  | Visible name above the bars ("API"). |
-| `summary` | `string | Html` |  | Beside the title: "99.98% uptime". |
-| `ariaLabel` | `string` |  | The list's accessible name. @default `labels.list` |
-| `start` | `string` |  | Captions under the first and last bar: "90 days ago", "Today". |
-| `end` | `string` |  |  |
-| `phoneStart` | `string` |  | The start caption on a phone, where only the newest half of the bars shows ("45 days ago"). |
-| `detail` | `UptimeDetail` |  | Where a hovered or focused day's text goes: `"slot"` (default) — the line under the bars (`<id>-detail`, holding `idle` until then); `"tip"` — the kit's tooltip on the bar. |
-| `idle` | `string` |  | What the detail line says while no day is picked. |
-| `entrance` | `boolean` |  | `false` keeps the bars still: no rise when a list below the fold comes into view, no incident rings (`data-uptime-still`). @default true |
-| `labels` | `Partial` |  | Built-in text; see `UptimeBarLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the title is `<id>-title`, the detail slot `<id>-detail`. |
+| `days` | `UptimeDay[]` | yes |  | Oldest first, one bar each (90 for a quarter). |
+| `title` | `string \| Html` |  |  | Visible name above the bars ("API"). |
+| `summary` | `string \| Html` |  |  | Beside the title: "99.98% uptime". |
+| `ariaLabel` | `string` |  | the title and `labels.list` | The list's accessible name. |
+| `start` | `string` |  |  | Captions under the first and last bar: "90 days ago", "Today". |
+| `end` | `string` |  |  |  |
+| `phoneStart` | `string` |  |  | The start caption on a phone, where only the newest half of the bars shows ("45 days ago"). |
+| `detail` | `UptimeDetail` |  |  | Where a hovered or focused day's text goes: `"slot"` (default) — the line under the bars (`<id>-detail`, holding `idle` until then); `"tip"` — the kit's tooltip on the bar. |
+| `idle` | `string` |  |  | What the detail line says while no day is picked. |
+| `entrance` | `boolean` |  | `true` | `false` keeps the bars still: no rise when a list below the fold comes into view, no incident rings (`data-uptime-still`). |
+| `labels` | `Partial<UptimeBarLabels>` |  |  | Built-in text; see `UptimeBarLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -106,10 +108,14 @@ UptimeBar({
 ```html
 <div class="uptime" id="redirects-uptime" data-uptime="" data-uptime-idle="Hover a day for its incidents">
   <div class="uptime__head">
-    <span class="uptime__title">Redirects</span>
+    <span class="uptime__title" id="redirects-uptime-title">Redirects</span>
     <span class="uptime__summary">99.98% uptime</span>
   </div>
-  <ol class="uptime__bars" aria-label="Uptime over the last 4 days">
+  <span class="sr-only" id="redirects-uptime-name">
+    <span class="uptime__name-wide">Uptime over the last 4 days</span>
+    <span class="uptime__name-phone">Uptime over the last 2 days</span>
+  </span>
+  <ol class="uptime__bars" aria-labelledby="redirects-uptime-title redirects-uptime-name">
     <li class="uptime__day uptime__day--success uptime__day--older" tabindex="-1" data-uptime-text="3 days ago · No incidents">
       <span class="sr-only">3 days ago · No incidents</span>
     </li>
@@ -137,10 +143,10 @@ UptimeBar({
 
 Classes defined by `components/uptime-bar/uptime-bar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-in`, `.uptime`, `.uptime--rise`, `.uptime__axis`, `.uptime__bars`, `.uptime__day`, `.uptime__day--danger`, `.uptime__day--incident`, `.uptime__day--neutral`, `.uptime__day--older`, `.uptime__day--warning`, `.uptime__detail`, `.uptime__head`, `.uptime__start`, `.uptime__start-phone`, `.uptime__start-wide`, `.uptime__summary`, `.uptime__title`
+`.is-in`, `.uptime`, `.uptime--rise`, `.uptime__axis`, `.uptime__bars`, `.uptime__day`, `.uptime__day--danger`, `.uptime__day--incident`, `.uptime__day--neutral`, `.uptime__day--older`, `.uptime__day--warning`, `.uptime__detail`, `.uptime__head`, `.uptime__name-phone`, `.uptime__name-wide`, `.uptime__start`, `.uptime__start-phone`, `.uptime__start-wide`, `.uptime__summary`, `.uptime__title`
 
 ## Behaviour
 
-`components/uptime-bar/uptime-bar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/uptime-bar/uptime-bar.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-tip`, `data-uptime`, `data-uptime-detail`, `data-uptime-idle`, `data-uptime-still`, `data-uptime-text`.

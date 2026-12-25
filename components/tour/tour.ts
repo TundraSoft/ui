@@ -1,6 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { HeadingLevel } from "../../shared/vocabulary.ts";
+import { dialogHeading } from "../modal/modal.ts";
 
 /** The text `Tour` prints of its own. */
 export type TourLabels = {
@@ -8,13 +10,13 @@ export type TourLabels = {
   skip: string;
   /** The button to the previous step. Default "Back". */
   back: string;
-  /** The button to the next step (tour.js writes it from `data-next-label`). Default "Next". */
+  /** The button to the next step (tour.js writes it from `data-label-next`). Default "Next". */
   next: string;
-  /** The same button on the last step (`data-done-label`). Default "Done". */
+  /** The same button on the last step (`data-label-done`). Default "Done". */
   done: string;
-  /** The progress line; `{n}` and `{total}` are filled by tour.js (`data-template`). Default "{n} of {total}". */
+  /** The progress line; `{n}` and `{total}` are filled by tour.js (`data-label-progress`). Default "{n} of {total}". */
   progress: string;
-  /** The dialog's accessible name when `ariaLabel` is not given. Default "Tour". */
+  /** What the tour is called when `ariaLabel` is not given: read before each step's title. Default "Tour". */
   name: string;
 };
 
@@ -35,7 +37,11 @@ export type TourPlacement = "top" | "bottom" | "start" | "end";
 export type TourStart = "load" | "manual";
 
 export type TourStep = {
-  /** CSS selector of the element this step points at; none → the card is centred. */
+  /**
+   * CSS selector of the element this step points at; none → the card is
+   * centred. A step whose target is not on the page is passed over and not
+   * counted in "2 of 5".
+   */
   target?: string;
   title: string | Html;
   body: string | Html;
@@ -47,8 +53,10 @@ export type TourProps = {
   /** Required: `data-tour-start="#<id>"` on any element starts it. */
   id: string;
   steps: TourStep[];
-  /** Accessible name of the dialog. @default `labels.name` ("Tour") */
+  /** What the tour is called: read before each step's title. @default `labels.name` ("Tour") */
   ariaLabel?: string;
+  /** The level of each step's heading. @default 3 */
+  headingLevel?: HeadingLevel;
   /** @default "manual" */
   startOn?: TourStart;
   /**
@@ -59,6 +67,7 @@ export type TourProps = {
   storageKey?: string;
   /** Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. */
   labels?: Partial<TourLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -92,30 +101,32 @@ export function Tour(props: TourProps): Html {
     html`
       <li ${classAttrs("tour__step", {
         "data-tour-step": "",
-        "data-target": step.target,
+        "data-tour-target": step.target,
         "data-placement": step.placement ?? "bottom",
         hidden: "",
         id: `${id}-step-${i + 1}`,
       })}>
-        <h3 class="tour__title" id="${id}-step-${i + 1}-title">${step.title}</h3>
+        ${dialogHeading(props.headingLevel ?? 3, "tour__title", `${id}-step-${i + 1}-title`, step.title)}
         <div class="tour__body" id="${id}-step-${i + 1}-body">${step.body}</div>
       </li>
     `
   );
-  const progress = labels.progress;
   return html`
     <div ${root}>
       <div class="tour__scrim" data-tour-scrim></div>
       <div class="tour__spot" aria-hidden="true"></div>
-      <div class="tour__card" role="dialog" aria-modal="true" aria-label="${labels.name}" tabindex="-1">
+      <div class="tour__card" id="${id}-card" role="dialog" aria-modal="true" aria-label="${labels.name}" tabindex="-1">
         <ol class="tour__steps">${steps}</ol>
         <div class="tour__footer">
-          <span class="tour__progress" data-tour-progress data-template="${progress}"></span>
+          <span class="tour__progress" data-tour-progress${renderAttrs(
+            labelAttrs({ progress: labels.progress }),
+          )}></span>
           <div class="tour__actions">
             <button type="button" class="btn btn--ghost btn--sm" data-tour-skip>${labels.skip}</button>
             <button type="button" class="btn btn--outline btn--sm" data-tour-back>${labels.back}</button>
-            <button type="button" class="btn btn--sm" data-tour-next data-next-label="${labels.next}"
-              data-done-label="${labels.done}">${labels.next}</button>
+            <button type="button" class="btn btn--sm" data-tour-next${renderAttrs(
+              labelAttrs({ next: labels.next, done: labels.done }),
+            )}>${labels.next}</button>
           </div>
         </div>
       </div>

@@ -82,7 +82,7 @@ function stars(value: number, id: string, l: TestimonialLabels): Html {
   return Rating({
     id,
     value: v,
-    readOnly: true,
+    readonly: true,
     size: "sm",
     effect: exact ? undefined : "liquid",
     labels: { value: l.rating },

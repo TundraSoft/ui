@@ -34,7 +34,7 @@ A notification inbox: the bell, the live feed and the list as one
 pattern. The bell (`NotificationBell`) opens a floating panel
 (`Popover`), or the panel sits in the page. Unread / All tabs filter the
 rows; each row is a link (`InboxItem`), an unread one bold with a dot and
-a mark-as-read form beside it; "Mark all read" is a form too. With a
+a mark-as-read form beside it; "Mark all as read" is a form too. With a
 `channel` a pushed notification arrives through `LiveFeed`, slides in at
 the top, rings the bell and rolls every count.
 
@@ -67,10 +67,10 @@ Which rows show: the unread ones, or every one.
 
 The words an `InboxItem` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `unread` | `string` | yes | Read out before an unread row's text (visually hidden; the dot and the weight show it). @default "Unread" |
-| `markRead` | `string` | yes | The accessible name and tip of a row's mark-as-read button. @default "Mark as read" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `unread` | `string` | yes | `"Unread"` | Read out before an unread row's text (visually hidden; the dot and the weight show it). |
+| `markRead` | `string` | yes | `"Mark as read"` | The accessible name and tip of a row's mark-as-read button. |
 
 ### `InboxLabels`
 
@@ -78,77 +78,77 @@ The words an `Inbox` prints of its own (the rows' words included).
 
 Extends `InboxItemLabels`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The panel's name, the bell's name with nothing unread, and the title when there are no tabs. @default "Notifications" |
-| `tabs` | `string` | yes | The name of the tab strip. @default "Show" |
-| `unreadTab` | `string` | yes | The Unread tab. @default "Unread" |
-| `allTab` | `string` | yes | The All tab. @default "All" |
-| `markAll` | `string` | yes | The button that marks every row read. @default "Mark all read" |
-| `emptyUnread` | `string` | yes | The Unread tab with nothing in it. @default "You're all caught up" |
-| `emptyUnreadText` | `string` | yes | The line under it. @default "New notifications show up here." |
-| `emptyAll` | `string` | yes | The inbox with no notifications at all. @default "No notifications yet" |
-| `emptyAllText` | `string` | yes | The line under it. @default "When something needs you, it lands here." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Notifications"` | The panel's name, the bell's name with nothing unread, and the title when there are no tabs. |
+| `tabs` | `string` | yes | `"Show"` | The name of the tab strip. |
+| `unreadTab` | `string` | yes | `"Unread"` | The Unread tab. |
+| `allTab` | `string` | yes | `"All"` | The All tab. |
+| `markAll` | `string` | yes | `"Mark all as read"` | The button that marks every row read. |
+| `emptyUnread` | `string` | yes | `"You're all caught up"` | The Unread tab with nothing in it. |
+| `emptyUnreadText` | `string` | yes | `"New notifications show up here."` | The line under it. |
+| `emptyAll` | `string` | yes | `"No notifications yet"` | The inbox with no notifications at all. |
+| `emptyAllText` | `string` | yes | `"When something needs you, it lands here."` | The line under it. |
 
 ### `InboxEntry`
 
 One notification, as the page knows it (what `Inbox({ items })` takes).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The notification's own key: the row is `<inbox id>-item-<id>`, and a mark-as-read posts it as `id`. |
-| `href` | `string` | yes | Where the row goes: the whole row is this link. |
-| `text` | `string | Html` | yes | What happened. A string is escaped; pass `Html` for markup (`<b>` around a name). |
-| `time` | `string` | yes | When, as shown ("2 min ago"). |
-| `datetime` | `string` |  | The same moment, machine-readable (`<time datetime>`). |
-| `unread` | `boolean` |  | Not read yet: bold, a dot, "Unread" for a screen reader, and a mark-as-read button. |
-| `avatar` | `Html` |  | Before the text: an `Avatar` of who did it. |
-| `icon` | `Html` |  | Before the text, when there is no person: an `Icon`, drawn in a disc. |
-| `attrs` | `Attrs` |  | Extra attributes on the row; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The notification's own key: the row is `<inbox id>-item-<id>`, and a mark-as-read posts it as `id`. |
+| `href` | `string` | yes |  | Where the row goes: the whole row is this link. |
+| `text` | `string \| Html` | yes |  | What happened. A string is escaped; pass `Html` for markup (`<b>` around a name). |
+| `time` | `string` | yes |  | When, as shown ("2 min ago"). |
+| `datetime` | `string` |  |  | The same moment, machine-readable (`<time datetime>`). |
+| `unread` | `boolean` |  |  | Not read yet: bold, a dot, "Unread" for a screen reader, and a mark-as-read button. |
+| `avatar` | `Html` |  |  | Before the text: an `Avatar` of who did it. |
+| `icon` | `IconSlot` |  |  | Before the text, when there is no person: an icon name or markup, drawn in a disc. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the row; a `class` merges. |
 
 ### `InboxItemProps`
 
 Extends `InboxEntry`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `inbox` | `string` |  | The id of the `Inbox` it belongs to (the row's id starts with it). @default "inbox" |
-| `action` | `string` |  | The mark-as-read route (POST). `{id}` is replaced by the row's id, URL-encoded, and the id is posted as `id` too. The row's button is a real form: with rAPId it swaps the row (`data-target="#<row id>"`, `data-swap="outer"` — answer with this row, read), without it the browser posts and the server redirects back. Without an action the button needs the script and fires `inbox:read`. |
-| `csrfToken` | `string` |  | The CSRF token for the form. |
-| `csrfField` | `string` |  | The CSRF field's name. @default "_csrf" |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link InboxItemLabels}). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `inbox` | `string` |  | `"inbox"` | The id of the `Inbox` it belongs to (the row's id starts with it). |
+| `action` | `string` |  |  | The mark-as-read route (POST). `{id}` is replaced by the row's id, URL-encoded, and the id is posted as `id` too. The row's button is a real form: with rAPId it swaps the row (`data-target="#<row id>"`, `data-swap="outer"` — answer with this row, read), without it the browser posts and the server redirects back. Without an action the button needs the script and fires `inbox:read`. |
+| `csrfToken` | `string` |  |  | The CSRF token for the form. |
+| `csrfField` | `string` |  | `"_csrf"` | The CSRF field's name. |
+| `labels` | `Partial<InboxItemLabels>` |  |  | Built-in text, any subset replaced (see [`InboxItemLabels`](#inboxitemlabels)). |
 
 ### `InboxProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the root's id. The panel is `<id>-panel`, the bell `<id>-bell`, the list `<id>-feed-list`. |
-| `items` | `InboxEntry[]` | yes | The notifications, newest first, read and unread alike: the Unread tab filters them. |
-| `unread` | `number` |  | How many are unread in all (beyond the rows shown). @default the unread rows in `items` |
-| `channel` | `string` |  | A rAPId channel: a push on it becomes a row at the top (through `LiveFeed`), the bell rings and the counts go up. A push whose data carries `unread: n` sets the count to `n`; one with `unread` and no `id` only sets the count (read on another device, or counted on the server) and adds no row. |
-| `itemAction` | `string` |  | With `channel`: the route that renders one pushed notification as an `InboxItem`. `{key}` is that key of the push's data, URL-encoded (`"/notifications/{id}"`); rAPId fetches it, so nothing from the push reaches the page as markup. |
-| `action` | `string` |  | The mark-as-read route (POST, `{id}` replaced); see `InboxItemProps.action`. |
-| `markAllAction` | `string` |  | The mark-all-read route (POST). With rAPId the reply replaces the list's rows (`data-target="#<id>-feed-list"`): answer with every row, read. Without an action the button needs the script and fires `inbox:read` with `all: true`. |
-| `csrfToken` | `string` |  | The CSRF token for every form. |
-| `csrfField` | `string` |  | The CSRF field's name. @default "_csrf" |
-| `panel` | `InboxPanel` |  | Default: "popover". |
-| `open` | `boolean` |  | Popover: render it open. |
-| `align` | `"start" | "center" | "end"` |  | Popover: which edge of the bell the panel lines up with. @default "end" |
-| `href` | `string` |  | Popover: where the bell goes without the script — the notifications page. Without it a page with no script shows the panel in the flow. |
-| `tabs` | `boolean` |  | The Unread / All tabs. @default true |
-| `view` | `InboxView` |  | The tab the server renders. @default "unread" (`"all"` without tabs) |
-| `viewHrefs` | `Partial` |  | The tabs' links, for a page without the script (with it they filter in place). Build them with `withQuery(view.path, view.query, { inbox })` to keep the page's other query keys. @default `?inbox=unread` / `?inbox=all` |
-| `max` | `number` |  | Counts above this show as `<max>+`. @default 99 |
-| `empty` | `Html` |  | Shown when the tab has no rows, in place of the built-in empty states. |
-| `footer` | `Html` |  | Under the list: a "View all" link. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link InboxLabels}). |
-| `bellLabels` | `Partial` |  | The bell's words (its `unread` name, "Notifications, {n} unread"); its `name` defaults to `labels.name`. |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the root's id. The panel is `<id>-panel`, the bell `<id>-bell`, the list `<id>-feed-list`. |
+| `items` | `InboxEntry[]` | yes |  | The notifications, newest first, read and unread alike: the Unread tab filters them. |
+| `unread` | `number` |  | the unread rows in `items` | How many are unread in all (beyond the rows shown). |
+| `channel` | `string` |  |  | A rAPId channel: a push on it becomes a row at the top (through `LiveFeed`), the bell rings and the counts go up. A push whose data carries `unread: n` sets the count to `n`; one with `unread` and no `id` only sets the count (read on another device, or counted on the server) and adds no row. |
+| `itemAction` | `string` |  |  | With `channel`: the route that renders one pushed notification as an `InboxItem`. `{key}` is that key of the push's data, URL-encoded (`"/notifications/{id}"`); rAPId fetches it, so nothing from the push reaches the page as markup. |
+| `action` | `string` |  |  | The mark-as-read route (POST, `{id}` replaced); see `InboxItemProps.action`. |
+| `markAllAction` | `string` |  |  | The mark-all-read route (POST). With rAPId the reply replaces the list's rows (`data-target="#<id>-feed-list"`): answer with every row, read. Without an action the button needs the script and fires `inbox:read` with `all: true`. |
+| `csrfToken` | `string` |  |  | The CSRF token for every form. |
+| `csrfField` | `string` |  | `"_csrf"` | The CSRF field's name. |
+| `panel` | `InboxPanel` |  | `"popover"` |  |
+| `open` | `boolean` |  |  | Popover: render it open. |
+| `align` | `"start" \| "center" \| "end"` |  | `"end"` | Popover: which edge of the bell the panel lines up with. |
+| `href` | `string` |  |  | Popover: where the bell goes without the script — the notifications page. Without it a page with no script shows the panel in the flow. |
+| `tabs` | `boolean` |  | `true` | The Unread / All tabs. |
+| `view` | `InboxView` |  | `"unread"` (`"all"` without tabs) | The tab the server renders. |
+| `viewHrefs` | `Partial<Record<InboxView, string>>` |  | `?inbox=unread` / `?inbox=all` | The tabs' links, for a page without the script (with it they filter in place). Build them with `withQuery(view.path, view.query, { inbox })` to keep the page's other query keys. |
+| `max` | `number` |  | `99` | Counts above this show as `<max>+`. |
+| `empty` | `Html` |  |  | Shown when the tab has no rows, in place of the built-in empty states. |
+| `footer` | `Html` |  |  | Under the list: a "View all" link. |
+| `labels` | `Partial<InboxLabels>` |  |  | Built-in text, any subset replaced (see [`InboxLabels`](#inboxlabels)). |
+| `bellLabels` | `Partial<NotificationBellLabels>` |  |  | The bell's words (its `unread` name, "Notifications, {n} unread"); its `name` defaults to `labels.name`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `INBOX_ITEM_LABELS`: `InboxItemLabels` — English defaults of {@link InboxItemLabels}.
-- `INBOX_LABELS`: `InboxLabels` — English defaults of {@link InboxLabels}.
+- `INBOX_ITEM_LABELS`: `InboxItemLabels` — English defaults of [`InboxItemLabels`](#inboxitemlabels).
+- `INBOX_LABELS`: `InboxLabels` — English defaults of [`InboxLabels`](#inboxlabels).
 
 ## Usage
 
@@ -193,22 +193,22 @@ Inbox({
 <div class="inbox inbox--popover" id="notifications" data-inbox="" data-view="unread" data-unread="1" data-max="99">
   <a class="bell btn btn--ghost btn--icon inbox__fallback" data-bell="" data-count="1" data-max="99" data-label-name="Notifications" data-label-unread="Notifications, {n} unread" href="/notifications">
     <span class="bell__icon" aria-hidden="true">
-      <svg width="18" height="18" width="2" …>…</svg>
+      <svg width="18" height="18" …>…</svg>
     </span>
     <span class="bell__badge" aria-hidden="true">
-      <span class="rolling-number" data-rolling-number="" data-value="1">1</span>
+      <span class="rolling-number" data-rolling-number="" data-value="1" data-locale="en">1</span>
       <span class="bell__more" hidden>+</span>
     </span>
     <span class="sr-only" data-bell-name>Notifications, 1 unread</span>
   </a>
-  <div class="popover popover--end" data-popover>
-    <button type="button" class="btn btn--ghost btn--icon inbox__trigger" data-popover-trigger="" aria-expanded="false" aria-controls="notifications-panel">
+  <div class="popover popover--end" data-popover="">
+    <button type="button" class="btn btn--ghost btn--icon inbox__trigger" data-popover-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifications-panel">
       <span class="bell bell--bare" id="notifications-bell" data-bell="" data-count="1" data-max="99" data-label-name="Notifications" data-label-unread="Notifications, {n} unread">
         <span class="bell__icon" aria-hidden="true">
-          <svg width="18" height="18" width="2" …>…</svg>
+          <svg width="18" height="18" …>…</svg>
         </span>
         <span class="bell__badge" aria-hidden="true">
-          <span class="rolling-number" id="notifications-bell-count" data-rolling-number="" data-value="1">1</span>
+          <span class="rolling-number" id="notifications-bell-count" data-rolling-number="" data-value="1" data-locale="en">1</span>
           <span class="bell__more" hidden>+</span>
         </span>
         <span class="sr-only" data-bell-name>Notifications, 1 unread</span>
@@ -223,7 +223,7 @@ Inbox({
               Unread
               <span class="count tabs__count">
                 <span class="inbox__count" data-inbox-count>
-                  <span class="rolling-number" id="notifications-tab-count" data-rolling-number="" data-value="1">1</span>
+                  <span class="rolling-number" id="notifications-tab-count" data-rolling-number="" data-value="1" data-locale="en">1</span>
                   <span data-inbox-more="" hidden="">+</span>
                 </span>
               </span>
@@ -234,13 +234,13 @@ Inbox({
         <form class="inbox__all" method="post" action="/notifications/read-all" data-action="/notifications/read-all" data-target="#notifications-feed-list" data-inbox-all="">
           <input type="hidden" name="_csrf" value="token-from-the-session">
           <button type="submit" class="btn btn--ghost btn--sm inbox__all-button">
-            <svg width="14" height="14" width="2" …>…</svg>
-            Mark all read
+            <svg width="14" height="14" …>…</svg>
+            Mark all as read
           </button>
         </form>
       </div>
       <div class="inbox__scroll">
-        <div class="live-feed" id="notifications-feed" data-live-feed="" data-live-feed-channel="notifications" data-live-feed-mode="auto" data-live-feed-insert="prepend" data-live-feed-action="/notifications/{id}" data-label-show="Show {n} new" data-label-pending="New items waiting: {n}">
+        <div class="live-feed" id="notifications-feed" data-live-feed="" data-live-channel="notifications" data-live-feed-mode="auto" data-live-feed-insert="prepend" data-live-feed-action="/notifications/{id}" data-label-show="Show {n} new" data-label-pending="New items waiting: {n}">
           <div class="live-feed__slot">
             <button type="button" class="btn btn--accent btn--sm live-feed__new" data-live-feed-show="" hidden="" id="notifications-feed-new">
               <span data-live-feed-count></span>
@@ -267,14 +267,14 @@ Inbox({
                 <input type="hidden" name="_csrf" value="token-from-the-session">
                 <input type="hidden" name="id" value="41">
                 <button type="submit" class="btn btn--ghost btn--icon btn--sm inbox__read-button" aria-label="Mark as read" aria-describedby="notifications-item-41-text" data-tip="Mark as read">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                 </button>
               </form>
             </div>
             <div class="inbox__item" id="notifications-item-40" data-inbox-item="40">
               <a class="inbox__link" id="notifications-item-40-link" href="/billing/invoices/INV-2041">
                 <span class="inbox__lead inbox__lead--icon" aria-hidden="true">
-                  <svg width="16" height="16" width="2" …>…</svg>
+                  <svg width="16" height="16" …>…</svg>
                 </span>
                 <span class="inbox__content">
                   <span class="inbox__text" id="notifications-item-40-text">
@@ -291,7 +291,7 @@ Inbox({
         <div class="inbox__empty" data-inbox-none="unread" tabindex="-1" hidden="">
           <div class="empty empty--inline">
             <span class="empty__icon">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
             </span>
             <span class="empty__body">
               <span class="empty__title">You&#39;re all caught up</span>
@@ -302,7 +302,7 @@ Inbox({
         <div class="inbox__empty" data-inbox-none="all" tabindex="-1" hidden="">
           <div class="empty empty--inline">
             <span class="empty__icon">
-              <svg width="16" height="16" width="2" …>…</svg>
+              <svg width="16" height="16" …>…</svg>
             </span>
             <span class="empty__body">
               <span class="empty__title">No notifications yet</span>
@@ -347,7 +347,7 @@ Inbox({
           Unread
           <span class="count tabs__count">
             <span class="inbox__count" data-inbox-count>
-              <span class="rolling-number" id="inbox-page-tab-count" data-rolling-number="" data-value="1">1</span>
+              <span class="rolling-number" id="inbox-page-tab-count" data-rolling-number="" data-value="1" data-locale="en">1</span>
               <span data-inbox-more="" hidden="">+</span>
             </span>
           </span>
@@ -357,8 +357,8 @@ Inbox({
     </nav>
     <form class="inbox__all" method="post" action="/notifications/read-all" data-action="/notifications/read-all" data-target="#inbox-page-feed-list" data-inbox-all="">
       <button type="submit" class="btn btn--ghost btn--sm inbox__all-button">
-        <svg width="14" height="14" width="2" …>…</svg>
-        Mark all read
+        <svg width="14" height="14" …>…</svg>
+        Mark all as read
       </button>
     </form>
   </div>
@@ -376,7 +376,7 @@ Inbox({
         <form class="inbox__read" method="post" action="/notifications/41/read" data-action="/notifications/41/read" data-target="#inbox-page-item-41" data-swap="outer" data-inbox-read="">
           <input type="hidden" name="id" value="41">
           <button type="submit" class="btn btn--ghost btn--icon btn--sm inbox__read-button" aria-label="Mark as read" aria-describedby="inbox-page-item-41-text" data-tip="Mark as read">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
           </button>
         </form>
       </div>
@@ -392,7 +392,7 @@ Inbox({
     <div class="inbox__empty" data-inbox-none="unread" tabindex="-1" hidden="">
       <div class="empty empty--inline">
         <span class="empty__icon">
-          <svg width="16" height="16" width="2" …>…</svg>
+          <svg width="16" height="16" …>…</svg>
         </span>
         <span class="empty__body">
           <span class="empty__title">You&#39;re all caught up</span>
@@ -403,7 +403,7 @@ Inbox({
     <div class="inbox__empty" data-inbox-none="all" tabindex="-1" hidden="">
       <div class="empty empty--inline">
         <span class="empty__icon">
-          <svg width="16" height="16" width="2" …>…</svg>
+          <svg width="16" height="16" …>…</svg>
         </span>
         <span class="empty__body">
           <span class="empty__title">No notifications yet</span>
@@ -451,7 +451,7 @@ InboxItem({
   <form class="inbox__read" method="post" action="/notifications/42/read" data-action="/notifications/42/read" data-target="#notifications-item-42" data-swap="outer" data-inbox-read="">
     <input type="hidden" name="id" value="42">
     <button type="submit" class="btn btn--ghost btn--icon btn--sm inbox__read-button" aria-label="Mark as read" aria-describedby="notifications-item-42-text" data-tip="Mark as read">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </button>
   </form>
 </div>
@@ -465,8 +465,13 @@ Classes defined by `components/inbox/inbox.css` — structural, token-driven; ov
 
 ## Behaviour
 
-`components/inbox/inbox.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/inbox/inbox.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-bell`, `data-inbox`, `data-inbox-all`, `data-inbox-count`, `data-inbox-item`, `data-inbox-list`, `data-inbox-more`, `data-inbox-none`, `data-inbox-read`, `data-inbox-tab`, `data-live-feed-list`, `data-live-feed-new`, `data-rolling-number`, `data-unread`, `data-view`.
 
-Events: `inbox:count`, `inbox:read`, `live-feed:add`, `live-feed:push`, `tabs:refresh`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `inbox:count` |  | `unread` | on the root when the number of unread items changes |
+| `inbox:read` | yes | `ids`, `all` | on the root, before the items are marked read and the form posts |

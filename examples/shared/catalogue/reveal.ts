@@ -222,7 +222,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           id: "cat-scroll-steps-fade",
           height: "sm",
           transition: "fade-in",
-          label: "Fade-in steps",
+          ariaLabel: "Fade-in steps",
           steps: [
             {
               content: html`
@@ -248,7 +248,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             id: "cat-scroll-steps-md",
             height: "md",
             stage: "start",
-            label: "How it works",
+            ariaLabel: "How it works",
             dim: false,
             steps: [
               {

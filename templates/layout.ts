@@ -1,6 +1,13 @@
-import { type Html, html, type RapidLayoutData, type RapidTemplate, template } from "@tundralibs/rapid/ui";
+import {
+  type Html,
+  html,
+  type RapidLayoutData,
+  type RapidTemplate,
+  type RapidView,
+  template,
+} from "@tundralibs/rapid/ui";
 import { Breadcrumb, type BreadcrumbItem } from "../components/breadcrumb/breadcrumb.ts";
-import { Navbar, type NavbarLink } from "../components/navbar/navbar.ts";
+import { Navbar, type NavbarLabels, type NavbarLink } from "../components/navbar/navbar.ts";
 import { Sidebar, type SidebarLabels } from "../components/sidebar/sidebar.ts";
 import type { MenuItem } from "../components/menu/menu.ts";
 import { SidebarLayout, type SidebarLayoutLabels } from "../layouts/sidebar/sidebar.ts";
@@ -28,10 +35,11 @@ export type LayoutData<P = LayoutPage> = {
 /**
  * Turn any layout into the `RapidTemplate<RapidLayoutData>` that
  * `Application.initialize({ ui: { layout } })` (or a route's or module's
- * `layout`) expects. The frame (nav, sidebar, footer) is fixed at
- * initialize time — it is not per-request data — so it is a closure;
- * per page it gets the body, the route's `title` and the route's
- * `layoutData` as `data.page`:
+ * `layout`) expects. The frame's configuration is fixed at initialize
+ * time, so it is a closure; per page it gets the body, the route's `title`
+ * and the route's `layoutData` as `data.page`, then rAPId's `view`, for
+ * what belongs to the request (`view.csrfToken` for a menu item that
+ * posts, `view.path`):
  *
  *   ui: { layout: asRapidLayout((body, data) => SidebarLayout({ header, sidebar, sidebarId,
  *     content: html`${PageCrumbs(data.page)}${body}` })) }
@@ -41,9 +49,9 @@ export type LayoutData<P = LayoutPage> = {
  * not checked against the route.
  */
 export function asRapidLayout<P = LayoutPage>(
-  frame: (body: Html, data: LayoutData<P>) => Html,
+  frame: (body: Html, data: LayoutData<P>, view: RapidView) => Html,
 ): RapidTemplate<RapidLayoutData> {
-  return template<RapidLayoutData>((data) => frame(data.body, data as LayoutData<P>), "layout");
+  return template<RapidLayoutData>((data, view) => frame(data.body, data as LayoutData<P>, view), "layout");
 }
 
 /**
@@ -59,15 +67,20 @@ export function PageCrumbs(page?: LayoutPage): Html {
 /**
  * The text the frame of `createLayoutTemplate` prints of its own: its
  * `Sidebar`'s (`nav`, `close`, `collapse`, `collapseText`) and its
- * `SidebarLayout`'s (`drawerToggle`).
+ * `SidebarLayout`'s (`drawerToggle`, `drawerClose`).
  */
 export type LayoutLabels = SidebarLabels & SidebarLayoutLabels;
 
 export type LayoutConfig = {
-  brand?: Html;
+  brand?: string | Html;
   navLinks?: NavbarLink[];
   navActions?: Html;
+  /** The sidebar's links. One that posts (`post`) carries the request's CSRF token. */
   sidebarItems?: MenuItem[];
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
+  /** Built-in text of the frame's `Navbar`; see `NavbarLabels`. */
+  navbarLabels?: Partial<NavbarLabels>;
   /** Built-in text of the frame; see `LayoutLabels`. */
   labels?: Partial<LayoutLabels>;
 };
@@ -84,6 +97,7 @@ export function createLayoutTemplate(config: LayoutConfig = {}): RapidTemplate<R
     brand: config.brand,
     links: config.navLinks,
     actions: config.navActions,
+    labels: config.navbarLabels,
   });
 
   if (!config.sidebarItems) {
@@ -92,11 +106,18 @@ export function createLayoutTemplate(config: LayoutConfig = {}): RapidTemplate<R
     );
   }
 
-  const sidebar = Sidebar({ id: sidebarId, items: config.sidebarItems, collapsible: true, labels: config.labels });
-  return asRapidLayout((body, data) =>
+  const items = config.sidebarItems;
+  return asRapidLayout((body, data, view) =>
     SidebarLayout({
       header: navbar,
-      sidebar,
+      sidebar: Sidebar({
+        id: sidebarId,
+        items,
+        collapsible: true,
+        csrfToken: view.csrfToken,
+        csrfField: config.csrfField,
+        labels: config.labels,
+      }),
       sidebarId,
       labels: config.labels,
       content: html`${PageCrumbs(data.page)}${body}`,

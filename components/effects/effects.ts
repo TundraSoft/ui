@@ -1,7 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
+import { type ActionConfirm, confirmAttrs } from "../action-strip/action-strip.ts";
 import { CsrfField } from "../form/form.ts";
 
 /**
@@ -161,13 +163,13 @@ export const SWIPE_LABELS: SwipeLabels = {
 };
 
 /** The colour of a swipe action. */
-export type SwipeActionTone = "neutral" | "accent" | "success" | "warning" | "danger";
+export type SwipeActionTone = Tone;
 
 /** One button a swipe uncovers (`SwipeRow({ actions })`). */
-export type SwipeAction = {
+export type SwipeAction = ActionConfirm & {
   /** The visible word, under the icon. */
   label: string;
-  icon?: Html;
+  icon?: IconSlot;
   /** @default "neutral" */
   tone?: SwipeActionTone;
   /** A link: the action navigates. */
@@ -177,11 +179,11 @@ export type SwipeAction = {
    * `<form method="post" data-action>` of its own (with the row's CSRF
    * field and `fields`), whose reply replaces `#<row id>` (`outer`).
    * Add `effectAttrs({ fold: true })` to its `attrs` and a delete folds
-   * the row away as it leaves. Without `href` or `action` it is a plain
+   * the row away as it leaves. `confirm` asks first. Without `href` or `post` it is a plain
    * button: listen for `swipe:action` (`detail: { action }`, the button).
    */
-  action?: string;
-  /** Hidden fields posted with `action`. */
+  post?: string;
+  /** Hidden fields posted with `post`. */
   fields?: Readonly<Record<string, string>>;
   /** Attributes on the button or link. */
   attrs?: Attrs;
@@ -269,7 +271,7 @@ export type SwipeRowProps = {
 export function SwipeRow(props: SwipeRowProps): Html {
   if (props.actions) return swipeActionsRow(props);
   const l = resolveLabels(SWIPE_LABELS, props.labels);
-  const name = props.item ? l.dismissItem.replace("{item}", props.item) : l.dismiss;
+  const name = props.item ? fillLabel(l.dismissItem, { item: props.item }) : l.dismiss;
   const close = (type: "button" | "submit") =>
     html`
       <button type="${type}" class="swipe-row__close${type === "button"
@@ -306,33 +308,35 @@ export function SwipeRow(props: SwipeRowProps): Html {
 
 function swipeAction(a: SwipeAction, props: SwipeRowProps): Html {
   const cls = `swipe-row__action swipe-row__action--${a.tone ?? "neutral"}`;
-  const inner = html`${a.icon ?? ""}<span class="swipe-row__action-label">${a.label}</span>`;
-  if (a.href) return html`<a ${classAttrs(cls, mergeAttrs(a.attrs, { href: a.href }))}>${inner}</a>`;
-  if (a.action) {
+  const inner = html`${a.icon ? iconOf(a.icon, 16) : ""}<span class="swipe-row__action-label">${a.label}</span>`;
+  const own = mergeAttrs(a.attrs, {
+    ...confirmAttrs(a),
+    "data-confirm-tone": a.tone === "danger" && a.confirm !== undefined ? "danger" : undefined,
+  });
+  if (a.href) return html`<a ${classAttrs(cls, mergeAttrs(own, { href: a.href }))}>${inner}</a>`;
+  if (a.post) {
     const fields = Object.entries(a.fields ?? {}).map(([name, value]) =>
       html`<input type="hidden" name="${name}" value="${value}">`
     );
     return html`
       <form method="post" class="swipe-row__form"
         ${renderAttrs({
-          action: a.action,
-          "data-action": a.action,
+          action: a.post,
+          "data-action": a.post,
           "data-target": props.id ? `#${props.id}` : undefined,
           "data-swap": props.id ? "outer" : undefined,
         })}>${CsrfField({ token: props.csrfToken, name: props.csrfField })}${fields}<button ${classAttrs(
           cls,
-          mergeAttrs(a.attrs, { type: "submit" }),
+          mergeAttrs(own, { type: "submit" }),
         )}>${inner}</button></form>
     `;
   }
-  return html`<button ${
-    classAttrs(cls, mergeAttrs(a.attrs, { type: "button", "data-swipe-act": "" }))
-  }>${inner}</button>`;
+  return html`<button ${classAttrs(cls, mergeAttrs(own, { type: "button", "data-swipe-act": "" }))}>${inner}</button>`;
 }
 
 function swipeActionsRow(props: SwipeRowProps): Html {
   const l = resolveLabels(SWIPE_LABELS, props.labels);
-  const name = props.item ? l.actionsItem.replace("{item}", props.item) : l.actions;
+  const name = props.item ? fillLabel(l.actionsItem, { item: props.item }) : l.actions;
   const side = (name: "start" | "end", list: SwipeAction[] | undefined) =>
     list?.length
       ? html`<div class="swipe-row__actions swipe-row__actions--${name}" data-swipe-actions-side="${name}">${

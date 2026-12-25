@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { RollingNumber } from "../rolling-number/rolling-number.ts";
 
 /** The text a `NotificationBell` prints of its own. */
@@ -47,6 +47,7 @@ export type NotificationBellProps = {
   announce?: boolean;
   /** Built-in text; see `NotificationBellLabels`. */
   labels?: Partial<NotificationBellLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -63,7 +64,7 @@ export function NotificationBell(props: NotificationBellProps): Html {
   const l = resolveLabels(NOTIFICATION_BELL_LABELS, props.labels);
   const count = Math.max(0, props.count ?? 0);
   const max = props.max ?? 99;
-  const name = count ? l.unread.replace("{n}", count > max ? `${max}+` : String(count)) : l.name;
+  const name = count ? fillLabel(l.unread, { n: count > max ? `${max}+` : count }) : l.name;
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
     "data-bell": "",

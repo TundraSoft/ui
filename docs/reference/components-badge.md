@@ -46,12 +46,9 @@ The kit's tone vocabulary on a badge: `neutral` (the default, a quiet
 pill), `accent` (filled with the accent), and the four status tones as
 soft pills.
 
-- `"neutral"`
-- `"accent"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
+```ts
+type BadgeTone = Tone
+```
 
 ### `BadgeSize`
 
@@ -63,46 +60,46 @@ A badge's size: `sm` for a dense row, `md` the default, `lg` beside a heading.
 
 ### `BadgeProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `tone` | `BadgeTone` |  | Default: "neutral". |
-| `size` | `BadgeSize` |  | Default: "md". |
-| `mono` | `boolean` |  | Monospace and squared off: a version, an id, a code. |
-| `dot` | `boolean` |  | Leading status dot — reads as "live state", not just a label. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `tone` | `BadgeTone` |  | `"neutral"` |  |
+| `size` | `BadgeSize` |  | `"md"` |  |
+| `mono` | `boolean` |  |  | Monospace and squared off: a version, an id, a code. |
+| `dot` | `boolean` |  |  | Leading status dot — reads as "live state", not just a label. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `CountProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `value` | `number | string | Html` | yes | The figure: a number (grouped, "1,204"), or text / markup already written ("99+", or a visible figure plus sr-only words). |
-| `title` | `string` |  | The exact figure behind a compact one ("1,204" behind "1.2K"), as a tooltip. |
-| `tone` | `BadgeTone` |  | Default: "neutral". |
-| `alert` | `boolean` |  | Needs attention: the danger fill, strong, whatever the tone — an unread count, a column over its limit. |
-| `attrs` | `Attrs` |  | Attributes for the pill; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `number \| string \| Html` | yes |  | The figure: a number (grouped, "1,204"), or text / markup already written ("99+", or a visible figure plus sr-only words). |
+| `title` | `string` |  |  | The exact figure behind a compact one ("1,204" behind "1.2K"), as a tooltip. |
+| `tone` | `BadgeTone` |  | `"neutral"` |  |
+| `alert` | `boolean` |  |  | Needs attention: the danger fill, strong, whatever the tone — an unread count, a column over its limit. |
+| `attrs` | `Attrs` |  |  | Attributes for the pill; a `class` merges. |
 
 ### `ChipLabels`
 
 The words a `Chip` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `remove` | `string` | yes | Accessible name of the remove button; `{name}` is the chip's name (`ariaLabel`, else its text label). @default "Remove {name}" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `remove` | `string` | yes | `"Remove {name}"` | Accessible name of the remove button; `{name}` is the chip's name (`ariaLabel`, else its text label). |
 
 ### `ChipProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `ariaLabel` | `string` |  | What the chip is called in its remove button's name when `label` is markup (an icon and a name) — the text a screen reader should hear. Default: the label, when it is text. |
-| `removable` | `boolean` |  |  |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ChipLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` | yes |  |  |
+| `ariaLabel` | `string` |  | the label, when it is text | What the chip is called in its remove button's name when `label` is markup (an icon and a name) — the text a screen reader should hear. |
+| `removable` | `boolean` |  |  |  |
+| `labels` | `Partial<ChipLabels>` |  |  | Built-in text, any subset replaced (see [`ChipLabels`](#chiplabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CHIP_LABELS`: `ChipLabels` — English defaults of {@link ChipLabels}.
+- `CHIP_LABELS`: `ChipLabels` — English defaults of [`ChipLabels`](#chiplabels).
 
 ## Usage
 
@@ -131,7 +128,7 @@ Chip({ label: "Status: Open", removable: true })
 <span class="chip chip--removable" data-dismissible="">
   Status: Open
   <button type="button" class="chip__remove" data-dismiss aria-label="Remove Status: Open">
-    <svg width="12" height="12" width="2" …>…</svg>
+    <svg width="12" height="12" …>…</svg>
   </button>
 </span>
 ```

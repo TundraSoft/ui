@@ -62,12 +62,12 @@ button.list-group__item {
 
 a.list-group__item:hover:where(:not(.list-group__item--active, .list-group__item--disabled)),
 button.list-group__item:hover:where(:not(:disabled, .list-group__item--active, .list-group__item--disabled)) {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
 }
 
 a.list-group__item:focus-visible,
 button.list-group__item:focus-visible {
-  @mixin focus-ring -2px;
+  @mixin focus-ring var(--ring-offset-inset);
   position: relative;
   z-index: 1;
 }
@@ -80,7 +80,9 @@ button.list-group__item:focus-visible {
 }
 
 .list-group__item--stretched:hover:where(:not(.list-group__item--active, .list-group__item--disabled)) {
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
+  /* A ghost button on it would otherwise hover in the row's own ground. */
+  --btn-ghost-hover-ground: var(--color-border);
 }
 
 .list-group__link {
@@ -105,7 +107,7 @@ button.list-group__item:focus-visible {
   }
 
   &:focus-visible::after {
-    @mixin focus-ring -2px;
+    @mixin focus-ring var(--ring-offset-inset);
   }
 
   &:disabled,

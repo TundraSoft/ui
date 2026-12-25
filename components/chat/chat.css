@@ -67,7 +67,7 @@
 }
 
 .chat__list:focus-visible {
-  outline-offset: calc(-1 * var(--ring-width));
+  outline-offset: var(--ring-offset-inset);
 }
 
 /* A send through rAPId marks its target busy (shared/js/busy.js). A veil
@@ -363,13 +363,7 @@
 
 /* The words: for a screen reader while the dots move… */
 .chat__typing-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  @mixin visually-hidden;
 }
 
 /* …and for everyone, still, when motion is reduced. */
@@ -429,7 +423,8 @@
   min-height: var(--control-height-md);
   max-height: var(--chat-input-max-height, calc(var(--space-16) * 2));
   padding-block: calc(
-    (var(--control-height-md) - 2 * var(--border-width) - var(--font-size-base) * var(--line-height-base)) / 2
+    (var(--control-height-md) - 2 * var(--border-width) - max(var(--field-font-size-min), var(--font-size-base)) *
+    var(--line-height-base)) / 2
   );
   line-height: var(--line-height-base);
   resize: none;
@@ -449,27 +444,16 @@
   }
 
   .chat__send-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
+    @mixin visually-hidden;
   }
 }
 
 .chat__hint {
   margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-subtle);
 }
 
 .chat__error {
   margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-danger);
 }
 
 /* Without their grounds an incoming and an outgoing bubble still differ:

@@ -34,6 +34,7 @@ export type ScrollSpyProps = {
   offset?: number;
   /** Stick to the top of the viewport (under the sticky header) while its column scrolls. */
   sticky?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

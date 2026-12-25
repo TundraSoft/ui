@@ -206,7 +206,7 @@
 }
 
 /* Hit columns: invisible until hovered, when the column tints and the
-   browser shows the point's <title>. */
+   kit's tooltip shows the point. */
 .stat__spark-hit {
   fill: currentColor;
   fill-opacity: 0;
@@ -215,22 +215,6 @@
 
 .stat__spark-hit:hover {
   fill-opacity: 0.14;
-}
-
-/* The tip stat.js places above the hovered column (one per page). */
-.stat__spark-tip {
-  position: absolute;
-  z-index: var(--z-popover);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-inverse);
-  color: var(--color-text-inverse);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: var(--shadow-md);
-  animation: ui-fade-in var(--duration-fast) var(--ease-out);
 }
 
 /* A narrow tile (two-up on a phone) drops the value a size so four

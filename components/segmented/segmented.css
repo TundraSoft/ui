@@ -110,7 +110,7 @@
 }
 
 .segmented__input:focus-visible + .segmented__label {
-  @mixin focus-ring 1px;
+  @mixin focus-ring var(--ring-offset-tight);
 }
 
 .segmented__input:disabled + .segmented__label {
@@ -125,7 +125,7 @@
 
 .segmented--sm .segmented__label {
   padding-inline: var(--space-3);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-sm);
 }
 
 .segmented--lg {
@@ -280,7 +280,7 @@
 
 .segmented--sm .segmented__clip-label {
   padding-inline: var(--space-3);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-sm);
 }
 
 .segmented--lg .segmented__clip-label {

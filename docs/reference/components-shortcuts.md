@@ -25,11 +25,11 @@ alternatives. A lone `/` or `+` is the key itself.
 ShortcutKeys(props: ShortcutKeysProps): Html
 ```
 
-A key spec drawn as keycaps, the `Kbd` component's markup: chords joined
+A key spec drawn as keycaps: chords joined
 by `+`, the steps of a sequence by "then", alternatives by "or". The
 keyboard-shortcut dialog draws every entry this way; use it in a menu
 item, a tooltip or a help page so they read the same. It is the kit's
-one key renderer: `Kbd` and the command palette's chips draw through it.
+one key renderer: menu rows and the command palette's chips draw through it.
 
 ### `shortcutAttrs`
 
@@ -45,7 +45,7 @@ also gets `aria-keyshortcuts`, so a screen reader announces it.
 ### `ShortcutsDialog`
 
 ```ts
-ShortcutsDialog(props = …: ShortcutsDialogProps): Html
+ShortcutsDialog(props?: ShortcutsDialogProps): Html
 ```
 
 The page's keyboard-shortcut list: a native `<dialog>` (the kit's
@@ -67,17 +67,17 @@ shortcutsDialog: true })`).
 
 The text the keyboard-shortcut list prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | yes | The dialog's heading. @default "Keyboard shortcuts" |
-| `close` | `string` | yes | Accessible name of the dialog's × button. @default "Close" |
-| `filter` | `string` | yes | The filter box's placeholder and name. @default "Filter shortcuts" |
-| `empty` | `string` | yes | Shown when the filter matches nothing. @default "No shortcut matches." |
-| `then` | `string` | yes | Between the steps of a sequence ("g then b"). @default "then" |
-| `or` | `string` | yes | Between alternatives ("j or k"). @default "or" |
-| `other` | `string` | yes | The group of a shortcut that names none. @default "Other" |
-| `help` | `string` | yes | The group of the dialog's own entry (`?`). @default "Help" |
-| `show` | `string` | yes | The dialog's own entry. @default "Show keyboard shortcuts" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` | yes | `"Keyboard shortcuts"` | The dialog's heading. |
+| `close` | `string` | yes | `"Close"` | Accessible name of the dialog's × button. |
+| `filter` | `string` | yes | `"Filter shortcuts"` | The filter box's placeholder and name. |
+| `empty` | `string` | yes | `"No matches."` | Shown when the filter matches nothing. |
+| `then` | `string` | yes | `"then"` | Between the steps of a sequence ("g then b"). |
+| `or` | `string` | yes | `"or"` | Between alternatives ("j or k"). |
+| `other` | `string` | yes | `"Other"` | The group of a shortcut that names none. |
+| `help` | `string` | yes | `"Help"` | The group of the dialog's own entry (`?`). |
+| `show` | `string` | yes | `"Show keyboard shortcuts"` | The dialog's own entry. |
 
 ### `ShortcutKeysSize`
 
@@ -88,30 +88,31 @@ Keycap size: `sm` for a menu row or a tooltip.
 
 ### `ShortcutKeysProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `keys` | `string` | yes | A key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). |
-| `size` | `ShortcutKeysSize` |  | Default: "md". |
-| `labels` | `Partial` |  | Built-in text (`then`, `or`); see `ShortcutsLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `keys` | `string` | yes |  | A key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). |
+| `size` | `ShortcutKeysSize` |  | `"md"` |  |
+| `labels` | `Partial<ShortcutsLabels>` |  |  | Built-in text (`then`, `or`); see `ShortcutsLabels`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `ShortcutAttrsOptions`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `keys` | `string` | yes | The key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). |
-| `label` | `string` | yes | What the shortcut does, as the dialog lists it ("Go to the board"). |
-| `group` | `string` |  | The dialog's heading it is listed under ("Navigation"). @default the dialog's `labels.other` |
-| `activate` | `boolean` |  | Press the element (`click()`) when its keys are typed: a link follows, a button runs. Never while typing in a field, never with a modifier the spec does not name; a sequence's next key must come within a second. shortcuts.js dispatches a cancelable `shortcut:activate` first (`detail.keys` is the alternative typed); preventing it keeps the click, for an element whose script handles the keys itself. |
-| `whenHidden` | `boolean` |  | With `activate`: also press the element while it is not rendered — a menu item in a closed Dropdown, a command in the closed palette. A disabled element, or one in an inert region or a closed dialog, still never fires. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `keys` | `string` | yes |  | The key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). |
+| `label` | `string` | yes |  | What the shortcut does, as the dialog lists it ("Go to the board"). |
+| `group` | `string` |  | the dialog's `labels.other` | The dialog's heading it is listed under ("Navigation"). |
+| `activate` | `boolean` |  |  | Press the element (`click()`) when its keys are typed: a link follows, a button runs. Never while typing in a field, never with a modifier the spec does not name; a sequence's next key must come within a second. shortcuts.js dispatches a cancelable `shortcuts:activate` first (`detail.keys` is the alternative typed); preventing it keeps the click, for an element whose script handles the keys itself. |
+| `whenHidden` | `boolean` |  |  | With `activate`: also press the element while it is not rendered — a menu item in a closed Dropdown, a command in the closed palette. A disabled element, or one in an inert region or a closed dialog, still never fires. |
 
 ### `ShortcutsDialogProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "shortcuts". |
-| `filter` | `boolean` |  | Render the filter box above the list. @default true |
-| `labels` | `Partial` |  | Built-in text; see `ShortcutsLabels`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"shortcuts"` |  |
+| `filter` | `boolean` |  | `true` | Render the filter box above the list. |
+| `labels` | `Partial<ShortcutsLabels>` |  |  | Built-in text; see `ShortcutsLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; its own win, `class` merges. |
 
 ## Constants
 
@@ -146,13 +147,13 @@ html`<a${
   <div class="modal__header">
     <h2 class="modal__title" id="shortcuts-title">Keyboard shortcuts</h2>
     <button type="button" class="modal__close" data-modal-close aria-label="Close">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </button>
   </div>
   <div class="modal__body" data-dropdown-clip>
     <input class="input shortcuts__filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter shortcuts" aria-label="Filter shortcuts" aria-controls="shortcuts-groups" data-shortcuts-filter>
     <div class="shortcuts__groups" id="shortcuts-groups" data-shortcuts-groups></div>
-    <p class="shortcuts__empty" data-shortcuts-empty hidden>No shortcut matches.</p>
+    <p class="shortcuts__empty" data-shortcuts-empty hidden>No matches.</p>
     <span hidden data-shortcut="?" data-shortcut-group="Help" data-shortcut-label="Show keyboard shortcuts"></span>
     <template data-shortcuts-group>
       <section class="shortcuts__group">
@@ -219,8 +220,12 @@ Classes defined by `components/shortcuts/shortcuts.css` — structural, token-dr
 
 ## Behaviour
 
-`components/shortcuts/shortcuts.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/shortcuts/shortcuts.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-label-other`, `data-modal-close`, `data-shortcut`, `data-shortcut-activate`, `data-shortcut-group`, `data-shortcut-label`, `data-shortcuts-`, `data-shortcuts-dialog`, `data-shortcuts-empty`, `data-shortcuts-filter`, `data-shortcuts-groups`, `data-shortcuts-open`, `data-shortcuts-text`.
+Attributes it reads or writes: `data-label-other`, `data-modal-close`, `data-shortcut`, `data-shortcut-activate`, `data-shortcut-group`, `data-shortcut-label`, `data-shortcuts`, `data-shortcuts-dialog`, `data-shortcuts-empty`, `data-shortcuts-filter`, `data-shortcuts-groups`, `data-shortcuts-open`, `data-shortcuts-text`.
 
-Events: `dialog:modal`, `shortcut:activate`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `shortcuts:activate` | yes | `keys` | on the element a shortcut names, before it is clicked |

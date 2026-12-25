@@ -36,6 +36,10 @@
  * it a plain post. The card's id is remembered and focused again after the
  * swap. The English here is only for hand-written markup that left the
  * labels out.
+ *
+ * @event kanban:move (can be cancelled) { card, from, to, index, fromIndex }:
+ *   on the card once it is dropped, before the move posts; cancelled, it goes
+ *   back
  */
 (() => {
   const BOARD = "[data-kanban]";
@@ -48,14 +52,13 @@
   const MAX_TILT = 5; // degrees
   const TILT_GAIN = 6; // degrees per px/ms of horizontal speed
 
-  const { uiDrag, uiSwipe } = globalThis;
+  const { uiDrag, uiKeys, uiLive, uiSwipe } = globalThis;
   const SETTLE = "--kanban-settle";
   let drag = null;
   let lift = null;
   /** The card a post is about to swap: focused again once the swap lands. */
   let refocus = null;
 
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const boardOf = (el) => el?.closest?.(BOARD) ?? null;
   const columnOf = (el) => el?.closest?.(COLUMN) ?? null;
   const columnsOf = (board) => Array.from(board.querySelectorAll(COLUMN)).filter((c) => boardOf(c) === board);
@@ -68,7 +71,7 @@
     column.getAttribute("data-kanban-column-title") ||
     column.querySelector(".kanban__title")?.textContent.trim() || "";
 
-  /* --------------------------------------------- words and live region */
+  /* ------------------------------------------------------------- words */
   const LABELS = {
     lifted: ["data-label-lifted", "{card} lifted. {column}, position {position} of {total}."],
     moved: ["data-label-moved", "Moved {card} to {column}, position {position} of {total}."],
@@ -78,34 +81,24 @@
     countLimit: ["data-label-count-limit", "Cards: {count} of {limit}"],
   };
   const wording = (board, key) => board.getAttribute(LABELS[key][0]) || LABELS[key][1];
-  const { fill } = globalThis.uiFormat;
+  const { clamp, fill } = globalThis.uiFormat;
 
-  // In the dialog when the board is in one: everything outside a modal is inert.
-  function status(board) {
-    const host = board.closest("dialog") ?? document.body;
-    let holder = Array.from(host.children).find((el) => el.hasAttribute("data-kanban-live"));
-    if (!holder) {
-      holder = document.createElement("div");
-      holder.className = "sr-only";
-      holder.setAttribute("data-kanban-live", "");
-      holder.setAttribute("role", "status");
-      holder.setAttribute("aria-live", "polite");
-      host.append(holder);
-    }
-    return holder;
-  }
-
+  // A held arrow key moves the card many times: only where it rests is said.
+  let saying = 0;
   function announce(board, key, card) {
     const list = card.parentElement;
     const column = columnOf(card);
     if (!list || !column) return;
     const cards = cardsIn(list);
-    status(board).textContent = fill(wording(board, key), {
+    const text = fill(wording(board, key), {
       card: titleOf(card),
       column: columnTitle(column),
       position: String(cards.indexOf(card) + 1),
       total: String(cards.length),
     });
+    clearTimeout(saying);
+    if (key === "moved") saying = setTimeout(() => uiLive.announce(text), 120);
+    else uiLive.announce(text);
   }
 
   /* ------------------------------------------------------------- setup */
@@ -411,7 +404,7 @@
       settle.addEventListener("finish", done);
       settle.addEventListener("cancel", done);
     }
-    if (!target) return;
+    if (!target) return announce(d.board, "cancelled", d.card);
     const result = commit(d.board, d.card, d.origin);
     if (result === "moved") announce(d.board, "dropped", d.card);
     else if (result === "refused") announce(d.board, "cancelled", d.card);
@@ -469,23 +462,24 @@
   }
 
   /** Moves the lifted card one step; false when the key is not one of ours. */
-  function step(l, key) {
+  function step(l, event) {
     const { card, board } = l;
+    const edge = uiKeys.edge(event);
+    const down = uiKeys.step(event, { axis: "y" });
+    const across = uiKeys.step(event, { within: board });
     const list = card.parentElement;
     const index = cardsIn(list).indexOf(card);
     let to = null;
     let at = index;
-    if (key === "ArrowUp" || key === "ArrowDown") {
-      at = clamp(index + (key === "ArrowUp" ? -1 : 1), 0, cardsIn(list).length - 1);
+    if (down) {
+      at = clamp(index + down, 0, cardsIn(list).length - 1);
       to = list;
-    } else if (key === "Home" || key === "End") {
-      at = key === "Home" ? 0 : cardsIn(list).length - 1;
+    } else if (edge) {
+      at = edge === "first" ? 0 : cardsIn(list).length - 1;
       to = list;
-    } else if (key === "ArrowLeft" || key === "ArrowRight") {
+    } else if (across) {
       const columns = columnsOf(board);
-      const rtl = getComputedStyle(board).direction === "rtl";
-      const forward = (key === "ArrowRight") !== rtl;
-      const next = columns[columns.indexOf(columnOf(card)) + (forward ? 1 : -1)];
+      const next = columns[columns.indexOf(columnOf(card)) + across];
       const nextList = next && listOf(next);
       if (!nextList) return true; // the last column: claimed, nothing to do
       to = nextList;
@@ -525,7 +519,7 @@
       return;
     }
     if (lift?.card !== card) return;
-    if (step(lift, event.key)) event.preventDefault();
+    if (step(lift, event)) event.preventDefault();
   }, true);
 
   // Focus leaving a lifted card puts it back, like Escape. A move re-inserts
@@ -556,7 +550,7 @@
      put down, so nobody's move is pulled out from under them. */
   const stale = new Set();
   function refreshBoard(board) {
-    const action = board.getAttribute("data-kanban-live-action");
+    const action = board.getAttribute("data-live-action");
     if (!action || !board.id || !globalThis.rapid?.swap) return;
     if ((drag && board.contains(drag.card)) || (lift && board.contains(lift.card))) {
       stale.add(board);
@@ -574,8 +568,8 @@
   document.addEventListener("rapid:push", (event) => {
     const channel = event.detail?.channel;
     if (!channel) return;
-    for (const board of document.querySelectorAll("[data-kanban-live]")) {
-      if (board.getAttribute("data-kanban-live") === channel) refreshBoard(board);
+    for (const board of document.querySelectorAll("[data-kanban][data-live-channel]")) {
+      if (board.getAttribute("data-live-channel") === channel) refreshBoard(board);
     }
   });
   // A card put down (dropped, cancelled, or the move posted) lets a held refresh go.
@@ -584,8 +578,8 @@
   document.addEventListener("focusout", () => setTimeout(flushStale, 0));
 
   globalThis.uiInit(
-    "[data-kanban-live]",
-    (board) => globalThis.uiLive.connect(board.getAttribute("data-kanban-live")),
+    "[data-kanban][data-live-channel]",
+    (board) => globalThis.uiLive.connect(board.getAttribute("data-live-channel")),
   );
   globalThis.uiInit(CARD, setupCard);
 })();

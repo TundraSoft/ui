@@ -9,7 +9,7 @@ Import: `import { createErrorTemplate, createErrorTemplates } from "@tundralibs/
 ### `createErrorTemplate`
 
 ```ts
-createErrorTemplate(options = …: ErrorTemplateOptions): RapidTemplate
+createErrorTemplate(options?: ErrorTemplateOptions): RapidTemplate<Record<string, unknown>>
 ```
 
 The error page with its own wording replaced — an app in another
@@ -21,7 +21,7 @@ printed as given.
 ### `createErrorTemplates`
 
 ```ts
-createErrorTemplates(options = …: ErrorTemplateOptions): Record
+createErrorTemplates(options?: ErrorTemplateOptions): Record<"default" | "4xx" | "5xx", RapidTemplate<Record<string, unknown>>>
 ```
 
 `{ default, "4xx", "5xx" }` for `ui.errorTemplates`, all one `createErrorTemplate`.
@@ -32,22 +32,23 @@ createErrorTemplates(options = …: ErrorTemplateOptions): Record
 
 The text the error page prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `notFound` | `string` | yes | Heading of a 404. Default "Not found". |
-| `serverError` | `string` | yes | Heading of a 5xx. Default "Something went wrong". |
-| `clientError` | `string` | yes | Heading of any other status. Default "That request didn't work". |
-| `back` | `string` | yes | The link back to the start of the site. Default "Go back". |
-| `requestId` | `string` | yes | The request-id line under the page; `{id}` is filled. Default "request {id}". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `notFound` | `string` | yes | `"Not found"` | Heading of a 404. |
+| `serverError` | `string` | yes | `"Something went wrong"` | Heading of a 5xx. |
+| `clientError` | `string` | yes | `"That request didn't work"` | Heading of any other status. |
+| `back` | `string` | yes | `"Go to the home page"` | The link to the start of the site (`homeHref`). |
+| `requestId` | `string` | yes | `"request {id}"` | The request-id line under the page; `{id}` is filled. |
 
 ### `ErrorTemplateOptions`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `labels` | `Partial` |  | Built-in text; see `ErrorLabels`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `labels` | `Partial<ErrorLabels>` |  |  | Built-in text; see `ErrorLabels`. |
+| `homeHref` | `string` |  | `"/"` | Where the page's one link goes. |
 
 ## Constants
 
 - `ERROR_LABELS`: `ErrorLabels` — English defaults of `ErrorLabels`.
-- `ErrorTemplate`: `RapidTemplate` — Drop-in CSP-clean replacement for rAPId's `DefaultErrorPage` (§9) — same `ErrorData` payload, this library's tokens/components instead of inline `style=`. Renders inside the core, same as the original. In English; `createErrorTemplate` takes other wording.
+- `ErrorTemplate`: `RapidTemplate<Record<string, unknown>>` — Drop-in CSP-clean replacement for rAPId's `DefaultErrorPage` (§9) — same `ErrorData` payload, this library's tokens/components instead of inline `style=`. Renders inside the core, same as the original. In English; `createErrorTemplate` takes other wording.
 - `errorTemplates`: `{ default: unknown; 4xx: unknown; 5xx: unknown }`

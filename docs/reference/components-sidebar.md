@@ -14,6 +14,12 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/sidebar.h
 Sidebar(props: SidebarProps): Html
 ```
 
+Side navigation: a brand, a head slot, links (`items`) and labelled
+groups of them (`sections`) in one `<nav>`, a foot. From 992px a column
+that can collapse to an icon rail (each parent's children in a flyout
+beside it) and be resized; below that, with the script, an off-canvas
+drawer that a `SidebarToggle` opens. Without it a plain column.
+
 ### `SidebarToggle`
 
 ```ts
@@ -32,23 +38,24 @@ desktop.
 
 The text `Sidebar` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `nav` | `string` | yes | The nav landmark's accessible name — make it distinct per nav when a page has several. Default "Main". |
-| `close` | `string` | yes | Accessible name of the drawer's close (×) button. Default "Close navigation". |
-| `collapse` | `string` | yes | Accessible name of the desktop collapse toggle while the sidebar is expanded. Default "Collapse sidebar". |
-| `expand` | `string` | yes | Accessible name of the desktop collapse toggle while the sidebar is the icon rail. Default "Expand sidebar". |
-| `collapseText` | `string` | yes | The collapse toggle's visible text (the foot position shows it). Default "Collapse". |
-| `resize` | `string` | yes | Accessible name of the resize handle (`resizable`). Default "Resize sidebar". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `nav` | `string` | yes | `"Main"` | The nav landmark's accessible name — make it distinct per nav when a page has several. |
+| `close` | `string` | yes | `"Close navigation"` | Accessible name of the drawer's close (×) button. |
+| `collapse` | `string` | yes | `"Collapse sidebar"` | Accessible name of the desktop collapse toggle while the sidebar is expanded. |
+| `expand` | `string` | yes | `"Expand sidebar"` | Accessible name of the desktop collapse toggle while the sidebar is the icon rail. |
+| `collapseText` | `string` | yes | `"Collapse"` | The collapse toggle's visible text (the foot position shows it). |
+| `resize` | `string` | yes | `"Resize sidebar"` | Accessible name of the resize handle (`resizable`). |
+| `drawer` | `string` | yes | `"Navigation"` | Accessible name of the open drawer (below 992px, where the sidebar is a dialog). |
 
 ### `SidebarSection`
 
 A labelled, non-collapsing group of links (`Sidebar({ sections })`).
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string | Html` |  | The group's heading; on the collapsed rail it gives way to a rule. |
-| `items` | `MenuItem[]` | yes |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string \| Html` |  |  | The group's heading; on the collapsed rail it gives way to a rule. |
+| `items` | `MenuItem[]` | yes |  |  |
 
 ### `SidebarTogglePosition`
 
@@ -59,39 +66,44 @@ Where the desktop collapse toggle sits.
 
 ### `SidebarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `brand` | `string | Html` |  |  |
-| `head` | `Html` |  | Below the brand: an action button, an organisation switcher. Wrap a control's text in `<span class="sidebar__label">` and it folds to its icon on the collapsed rail (the text becomes its `title`), as menu labels do. A dropdown in it floats free of the sidebar's scroll box. |
-| `items` | `MenuItem[]` |  | The main links. |
-| `sections` | `SidebarSection[]` |  | Labelled groups after `items`, in the same nav. |
-| `foot` | `Html` |  | Above the collapse toggle, pinned to the bottom: a usage card, a help link. Hidden on the collapsed rail — a theme's unlayered `.sidebar--collapsed .sidebar__foot` rule restyles it there instead. |
-| `collapsible` | `boolean | { position?: SidebarTogglePosition; shortcut?: string }` |  | Adds a desktop-only "collapse to icons" toggle (§ mini sidebar). Needs `id` set — the toggle targets it by selector. `true` puts it at the foot; `{ position: "edge" }` makes it a small round button straddling the sidebar's end border at the top (Linear/Notion style), and the nav scrolls between a fixed head and foot. |
-| `collapsed` | `boolean` |  | Render the sidebar collapsed (`true`) or expanded (`false`) and make that the stored choice: a value given here wins over the one collapse-sidebar.js keeps in localStorage, so there is no snap from full width to the rail after the first paint. Pair with the `sidebar:collapse` event (`detail.collapsed`): store it in a cookie and pass it back here on the next render. Unset, the stored choice applies once the script runs. Needs `collapsible`. |
-| `resizable` | `boolean` |  | From 992px, a handle on the sidebar's end edge drags its width between `--sidebar-min-width` and `--sidebar-max-width` (also the arrow keys, Home and End; a double-click goes back to the theme's width). The width is `--layout-sidebar-width` on the sidebar, kept in localStorage per sidebar id; `sidebar:resize` (`detail.width`, px) fires on a change. Not while collapsed. Needs `id`. A pointer can only drag it (the keys and collapsing to the rail are the single-press ways), so keep it an enhancement over a width that already works. |
-| `size` | `MenuSize` |  | Row height of the links (`Menu`'s size; `data-density` retunes it). @default "md" |
-| `closeButton` | `boolean` |  | A close (×) button at the top of the off-canvas drawer (below 992px, with script), after the brand: a `[data-toggle-close]` that closes the drawer and returns focus to the toggle that opened it. Needs `id`. Never shown on desktop. @default true |
-| `labels` | `Partial` |  | Built-in text; see `SidebarLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `ariaLabel` | `string` |  | `labels.nav` ("Main") | The nav landmark's accessible name. |
+| `brand` | `string \| Html` |  |  |  |
+| `head` | `Html` |  |  | Below the brand: an action button, an organisation switcher. Wrap a control's text in `<span class="sidebar__label">` and it folds to its icon on the collapsed rail (the text becomes its `title`), as menu labels do. A dropdown in it floats free of the sidebar's scroll box. |
+| `items` | `MenuItem[]` |  |  | The main links. |
+| `sections` | `SidebarSection[]` |  |  | Labelled groups after `items`, in the same nav. |
+| `foot` | `Html` |  |  | Above the collapse toggle, pinned to the bottom: a usage card, a help link. Hidden on the collapsed rail — a theme's unlayered `.sidebar--collapsed .sidebar__foot` rule restyles it there instead. |
+| `collapsible` | `boolean \| { position?: SidebarTogglePosition; shortcut?: string }` |  |  | Adds a desktop-only "collapse to icons" toggle (§ mini sidebar). Needs `id` set — the toggle targets it by selector. `true` puts it at the foot; `{ position: "edge" }` makes it a small round button straddling the sidebar's end border at the top (Linear/Notion style), and the nav scrolls between a fixed head and foot. |
+| `collapsed` | `boolean` |  |  | Render the sidebar collapsed (`true`) or expanded (`false`) and make that the stored choice: a value given here wins over the one collapse-sidebar.js keeps in localStorage, so there is no snap from full width to the rail after the first paint. Pair with the `sidebar:collapse` event (`detail.collapsed`): store it in a cookie and pass it back here on the next render. Unset, the stored choice applies once the script runs. Needs `collapsible`. |
+| `resizable` | `boolean` |  |  | From 992px, a handle on the sidebar's end edge drags its width between `--sidebar-min-width` and `--sidebar-max-width` (also the arrow keys, Home and End; a double-click goes back to the theme's width). The width is `--layout-sidebar-width` on the sidebar, kept in localStorage per sidebar id; `sidebar:resize` (`detail.width`, px) fires on a change. Enter resets it like the double-click. Not while collapsed. Needs `id`. A pointer can only drag it (the keys and collapsing to the rail are the single-press ways), so keep it an enhancement over a width that already works. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for the items that `post`. A token is per request: render the sidebar in the request. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `menuLabels` | `Partial<MenuLabels>` |  |  | Built-in text of the links' `Menu`s; see `MenuLabels`. |
+| `size` | `MenuSize` |  | `"md"` | Row height of the links (`Menu`'s size; `data-density` retunes it). |
+| `closeButton` | `boolean` |  | `true` | A close (×) button at the top of the off-canvas drawer (below 992px, with script), after the brand: a `[data-toggle-close]` that closes the drawer and returns focus to the toggle that opened it. Needs `id`. Never shown on desktop. |
+| `labels` | `Partial<SidebarLabels>` |  |  | Built-in text; see `SidebarLabels`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `SidebarToggleLabels`
 
 The text `SidebarToggle` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | yes | The button's accessible name when `ariaLabel` is not given. Default "Open navigation". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | yes | `"Open navigation"` | The button's accessible name when `ariaLabel` is not given. |
+| `close` | `string` | yes | `"Close navigation"` | Its name while the drawer is open. |
 
 ### `SidebarToggleProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `targetId` | `string` | yes | The `id` of the `Sidebar` it opens. |
-| `label` | `string | Html` |  | What the button shows. @default the `menu` icon, turning into `x` while the drawer is open |
-| `ariaLabel` | `string` |  | The button's accessible name. @default `labels.name` ("Open navigation") |
-| `labels` | `Partial` |  | Built-in text; see `SidebarToggleLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `targetId` | `string` | yes |  | The `id` of the `Sidebar` it opens. |
+| `label` | `string \| Html` |  | the `menu` icon, turning into `x` while the drawer is open | What the button shows. |
+| `ariaLabel` | `string` |  | `labels.name`, and `labels.close` while it is open | The button's accessible name, open or closed (`aria-expanded` tells the two apart). |
+| `labels` | `Partial<SidebarToggleLabels>` |  |  | Built-in text; see `SidebarToggleLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the button; a `class` merges. |
 
 ## Constants
 
@@ -117,17 +129,17 @@ Sidebar({
 ```
 
 ```html
-<aside class="sidebar sidebar--has-close" id="nav">
+<aside class="sidebar sidebar--has-close" id="nav" data-label-drawer="Navigation">
   <div class="sidebar__brand">Acme</div>
   <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon" data-toggle-close="#nav" aria-label="Close navigation">
-    <svg width="16" height="16" width="2" …>…</svg>
+    <svg width="16" height="16" …>…</svg>
   </button>
   <nav class="sidebar__nav" aria-label="Main">
     <ul class="menu__list">
       <li>
         <a class="menu__link menu__link--active" href="/" aria-current="page">
           <span class="menu__icon">
-            <svg width="18" height="18" width="2" width="7" height="7" width="7" height="7" width="7" height="7" width="7" height="7" …>…</svg>
+            <svg width="18" height="18" …>…</svg>
           </span>
           <span class="menu__link-label">Dashboard</span>
         </a>
@@ -135,7 +147,7 @@ Sidebar({
       <li>
         <a class="menu__link" href="/invoices">
           <span class="menu__icon">
-            <svg width="18" height="18" width="2" …>…</svg>
+            <svg width="18" height="18" …>…</svg>
           </span>
           <span class="menu__link-label">Invoices</span>
         </a>
@@ -144,10 +156,13 @@ Sidebar({
   </nav>
   <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#nav" aria-expanded="true" aria-controls="nav" aria-label="Collapse sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar">
     <span class="sidebar__collapse-icon" aria-hidden="true">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </span>
     <span class="sidebar__collapse-label">Collapse</span>
   </button>
+  <template data-sidebar-flyout-title>
+    <li class="menu__flyout-title"></li>
+  </template>
 </aside>
 ```
 
@@ -187,7 +202,7 @@ Sidebar({
       <div
         class="card__body stack stack--sm"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
           value: 62,
-          attrs: { "aria-label": "Links used" },
+          ariaLabel: "Links used",
         })}<a class="text-sm" href="/billing">Upgrade</a></div>
     </div>
   `,
@@ -197,25 +212,25 @@ Sidebar({
 ```
 
 ```html
-<aside class="sidebar sidebar--toggle-edge sidebar--has-close" id="console-nav">
+<aside class="sidebar sidebar--toggle-edge sidebar--has-close" id="console-nav" data-label-drawer="Navigation">
   <div class="sidebar__brand">Brevily</div>
   <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon" data-toggle-close="#console-nav" aria-label="Close navigation">
-    <svg width="16" height="16" width="2" …>…</svg>
+    <svg width="16" height="16" …>…</svg>
   </button>
   <button type="button" class="sidebar__collapse-toggle js-only sidebar__collapse-toggle--edge" data-collapse="#console-nav" aria-expanded="true" aria-controls="console-nav" aria-label="Collapse sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar">
     <span class="sidebar__collapse-icon" aria-hidden="true">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </span>
     <span class="sidebar__collapse-label">Collapse</span>
   </button>
   <div class="sidebar__head" data-dropdown-clip>
     <button type="button" class="btn">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
       <span class="sidebar__label">Create link</span>
     </button>
     <div class="dropdown" id="org">
       <button type="button" class="dropdown__trigger btn btn--outline btn--block" data-toggle="#org-panel" aria-expanded="false" aria-controls="org-panel">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
         <span class="sidebar__label">Acme Inc.</span>
       </button>
       <div class="dropdown__panel" id="org-panel" data-toggle-panel hidden>
@@ -234,7 +249,7 @@ Sidebar({
       <li>
         <a class="menu__link menu__link--active" href="/links" aria-current="page">
           <span class="menu__icon">
-            <svg width="18" height="18" width="2" …>…</svg>
+            <svg width="18" height="18" …>…</svg>
           </span>
           <span class="menu__link-label">Links</span>
         </a>
@@ -246,7 +261,7 @@ Sidebar({
         <li>
           <a class="menu__link" href="/domains">
             <span class="menu__icon">
-              <svg width="18" height="18" width="2" …>…</svg>
+              <svg width="18" height="18" …>…</svg>
             </span>
             <span class="menu__link-label">Domains</span>
           </a>
@@ -258,11 +273,14 @@ Sidebar({
     <div class="card">
       <div class="card__body stack stack--sm">
         <p class="text-sm">1,240 of 2,000 links</p>
-        <progress class="progress" aria-label="Links used" value="62" max="100">62%</progress>
+        <progress class="progress" value="62" max="100" aria-label="Links used">62%</progress>
         <a class="text-sm" href="/billing">Upgrade</a>
       </div>
     </div>
   </div>
+  <template data-sidebar-flyout-title>
+    <li class="menu__flyout-title"></li>
+  </template>
 </aside>
 ```
 
@@ -275,7 +293,7 @@ SidebarToggle({ targetId: "nav", label: "Menu" })
 ```
 
 ```html
-<button type="button" class="navbar__toggle navbar__toggle--sidebar js-only" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">Menu</button>
+<button type="button" class="navbar__toggle navbar__toggle--sidebar js-only" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation" data-label-open="Open navigation" data-label-close="Close navigation">Menu</button>
 ```
 
 ### Collapsed state from a cookie, a shortcut and a resizable edge
@@ -297,17 +315,17 @@ Sidebar({
 ```
 
 ```html
-<aside class="sidebar sidebar--collapsed sidebar--resizable sidebar--has-close" id="app-nav" data-sidebar-collapsed="true">
+<aside class="sidebar sidebar--collapsed sidebar--resizable sidebar--has-close" id="app-nav" data-sidebar-collapsed="true" data-label-drawer="Navigation">
   <div class="sidebar__brand">Acme</div>
   <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon" data-toggle-close="#app-nav" aria-label="Close navigation">
-    <svg width="16" height="16" width="2" …>…</svg>
+    <svg width="16" height="16" …>…</svg>
   </button>
   <nav class="sidebar__nav" aria-label="Main">
     <ul class="menu__list">
       <li>
         <a class="menu__link menu__link--active" href="/" aria-current="page">
           <span class="menu__icon">
-            <svg width="18" height="18" width="2" width="7" height="7" width="7" height="7" width="7" height="7" width="7" height="7" …>…</svg>
+            <svg width="18" height="18" …>…</svg>
           </span>
           <span class="menu__link-label">Dashboard</span>
         </a>
@@ -315,7 +333,7 @@ Sidebar({
       <li>
         <a class="menu__link" href="/invoices">
           <span class="menu__icon">
-            <svg width="18" height="18" width="2" …>…</svg>
+            <svg width="18" height="18" …>…</svg>
           </span>
           <span class="menu__link-label">Invoices</span>
         </a>
@@ -324,11 +342,14 @@ Sidebar({
   </nav>
   <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#app-nav" aria-expanded="false" aria-controls="app-nav" aria-label="Expand sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar" data-shortcut="[" data-shortcut-label="Collapse sidebar" data-shortcut-activate="" aria-keyshortcuts="[">
     <span class="sidebar__collapse-icon" aria-hidden="true">
-      <svg width="16" height="16" width="2" …>…</svg>
+      <svg width="16" height="16" …>…</svg>
     </span>
     <span class="sidebar__collapse-label">Collapse</span>
   </button>
   <div class="sidebar__resize js-only" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize sidebar" aria-controls="app-nav" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100" data-sidebar-resize=""></div>
+  <template data-sidebar-flyout-title>
+    <li class="menu__flyout-title"></li>
+  </template>
 </aside>
 ```
 
@@ -337,3 +358,14 @@ Sidebar({
 Classes defined by `components/sidebar/sidebar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
 `.btn`, `.btn--icon`, `.dropdown__panel`, `.is-closing`, `.is-open`, `.js`, `.layout__body`, `.menu__badge`, `.menu__caret`, `.menu__disclosure`, `.menu__flyout-title`, `.menu__icon`, `.menu__item--split`, `.menu__link`, `.menu__link--alert`, `.menu__link--current-parent`, `.menu__link-label`, `.menu__list`, `.menu__shortcut`, `.menu__sublist`, `.menu__sublist--flyout`, `.sidebar`, `.sidebar--collapsed`, `.sidebar--has-close`, `.sidebar--resizable`, `.sidebar--toggle-edge`, `.sidebar__brand`, `.sidebar__brand-label`, `.sidebar__brand-mark`, `.sidebar__close`, `.sidebar__close--flow`, `.sidebar__collapse-icon`, `.sidebar__collapse-label`, `.sidebar__collapse-toggle`, `.sidebar__collapse-toggle--edge`, `.sidebar__foot`, `.sidebar__head`, `.sidebar__label`, `.sidebar__nav`, `.sidebar__resize`, `.sidebar__section`, `.sidebar__section-label`
+
+## Behaviour
+
+`shared/js/collapse-sidebar.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `sidebar:collapse` |  | `collapsed` | on the sidebar when it folds to the rail or back |
+| `sidebar:resize` |  | `width` | on the sidebar when a person has set its width |

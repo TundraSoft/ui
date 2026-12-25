@@ -15,10 +15,17 @@
  * fragment into the list. Otherwise the rendered items are filtered
  * client-side on each label and its `data-command-keywords` — non-matches
  * and empty groups hidden, the count (a polite status) updated, the
- * first hit made active. The count and the "nothing matches" note are
- * worded by the root's data-label-results-one, data-label-results-other
- * and data-label-empty (Command({ labels })); the English here is for
- * hand-written markup.
+ * first hit made active. The count is worded by the root's
+ * data-label-results-one and data-label-results-other (Command({ labels
+ * })); the English here is for hand-written markup.
+ *
+ * A floating palette is modal: while it is open the page behind it does
+ * not scroll (uiScrollLock) and is inert (uiFocus.isolate), dialogs, toasts
+ * and live regions excepted. Home and End go to the first and last result
+ * while the field is empty; with text in it they move the caret.
+ *
+ * @event command:run (can be cancelled) { label, value, href }: on the picked
+ *   item, before its link is followed and the palette closes
  */
 (() => {
   const labelOf = (option) => option.querySelector(".command__item-label")?.textContent ?? option.textContent;
@@ -38,10 +45,12 @@
         detail: { label, value: item.getAttribute("data-command-value") ?? label, href: item.getAttribute("href") },
       }),
     );
+    const root = item.closest("[data-command]");
+    // The command acts on the page (moves focus, opens a dialog): let go of it first.
+    if (root) release(root);
     if (go) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const root = item.closest("[data-command]");
     if (root && !root.hidden) close(root);
   }, true);
 
@@ -92,19 +101,12 @@
       const text = visible === 1
         ? root.getAttribute("data-label-results-one") || "{n} result"
         : root.getAttribute("data-label-results-other") || "{n} results";
-      count.textContent = text.replace("{n}", String(visible));
+      count.textContent = globalThis.uiFormat.fill(text, { n: visible });
     }
 
-    let empty = list.querySelector(".command__empty");
-    if (!empty) {
-      empty = document.createElement("div");
-      empty.className = "command__empty";
-      empty.setAttribute("role", "option");
-      empty.setAttribute("aria-disabled", "true");
-      empty.textContent = root.getAttribute("data-label-empty") || "Nothing matches that.";
-      list.append(empty);
-    }
-    empty.hidden = visible > 0;
+    // Rendered by CommandList, hidden while there are results.
+    const empty = list.querySelector(".command__empty");
+    if (empty) empty.hidden = visible > 0;
     if (visible) setActive(root, 0);
   }
 
@@ -123,14 +125,36 @@
 
   const isFloating = (root) => !root.classList.contains("command--inline");
 
+  const KEEP = "dialog, script, style, template, [aria-live], [data-toast-region], #toast-region";
+  const held = new Map(); // open floating palette → gives the page back
+
+  function hold(root) {
+    if (held.has(root)) return;
+    globalThis.uiScrollLock.hold(root);
+    held.set(root, globalThis.uiFocus.isolate(root, KEEP));
+  }
+
+  function release(root) {
+    const free = held.get(root);
+    if (!free) return;
+    held.delete(root);
+    free();
+    globalThis.uiScrollLock.release(root);
+  }
+
+  // Rendered open by the server; or swapped away while open.
+  globalThis.uiInit("[data-command]:not(.command--inline, [hidden])", hold);
+  document.addEventListener("rapid:swapped", () => held.forEach((_, root) => root.isConnected || release(root)));
+
   function close(root) {
     if (!isFloating(root)) return;
     const opener = openers.get(root);
     openers.delete(root);
+    release(root);
     globalThis.uiMotion.exit(root, () => {
       root.hidden = true;
     });
-    if (opener?.isConnected) opener.focus();
+    globalThis.uiFocus.leave(root, { to: opener });
   }
 
   /* Escape / the esc affordance: clear a query first, then close. */
@@ -148,18 +172,23 @@
     openers.set(palette, opener ?? document.activeElement);
     globalThis.uiMotion.cancelExit(palette);
     palette.hidden = false;
+    hold(palette);
     inputOf(palette)?.focus();
     // Enter runs the first command straight away.
     if (activeIndex(palette) < 0 && options(palette).length) setActive(palette, 0);
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+    // Caps Lock types "K"; with Shift or Alt it is another shortcut.
+    // (A keydown an autofill tool dispatches may carry no `key`.)
+    if (event.key?.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
       // An editor takes Ctrl/Cmd+K for its link dialog; so may an app's
       // own field (it prevents the default).
       if (event.defaultPrevented || event.target.closest?.("[data-editor]")) return;
       const palette = document.querySelector("[data-command]:not(.command--inline)");
-      if (!palette) return;
+      // Behind an open dialog the palette could not take focus.
+      const dialog = document.querySelector("dialog:modal");
+      if (!palette || (dialog && !dialog.contains(palette))) return;
       event.preventDefault();
       // Already open: back to its input, keeping the opener focus returns to.
       if (!palette.hidden && openers.has(palette)) inputOf(palette)?.focus();
@@ -170,9 +199,13 @@
     const root = event.target.closest?.("[data-command]");
     if (!root) return;
 
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const { uiKeys } = globalThis;
+    const by = uiKeys.step(event, { axis: "y" });
+    const end = !inputOf(root)?.value && uiKeys.edge(event);
+    if (by || end) {
       event.preventDefault();
-      setActive(root, activeIndex(root) + (event.key === "ArrowDown" ? 1 : -1));
+      if (by) setActive(root, activeIndex(root) + by);
+      else setActive(root, end === "first" ? 0 : options(root).length - 1);
     } else if (event.key === "Enter") {
       const i = activeIndex(root);
       const opts = options(root);
@@ -187,9 +220,7 @@
       dismiss(root);
     } else if (event.key === "Tab" && isFloating(root)) {
       // Keep focus inside the sheet (it is aria-modal).
-      const focusables = Array.from(
-        root.querySelectorAll("input, button, a[href], [tabindex]:not([tabindex='-1'])"),
-      ).filter((el) => !el.hidden && el.offsetParent !== null);
+      const focusables = globalThis.uiFocus.list(root);
       if (!focusables.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];

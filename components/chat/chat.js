@@ -15,7 +15,10 @@
  *
  * The composer (form[data-chat-composer], its field [data-chat-input]):
  * Enter sends, Shift+Enter breaks a line, and neither happens while an
- * IME composition is active. An empty message is not sent. Before a send
+ * IME composition is active. An empty message is not sent: Send says so in
+ * [data-chat-error] (`data-label-empty`; the browser's own bubble is turned
+ * off with `novalidate`). While that line shows, the field is marked
+ * invalid and described by it. Before a send
  * the form dispatches `chat:send` (cancelable, detail: { text, list }).
  *
  * - Sent by rAPId (the form carries data-action and the runtime is there):
@@ -30,6 +33,9 @@
  *
  * Where `field-sizing: content` is missing the field's height follows its
  * text through --chat-input-height (CSSOM).
+ *
+ * @event chat:send (can be cancelled) { text, list }: on the composer's form,
+ *   before the message is sent
  */
 (() => {
   const LIST = "[data-chat-list]";
@@ -165,9 +171,22 @@
     input.style.setProperty("--chat-input-height", `${height}px`);
   }
 
-  function setError(form, show) {
+  const WORDS = { error: "data-label-error", empty: "data-label-empty" };
+  /** Show the line under the field in the words of `data-label-<kind>`, or hide it (null). */
+  function setError(form, kind) {
     const error = form.querySelector("[data-chat-error]");
-    if (error) error.hidden = !show;
+    const input = inputOf(form);
+    if (!error || !input || (!kind && error.hidden)) return;
+    if (kind) {
+      const text = form.getAttribute(WORDS[kind]);
+      if (text) error.textContent = text;
+      input.setAttribute("aria-invalid", "true");
+      if (error.id) input.setAttribute("aria-describedby", error.id);
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    }
+    error.hidden = !kind;
   }
 
   /** The text is on its way: an empty field, ready for the next one. */
@@ -176,7 +195,7 @@
     if (!input) return;
     input.value = "";
     resize(input);
-    setError(form, false);
+    setError(form, null);
     input.focus();
   }
 
@@ -212,7 +231,7 @@
     const input = event.target;
     if (!input?.matches?.("[data-chat-input]")) return;
     resize(input);
-    if (input.form) setError(input.form, false);
+    if (input.form) setError(input.form, null);
   });
 
   // Capture phase: ahead of the runtime's own submit listener (and
@@ -229,6 +248,7 @@
     };
     if (!text.trim()) {
       stop();
+      setError(form, "empty");
       input.focus();
       return;
     }
@@ -286,7 +306,7 @@
       // Put the text back, ahead of anything typed since.
       if (input.value !== text) input.value = input.value ? `${text}\n${input.value}` : text;
       resize(input);
-      setError(form, true);
+      setError(form, "error");
       input.focus();
     }
   });
@@ -294,4 +314,8 @@
   /* ------------------------------------------------------------ init */
   globalThis.uiInit(LIST, setup);
   globalThis.uiInit("[data-chat-input]", resize);
+  // The kit's own line answers an empty Send, not the browser's bubble.
+  globalThis.uiInit(COMPOSER, (form) => {
+    form.noValidate = true;
+  });
 })();

@@ -17,7 +17,7 @@ import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../compone
 import { Chart, chartTypes } from "../../components/chart/chart.ts";
 import { Checkbox, Choice, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxCreated, ComboboxList, type ComboboxTone } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxCreated, ComboboxList } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
@@ -29,6 +29,7 @@ import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
+import { fieldControls } from "./catalogue/form-field.ts";
 import { cases as editorLiveCases } from "./catalogue/editor-live.ts";
 import { Empty } from "../../components/empty/empty.ts";
 import { FormActions, FormField, FormFieldset, FormGrid } from "../../components/form-field/form-field.ts";
@@ -63,6 +64,7 @@ import { Toolbar } from "../../components/toolbar/toolbar.ts";
 import { InfoTip, tipAttrs } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
 import { Icon } from "../../shared/icons.ts";
+import type { Tone } from "../../shared/vocabulary.ts";
 import { chartSamples } from "./charts.ts";
 import { entry as sheetEntry } from "./catalogue/sheet.ts";
 import { entry as bannerEntry } from "./catalogue/banner.ts";
@@ -554,8 +556,8 @@ const cities = [
   "Warsaw",
   "Zürich",
 ];
-/** One option per `ComboboxTone`: a status filter's choices. */
-const statusTones: { value: string; label: string; tone: ComboboxTone }[] = [
+/** One option per `Tone`: a status filter's choices. */
+const statusTones: { value: string; label: string; tone: Tone }[] = [
   { value: "draft", label: "Draft", tone: "neutral" },
   { value: "review", label: "In review", tone: "accent" },
   { value: "live", label: "Live", tone: "success" },
@@ -594,7 +596,7 @@ const lorem = html`
 `;
 const img = (seed: number, w = 600, h = 338) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
 
-const alertVariants = ["neutral", "success", "warning", "danger", "info"] as const;
+const alertTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
 const avatarSizes = ["sm", "md", "lg"] as const;
 const badgeTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
 const badgeSizes = ["sm", "md", "lg"] as const;
@@ -611,7 +613,7 @@ const inputSizes = ["sm", "md", "lg"] as const;
 const skeletonVariants = ["text", "title", "block", "avatar", "circle"] as const;
 const skeletonWidths = ["xs", "sm", "md", "lg", "xl", "half", "full"] as const;
 const statTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
-const toastVariants = ["neutral", "success", "warning", "danger", "info", "ink"] as const;
+const toastTones = ["neutral", "success", "warning", "danger", "info"] as const;
 const timelineStatuses = ["done", "current", "pending"] as const;
 const timelineTones = ["neutral", "success", "warning", "danger", "info", "accent"] as const;
 const wizardStatuses = ["pending", "active", "done", "error"] as const;
@@ -673,7 +675,12 @@ const longStripActions: RowAction[] = [
   "Move",
   "Disable",
 ]
-  .map((label): RowAction => ({ label, href: "#" })).concat({ label: "Delete", href: "#", danger: true });
+  .map((label): RowAction => ({ label, href: "#" })).concat({
+    label: "Delete",
+    post: "?delete",
+    danger: true,
+    confirm: "Delete this link?",
+  });
 /** Icon row actions for the collapsed-strip cases. */
 const foldItems = (name: string): RowAction[] => [
   { label: "Open", icon: "externalLink", href: "#" },
@@ -726,14 +733,14 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "alert",
       cases: [
-        ...alertVariants.map((variant) =>
-          c(`variant ${variant}`, Alert({ variant, title: `${variant} alert`, body: "With a body line." }))
+        ...alertTones.map((tone) =>
+          c(`tone ${tone}`, Alert({ tone, title: `${tone} alert`, body: "With a body line." }))
         ),
-        c("items list", Alert({ variant: "warning", title: "Three things", items: ["First", "Second", "Third"] })),
+        c("items list", Alert({ tone: "warning", title: "Three things", items: ["First", "Second", "Third"] })),
         c(
           "--alert-edge-width: 0 — a theme dropping the coloured side edge (#cat-alert-edgeless)",
           Alert({
-            variant: "info",
+            tone: "info",
             title: "No edge",
             body: "Set on any ancestor.",
             attrs: { id: "cat-alert-edgeless", class: "cat-alert-edgeless" },
@@ -741,20 +748,20 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c(
           "fields + dismissible",
-          Alert({ variant: "danger", title: "Validation failed", fields: formError.fields, dismissible: true }),
+          Alert({ tone: "danger", title: "Validation failed", fields: formError.fields, dismissible: true }),
         ),
         c(
           "custom icon / no icon",
           row(
-            Alert({ variant: "info", icon: Icon("bell", { size: 17 }), body: "Custom icon" }),
-            Alert({ variant: "info", icon: false, body: "No icon" }),
+            Alert({ tone: "info", icon: Icon("bell", { size: 17 }), body: "Custom icon" }),
+            Alert({ tone: "info", icon: false, body: "No icon" }),
           ),
         ),
         c(
           "dismissible + storageKey — dismissed once, gone on later visits in this browser (#cat-alert-stored)",
           Alert({
             id: "cat-alert-stored",
-            variant: "info",
+            tone: "info",
             title: "Exports now include tags",
             body: "Dismiss it and reload: it stays dismissed.",
             dismissible: true,
@@ -765,26 +772,26 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "role — status by default for neutral/success/info, alert for warning/danger; override or none (#cat-alert-roles)",
           html`
-            <div class="stack stack--sm" id="cat-alert-roles">${Alert({ variant: "success", body: "Saved." })}${Alert({
-              variant: "danger",
+            <div class="stack stack--sm" id="cat-alert-roles">${Alert({ tone: "success", body: "Saved." })}${Alert({
+              tone: "danger",
               body: "Could not save.",
-            })}${Alert({ variant: "info", role: "alert", body: "Your session ends in 1 minute." })}${Alert({
-              variant: "neutral",
+            })}${Alert({ tone: "info", role: "alert", body: "Your session ends in 1 minute." })}${Alert({
+              tone: "neutral",
               role: "none",
               body: "A static note.",
-            })}${Alert({ variant: "info", role: "note", body: "A callout beside the form." })}</div>
+            })}${Alert({ tone: "info", role: "note", body: "A callout beside the form." })}</div>
           `,
         ),
         c(
           "aside, bodyAttrs, textTag — a badge or link beside the body, a class on the body, prose text (#cat-alert-slots)",
           html`
             <div class="stack stack--sm" id="cat-alert-slots">${Alert({
-              variant: "warning",
+              tone: "warning",
               title: "Choose which domains stay",
               body: "Your plan includes 3 domains; you have 5.",
               aside: Badge({ label: "3 days left", tone: "warning" }),
             })}${Alert({
-              variant: "info",
+              tone: "info",
               role: "note",
               body:
                 "Payments are not set up yet. Until they are, moving to a paid plan, changing it or cancelling goes through support; extras are paid in credits and work as usual.",
@@ -793,12 +800,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               `,
               bodyAttrs: { class: "cat-alert-body", "data-kind": "billing" },
             })}${Alert({
-              variant: "neutral",
+              tone: "neutral",
               role: "note",
               textTag: "p",
               body: "Every request carries a key.",
             })}${Alert({
-              variant: "info",
+              tone: "info",
               icon: false,
               role: "note",
               body:
@@ -813,7 +820,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "actions",
           Alert({
-            variant: "warning",
+            tone: "warning",
             title: "This link is flagged",
             body: "Visitors see a warning instead of the destination.",
             actions: html`
@@ -840,6 +847,15 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }),
             AvatarGroup({ avatars: [Avatar({ initials: "AB" })], attrs: { class: "cat-avg" } }),
           ),
+        ),
+        c(
+          "a picture that does not load gives way to the initials beside it (#cat-avatar-broken)",
+          Avatar({
+            src: "data:image/png;base64,AAAA",
+            alt: "Ada Lovelace",
+            initials: "AL",
+            attrs: { id: "cat-avatar-broken" },
+          }),
         ),
         ...avatarSizes.map((size) =>
           c(`size ${size}`, row(Avatar({ initials: "AB", size }), Avatar({ src: img(7, 96, 96), alt: "Photo", size })))
@@ -1032,13 +1048,13 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 attrs: { "data-toast-open": "#cat-btn-hold-outline-toast" },
               }),
             )}<template id="cat-btn-hold-toast">${Toast({
-              variant: "success",
+              tone: "success",
               body: "Project deleted.",
               meta: "just now",
               dismissible: true,
             })}</template><template
               id="cat-btn-hold-outline-toast">${Toast({
-                variant: "success",
+                tone: "success",
                 body: "Draft discarded.",
                 meta: "just now",
                 dismissible: true,
@@ -1152,10 +1168,10 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             Card({ orientation, media: { src: img(11), alt: "" }, title: orientation, body: lorem }),
           )
         ),
-        ...cardTags.map((as) =>
+        ...cardTags.map((tag) =>
           c(
-            `as ${as}`,
-            Card({ as, href: as === "a" ? "#" : undefined, interactive: true, title: `<${as}> card`, body: lorem }),
+            `tag ${tag}`,
+            Card({ tag, href: tag === "a" ? "#" : undefined, interactive: true, title: `<${tag}> card`, body: lorem }),
           )
         ),
         ...cardMediaRatios.map((ratio) =>
@@ -1237,6 +1253,19 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       cases: chartTypes.map((type) =>
         c(`type ${type}`, Chart({ type, id: `cat-chart-${type}`, height: 200, ...chartSamples[type] }))
       ).concat([
+        c(
+          "attrs.class merges; formats reach the data table (#cat-chart-attrs)",
+          Chart({
+            id: "cat-chart-attrs",
+            type: "bar",
+            height: 200,
+            format: "compact",
+            toolbar: true,
+            series: [{ name: "Visits", data: [12400, 9800, 15250] }],
+            categories: ["Mon", "Tue", "Wed"],
+            attrs: { class: "cat-chart-own" },
+          }),
+        ),
         c(
           "the box reserves the chart's height before the engine draws — no jump when it mounts (#cat-chart-reserve: 300px + the engine's 15px parentHeightOffset)",
           Chart({
@@ -1362,7 +1391,11 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "ChoiceGroup inline / stacked",
           row(
             ChoiceGroup({ inline: true, items: [Checkbox({ label: "A" }), Checkbox({ label: "B" })] }),
-            ChoiceGroup({ items: [Radio({ name: "cat-g", label: "One" }), Radio({ name: "cat-g", label: "Two" })] }),
+            ChoiceGroup({
+              id: "cat-ch-group",
+              label: "Pick one",
+              items: [Radio({ name: "cat-g", label: "One" }), Radio({ name: "cat-g", label: "Two" })],
+            }),
           ),
         ),
         c(
@@ -1436,20 +1469,20 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "collapsible",
       cases: [
         c(
-          "Collapsible closed / defaultOpen",
+          "Collapsible closed / open",
           html`
             <div class="stack stack--sm">${Collapsible({
               id: "cat-col-1",
               title: "Closed",
               content: lorem,
-            })}${Collapsible({ id: "cat-col-2", title: "Open", content: lorem, defaultOpen: true })}</div>
+            })}${Collapsible({ id: "cat-col-2", title: "Open", content: lorem, open: true })}</div>
           `,
         ),
         c(
           "Accordion",
           Accordion({
             id: "cat-acc",
-            items: [{ title: "First", content: lorem, defaultOpen: true }, { title: "Second", content: lorem }, {
+            items: [{ title: "First", content: lorem, open: true }, { title: "Second", content: lorem }, {
               title: "Third",
               content: lorem,
             }],
@@ -1472,8 +1505,8 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             multiple: true,
             headingLevel: 2,
             items: [
-              { title: "Notifications", meta: "2 on", content: lorem, defaultOpen: true },
-              { title: "Privacy", content: lorem, defaultOpen: true },
+              { title: "Notifications", meta: "2 on", content: lorem, open: true },
+              { title: "Privacy", content: lorem, open: true },
               { title: "Billing", content: lorem },
             ],
           }),
@@ -1485,7 +1518,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               >The cancellation note</a></p>${Accordion({
                 id: "cat-faq",
                 items: [
-                  { id: "cat-faq-refunds", title: "How do refunds work?", content: lorem, defaultOpen: true },
+                  { id: "cat-faq-refunds", title: "How do refunds work?", content: lorem, open: true },
                   { id: "cat-faq-plans", title: "Can I change plans?", content: lorem },
                   {
                     id: "cat-faq-cancel",
@@ -1583,7 +1616,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             name: "regions",
             label: "Regions",
             multi: true,
-            selected: ["accra"],
+            value: ["accra"],
             options: cityOptions.slice(0, 6),
           }),
         ),
@@ -1631,7 +1664,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             name: "watchers",
             label: "Watchers",
             multi: true,
-            selected: ["u_8812", "accra"],
+            value: ["u_8812", "accra"],
             selectedOptions: [{ value: "u_8812", label: "Grace Hopper" }],
             options: cityOptions.slice(0, 3),
           }),
@@ -1656,7 +1689,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             open: true,
             action: routes.reviewers,
             options: reviewerOptions.filter((o) => matches(o.label, "gra")),
-            selected: "gh",
+            value: "gh",
           }),
         ),
         c(
@@ -1678,7 +1711,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             label: "Open",
             query: "a",
             open: true,
-            selected: "a",
+            value: "a",
             options: [{ value: "a", label: "Ada", group: "Team", lead: Avatar({ initials: "A", size: "sm" }) }, {
               value: "g",
               label: "Grace",
@@ -1693,7 +1726,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             name: "three",
             label: "Multi",
             multi: true,
-            selected: ["a", "g"],
+            value: ["a", "g"],
             options: [{ value: "a", label: "Ada" }, { value: "g", label: "Grace" }, { value: "k", label: "Katherine" }],
           }),
         ),
@@ -1743,7 +1776,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             label: "Stops",
             multi: true,
             creatable: true,
-            selected: ["accra", "Zanzibar"],
+            value: ["accra", "Zanzibar"],
             options: cityOptions.slice(0, 6),
           }),
         ),
@@ -1757,7 +1790,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               multi: true,
               placeholder: "Add a tag…",
               options: tagOptions,
-              selected: ["person:maya-chen"],
+              value: ["person:maya-chen"],
               tokenLead: true,
               createButton: true,
               createForm: tagCreateFields("cat-cb-create-new"),
@@ -1808,7 +1841,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 label: "Owner",
                 creatable: true,
                 required: true,
-                selected: "accra",
+                value: "accra",
                 options: cityOptions.slice(0, 6),
               })}${Combobox({
                 id: "cat-cb-new-teams",
@@ -1834,14 +1867,14 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               multi: true,
               creatable: true,
               disabled: true,
-              selected: ["accra", "Zanzibar"],
+              value: ["accra", "Zanzibar"],
               options: cityOptions.slice(0, 6),
             })}${Combobox({
               id: "cat-cb-new-err",
               name: "city",
               label: "City",
               creatable: true,
-              selected: "Atlantis",
+              value: "Atlantis",
               error: "We do not deliver to Atlantis.",
               hint: "Pick a city, or type a new one.",
               options: cityOptions.slice(0, 6),
@@ -1872,7 +1905,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             id: "cat-tags",
             name: "tags",
             label: "Tags",
-            selected: ["design", "ops"],
+            value: ["design", "ops"],
             placeholder: "Add a tag…",
             hint: "Press Enter or type a comma. Paste a list to add several.",
           }),
@@ -1892,7 +1925,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 id: "cat-tags-rules",
                 name: "labels",
                 label: "Labels",
-                selected: ["bug"],
+                value: ["bug"],
                 required: true,
                 hint: "Lowercase letters, digits and dashes; four at most.",
               }),
@@ -1924,7 +1957,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               id: "cat-tags-suggest",
               name: "skills",
               label: "Skills",
-              selected: ["TypeScript"],
+              value: ["TypeScript"],
               options: ["TypeScript", "Deno", "PostCSS", "Puppeteer", "Accessibility", "Design systems"].map((tag) => ({
                 value: tag,
                 label: tag,
@@ -1944,7 +1977,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               name: "to",
               ariaLabel: "Recipients",
               placeholder: "name@example.com",
-              selected: ["ada@acme.io"],
+              value: ["ada@acme.io"],
               openOn: "focus",
               options: ["ada@acme.io", "grace@acme.io", "alan@acme.io"].map((tag) => ({ value: tag, label: tag })),
               labels: {
@@ -1969,7 +2002,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               id: "cat-tags-off",
               name: "tags",
               label: "Tags (locked)",
-              selected: ["archived", "2024"],
+              value: ["archived", "2024"],
               disabled: true,
             })}${Combobox({
               multi: true,
@@ -1980,7 +2013,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               id: "cat-tags-err",
               name: "tags",
               label: "Tags",
-              selected: ["ok", "Not Valid!"],
+              value: ["ok", "Not Valid!"],
               error: "“Not Valid!” is not a valid tag.",
               hint: "Lowercase letters, digits and dashes.",
             })}</div>
@@ -1998,7 +2031,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               id: "cat-tags-rtl",
               name: "tags",
               label: "Tags, right to left",
-              selected: ["design", "ops", "urgent"],
+              value: ["design", "ops", "urgent"],
               placeholder: "Add a tag…",
             })}</div>
           `,
@@ -2015,7 +2048,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               id: "cat-tags-narrow",
               name: "tags",
               label: "Narrow",
-              selected: [
+              value: [
                 "internationalisation_localisation_accessibility_performance",
                 "short",
                 "medium-length",
@@ -2031,7 +2064,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             name: "states",
             label: "States",
             multi: true,
-            selected: ["live", "failed"],
+            value: ["live", "failed"],
             options: statusTones,
           }),
         ),
@@ -2113,7 +2146,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ],
             })
           }<template id="cat-cmd-toast">${
-            Toast({ body: "Hello from the palette.", variant: "info", dismissible: true })
+            Toast({ body: "Hello from the palette.", tone: "info", dismissible: true })
           }</template>`,
         ),
         c(
@@ -2274,8 +2307,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
                   label: "Remove",
-                  href: "#",
+                  post: "?remove",
                   danger: true,
+                  confirm: `Remove ${r.name}?`,
                 }],
               }),
             toolbar: Input({
@@ -2318,7 +2352,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               RowActions({
                 id: `cat-dt-pin-row-${r.id}`,
                 ariaLabel: `Actions for ${r.name}`,
-                items: [{ label: "Edit", href: "#" }, { label: "Remove", href: "#", danger: true }],
+                items: [{ label: "Edit", href: "#" }, {
+                  label: "Remove",
+                  post: "?remove",
+                  danger: true,
+                  confirm: `Remove ${r.name}?`,
+                }],
               }),
           }),
         ),
@@ -2359,7 +2398,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   { label: "Edit", href: "#" },
                   { label: "Duplicate", attrs: { "data-cat-dt-menu-dup": r.id } },
                   { label: "Pause", post: "?pause", fields: { id: r.id } },
-                  { label: "Delete", href: "#", danger: true, confirm: `Delete ${r.name}?` },
+                  { label: "Delete", post: "?delete", danger: true, confirm: `Delete ${r.name}?` },
                 ],
               }),
           }),
@@ -2484,7 +2523,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               RowActions({
                 id: `cat-dt-cards-${r.id}`,
                 ariaLabel: `Actions for ${r.name}`,
-                items: [{ label: "Edit", href: "#" }, { label: "Archive", danger: true, attrs: { type: "button" } }],
+                items: [{ label: "Edit", href: "#" }, { label: "Archive", danger: true }],
               }),
             footer: Pagination({ page: 2, totalPages: 8, buildHref: (p) => `?p=${p}` }),
           }),
@@ -2658,7 +2697,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c(
           "single, closed (client mode)",
-          DatePicker({ id: "cat-dp-1", name: "d1", start: "2026-09-14", today: "2026-09-14" }),
+          DatePicker({ id: "cat-dp-1", name: "d1", value: "2026-09-14", today: "2026-09-14" }),
         ),
         c(
           "required, in a validated form (#cat-dp-req) — Save with no date shows the message on the picker; a pick clears it",
@@ -2678,7 +2717,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                     id: "cat-dp-req",
                     name: "starts",
                     required: true,
-                    messages: { required: "Pick a start date." },
+                    requiredMessage: "Pick a start date.",
                     attrs: { min: "2026-09-01", "aria-describedby": describedBy },
                   }),
               })}${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
@@ -2715,7 +2754,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               DatePicker({
                 id: "cat-dp-invalid",
                 name: "delivery",
-                start: "2026-09-13",
+                value: "2026-09-13",
                 today: "2026-09-14",
                 invalid: true,
                 describedBy,
@@ -2730,8 +2769,8 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             range: true,
             inline: true,
             open: true,
-            start: "2026-09-08",
-            end: "2026-09-14",
+            value: "2026-09-08",
+            valueEnd: "2026-09-14",
             today: "2026-09-14",
             min: "2026-09-02",
             max: "2026-09-28",
@@ -2758,7 +2797,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "week mode — a pick takes the whole ISO week (#cat-dp-week); with min/max, weeks 45 to 50 (#cat-dp-week-bounds)",
           row(
-            DatePicker({ id: "cat-dp-week", name: "wk", week: true, start: "2026-W49", today: "2026-12-02" }),
+            DatePicker({ id: "cat-dp-week", name: "wk", week: true, value: "2026-W49", today: "2026-12-02" }),
             DatePicker({
               id: "cat-dp-week-bounds",
               name: "wk-bounds",
@@ -2814,7 +2853,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           DatePicker({
             id: "cat-dp-sun",
             name: "visit",
-            start: "2026-09-16",
+            value: "2026-09-16",
             today: "2026-09-14",
             min: "2026-09-01",
             max: "2026-10-31",
@@ -2871,7 +2910,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                     required: true,
                     min: "08:00",
                     max: "18:00",
-                    messages: { required: "Pick a pickup time." },
+                    requiredMessage: "Pick a pickup time.",
                   }),
               })}${FormActions({ content: Button({ label: "Book", type: "submit" }) })}
             `,
@@ -3334,7 +3373,30 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "form-field",
       cases: [
         c(
-          "labelId — the field's label also names the native control a page without the script shows (a Select's <select>, the pickers' native fields), and describedBy reaches them (#cat-ff-natives)",
+          "every field control in a labelled FormField: the label names it, the help describes it, a click on the label focuses it (#cat-ff-all)",
+          html`<div id="cat-ff-all">${FormGrid({ fields: fieldControls() })}</div>`,
+        ),
+        c(
+          "readonly pickers: the value shows and posts, nothing opens (#cat-ff-readonly)",
+          html`<div id="cat-ff-readonly">${
+            FormGrid({
+              fields: ([
+                ["date", "2026-12-01"],
+                ["month", "2026-12"],
+                ["time", "09:30"],
+              ] as const).map(([type, value]) =>
+                FormField({
+                  id: `cat-ff-ro-${type}`,
+                  label: `Fixed ${type}`,
+                  span: 4,
+                  control: (a) => Input({ ...a, type, name: `ro_${type}`, value, readonly: true }),
+                })
+              ),
+            })
+          }</div>`,
+        ),
+        c(
+          "labelledBy — the field's label also names the native control a page without the script shows (a Select's <select>, the pickers' native fields), and describedBy reaches them (#cat-ff-natives)",
           html`<div id="cat-ff-natives">${
             FormGrid({
               fields: [
@@ -3355,7 +3417,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   id: "cat-ff-nat-date",
                   label: "Starts on",
                   span: 6,
-                  control: (a) => DatePicker({ ...a, name: "starts", start: "2026-12-01", today: "2026-12-01" }),
+                  control: (a) => DatePicker({ ...a, name: "starts", value: "2026-12-01", today: "2026-12-01" }),
                 }),
                 FormField({
                   id: "cat-ff-nat-dt",
@@ -3555,6 +3617,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             content: html`
               <div class="cat-row">${Input({
                 type: "search",
+                id: "cat-autosubmit-q",
                 name: "q",
                 placeholder: "Search",
                 size: "sm",
@@ -3590,6 +3653,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               content: html`${
                 Input({
                   type: "search",
+                  id: "cat-form-bare-q",
                   name: "q",
                   placeholder: "Search",
                   size: "sm",
@@ -3809,8 +3873,8 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                         name: "email",
                         type: "email",
                         required: true,
+                        requiredMessage: "An email address is required.",
                         messages: {
-                          required: "An email address is required.",
                           type: "That does not look like an email address.",
                         },
                       }),
@@ -4647,7 +4711,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                     control: DatePicker({
                       id: "cat-mr-start",
                       name: "starts",
-                      start: "2026-09-14",
+                      value: "2026-09-14",
                       today: "2026-09-14",
                     }),
                   })}${FormField({
@@ -4733,6 +4797,24 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               variant: "outline",
               attrs: { "data-modal-open": "#cat-modal-2" },
             })}${Modal({ id: "cat-modal-2", ariaLabel: "Plain dialog", body: lorem })}
+          `,
+        ),
+        c(
+          "closable: false — a flow that must finish: no ×, and Escape and the backdrop do nothing; its own buttons close it (#cat-modal-must)",
+          html`
+            ${Button({
+              label: "Open a must-answer modal",
+              variant: "outline",
+              attrs: { "data-modal-open": "#cat-modal-must" },
+            })}${Modal({
+              id: "cat-modal-must",
+              title: "Choose a region",
+              closable: false,
+              body: html`<p>Your data stays in the region you pick. It cannot be moved later.</p>`,
+              footer: html`${
+                Button({ label: "United States", variant: "outline", attrs: { "data-modal-close": "" } })
+              }${Button({ label: "European Union", attrs: { "data-modal-close": "" } })}`,
+            })}
           `,
         ),
         c(
@@ -4994,7 +5076,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             id: "otp-sms",
             name: "code",
             label: "SMS code",
-            help: "Paste the whole code into any cell.",
+            hint: "Paste the whole code into any cell.",
             groups: 3,
           }),
         ),
@@ -5024,17 +5106,17 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c(
           "value + error + hint",
-          Otp({ id: "cat-otp-err", name: "e", value: "1234", length: 4, error: "Expired.", help: "Check your phone." }),
+          Otp({ id: "cat-otp-err", name: "e", value: "1234", length: 4, error: "Expired.", hint: "Check your phone." }),
         ),
         c(
-          "disabled / autoSubmit / autofocus",
+          "disabled / autosubmit / autofocus",
           row(
             Otp({ id: "cat-otp-dis", name: "d", length: 4, disabled: true }),
-            Otp({ id: "cat-otp-auto", name: "a", length: 4, autoSubmit: true, autofocus: false }),
+            Otp({ id: "cat-otp-auto", name: "a", length: 4, autosubmit: true, autofocus: false }),
           ),
         ),
         c(
-          "autoSubmit, re-rendered after a wrong code (#cat-otp-refill) — the code that is already there is not submitted again; changing a digit submits",
+          "autosubmit, re-rendered after a wrong code (#cat-otp-refill) — the code that is already there is not submitted again; changing a digit submits",
           Form({
             id: "cat-otp-form",
             action: "#",
@@ -5046,7 +5128,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 length: 4,
                 value: "4821",
                 error: "That code is wrong. Try again.",
-                autoSubmit: true,
+                autosubmit: true,
                 autofocus: false,
               })}${FormActions({ content: Button({ label: "Verify", type: "submit" }) })}
             `,
@@ -5757,6 +5839,40 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })
           }</div>`,
         ),
+        c(
+          "the rail with three levels, a parent that is also a link, one that is off, and an item that posts (#cat-sb-nested)",
+          html`<div class="cat-sidebar-frame">${
+            Sidebar({
+              id: "cat-sb-nested",
+              ariaLabel: "Library",
+              collapsible: true,
+              collapsed: true,
+              csrfToken: "demo",
+              csrfField: "_token",
+              menuLabels: { submenu: "More under {label}" },
+              items: [
+                { label: "Home", href: "#", icon: Icon("home", { size: 16 }), active: true },
+                {
+                  label: "Library",
+                  href: "#",
+                  icon: Icon("folder", { size: 16 }),
+                  children: [
+                    { label: "Drafts", href: "#" },
+                    { label: "Shared", children: [{ label: "With me", href: "#" }, { label: "By me", href: "#" }] },
+                  ],
+                },
+                {
+                  label: "Archive",
+                  href: "#",
+                  disabled: true,
+                  icon: Icon("file", { size: 16 }),
+                  children: [{ label: "2025", href: "#" }],
+                },
+                { label: "Sign out", post: "?signout", icon: Icon("logout", { size: 16 }) },
+              ],
+            })
+          }</div>`,
+        ),
         c("SidebarToggle", SidebarToggle({ targetId: "cat-sb-1", label: "Menu" })),
         c("SidebarToggle — the default face: menu, turning into x while open", SidebarToggle({ targetId: "cat-sb-1" })),
       ],
@@ -5775,6 +5891,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "SkeletonTable rows/columns",
           SkeletonTable({ rows: 2, columns: [["md", "sm", "xs"], ["lg", "sm", "xs"]] }),
         ),
+        c("Skeleton attrs (#cat-skeleton-attrs)", Skeleton({ width: "md", attrs: { id: "cat-skeleton-attrs" } })),
         c("SkeletonCard", SkeletonCard()),
         c("labels — what a screen reader hears", SkeletonCard({ labels: { loading: "Loading invoices…" } })),
       ],
@@ -5989,7 +6106,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             ariaLabel: "Analytics",
             listAttrs: { class: "cat-tablinks-list", "data-kind": "links" },
             items: [
-              { label: "Clicks", href: "#", current: true, icon: Icon("trendUp", { size: 15 }) },
+              { label: "Clicks", href: "#", active: true, icon: Icon("trendUp", { size: 15 }) },
               {
                 label: "Conversions",
                 href: "#",
@@ -6006,8 +6123,8 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "active = second",
           Tabs({
             id: "cat-tabs-2",
-            active: "b",
-            items: [{ id: "a", label: "First", content: lorem }, { id: "b", label: "Second", content: lorem }],
+            active: "s-b",
+            items: [{ id: "s-a", label: "First", content: lorem }, { id: "s-b", label: "Second", content: lorem }],
           }),
         ),
         c(
@@ -6029,7 +6146,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               items: ["Clicks", "Conversions", "Attribution", "Referrers", "Devices"].map((label, i) => ({
                 label,
                 href: "#",
-                current: i === 0,
+                active: i === 0,
               })),
             })
           }</div>`,
@@ -6151,7 +6268,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 label: "Show toast",
                 attrs: { "data-toast-open": "#cat-toast-template" },
               })}<template id="cat-toast-template">${Toast({
-                variant: "success",
+                tone: "success",
                 body: "Saved.",
                 meta: "just now",
                 dismissible: true,
@@ -6170,7 +6287,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }</span>`}${
             ToastTemplate({
               id: "cat-toast-on-template",
-              variant: "success",
+              tone: "success",
               body: "Copied",
               on: "copy:done",
               from: "#cat-toast-on",
@@ -6186,7 +6303,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 "data-demo-detail": '{"message": "Saved offline: sent when you are back online"}',
               },
             })
-          }${ToastTemplate({ id: "cat-toast-on-app-template", variant: "info", on: "app:saved" })}</div>`,
+          }${ToastTemplate({ id: "cat-toast-on-app-template", tone: "info", on: "app:saved" })}</div>`,
         ),
         c(
           "data-toast-body / data-toast-meta on a data-toast-open trigger — one template, many messages (#cat-toast-text)",
@@ -6202,14 +6319,14 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 "data-toast-meta": "ada@example.com",
               },
             })
-          }${ToastTemplate({ id: "cat-toast-text-template", variant: "success" })}</div>`,
+          }${ToastTemplate({ id: "cat-toast-text-template", tone: "success" })}</div>`,
         ),
         c(
-          "Toast variants",
+          "Toast tones, and the ink variant",
           html`
-            <div class="stack stack--sm">${toastVariants.map((variant) =>
-              Toast({ variant, body: `${variant} toast`, meta: "just now" })
-            )}</div>
+            <div class="stack stack--sm">${toastTones.map((tone) =>
+              Toast({ tone, body: `${tone} toast`, meta: "just now" })
+            )}${Toast({ variant: "ink", body: "ink toast", meta: "just now" })}</div>
           `,
         ),
         c(
@@ -6345,7 +6462,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 })
               ),
             )}<template id="cat-toast-pos-template">${Toast({
-              variant: "info",
+              tone: "info",
               body: "Positioned toast",
               meta: "closes in 4 s",
               autoDismissMs: 4000,
@@ -6400,9 +6517,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "toolbar",
       cases: [
         c(
-          "start + end — the default search (with its clear button) sizes like any field (#cat-toolbar)",
+          "start + end — the default search (with its clear button) sizes like any field (#cat-toolbar-bar)",
           Toolbar({
-            attrs: { id: "cat-toolbar" },
+            attrs: { id: "cat-toolbar-bar" },
             start: html`
               ${Input({ type: "search", placeholder: "Search", size: "sm" })}${Select({
                 id: "cat-toolbar-filter",

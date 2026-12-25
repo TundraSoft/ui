@@ -24,7 +24,11 @@ export function prettyHtml(markup: string): string {
   const collapsed = markup
     .replace(
       /<svg\b[^>]*>[\s\S]*?<\/svg>/g,
-      (m) => `<svg ${m.match(/\b(width|height)="\d+"/g)?.join(" ") ?? ""} …>…</svg>`,
+      (m) => {
+        // The svg's own size only: a <rect width> inside, or data-width, is not it.
+        const size = m.slice(0, m.indexOf(">")).match(/(?<=\s)(?:width|height)="\d+"/g) ?? [];
+        return `<svg ${[...size, "…"].join(" ")}>…</svg>`;
+      },
     )
     .replace(/\s*\n\s*/g, " ")
     .replace(/\s{2,}/g, " ")

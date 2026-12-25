@@ -9,15 +9,16 @@ Import: `import { asRapidLayout, PageCrumbs, createLayoutTemplate } from "@tundr
 ### `asRapidLayout`
 
 ```ts
-asRapidLayout<P>(frame: (body: Html, data: LayoutData) => Html): RapidTemplate
+asRapidLayout<P>(frame: (body: Html, data: LayoutData<P>, view: RapidView) => Html): RapidTemplate<RapidLayoutData>
 ```
 
 Turn any layout into the `RapidTemplate<RapidLayoutData>` that
 `Application.initialize({ ui: { layout } })` (or a route's or module's
-`layout`) expects. The frame (nav, sidebar, footer) is fixed at
-initialize time — it is not per-request data — so it is a closure;
-per page it gets the body, the route's `title` and the route's
-`layoutData` as `data.page`:
+`layout`) expects. The frame's configuration is fixed at initialize
+time, so it is a closure; per page it gets the body, the route's `title`
+and the route's `layoutData` as `data.page`, then rAPId's `view`, for
+what belongs to the request (`view.csrfToken` for a menu item that
+posts, `view.path`):
 
   ui: { layout: asRapidLayout((body, data) => SidebarLayout({ header, sidebar, sidebarId,
     content: html`${PageCrumbs(data.page)}${body}` })) }
@@ -39,7 +40,7 @@ route sets none. Folds the middle crumbs on a narrow content column
 ### `createLayoutTemplate`
 
 ```ts
-createLayoutTemplate(config = …: LayoutConfig): RapidTemplate
+createLayoutTemplate(config?: LayoutConfig): RapidTemplate<RapidLayoutData>
 ```
 
 Convenience: a Navbar (+ optional Sidebar) frame from plain config —
@@ -55,34 +56,36 @@ as this library reads it. `crumbs` is the one key the library itself
 draws (`PageCrumbs`, `createLayoutTemplate`); anything else — a phone
 bar's way back, a section's badge — is the app's own convention.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `crumbs` | `BreadcrumbItem[]` |  | The trail to this page, last item current: drawn by `PageCrumbs`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `crumbs` | `BreadcrumbItem[]` |  |  | The trail to this page, last item current: drawn by `PageCrumbs`. |
 
 ### `LayoutData`
 
 What a frame receives: the page's markup, its title, and the route's `layoutData`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `body` | `Html` | yes |  |
-| `title` | `string` |  |  |
-| `page` | `P` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `body` | `Html` | yes |  |  |
+| `title` | `string` |  |  |  |
+| `page` | `P` |  |  |  |
 
 ### `LayoutLabels`
 
 The text the frame of `createLayoutTemplate` prints of its own: its
 `Sidebar`'s (`nav`, `close`, `collapse`, `collapseText`) and its
-`SidebarLayout`'s (`drawerToggle`).
+`SidebarLayout`'s (`drawerToggle`, `drawerClose`).
 
 Extends `SidebarLabels`, `SidebarLayoutLabels`.
 
 ### `LayoutConfig`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `brand` | `Html` |  |  |
-| `navLinks` | `NavbarLink[]` |  |  |
-| `navActions` | `Html` |  |  |
-| `sidebarItems` | `MenuItem[]` |  |  |
-| `labels` | `Partial` |  | Built-in text of the frame; see `LayoutLabels`. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `brand` | `string \| Html` |  |  |  |
+| `navLinks` | `NavbarLink[]` |  |  |  |
+| `navActions` | `Html` |  |  |  |
+| `sidebarItems` | `MenuItem[]` |  |  | The sidebar's links. One that posts (`post`) carries the request's CSRF token. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `navbarLabels` | `Partial<NavbarLabels>` |  |  | Built-in text of the frame's `Navbar`; see `NavbarLabels`. |
+| `labels` | `Partial<LayoutLabels>` |  |  | Built-in text of the frame; see `LayoutLabels`. |

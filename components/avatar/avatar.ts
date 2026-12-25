@@ -11,8 +11,12 @@ export type AvatarStatus = "online" | "away" | "busy" | "offline";
 
 export type AvatarProps = {
   src?: string;
+  /** Whose picture it is; with initials it is what a screen reader hears instead of the letters. */
   alt?: string;
-  /** Shown without `src`: initials, or markup (an icon for a pending invite, a removed person). */
+  /**
+   * Shown without `src`, and in place of a picture that does not load:
+   * initials, or markup (an icon for a pending invite, a removed person).
+   */
   initials?: string | Html;
   size?: AvatarSize;
   /** A presence dot — green, amber, red or grey — with its name for screen readers. */
@@ -48,10 +52,23 @@ const SIZE_CLASS: Record<AvatarSize, string> = {
   lg: "avatar--lg",
 };
 
+/**
+ * A person or a team as a small circle: a picture, else initials. Give
+ * both and the initials take over when the picture fails to load.
+ */
 export function Avatar(props: AvatarProps): Html {
   const l = resolveLabels(AVATAR_LABELS, props.labels);
   const className = cx("avatar", SIZE_CLASS[props.size ?? "md"], props.status && "avatar--status");
-  const inner = props.src ? html`<img src="${props.src}" alt="${props.alt ?? ""}">` : (props.initials ?? "");
+  const initials = props.initials === undefined
+    ? ""
+    : props.alt
+    ? html`<span aria-hidden="true">${props.initials}</span><span class="sr-only">${props.alt}</span>`
+    : props.initials;
+  const inner = props.src
+    ? html`<img src="${props.src}" alt="${props.alt ?? ""}">${
+      props.initials === undefined ? "" : html`<span data-avatar-fallback hidden>${initials}</span>`
+    }`
+    : initials;
   const status = props.status
     ? html`<span class="avatar__status avatar__status--${props.status}"><span class="sr-only">${
       l[props.status]
@@ -64,6 +81,7 @@ export function Avatar(props: AvatarProps): Html {
 }
 
 export type AvatarGroupProps = {
+  /** The avatars, in order. */
   avatars: Html[];
   /**
    * Avatar fanout: on hover, keyboard focus or a tap the overlapped
@@ -79,6 +97,7 @@ export type AvatarGroupProps = {
   names?: string[];
   /** The group's accessible name ("Editing now: Ada, Grace and Linus"). */
   ariaLabel?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

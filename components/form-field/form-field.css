@@ -15,16 +15,6 @@
   margin-inline-start: var(--space-1);
 }
 
-.form-field__help {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.form-field__error {
-  font-size: var(--font-size-xs);
-  color: var(--color-danger);
-}
-
 /* The other convention: the fields that may stay empty say so. */
 .form-field__optional {
   margin-inline-start: var(--space-1);

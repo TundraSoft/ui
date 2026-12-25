@@ -52,31 +52,31 @@ Text alignment inside each item.
 
 The heading level of each item's title.
 
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `FeatureItem`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `icon` | `Html` |  | An `Icon(...)`, drawn in a chip above the title. |
-| `title` | `string | Html` | yes |  |
-| `text` | `string | Html` | yes |  |
-| `href` | `string` |  | Makes the whole item a link (stretched over the card), marked by an arrow after the title. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `icon` | `IconSlot` |  |  | An icon's name or markup of your own, drawn in a chip above the title. |
+| `title` | `string \| Html` | yes |  |  |
+| `text` | `string \| Html` | yes |  |  |
+| `href` | `string` |  |  | Makes the whole item a link (stretched over the card), marked by an arrow after the title. |
 
 ### `FeatureGridProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `items` | `FeatureItem[]` | yes |  |
-| `columns` | `FeatureGridColumns` |  | Default: "3". |
-| `variant` | `FeatureGridVariant` |  | Default: "plain". |
-| `align` | `FeatureGridAlign` |  | Default: "start". |
-| `headingLevel` | `FeatureGridHeadingLevel` |  | The items' titles' heading level — one below the heading the grid sits under. @default 3 |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `FeatureItem[]` | yes |  |  |
+| `columns` | `FeatureGridColumns` |  | `"3"` |  |
+| `variant` | `FeatureGridVariant` |  | `"plain"` |  |
+| `align` | `FeatureGridAlign` |  | `"start"` |  |
+| `headingLevel` | `FeatureGridHeadingLevel` |  | `3` | The items' titles' heading level — one below the heading the grid sits under. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -112,21 +112,21 @@ Section({
         <div class="feature-grid__items">
           <div class="feature-grid__item">
             <span class="feature-grid__icon" aria-hidden="true">
-              <svg width="20" height="20" width="2" …>…</svg>
+              <svg width="20" height="20" …>…</svg>
             </span>
             <h3 class="feature-grid__title">Send in seconds</h3>
             <p class="feature-grid__text">Pick a customer, add the lines, send.</p>
           </div>
           <div class="feature-grid__item">
             <span class="feature-grid__icon" aria-hidden="true">
-              <svg width="20" height="20" width="2" …>…</svg>
+              <svg width="20" height="20" …>…</svg>
             </span>
             <h3 class="feature-grid__title">Chases itself</h3>
             <p class="feature-grid__text">Reminders go out until it is paid.</p>
           </div>
           <div class="feature-grid__item">
             <span class="feature-grid__icon" aria-hidden="true">
-              <svg width="20" height="20" width="2" …>…</svg>
+              <svg width="20" height="20" …>…</svg>
             </span>
             <h3 class="feature-grid__title">Bank-grade safety</h3>
             <p class="feature-grid__text">Payments run through a regulated provider.</p>
@@ -161,7 +161,7 @@ FeatureGrid({
         <a class="feature-grid__link" href="/docs">
           Docs
           <span class="feature-grid__arrow" aria-hidden="true">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
           </span>
         </a>
       </h3>
@@ -172,7 +172,7 @@ FeatureGrid({
         <a class="feature-grid__link" href="/changelog">
           Changelog
           <span class="feature-grid__arrow" aria-hidden="true">
-            <svg width="16" height="16" width="2" …>…</svg>
+            <svg width="16" height="16" …>…</svg>
           </span>
         </a>
       </h3>

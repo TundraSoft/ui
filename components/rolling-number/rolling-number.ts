@@ -16,13 +16,13 @@ export type RollingNumberProps = {
   value: number;
   /**
    * How it is printed, as `Intl.NumberFormat` options (the script formats
-   * new values with the same options, in `<html lang>`). @default grouping, no fraction digits
+   * new values with the same options and locale). @default grouping, no fraction digits
    */
   format?: Intl.NumberFormatOptions;
   /**
-   * The locale it is formatted in, on the server and (as `data-locale`) by
-   * the script. Without it the script follows `<html lang>`, else the
-   * browser's own locale. @default "en"
+   * The locale it is formatted in, on the server and (as `data-locale`,
+   * always written) by the script, so a new value reads like the one it
+   * replaces. @default "en"
    */
   locale?: string;
   /**
@@ -51,7 +51,8 @@ export type RollingNumberProps = {
  * tens five steps, the hundreds one).
  */
 export function RollingNumber(props: RollingNumberProps): Html {
-  const text = new Intl.NumberFormat(props.locale ?? "en", props.format ?? { maximumFractionDigits: 0 })
+  const locale = props.locale ?? "en";
+  const text = new Intl.NumberFormat(locale, props.format ?? { maximumFractionDigits: 0 })
     .format(props.value);
   return inline(html`
     <span ${classAttrs(
@@ -61,7 +62,7 @@ export function RollingNumber(props: RollingNumberProps): Html {
         "data-rolling-number": "",
         "data-value": String(props.value),
         "data-format": props.format ? JSON.stringify(props.format) : undefined,
-        "data-locale": props.locale,
+        "data-locale": locale,
         "data-live-channel": props.channel,
         "data-live-key": props.channel ? props.key ?? "value" : undefined,
         "data-rolling-effect": props.effect === "odometer" ? "odometer" : undefined,

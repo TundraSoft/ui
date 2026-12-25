@@ -8,8 +8,8 @@ keep back/forward, reloads and no-JS submissions honest.
 
 ## TL;DR
 
-- `ui: { core: createCoreTemplate(), errorTemplates, prefer: "html", history: true }` and every page has the bundle, a
-  skip link, the runtime and a toast region.
+- `ui: { core: createCoreTemplate({ history: true }), errorTemplates, prefer: "html", history: true }` and every page
+  has the bundle, a skip link, the runtime and a toast region.
 - Assets come from the versioned CDN with integrity hashes by default; `createCoreTemplate({ assets: "/ui" })`
   self-hosts through `view.asset()`.
 - Components are plain functions returning `Html` — compose them in route templates; everything interpolated is escaped.
@@ -19,6 +19,7 @@ keep back/forward, reloads and no-JS submissions honest.
 - A pushable region's URL is the **page route itself**: the handler returns the region on a swap and the whole page on a
   navigation.
 - Forms render straight from `RapidFormError`; the same route serves a swap (JS) and a redirect (no JS).
+- With `csrf()` on, hand `view.csrfToken` to every component that posts: see [CSRF](#csrf).
 - Worked, end-to-end examples of all of this — with the same pages as plain HTML — are in [Recipes](./UI-Recipes.md).
 
 ---
@@ -51,18 +52,24 @@ const app = await Application.initialize({
 pass), then the body with a skip link to `#main-content`, your page, the shared `ToastRegion`, rAPId's runtime, the
 optional history/live modules, `ui.js`, and your own scripts — all `defer`red. Options:
 
-| Option                   | Meaning                                                                                                                                       |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `assets`                 | `"cdn"` (default) — pinned jsDelivr URLs with `integrity`; or a prefix like `"/ui"` — `view.asset()` URLs under a fingerprinted static mount. |
-| `stylesheets`, `scripts` | Extra files. A path starting with `/` goes through `view.asset()`; a full URL is used as is. A script may be `{ src, integrity }`.            |
-| `head`                   | Extra `<head>` markup for every page (favicon, preconnects, analytics), fixed or `(data, view) => Html \| undefined`.                         |
-| `bodyEnd`                | Markup just before `</body>`, after every script the core loads (embeds, deferred tags), fixed or `(data, view) => Html \| undefined`.        |
-| `history`, `live`        | Also load `/__rapid/history.js` / `/__rapid/live.js`. Pair with `ui.history` / `ui.live`.                                                     |
-| `toastRegion`            | `false` to leave the toast region out.                                                                                                        |
-| `lang`                   | `<html lang>`, default `en`.                                                                                                                  |
-| `htmlAttrs`, `bodyAttrs` | Attributes on `<html>` / `<body>`, fixed or `(data, view) => Attrs` — a saved `data-theme`, a site's `data-theme-default`, `<body data-*>`.   |
-| `consent`                | `ConsentBannerProps`: every page carries the [consent banner](./UI-Components.md#consentbanner); analytics load only after Accept.            |
-| `loadingBar`             | `true` renders the [loading bar](./UI-Components.md#livestatus-loadingbar): a thin bar across the top while a swap is in flight. Default off. |
+| Option                   | Meaning                                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assets`                 | `"cdn"` (default) — pinned jsDelivr URLs with `integrity`; or a prefix like `"/ui"` — `view.asset()` URLs under a fingerprinted static mount.      |
+| `stylesheets`, `scripts` | Extra files. A path starting with `/` goes through `view.asset()`; a full URL is used as is. A script may be `{ src, integrity }`.                 |
+| `head`                   | Extra `<head>` markup for every page (favicon, preconnects, analytics), fixed or `(data, view) => Html \| undefined`.                              |
+| `bodyEnd`                | Markup just before `</body>`, after every script the core loads (embeds, deferred tags), fixed or `(data, view) => Html \| undefined`.             |
+| `history`, `live`        | Also load `/__rapid/history.js` / `/__rapid/live.js`. Pair with `ui.history` / `ui.live`.                                                          |
+| `toastRegion`            | The page's `ToastRegion`, on by default: `false` for none, or its props (`position`, `stack`, `hotkey`, `labels`, `notices`).                      |
+| `confirmDialog`          | The page's `ConfirmModal`, on by default, which every `data-confirm` asks in: `false` for the browser's own `confirm()`, or its props to word it.  |
+| `actionSheet`            | `true` (or props) renders the `ActionSheet` an `ActionStrip`'s phone kebab opens. Default off: the kebab then unfolds the icons in place.          |
+| `shortcutsDialog`        | `true` (or props) renders the `ShortcutsDialog` that `?` opens. Default off.                                                                       |
+| `lockScreen`             | `LockScreenProps`, or `(data, view) => LockScreenProps \| undefined` (nothing on a signed-out page). Default off.                                  |
+| `viewport`               | The viewport meta's content, default `width=device-width, initial-scale=1`. Add `viewport-fit=cover` when the page reads `env(safe-area-inset-*)`. |
+| `labels`                 | The shell's one text of its own: `{ skipLink }`.                                                                                                   |
+| `lang`                   | `<html lang>`, default `en`.                                                                                                                       |
+| `htmlAttrs`, `bodyAttrs` | Attributes on `<html>` / `<body>`, fixed or `(data, view) => Attrs` — a saved `data-theme`, a site's `data-theme-default`, `<body data-*>`.        |
+| `consent`                | `ConsentBannerProps`: every page carries the [consent banner](./UI-Components.md#consentbanner); analytics load only after Accept.                 |
+| `loadingBar`             | `true` renders the [loading bar](./UI-Components.md#livestatus-loadingbar): a thin bar across the top while a swap is in flight. Default off.      |
 
 A route adds its own with the object form of `template` (rAPId ≥ 0.20): `head` and `bodyEnd`, each `Html` or a function
 of the page's data and the view, reach the core as `data.head` / `data.bodyEnd` and render after the core's own — a
@@ -71,7 +78,7 @@ JSON-LD, remember that `html` escapes interpolations as HTML, which a `<script>`
 yourself with every `<` written as `\u003c` and pass it through `raw()`.
 
 ```ts
-app.get("/blog/:slug", {
+app.get("/blog/:slug:", {
   template: {
     render: PostView,
     head: (post) => html`<link rel="preload" as="image" href="${(post as Post).cover}">`,
@@ -81,11 +88,11 @@ app.get("/blog/:slug", {
 ```
 
 **Layout** is the page frame. `createLayoutTemplate()` builds a navbar (+ sidebar) frame from config;
-`asRapidLayout((body, data) => SomeLayout({ …, content: body }))` turns any of the eight [layouts](./UI-Layouts.md) into
-the `RapidTemplate<RapidLayoutData>` rAPId expects. A route's `layoutData` (on the object form of `template`, beside
-`title`; rAPId ≥ 0.9) reaches the frame as `data.page`, and `PageCrumbs(data.page)` draws its `crumbs`;
-`createLayoutTemplate()` does that for you. Set it app-wide, per module or per route (`layout: false` opts out — the
-example app does that for pages that are complete frames themselves).
+`asRapidLayout((body, data, view) => SomeLayout({ …, content: body }))` turns any of the eight
+[layouts](./UI-Layouts.md) into the `RapidTemplate<RapidLayoutData>` rAPId expects. A route's `layoutData` (on the
+object form of `template`, beside `title`; rAPId ≥ 0.9) reaches the frame as `data.page`, and `PageCrumbs(data.page)`
+draws its `crumbs`; `createLayoutTemplate()` does that for you. Set it app-wide, per module or per route
+(`layout: false` opts out — the example app does that for pages that are complete frames themselves).
 
 **Composed pages** (rAPId ≥ 0.9 `compose`): a page declares its tiles as parts, each a route with its own template, and
 places `d.parts?.<name>?.html` wherever the tile goes (`parts` is absent when the handler narrows the set to none with
@@ -104,14 +111,15 @@ it.
 
 **Error pages**: `errorTemplates` (`default`, `4xx`, `5xx`) render rAPId's error payload (`status`, `code`, `message`,
 `requestId`, `details`, `debug`) on the library's tokens with no inline styles — a drop-in for the built-in
-`DefaultErrorPage`, which cannot run under a strict CSP.
+`DefaultErrorPage`, which cannot run under a strict CSP. Their one link goes to `/`;
+`createErrorTemplates({ homeHref, labels })` sends it elsewhere and words it.
 
 ### Self-hosting the assets
 
 ```ts
 import { copyUiAssets } from "@tundralibs/ui/assets";
 
-await copyUiAssets("./static/ui"); // ui.css + ui.js, from JSR or npm
+await copyUiAssets("./static/ui"); // ui.css, ui.js and icons.svg, from JSR or npm
 const app = await Application.initialize({
   name: "acme",
   server: { static: { "/ui": { root: "./static/ui", fingerprint: true } } },
@@ -181,16 +189,16 @@ History push (`data-push`) records the fetched URL against the region's `id`; ba
 you push must render the full page on a plain navigation. The pattern the example app uses on `/components/data`:
 
 ```ts
+const DataPage = template<Data>((d) =>
+  d.fragment === "invoices" ? InvoicesTable(d.sort) : html`…the whole page, with ${InvoicesTable(d.sort)} in it…`
+);
+
 app.get("/components/data", { template: DataPage, layout: shell }, (ctx) => {
   const q = new URL(ctx.url).searchParams;
   const sort = q.has("sort") ? { key: q.get("sort")!, dir: q.get("dir") === "desc" ? "desc" : "asc" } : undefined;
   // On a swap, return only the region the link targets; on a navigation, the whole page.
   return { content: { sort, fragment: ctx.isSwap && q.has("sort") ? "invoices" : false } };
 });
-
-const DataPage = template<Data>((d) =>
-  d.fragment === "invoices" ? InvoicesTable(d.sort) : html`…the whole page, with ${InvoicesTable(d.sort)} in it…`
-);
 ```
 
 Build each region's links from a fixed base with distinct query keys, not by merging the current query, so one region's
@@ -198,11 +206,28 @@ state never leaks into another's URLs. Every region that pushes needs a stable `
 
 ### Loading state
 
-`busy.js` marks the target of any swap `aria-busy="true"` + `data-busy` the moment the click or submit fires; the
-skeleton stylesheet paints a shimmer veil over it and blocks pointer events until `rapid:swapped` or `rapid:error` (15 s
-safety timeout). `data-load` regions are left alone — render `SkeletonTable()` / `SkeletonCard()` as their initial
-content, since only the server knows the shape that is coming. rAPId 0.4+ also sets `aria-busy` on the target itself and
-refuses a second non-GET while one is in flight; the veil works the same either way.
+When a click or a submit starts a request (the runtime's `rapid:request`), `busy.js` marks the region it will replace
+with `data-busy`; the skeleton stylesheet paints a shimmer veil over it and blocks pointer events until `rapid:swapped`
+or `rapid:error`, or until the runtime drops its own `aria-busy` (15 s safety timeout). A click the app cancelled starts
+no request and gets no veil. A region that scrolls itself dims instead. Swaps a script starts (a combobox filtering as
+you type) get none. `data-load` regions are left alone — render `SkeletonTable()` / `SkeletonCard()` as their initial
+content, since only the server knows the shape that is coming. The runtime sets `aria-busy` on the target itself and
+refuses a second non-GET while one is in flight.
+
+### Notices
+
+A handler that only needs to say what happened sends a notice with its reply; the runtime reads the header and fires
+`rapid:notice` (`{ text, kind }`) on what it swapped, after `rapid:swapped`. toast.js shows it in the page's
+`ToastRegion`, toned by its kind (`success`, `info`, `warning`, `error`), so the route renders no toast of its own:
+
+```ts
+app.post("/members/invite", { template: MembersTable }, async (ctx) => ({
+  content: await invite(ctx),
+  notice: { text: "Invitation sent", kind: "success" },
+}));
+```
+
+A page without a region, or with `ToastRegion({ notices: false })`, leaves the event to the app.
 
 ### Uploads and progress
 
@@ -266,6 +291,49 @@ text, or an empty body when fine — the example app's route is three lines.
 
 ---
 
+## CSRF
+
+rAPId's `csrf()` middleware refuses a POST that does not carry the token it issued. Turn it on outside `session()`, so a
+token follows the session it belongs to:
+
+```ts
+import { csrf, session } from "@tundralibs/rapid/middlewares";
+
+app.use(csrf(), session());
+```
+
+A token reaches the server in one of two ways:
+
+- **With the runtime**, nothing to do. A swap echoes the `csrf` cookie in the `x-csrf-token` header, and so do the kit's
+  own requests (`validateAction`, the Editor's uploads, the Combobox's create form, the LockScreen).
+- **Without it** (no script, or a form with no `data-action`), the form has to carry the token as a hidden field named
+  `_csrf`. That is `view.csrfToken`; pass it as `csrfToken`:
+
+```ts
+const NewLink = template<{ error?: { message: string; fields: Record<string, string> } }>((data, view) =>
+  Form({
+    action: "/links",
+    csrfToken: view.csrfToken,
+    error: data.error,
+    content: FormField({ id: "url", label: "URL", control: (a) => Input({ name: "url", type: "url", ...a }) }),
+  })
+);
+```
+
+Everything in the kit that renders a POST takes `csrfToken`, and `csrfField` for a middleware set up with another field
+name: `Form`, `DataTable`, `RowActions`, `ActionStrip`, `Card({ menu })`, `CardEdit`, `CardGrid`, `CardStack`, `Chat`,
+`ContextMenu`, `Dropdown`, `Menu`, `Menubar`, `Sidebar`, `Explorer`, `Inbox`, `InboxItem`, `InlineEdit`, `Kanban`,
+`ListGroup`, `SwipeRow` and the `LockScreen`'s sign-out. `createLayoutTemplate()` reads `view.csrfToken` itself. For a
+`<form>` you write by hand, `CsrfField({ token: view.csrfToken })` is the hidden field alone.
+
+A token belongs to one session, so render it in the request and never cache the markup around it. If you rename the
+cookie or the header, say so in three places: the middleware (`csrf({ cookie, header })`), the application
+(`ui.csrfCookie`, which `view.csrfToken` reads) and the page
+(`bodyAttrs: { "data-csrf-cookie": "…", "data-csrf-header": "…" }` on the core template), which is where every script
+looks the names up.
+
+---
+
 ## Signing in with the unlock sequence
 
 `AuthLayout({ sequence })`, an `UnlockSequence` and the `LockScreen` all speak to the server the same way:
@@ -286,7 +354,9 @@ text, or an empty body when fine — the example app's route is three lines.
 ```ts
 app.post("/auth/unlock", { template: SignInPage }, async (ctx) => {
   const ok = await verify(ctx);
-  if (!ctx.isSwap) return ok ? { redirect: "/dashboard" } : { status: 422, content: { error: true } };
+  if (!ctx.isSwap) { // no script: a redirect, or the whole page again
+    return ok ? { content: {}, redirect: "/dashboard" } : { status: 422, content: { error: true } };
+  }
   return ok ? { content: { reply: "open" } } : { status: 422, content: { reply: "form", error: true } };
 });
 ```

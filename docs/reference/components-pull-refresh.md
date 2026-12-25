@@ -21,12 +21,13 @@ while its words go "Pull to refresh" → "Release to refresh". Letting go
 past the line refreshes: with rAPId's runtime through `rapid.swap` /
 `rapid.refresh` on the target, holding a spinner until the reply lands
 (`rapid:swapped` / `rapid:error`, or a 15 s timeout), then the content
-settles back. Without the runtime a cancelable `pullrefresh:refresh`
+settles back. Without the runtime a cancelable `pull-refresh:refresh`
 event (`detail: { target, done(ok?) }`) asks the page to do it.
 
 The gesture is a shortcut: the Refresh button does the same for the
 keyboard and screen readers, and "Refreshing…" / "Updated" are
-announced politely. Without JS the button is a link to `action` and the
+announced politely (a failure at once, and its words stay for two
+seconds); the button shows it is busy meanwhile. Without JS the button is a link to `action` and the
 browser's own refresh does the rest. pull-refresh.js documents the
 gesture rules.
 
@@ -46,15 +47,15 @@ refresh as the pull, with the same cue and announcements.
 
 The text `PullRefresh` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `pull` | `string` | yes | The cue while the pull is short of the line. @default "Pull to refresh" |
-| `release` | `string` | yes | The cue past the line: letting go refreshes. @default "Release to refresh" |
-| `refreshing` | `string` | yes | The cue while the request runs, and what is announced. @default "Refreshing…" |
-| `updated` | `string` | yes | Shown and announced when the fresh content has landed. @default "Updated" |
-| `failed` | `string` | yes | Shown and announced when the request failed or timed out. @default "Couldn't refresh" |
-| `button` | `string` | yes | The Refresh button's text. @default "Refresh" |
-| `region` | `string` | yes | The scroll box's accessible name when no `title` or `ariaLabel` names it. @default "Refreshable content" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `pull` | `string` | yes | `"Pull to refresh"` | The cue while the pull is short of the line. |
+| `release` | `string` | yes | `"Release to refresh"` | The cue past the line: letting go refreshes. |
+| `refreshing` | `string` | yes | `"Refreshing…"` | The cue while the request runs, and what is announced. |
+| `updated` | `string` | yes | `"Updated"` | Shown and announced when the fresh content has landed. |
+| `failed` | `string` | yes | `"Could not refresh. Try again."` | Shown and announced when the request failed or timed out. |
+| `button` | `string` | yes | `"Refresh"` | The Refresh button's text. |
+| `region` | `string` | yes | `"Refreshable content"` | The scroll box's accessible name when no `title` or `ariaLabel` names it. |
 
 ### `PullRefreshScroll`
 
@@ -76,32 +77,32 @@ The scroll box's height step (`"self"` only), the `--pull-refresh-height` it set
 
 ### `PullRefreshProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Root id; the content region becomes `<id>-content`, which is what a Refresh button elsewhere (`PullRefreshButton({ for })`) and the default target name. |
-| `content` | `Html` | yes | What refreshes: the list, the feed. Rendered in `.pull-refresh__content`. |
-| `target` | `string` |  | CSS selector of the region the refresh replaces (the root's `data-target`). @default the content region |
-| `action` | `string` |  | A GET route that renders the target fresh. With rAPId's runtime the refresh is `rapid.swap(action, target, { swap })`; without an action it is `rapid.refresh(target)`, which re-fetches only a region the runtime swapped in itself (a `data-load` region, say). Without the runtime the Refresh button is a plain link to it. |
-| `swap` | `"outer"` |  | How the reply replaces the target (rAPId's `data-swap`). @default replaces its content |
-| `scroll` | `PullRefreshScroll` |  | Default: "self". |
-| `size` | `PullRefreshSize` |  | Default: "md". |
-| `title` | `string | Html` |  | A heading beside the Refresh button. |
-| `button` | `boolean` |  | Render the Refresh button in the head row. `false` when the page has one elsewhere (`PullRefreshButton`) — a refresh must stay reachable from the keyboard and by a screen reader, so never drop it outright. Default: true. |
-| `threshold` | `number` |  | The pull, in px, past which letting go refreshes. @default 64 |
-| `ariaLabel` | `string` |  | Accessible name of the scroll box (`"self"`). @default `title` when it is text, else `labels.region` |
-| `labels` | `Partial` |  | Built-in text; see `PullRefreshLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | Root id; the content region becomes `<id>-content`, which is what a Refresh button elsewhere (`PullRefreshButton({ for })`) and the default target name. |
+| `content` | `Html` | yes |  | What refreshes: the list, the feed. Rendered in `.pull-refresh__content`. |
+| `target` | `string` |  | the content region | CSS selector of the region the refresh replaces (the root's `data-target`). |
+| `action` | `string` |  |  | A GET route that renders the target fresh. With rAPId's runtime the refresh is `rapid.swap(action, target, { swap })`; without an action it is `rapid.refresh(target)`, which re-fetches only a region the runtime swapped in itself (a `data-load` region, say). Without the runtime the Refresh button is a plain link to it. |
+| `swap` | `"outer"` |  | replaces its content | How the reply replaces the target (rAPId's `data-swap`). |
+| `scroll` | `PullRefreshScroll` |  | `"self"` |  |
+| `size` | `PullRefreshSize` |  | `"md"` |  |
+| `title` | `string \| Html` |  |  | A heading beside the Refresh button. |
+| `button` | `boolean` |  | `true` | Render the Refresh button in the head row. `false` when the page has one elsewhere (`PullRefreshButton`) — a refresh must stay reachable from the keyboard and by a screen reader, so never drop it outright. |
+| `threshold` | `number` |  | `64` | The pull, in px, past which letting go refreshes. |
+| `ariaLabel` | `string` |  | `title` when it is text, else `labels.region` | Accessible name of the scroll box (`"self"`). |
+| `labels` | `Partial<PullRefreshLabels>` |  |  | Built-in text; see `PullRefreshLabels`. |
+| `attrs` | `Attrs` |  |  |  |
 
 ### `PullRefreshButtonProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `for` | `string` | yes | The `PullRefresh` root id this button refreshes. |
-| `href` | `string` |  | A link for the no-JS page (usually the same `action`). Without it the button shows only with JS. |
-| `variant` | `ButtonVariant` |  | Default: "ghost". |
-| `size` | `ButtonSize` |  | Default: "sm". |
-| `labels` | `Partial` |  | Built-in text; only `button` is used here. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `for` | `string` | yes |  | The `PullRefresh` root id this button refreshes. |
+| `href` | `string` |  |  | A link for the no-JS page (usually the same `action`). Without it the button shows only with JS. |
+| `variant` | `ButtonVariant` |  | `"ghost"` |  |
+| `size` | `ButtonSize` |  | `"sm"` |  |
+| `labels` | `Partial<PullRefreshLabels>` |  |  | Built-in text; only `button` is used here. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -129,18 +130,18 @@ PullRefresh({
 ```
 
 ```html
-<div class="pull-refresh pull-refresh--md" id="inbox" data-pull-refresh="" data-pull-refresh-action="/inbox/list" data-pull-refresh-state="idle" data-label-pull="Pull to refresh" data-label-release="Release to refresh" data-label-refreshing="Refreshing…" data-label-updated="Updated" data-label-failed="Couldn&#39;t refresh">
+<div class="pull-refresh pull-refresh--md" id="inbox" data-pull-refresh="" data-pull-refresh-action="/inbox/list" data-pull-refresh-state="idle" data-label-pull="Pull to refresh" data-label-release="Release to refresh" data-label-refreshing="Refreshing…" data-label-updated="Updated" data-label-failed="Could not refresh. Try again.">
   <div class="pull-refresh__head">
     <p class="pull-refresh__title">Inbox</p>
     <a class="btn btn--ghost btn--sm pull-refresh__button" data-pull-refresh-button="" href="/inbox/list">
-      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" …>…</svg>
       Refresh
     </a>
   </div>
   <div class="pull-refresh__viewport" tabindex="0" role="region" aria-label="Inbox">
     <div class="pull-refresh__cue" aria-hidden="true">
       <span class="pull-refresh__arrow">
-        <svg width="18" height="18" width="2" …>…</svg>
+        <svg width="18" height="18" …>…</svg>
       </span>
       <span class="pull-refresh__spinner spinner"></span>
       <span class="pull-refresh__text" data-pull-refresh-text>Pull to refresh</span>
@@ -151,13 +152,12 @@ PullRefresh({
       </ul>
     </div>
   </div>
-  <span class="sr-only" role="status" data-pull-refresh-status></span>
 </div>
 ```
 
 ### A page-long feed, Refresh in the header
 
-`scroll: "page"` pulls when the document is at its top. With no action and no runtime the page answers `pullrefresh:refresh` and calls `detail.done()`.
+`scroll: "page"` pulls when the document is at its top. With no action and no runtime the page answers `pull-refresh:refresh` and calls `detail.done()`.
 
 ```ts
 html`${PullRefreshButton({ for: "feed" })}${
@@ -167,14 +167,14 @@ html`${PullRefreshButton({ for: "feed" })}${
 
 ```html
 <button type="button" class="btn btn--ghost btn--sm pull-refresh__button js-only" data-pull-refresh-for="#feed">
-  <svg width="20" height="20" width="2" …>…</svg>
+  <svg width="20" height="20" …>…</svg>
   Refresh
 </button>
-<div class="pull-refresh pull-refresh--page" id="feed" data-pull-refresh="" data-pull-refresh-scroll="page" data-pull-refresh-state="idle" data-label-pull="Pull to refresh" data-label-release="Release to refresh" data-label-refreshing="Refreshing…" data-label-updated="Updated" data-label-failed="Couldn&#39;t refresh">
+<div class="pull-refresh pull-refresh--page" id="feed" data-pull-refresh="" data-pull-refresh-scroll="page" data-pull-refresh-state="idle" data-label-pull="Pull to refresh" data-label-release="Release to refresh" data-label-refreshing="Refreshing…" data-label-updated="Updated" data-label-failed="Could not refresh. Try again.">
   <div class="pull-refresh__viewport">
     <div class="pull-refresh__cue" aria-hidden="true">
       <span class="pull-refresh__arrow">
-        <svg width="18" height="18" width="2" …>…</svg>
+        <svg width="18" height="18" …>…</svg>
       </span>
       <span class="pull-refresh__spinner spinner"></span>
       <span class="pull-refresh__text" data-pull-refresh-text>Pull to refresh</span>
@@ -183,7 +183,6 @@ html`${PullRefreshButton({ for: "feed" })}${
       <article>Latest posts…</article>
     </div>
   </div>
-  <span class="sr-only" role="status" data-pull-refresh-status></span>
 </div>
 ```
 
@@ -195,8 +194,12 @@ Classes defined by `components/pull-refresh/pull-refresh.css` — structural, to
 
 ## Behaviour
 
-`components/pull-refresh/pull-refresh.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/pull-refresh/pull-refresh.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-label-failed`, `data-label-pull`, `data-label-refreshing`, `data-label-release`, `data-label-updated`, `data-pull-refresh`, `data-pull-refresh-`, `data-pull-refresh-action`, `data-pull-refresh-button`, `data-pull-refresh-for`, `data-pull-refresh-scroll`, `data-pull-refresh-state`, `data-pull-refresh-status`, `data-pull-refresh-swap`, `data-pull-refresh-text`, `data-pull-refresh-threshold`, `data-target`.
+Attributes it reads or writes: `data-label-failed`, `data-label-pull`, `data-label-refreshing`, `data-label-release`, `data-label-updated`, `data-pull-refresh`, `data-pull-refresh-action`, `data-pull-refresh-button`, `data-pull-refresh-for`, `data-pull-refresh-scroll`, `data-pull-refresh-state`, `data-pull-refresh-swap`, `data-pull-refresh-text`, `data-pull-refresh-threshold`, `data-target`.
 
-Events: `pullrefresh:refresh`, `rapid:error`, `rapid:request`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `pull-refresh:refresh` | yes | `target`, `done` | on the root when rAPId cannot fetch the target (no runtime, or nothing to fetch it from); cancel it, do the work, then call `done(ok)` |

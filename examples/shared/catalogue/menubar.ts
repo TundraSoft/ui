@@ -19,7 +19,10 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
                 { label: "New", href: "#" },
                 { label: "Open…", href: "#" },
                 { label: "Save", href: "#" },
-                { label: "Export", children: [{ label: "PDF", href: "#" }, { label: "Markdown", href: "#" }] },
+                {
+                  label: "Export",
+                  children: [{ label: "PDF", href: "#" }, { label: "Markdown", href: "#" }],
+                },
               ],
             },
             {
@@ -36,6 +39,17 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             { label: "Window", disabled: true, items: [{ label: "Minimise", href: "#" }] },
             { label: "Help", items: [{ label: "Documentation", href: "#" }, { label: "About", href: "#" }] },
           ],
+        }),
+      ),
+      caseOf(
+        "a parent with a page of its own — the submenu's first item is its link (#cat-menubar-page)",
+        Menubar({
+          id: "cat-menubar-page",
+          ariaLabel: "Reports",
+          items: [{
+            label: "Reports",
+            items: [{ label: "Sales", href: "#sales", children: [{ label: "By region", href: "#region" }] }],
+          }],
         }),
       ),
       caseOf(

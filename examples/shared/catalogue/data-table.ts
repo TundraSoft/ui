@@ -56,8 +56,9 @@ const rowActions = (table: string) => (row: Account) =>
     ariaLabel: `Actions for ${row.name}`,
     items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
       label: "Remove",
-      href: "#",
+      post: "?remove",
       danger: true,
+      confirm: `Remove ${row.name}?`,
     }],
   });
 
@@ -368,7 +369,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         title: "Accounts",
         selectable: true,
         bulkAction: "?bulk",
-        bulkActions: Button({ label: "Archive", size: "sm", attrs: { type: "submit", name: "op", value: "archive" } }),
+        bulkActions: Button({ label: "Archive", size: "sm", type: "submit", attrs: { name: "op", value: "archive" } }),
         buildSortHref: (key, dir) => `?sort=${key}&dir=${dir}`,
         sort: { key: "name", dir: "asc" },
         columns: [

@@ -104,6 +104,7 @@
 .sidebar {
   --color-surface: #111827;
   --color-surface-alt: #1c2534;
+  --color-surface-sunken: #1c2534;
   --color-border: #1f2937;
   --color-border-strong: #374151;
   --color-text: #e5e7eb;
@@ -195,6 +196,13 @@
 
 .admin-page-header {
   margin-bottom: var(--space-6);
+}
+
+/* A page of cards under its search and filters. */
+.filtered-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .project-card__header {
@@ -295,7 +303,7 @@
   gap: var(--space-2);
 }
 
-#projects-grid[data-view="list"] .card__body > h3 {
+#projects-grid[data-view="list"] .project-card__title {
   grid-column: 2;
   grid-row: 1;
   margin-top: 0;

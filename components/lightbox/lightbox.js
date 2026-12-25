@@ -2,23 +2,23 @@
  * Lightbox: a click on `[data-lightbox="#id"]` opens that dialog at
  * `data-lightbox-index` (the click is intercepted, so the link's href is
  * the no-script path). The dialog's `data-lightbox-items` JSON holds the
- * images; prev/next, Left/Right, a horizontal swipe and the dots move
+ * images; prev/next, Left/Right, Home/End and a horizontal swipe move
  * between them with a short fade on the image. Escape, the backdrop, the
  * exit and focus going back to what opened it are shared/js/dialog.js
- * (uiDialog).
+ * (uiDialog), which also fires `lightbox:open` / `lightbox:close`.
  * A swipe the browser takes over (pointercancel: it scrolled or zoomed
  * instead) moves nothing. While the page is pinch-zoomed a sideways drag
  * pans the zoomed photo instead (`lightbox--zoomed` gives the figure its
  * horizontal panning back) and changes no image. The counter is worded by the dialog's
- * `data-label-counter` (`{n}` of `{total}`; Lightbox({ labels })). Each
- * step is announced in `[data-lightbox-status]` (`data-label-announce`,
- * with `{alt}`); the figure carries `data-loading` until the new image
+ * `data-label-counter` (`{n}` of `{total}`; Lightbox({ labels })) and is not
+ * shown for a single image. Each step is announced (`uiLive`, in the words
+ * of `data-label-announce`, with `{alt}`); the figure carries `data-loading` until the new image
  * loads and `data-error` (showing `[data-lightbox-error]`) if it fails.
  */
 (() => {
   const indices = new WeakMap();
   const { close } = globalThis.uiDialog;
-  globalThis.uiDialog.manage("dialog[data-lightbox-dialog]");
+  globalThis.uiDialog.manage("dialog[data-lightbox-dialog]", { name: "lightbox" });
 
   const itemsOf = (dialog) => {
     try {
@@ -34,7 +34,12 @@
     const i = ((index % items.length) + items.length) % items.length;
     indices.set(dialog, i);
     const item = items[i];
-    const count = (text) => text.replace("{n}", String(i + 1)).replace("{total}", String(items.length));
+    const words = (name, fallback) =>
+      globalThis.uiFormat.fill(dialog.getAttribute(name) || fallback, {
+        n: i + 1,
+        total: items.length,
+        alt: item.alt || "",
+      });
     const img = dialog.querySelector("[data-lightbox-image]");
     const caption = dialog.querySelector("[data-lightbox-caption]");
     const counter = dialog.querySelector("[data-lightbox-counter]");
@@ -73,14 +78,11 @@
       } else caption.textContent = item.caption || "";
     }
     if (counter) {
-      counter.textContent = count(dialog.getAttribute("data-label-counter") || "{n} / {total}");
+      counter.textContent = words("data-label-counter", "{n} / {total}");
+      counter.hidden = items.length < 2;
     }
     // A step is announced (opening is not: the dialog's name and focus say enough).
-    const status = dialog.querySelector("[data-lightbox-status]");
-    if (status && fade) {
-      status.textContent = count(dialog.getAttribute("data-label-announce") || "Image {n} of {total}: {alt}")
-        .replace("{alt}", () => item.alt || "");
-    }
+    if (fade) globalThis.uiLive.announce(words("data-label-announce", "Image {n} of {total}: {alt}"));
     dialog.querySelectorAll("[data-lightbox-prev], [data-lightbox-next]").forEach((button) => {
       button.hidden = items.length < 2;
     });
@@ -165,9 +167,13 @@
   document.addEventListener("keydown", (event) => {
     const dialog = event.target.closest?.("[data-lightbox-dialog]");
     if (!dialog || !dialog.open) return;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault();
-      turn(dialog, event.key === "ArrowRight");
-    }
+    const total = itemsOf(dialog).length;
+    if (total < 2) return;
+    const edge = globalThis.uiKeys.edge(event);
+    const by = globalThis.uiKeys.step(event, { within: dialog });
+    if (!edge && !by) return;
+    event.preventDefault();
+    if (by) step(dialog, by);
+    else show(dialog, edge === "first" ? 0 : total - 1);
   });
 })();

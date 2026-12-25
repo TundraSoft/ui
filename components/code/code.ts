@@ -13,12 +13,19 @@ export type CodeBlockLabels = {
   copy: string;
   /** Announced (and held by the button for two seconds) after a copy. @default "Copied" */
   copied: string;
+  /** Announced at once when the browser refused the copy. @default "Could not copy." */
+  failed: string;
   /** The code's name while it is a tab stop (it overflows): the block's `title` wins. @default "Code" */
   region: string;
 };
 
 /** English defaults of {@link CodeBlockLabels}. */
-export const CODE_BLOCK_LABELS: CodeBlockLabels = { copy: "Copy code", copied: "Copied", region: "Code" };
+export const CODE_BLOCK_LABELS: CodeBlockLabels = {
+  copy: "Copy code",
+  copied: "Copied",
+  failed: "Could not copy.",
+  region: "Code",
+};
 
 export type CodeBlockProps = {
   id?: string;
@@ -57,6 +64,7 @@ export type CodeBlockProps = {
   copy?: boolean;
   /** Built-in text, any subset replaced (see {@link CodeBlockLabels}). */
   labels?: Partial<CodeBlockLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -164,7 +172,7 @@ export function CodeBlock(props: CodeBlockProps): Html {
             iconOnly: true,
             label: l.copy,
             ariaLabel: l.copy,
-            labels: { copied: l.copied },
+            labels: { copied: l.copied, failed: l.failed },
           })
         }</span>`
         : ""}</figcaption>

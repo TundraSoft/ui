@@ -32,38 +32,38 @@ data attributes, never inline script.
 
 A script to load once the visitor accepts — a tracker's loader.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `src` | `string` | yes | The script URL. Under a strict CSP its origin must be in `script-src`. |
-| `async` | `boolean` |  | Load without blocking the next loader (`gtag/js`). @default false — loaders run in order |
-| `attrs` | `Readonly` |  | Attributes the loader reads (`data-id`, `data-path`) and `integrity` / `crossorigin`. Event-handler attributes (`on*`) are refused. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `src` | `string` | yes |  | The script URL. Under a strict CSP its origin must be in `script-src`. |
+| `async` | `boolean` |  | `false` | Load without blocking the next loader (`gtag/js`). loaders run in order |
+| `attrs` | `Readonly<Record<string, string>>` |  |  | Attributes the loader reads (`data-id`, `data-path`) and `integrity` / `crossorigin`. Event-handler attributes (`on*`) are refused. |
 
 ### `ConsentBannerLabels`
 
 The words a `ConsentBanner` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `accept` | `string` | yes | The Accept button's text. @default "Accept" |
-| `reject` | `string` | yes | The Reject button's text. @default "Reject" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `accept` | `string` | yes | `"Accept"` | The Accept button's text. |
+| `reject` | `string` | yes | `"Reject"` | The Reject button's text. |
 
 ### `ConsentBannerProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | The banner's id — what `[data-consent-open="#consent"]` targets. @default "consent" |
-| `title` | `string | Html` | yes | The question, e.g. "Cookies for analytics?" |
-| `body` | `string | Html` | yes | What is collected, by whom, and where to read more. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ConsentBannerLabels}). |
-| `variant` | `ButtonVariant` |  | Both buttons wear the same variant: refusing is as easy and as prominent as accepting, and nothing is pre-ticked. @default "primary" |
-| `loaders` | `typeOperator` |  | Loaded, in order, after Accept — and on every later visit while the choice stands. |
-| `storageKey` | `string` |  | Where the choice is kept (`granted` \| `denied`) in localStorage — in the browser, so every visitor gets the same cached page. @default "ui-consent" |
-| `cookies` | `typeOperator` |  | Cookies expired on Reject, on the host and every parent domain; a trailing `*` matches a prefix. @default Google Analytics and Microsoft Clarity's: `_ga*`, `_gid`, `_gat*`, `_clck`, `_clsk` |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"consent"` | The banner's id — what `[data-consent-open="#consent"]` targets. |
+| `title` | `string \| Html` | yes |  | The question, e.g. "Cookies for analytics?" |
+| `body` | `string \| Html` | yes |  | What is collected, by whom, and where to read more. |
+| `labels` | `Partial<ConsentBannerLabels>` |  |  | Built-in text, any subset replaced (see [`ConsentBannerLabels`](#consentbannerlabels)). |
+| `variant` | `ButtonVariant` |  | `"primary"` | Both buttons wear the same variant: refusing is as easy and as prominent as accepting, and nothing is pre-ticked. |
+| `loaders` | `readonly ConsentLoader[]` |  |  | Loaded, in order, after Accept — and on every later visit while the choice stands. |
+| `storageKey` | `string` |  | `"ui-consent"` | Where the choice is kept (`granted` \| `denied`) in localStorage — in the browser, so every visitor gets the same cached page. |
+| `cookies` | `readonly string[]` |  | Google Analytics and Microsoft Clarity's: `_ga*`, `_gid`, `_gat*`, `_clck`, `_clsk` | Cookies expired on Reject, on the host and every parent domain; a trailing `*` matches a prefix. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CONSENT_BANNER_LABELS`: `ConsentBannerLabels` — English defaults of {@link ConsentBannerLabels}.
+- `CONSENT_BANNER_LABELS`: `ConsentBannerLabels` — English defaults of [`ConsentBannerLabels`](#consentbannerlabels).
 
 ## Usage
 
@@ -116,8 +116,12 @@ Classes defined by `components/consent/consent.css` — structural, token-driven
 
 ## Behaviour
 
-`components/consent/consent.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/consent/consent.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-consent`, `data-consent-accept`, `data-consent-cookies`, `data-consent-key`, `data-consent-loaders`, `data-consent-open`, `data-consent-ready`, `data-consent-reject`.
 
-Events: `consent:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `consent:change` |  | `state`, `key` | on the banner after a choice; `state` is "granted" or "denied" |

@@ -3,7 +3,7 @@
  *
  * The bridge dispatches `rapid:push` on document with
  * `detail: { channel, data }` for every channel it was asked for; each
- * feed whose `data-live-feed-channel` matches takes the push. The feed
+ * feed whose `data-live-channel` matches takes the push. The feed
  * asks for its channel through `uiLive.connect()` (shared/js/live.js →
  * `window.rapid.live.connect`), and never opens a socket itself.
  *
@@ -26,6 +26,10 @@
  * box follows its end while the reader is there. `data-live-feed-max`
  * drops the oldest items.
  * `live-feed:push` (cancelable) and `live-feed:add` bubble from the root.
+ *
+ * @event live-feed:push (can be cancelled) { channel, data }: on the root for a
+ *   push on its channel, before an item is made of it
+ * @event live-feed:add { count }: on the root when items have been added
  */
 (() => {
   const ROOT = "[data-live-feed]";
@@ -51,7 +55,7 @@
     pending: ["data-label-pending", "New items waiting: {n}"],
   };
   const label = (root, name, n) =>
-    (root.getAttribute(LABELS[name][0]) || LABELS[name][1]).replace("{n}", () => String(n));
+    globalThis.uiFormat.fill(root.getAttribute(LABELS[name][0]) || LABELS[name][1], { n });
 
   function maxOf(root) {
     const n = Number(root.getAttribute("data-live-feed-max"));
@@ -124,20 +128,6 @@
     return node;
   }
 
-  /** The action URL with each `{key}` filled from the push, or null when one is missing. */
-  function expand(action, data) {
-    let complete = true;
-    const url = action.replace(/\{([A-Za-z0-9_-]+)\}/g, (_, key) => {
-      const value = globalThis.uiLive.value(data, key);
-      if (value === null) {
-        complete = false;
-        return "";
-      }
-      return encodeURIComponent(value);
-    });
-    return complete ? url : null;
-  }
-
   function landed(root, added, reveal) {
     if (!root.isConnected) return;
     const list = listOf(root);
@@ -173,7 +163,7 @@
       st.chain = st.chain.then(async () => {
         const added = [];
         for (const data of batch) {
-          const url = expand(action, data);
+          const url = globalThis.uiFormat.url(action, data);
           if (!url || !list.isConnected) continue;
           const before = new Set(list.children);
           let swapped = false;
@@ -235,7 +225,7 @@
     const detail = event.detail;
     if (!detail || typeof detail.channel !== "string") return;
     document.querySelectorAll(ROOT).forEach((root) => {
-      if (root.getAttribute("data-live-feed-channel") === detail.channel) receive(root, detail.channel, detail.data);
+      if (root.getAttribute("data-live-channel") === detail.channel) receive(root, detail.channel, detail.data);
     });
   });
 
@@ -253,7 +243,7 @@
   });
 
   globalThis.uiInit(ROOT, (root) => {
-    globalThis.uiLive.connect(root.getAttribute("data-live-feed-channel"));
+    globalThis.uiLive.connect(root.getAttribute("data-live-channel"));
     globalThis.uiLive.announcer();
     syncEmpty(root);
   });

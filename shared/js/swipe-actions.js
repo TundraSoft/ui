@@ -11,8 +11,8 @@
  * action (`is-swipe-full`, the button `data-swipe-outer`) and letting go
  * runs it.
  *
- * One row is open at a time. A tap outside, Escape (focus returns to the
- * row) or a click on one of its actions closes it; ←/→ on the focused row
+ * One row is open at a time. A tap outside, Escape (uiLayer: a dialog
+ * around it stays open; focus returns to the row) or a click on one of its actions closes it; ←/→ on the focused row
  * open and close it; focus moving into an action opens its side, and
  * leaving the row closes it. A plain action button (`[data-swipe-act]`)
  * dispatches `swipe:action` (`detail: { action }`); a link or a submit does
@@ -22,6 +22,8 @@
  * (`[data-swipe-toggle]`, visible on a touch screen) opens it — the end
  * side, else the start — and closes it again, its `aria-expanded` kept in
  * step; opened from the keyboard, focus moves to the first action.
+ *
+ * @event swipe:action { action }: on an action a full swipe has run
  */
 (() => {
   const ROW = "[data-swipe-actions]";
@@ -81,7 +83,13 @@
       row.setAttribute("data-swipe-opened", sideOf(row, x));
       if (open && open !== row) close(open);
       open = row;
+      globalThis.uiLayer.transient(row, () => {
+        const inside = row.contains(document.activeElement);
+        close(row);
+        if (inside) cardOf(row)?.focus({ preventScroll: true });
+      });
     } else {
+      globalThis.uiLayer.closed(row);
       row.removeAttribute("data-swipe-opened");
       if (open === row) open = null;
     }
@@ -213,13 +221,6 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && open) {
-      const row = open;
-      const inside = row.contains(document.activeElement);
-      close(row);
-      if (inside) cardOf(row)?.focus({ preventScroll: true });
-      return;
-    }
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const card = event.target.closest?.(CARD);

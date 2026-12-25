@@ -35,42 +35,39 @@ warning); `LiveStatus` only says the realtime connection is lost.
 
 ## Types
 
-### `BannerVariant`
+### `BannerTone`
 
-- `"neutral"`
-- `"info"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"accent"`
+```ts
+type BannerTone = Tone
+```
 
 ### `BannerLabels`
 
 The words a `Banner` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `dismiss` | `string` | yes | Accessible name of the close button. @default "Dismiss" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `dismiss` | `string` | yes | `"Dismiss"` | Accessible name of the close button. |
 
 ### `BannerProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `variant` | `BannerVariant` |  | Colour. `accent` is the brand strip — a launch, a promotion. @default "neutral" |
-| `body` | `string | Html` | yes | The one line (two at most) the strip says. |
-| `action` | `{ label: string; href?: string; attrs?: Attrs }` |  | The inline action beside the text — a link when `href` is set, else a button that needs its own `attrs` (`data-action`, `data-modal-open`…). |
-| `dismissible` | `boolean` |  | A close button at the end; shared/js/dismiss.js removes the strip. @default false |
-| `storageKey` | `string` |  | Remember a dismissal in this browser under this key: localStorage (shared/js/dismiss.js removes the strip on later visits) and a cookie `ui-banner-<key>=1` that a server reads with {@link bannerDismissed} to leave it out — which also spares the jump of a removal after load. The strip renders visible either way, so a page without the script shows it. Change the key to show a new notice to people who dismissed the last one. |
-| `icon` | `Html | "false"` |  | Leading icon; status variants get one by default. Pass `false` to suppress. |
-| `sticky` | `boolean` |  | Stays at the top of the viewport while the page scrolls. |
-| `role` | `"status" | "alert" | "none"` |  | How a screen reader announces it: `alert` interrupts (an outage notice swapped in), `status` waits its turn, `none` renders no live role (a static strip that was on the page from the start). Defaults by variant, as `Alert` does: `alert` for warning and danger, `status` for the rest. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BannerLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `tone` | `BannerTone` |  | `"neutral"` | Colour. `accent` is the brand strip — a launch, a promotion. |
+| `body` | `string \| Html` | yes |  | The one line (two at most) the strip says. |
+| `action` | `{ label: string; href?: string; attrs?: Attrs }` |  |  | The inline action beside the text — a link when `href` is set, else a button that needs its own `attrs` (`data-action`, `data-modal-open`…). |
+| `dismissible` | `boolean` |  | `false` | A close button at the end; shared/js/dismiss.js removes the strip. |
+| `storageKey` | `string` |  |  | Remember a dismissal in this browser under this key: localStorage (shared/js/dismiss.js removes the strip on later visits) and a cookie `ui-banner-<key>=1` that a server reads with [`bannerDismissed`](#bannerdismissed) to leave it out — which also spares the jump of a removal after load. The strip renders visible either way, so a page without the script shows it. Change the key to show a new notice to people who dismissed the last one. |
+| `icon` | `IconSlot \| false` |  |  | Leading icon: an icon name or markup; status tones get one by default. Pass `false` to suppress. |
+| `sticky` | `boolean` |  |  | Stays at the top of the viewport while the page scrolls. |
+| `role` | `"status" \| "alert" \| "none"` |  |  | How a screen reader announces it: `alert` interrupts (an outage notice swapped in), `status` waits its turn, `none` renders no live role (a static strip that was on the page from the start). Defaults by tone, as `Alert` does: `alert` for warning and danger, `status` for the rest. |
+| `labels` | `Partial<BannerLabels>` |  |  | Built-in text, any subset replaced (see [`BannerLabels`](#bannerlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `BANNER_LABELS`: `BannerLabels` — English defaults of {@link BannerLabels}.
+- `BANNER_LABELS`: `BannerLabels` — English defaults of [`BannerLabels`](#bannerlabels).
 
 ## Usage
 
@@ -82,7 +79,7 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 
 ```ts
 Banner({
-  variant: "accent",
+  tone: "accent",
   body: "Workspaces are here: one account, every team.",
   action: { label: "See what changed", href: "/changelog/workspaces" },
   dismissible: true,
@@ -97,7 +94,7 @@ Banner({
     <a class="banner__action" href="/changelog/workspaces">See what changed</a>
   </div>
   <button type="button" class="banner__close" data-dismiss aria-label="Dismiss">
-    <svg width="16" height="16" width="2" …>…</svg>
+    <svg width="16" height="16" …>…</svg>
   </button>
 </div>
 ```
@@ -106,7 +103,7 @@ Banner({
 
 ```ts
 Banner({
-  variant: "warning",
+  tone: "warning",
   sticky: true,
   body: "Read-only until 03:00 UTC while we move the database.",
   action: { label: "Status page", href: "https://status.acme.com" },
@@ -117,7 +114,7 @@ Banner({
 <div class="banner banner--warning banner--sticky" role="alert" data-banner="">
   <div class="banner__inner">
     <span class="banner__icon" aria-hidden="true">
-      <svg width="15" height="15" width="2" …>…</svg>
+      <svg width="15" height="15" …>…</svg>
     </span>
     <span class="banner__body">Read-only until 03:00 UTC while we move the database.</span>
     <a class="banner__action" href="https://status.acme.com">Status page</a>

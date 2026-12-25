@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 
 /** Columns from 992px up (one below 576, two between). */
 export type FeatureGridColumns = "2" | "3" | "4";
@@ -13,8 +14,8 @@ export type FeatureGridAlign = "start" | "center";
 export type FeatureGridHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type FeatureItem = {
-  /** An `Icon(...)`, drawn in a chip above the title. */
-  icon?: Html;
+  /** An icon's name or markup of your own, drawn in a chip above the title. */
+  icon?: IconSlot;
   title: string | Html;
   text: string | Html;
   /** Makes the whole item a link (stretched over the card), marked by an arrow after the title. */
@@ -31,6 +32,7 @@ export type FeatureGridProps = {
   align?: FeatureGridAlign;
   /** The items' titles' heading level — one below the heading the grid sits under. @default 3 */
   headingLevel?: FeatureGridHeadingLevel;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -64,7 +66,7 @@ export function FeatureGrid(props: FeatureGridProps): Html {
   const item = (f: FeatureItem) =>
     html`
       <div class="${cx("feature-grid__item", f.href && "feature-grid__item--link")}">${f.icon &&
-        html`<span class="feature-grid__icon" aria-hidden="true">${f.icon}</span>`}${heading(
+        html`<span class="feature-grid__icon" aria-hidden="true">${iconOf(f.icon, 20)}</span>`}${heading(
           level,
           f.href
             ? html`<a class="feature-grid__link" href="${f.href}">${f.title}<span class="feature-grid__arrow"

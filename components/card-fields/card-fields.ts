@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { FormField, FormGrid } from "../form-field/form-field.ts";
+import { type FieldA11y, FormField, FormGrid } from "../form-field/form-field.ts";
 import { Input, type ValidationMessages } from "../input/input.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
@@ -22,11 +22,11 @@ export type CardFieldsLabels = {
   expiryPlaceholder: string;
   /** Placeholder of the security-code field. @default "123" */
   cvcPlaceholder: string;
-  /** The message for a complete number that fails the checksum (`luhn`). @default "Check the card number" */
+  /** The message for a complete number that fails the checksum (`luhn`). @default "Check the card number." */
   luhn: string;
-  /** The message for an expiry date in the past. @default "This card has expired" */
+  /** The message for an expiry date in the past. @default "This card has expired." */
   expired: string;
-  /** The message for an expiry month outside 01–12, when `messages.expiry` gives none. @default "Enter MM/YY" */
+  /** The message for an expiry month outside 01–12, when `messages.expiry` gives none. @default "Enter MM/YY." */
   expiryFormat: string;
   /** Brand shown beside the number for an Amex prefix. @default "Amex" */
   amex: string;
@@ -51,9 +51,9 @@ export const CARD_FIELDS_LABELS: CardFieldsLabels = {
   numberPlaceholder: "1234 5678 9012 3456",
   expiryPlaceholder: "MM/YY",
   cvcPlaceholder: "123",
-  luhn: "Check the card number",
-  expired: "This card has expired",
-  expiryFormat: "Enter MM/YY",
+  luhn: "Check the card number.",
+  expired: "This card has expired.",
+  expiryFormat: "Enter MM/YY.",
   amex: "Amex",
   visa: "Visa",
   mastercard: "Mastercard",
@@ -69,6 +69,8 @@ export type CardFieldsProps = {
   fields?: CardFieldPart[];
   /** Required for every rendered part (default), or per part. */
   required?: boolean | Partial<Record<CardFieldPart, boolean>>;
+  /** Shown under each required part left empty, instead of the browser's wording. */
+  requiredMessage?: string;
   /**
    * Also check the number's Luhn checksum (offline; catches a mistyped
    * digit, says nothing about whether the card exists). Off by default —
@@ -78,7 +80,7 @@ export type CardFieldsProps = {
   /** Built-in text, any subset replaced: field labels, placeholders, the script's messages, brand names (see {@link CardFieldsLabels}). */
   labels?: Partial<CardFieldsLabels>;
   /**
-   * Validator messages per part (shown for a missing or malformed value).
+   * Validator messages per part, shown for a malformed value.
    * The checksum and expired messages are `labels.luhn` / `labels.expired`.
    */
   messages?: Partial<Record<CardFieldPart, string>>;
@@ -93,6 +95,7 @@ export type CardFieldsProps = {
    */
   values?: Partial<Record<"name" | "expiry", string>>;
   disabled?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -124,16 +127,14 @@ export function CardFields(props: CardFieldsProps): Html {
   const field = (part: CardFieldPart): Html => {
     const id = fieldId(part);
     const required = isRequired(part);
-    const messages: ValidationMessages = { required: props.messages?.[part], pattern: props.messages?.[part] };
-    const control = (a: { id: string; describedBy?: string; invalid: boolean }) => {
+    const messages: ValidationMessages = { pattern: props.messages?.[part] };
+    const control = (a: FieldA11y) => {
       const common = {
-        id: a.id,
+        ...a,
         name: id,
-        required,
+        requiredMessage: props.requiredMessage,
         disabled: props.disabled,
-        invalid: a.invalid,
         messages,
-        attrs: { "aria-describedby": a.describedBy },
       };
       switch (part) {
         case "number":
@@ -148,7 +149,6 @@ export function CardFields(props: CardFieldsProps): Html {
                 placeholder: labels.numberPlaceholder,
                 extraClass: "input-group__control card-fields__number",
                 attrs: {
-                  ...common.attrs,
                   inputmode: "numeric",
                   "data-card-number": "",
                 },
@@ -160,10 +160,10 @@ export function CardFields(props: CardFieldsProps): Html {
             type: "text",
             autocomplete: "cc-exp",
             pattern: "(0[1-9]|1[0-2])/[0-9]{2}",
-            maxLength: 5,
+            // MM/YYYY, as some browsers fill it; the script makes it MM/YY.
+            maxLength: 7,
             placeholder: labels.expiryPlaceholder,
             attrs: {
-              ...common.attrs,
               inputmode: "numeric",
               "data-card-expiry": "",
             },
@@ -175,7 +175,7 @@ export function CardFields(props: CardFieldsProps): Html {
             type: "text",
             autocomplete: "cc-name",
             value: props.values?.name,
-            attrs: { ...common.attrs, "data-card-name": "" },
+            attrs: { "data-card-name": "" },
           });
         case "cvc":
           return Input({
@@ -185,7 +185,7 @@ export function CardFields(props: CardFieldsProps): Html {
             pattern: "[0-9]{3}",
             maxLength: 3,
             placeholder: labels.cvcPlaceholder,
-            attrs: { ...common.attrs, inputmode: "numeric", "data-card-cvc": "" },
+            attrs: { inputmode: "numeric", "data-card-cvc": "" },
           });
       }
     };

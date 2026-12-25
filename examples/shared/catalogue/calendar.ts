@@ -54,6 +54,10 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           }),
         )
       ),
+      caseOf(
+        "a month with no events — a phone's list says so instead of standing empty (#cat-cal-none)",
+        Calendar({ id: "cat-cal-none", year: 2026, month: 11, events: [] }),
+      ),
     ],
   };
 }

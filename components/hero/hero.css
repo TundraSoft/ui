@@ -40,16 +40,6 @@
   max-width: 40rem;
 }
 
-.hero__eyebrow {
-  margin: 0;
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: var(--letter-spacing-caps);
-  text-transform: uppercase;
-  color: var(--color-accent);
-}
-
 /* The scale stays above a Section's titles at every width, on a phone
    too: lg (38px at 375) over a Section level-1 (30px), md (30px) over a
    Section level-2 (27px). */
@@ -107,11 +97,11 @@
   margin-block-start: var(--space-10);
 }
 
-/* The first screen: at least the viewport minus the sticky header, the
+/* The first screen: at least the viewport minus the layout's header, the
    inner block centred in the room left by the footer. `vh` first for a
    2022 browser without the small-viewport units. */
 .hero--fill {
-  --hero-fill-offset: var(--scroll-padding-top);
+  --hero-fill-offset: var(--layout-header-room, var(--scroll-padding-top));
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - var(--hero-fill-offset));
@@ -161,12 +151,16 @@
 }
 
 .hero--accent {
-  background: var(--color-surface-sunken);
+  --hero-ground: var(--color-surface-sunken);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: linear-gradient(
-      160deg,
-      color-mix(in oklab, var(--color-accent) 14%, var(--color-canvas)),
-      var(--color-canvas) 60%
+    /* The tint is this variant's own backdrop: a theme's replaces it. */
+    background-image: var(
+      --hero-backdrop,
+      linear-gradient(
+        160deg,
+        color-mix(in oklab, var(--color-accent) 14%, var(--color-canvas)),
+        var(--color-canvas) 60%
+      )
     );
   }
 }

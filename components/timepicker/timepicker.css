@@ -30,7 +30,7 @@
   height: var(--control-height-md);
   padding-inline: var(--space-3) var(--space-1);
   color: var(--color-text);
-  font-size: var(--font-size-base);
+  font-size: max(var(--field-font-size-min), var(--font-size-base));
   font-variant-numeric: tabular-nums;
   cursor: text;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
@@ -39,8 +39,16 @@
 /* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
    on a button inside draws none. A browser without :has() keeps :focus-within. */
 .timepicker__field:has(:focus-visible) {
-  @mixin focus-ring 1px;
+  @mixin focus-ring var(--ring-offset-tight);
   border-color: var(--color-primary);
+}
+
+/* `readonly`: Input's read-only look. */
+.timepicker--readonly .timepicker__field {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  box-shadow: none;
+  cursor: default;
 }
 
 /* Server-rendered error, or the validator's mark on the hours segment
@@ -131,7 +139,7 @@
   }
 
   &:focus-visible {
-    outline-offset: -1px;
+    outline-offset: var(--ring-offset-inset);
   }
 
   &:disabled {
@@ -139,17 +147,7 @@
   }
 }
 
-/* `clearable`: the × before the toggle, the same 28px target. */
-.timepicker__clear {
-  min-width: 28px;
-  min-height: 28px;
-
-  &:focus-visible {
-    outline-offset: -1px;
-  }
-}
-
-/* The clear button pushes the toggle to the end; without one the toggle does it itself. */
+/* `clearable`: the × before the toggle. The clear button pushes the toggle to the end; without one the toggle does it itself. */
 .timepicker__clear:not([hidden]) {
   margin-inline-start: auto;
 
@@ -170,7 +168,7 @@
   height: var(--control-height-sm);
   padding-inline: var(--space-2) 0;
   border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
+  font-size: max(var(--field-font-size-min), var(--font-size-sm));
 }
 
 .timepicker--sm .timepicker__segment {
@@ -192,7 +190,7 @@
   top: calc(100% + var(--space-1));
   inset-inline-start: 0;
   z-index: var(--z-popover);
-  transform-origin: top left;
+  transform-origin: top var(--origin-start);
   translate: var(--float-shift-x, 0px) 0;
   animation: ui-drop-in var(--duration-enter) var(--ease-out);
   min-width: 100%;
@@ -205,14 +203,14 @@
   }
 
   &:focus-visible {
-    @mixin focus-ring 1px;
+    @mixin focus-ring var(--ring-offset-tight);
   }
 }
 
 .timepicker--end .timepicker__list {
   inset-inline-start: auto;
   inset-inline-end: 0;
-  transform-origin: top right;
+  transform-origin: top var(--origin-end);
 }
 
 .timepicker__list.is-closing {
@@ -225,7 +223,7 @@
 }
 
 .timepicker--above.timepicker--end .timepicker__list {
-  transform-origin: bottom right;
+  transform-origin: bottom var(--origin-end);
 }
 
 /* The list must stay in its own box; the root steps above siblings while open. */
@@ -285,10 +283,17 @@
 @media (forced-colors: active) {
   .timepicker__slot[data-active] {
     outline: var(--ring-width) solid Highlight;
-    outline-offset: calc(-1 * var(--ring-width));
+    outline-offset: var(--ring-offset-inset);
   }
 
   .timepicker__segment:focus {
     outline: var(--ring-width) solid Highlight;
+  }
+}
+
+/* A touch screen: a slot is a 44px-tall row of its scrolling list. */
+@media (pointer: coarse) {
+  .timepicker__slot {
+    min-height: var(--control-height-lg-base);
   }
 }

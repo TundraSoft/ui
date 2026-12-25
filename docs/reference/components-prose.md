@@ -46,23 +46,23 @@ normally with `html` instead.
 
 The words a `Prose` block hands its script.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `region` | `string` | yes | The name a code block (`<pre>`) gets while it is a tab stop (its lines overflow). @default "Code" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `region` | `string` | yes | `"Code"` | The name a code block (`<pre>`) gets while it is a tab stop (its lines overflow). |
 
 ### `ProseProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `content` | `Html` | yes | Rendered content — a document body, a Markdown preview, help text. |
-| `size` | `ProseSize` |  | Default: "md". |
-| `measure` | `boolean` |  | Cap the line length at `--layout-measure` (70ch). |
-| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link ProseLabels}. |
-| `attrs` | `Attrs` |  | Extra attributes on the wrapper; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content` | `Html` | yes |  | Rendered content — a document body, a Markdown preview, help text. |
+| `size` | `ProseSize` |  | `"md"` |  |
+| `measure` | `boolean` |  |  | Cap the line length at `--layout-measure` (70ch). |
+| `labels` | `Partial<ProseLabels>` |  |  | Built-in text, any subset replaced — see [`ProseLabels`](#proselabels). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the wrapper; a `class` merges. |
 
 ## Constants
 
-- `PROSE_LABELS`: `ProseLabels` — English defaults of {@link ProseLabels}.
+- `PROSE_LABELS`: `ProseLabels` — English defaults of [`ProseLabels`](#proselabels).
 
 ## Usage
 

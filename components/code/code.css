@@ -96,7 +96,7 @@
 
 /* A block that overflows is a tab stop (shared/js/scroll.js) so the keyboard can scroll it. */
 .code__pre:focus-visible {
-  @mixin focus-ring calc(-1 * var(--ring-width));
+  @mixin focus-ring var(--ring-offset-inset);
 }
 
 .code__body {
@@ -130,6 +130,9 @@
 
 /* An emphasised line: a sunken wash and an accent rule at the start. */
 .code__line--hl {
+  /* The muted tone is under 4.5:1 on the wash. */
+  --code-punct: var(--color-text);
+
   background: var(--color-surface);
   @supports (color: color-mix(in oklab, red, blue)) {
     background: color-mix(in oklab, var(--color-accent) 8%, var(--color-surface-sunken));

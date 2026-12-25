@@ -151,7 +151,7 @@
   }
 
   &:focus-visible {
-    outline-offset: 1px;
+    outline-offset: var(--ring-offset-tight);
   }
   transition: scale var(--duration-fast) var(--ease-out);
 

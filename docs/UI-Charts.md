@@ -47,6 +47,9 @@ const csp = [
 ].join("; ");
 ```
 
+That is the policy for a self-hosted bundle. With `ui.css` from the CDN too, `style-src` also lists
+`https://cdn.jsdelivr.net` (see [CSP](./UI-Getting-Started.md#csp)).
+
 They change only when the version does, with `integrity`; the browser suite hashes what the engine really injects and
 fails when the list is out of date. Everything else the engine styles goes through the CSSOM, which a style policy does
 not restrict.

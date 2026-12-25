@@ -46,7 +46,7 @@
   display: none;
 }
 
-@media (max-width: 767.98px) {
+@media screen and (max-width: 767.98px) {
   .js .action-strip:not(.action-strip--always) {
     > .action-strip__items {
       display: none;
@@ -123,13 +123,13 @@
   }
 }
 
-@media (min-width: 768px) {
+@media screen and (min-width: 768px) {
   .js {
     @mixin action-strip-folded;
   }
 }
 
-@media (scripting: enabled) and (min-width: 768px) {
+@media screen and (scripting: enabled) and (min-width: 768px) {
   @mixin action-strip-folded;
 }
 
@@ -247,7 +247,7 @@
   @mixin press 0.99;
 
   &:focus-visible {
-    outline-offset: calc(var(--ring-offset) * -1);
+    outline-offset: var(--ring-offset-inset);
   }
 }
 

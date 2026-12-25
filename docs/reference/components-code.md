@@ -15,7 +15,7 @@ codeHtml(trusted: string): Html
 ```
 
 Highlighted markup a server-side highlighter produced, as `Html` for
-{@link CodeBlockProps.highlighted}. ONLY EVER PASS MARKUP THE SERVER
+[`CodeBlockProps.highlighted`](#codeblockprops). ONLY EVER PASS MARKUP THE SERVER
 GENERATED FROM CODE IT HOLDS — never user input, never a request body:
 this is `raw()`, nothing is escaped.
 
@@ -47,33 +47,34 @@ How tall the block may grow before it scrolls inside itself: the kit's `maxHeigh
 
 The words a `CodeBlock` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `copy` | `string` | yes | Accessible name of the copy button. @default "Copy code" |
-| `copied` | `string` | yes | Announced (and held by the button for two seconds) after a copy. @default "Copied" |
-| `region` | `string` | yes | The code's name while it is a tab stop (it overflows): the block's `title` wins. @default "Code" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `copy` | `string` | yes | `"Copy code"` | Accessible name of the copy button. |
+| `copied` | `string` | yes | `"Copied"` | Announced (and held by the button for two seconds) after a copy. |
+| `failed` | `string` | yes | `"Could not copy."` | Announced at once when the browser refused the copy. |
+| `region` | `string` | yes | `"Code"` | The code's name while it is a tab stop (it overflows): the block's `title` wins. |
 
 ### `CodeBlockProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `code` | `string` |  | The source, escaped like any text. Give this *or* `highlighted`. With a `language` that code.js knows (`json`, `bash`, `css`, `html`, `js`, `ts`, `python`, `php`, `java`) the block is coloured on the page by a small best-effort tokenizer; any other language renders plain. |
-| `highlighted` | `Html` |  | Markup a server-side highlighter produced — Prism, highlight.js or Shiki with class themes — wrapped with {@link codeHtml}. The kit colours both libraries' class names (`.token.keyword`, `.hljs-keyword`) and its own `.tok-*` set from the theme's tokens. Hand-written markup marks a run inside a line the same way: `<span class="tok-mark">` emphasises it, `tok-quiet` quietens it. TRUSTED: only ever markup the server made from code it holds. |
-| `language` | `string` |  | Shown as a chip in the header and set as `language-<x>` on `<code>`. |
-| `title` | `string` |  | A file name or caption in the header. |
-| `aside` | `Html` |  | Beside the title, before the copy button: a status badge, a link. |
-| `lineNumbers` | `boolean` |  | Number the lines (CSS counters; never part of the copied text). |
-| `highlightLines` | `number[]` |  | 1-based lines to emphasise — a changed line, the one a doc talks about. |
-| `wrap` | `boolean` |  | Wrap long lines instead of scrolling sideways. |
-| `maxHeight` | `CodeBlockSize` |  | Cap the height; the block scrolls inside itself past it. |
-| `copy` | `boolean` |  | A copy button in the header, copying the raw source. @default true |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CodeBlockLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  |  |
+| `code` | `string` |  |  | The source, escaped like any text. Give this *or* `highlighted`. With a `language` that code.js knows (`json`, `bash`, `css`, `html`, `js`, `ts`, `python`, `php`, `java`) the block is coloured on the page by a small best-effort tokenizer; any other language renders plain. |
+| `highlighted` | `Html` |  |  | Markup a server-side highlighter produced — Prism, highlight.js or Shiki with class themes — wrapped with [`codeHtml`](#codehtml). The kit colours both libraries' class names (`.token.keyword`, `.hljs-keyword`) and its own `.tok-*` set from the theme's tokens. Hand-written markup marks a run inside a line the same way: `<span class="tok-mark">` emphasises it, `tok-quiet` quietens it. TRUSTED: only ever markup the server made from code it holds. |
+| `language` | `string` |  |  | Shown as a chip in the header and set as `language-<x>` on `<code>`. |
+| `title` | `string` |  |  | A file name or caption in the header. |
+| `aside` | `Html` |  |  | Beside the title, before the copy button: a status badge, a link. |
+| `lineNumbers` | `boolean` |  |  | Number the lines (CSS counters; never part of the copied text). |
+| `highlightLines` | `number[]` |  |  | 1-based lines to emphasise — a changed line, the one a doc talks about. |
+| `wrap` | `boolean` |  |  | Wrap long lines instead of scrolling sideways. |
+| `maxHeight` | `CodeBlockSize` |  |  | Cap the height; the block scrolls inside itself past it. |
+| `copy` | `boolean` |  | `true` | A copy button in the header, copying the raw source. |
+| `labels` | `Partial<CodeBlockLabels>` |  |  | Built-in text, any subset replaced (see [`CodeBlockLabels`](#codeblocklabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `CODE_BLOCK_LABELS`: `CodeBlockLabels` — English defaults of {@link CodeBlockLabels}.
+- `CODE_BLOCK_LABELS`: `CodeBlockLabels` — English defaults of [`CodeBlockLabels`](#codeblocklabels).
 
 ## Usage
 
@@ -100,12 +101,15 @@ CodeBlock({
     <span class="code__title">routes/projects.ts</span>
     <span class="code__lang">ts</span>
     <span class="code__copy">
-      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="import { Card } from &quot;@tundralibs/ui/card&quot;; export const ProjectCard = (p: Project) =&gt; Card({ title: p.name, body: p.summary }); " data-copy-announce="Copied" aria-label="Copy code">
+      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="import { Card } from &quot;@tundralibs/ui/card&quot;; export const ProjectCard = (p: Project) =&gt; Card({ title: p.name, body: p.summary }); " data-copy-announce="Copied" data-label-failed="Could not copy." aria-label="Copy code">
         <span class="btn__copy-icon" aria-hidden="true">
           <span class="btn__copy-glyph">
-            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </span>
           <svg width="15" height="15" …>…</svg>
+          <span class="btn__copy-cross">
+            <svg width="15" height="15" …>…</svg>
+          </span>
         </span>
         <span class="sr-only">Copy code</span>
       </button>
@@ -140,12 +144,15 @@ CodeBlock({
   <figcaption class="code__header">
     <span class="code__lang">js</span>
     <span class="code__copy">
-      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="const n = 1;" data-copy-announce="Copied" aria-label="Copy code">
+      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="const n = 1;" data-copy-announce="Copied" data-label-failed="Could not copy." aria-label="Copy code">
         <span class="btn__copy-icon" aria-hidden="true">
           <span class="btn__copy-glyph">
-            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </span>
           <svg width="15" height="15" …>…</svg>
+          <span class="btn__copy-cross">
+            <svg width="15" height="15" …>…</svg>
+          </span>
         </span>
         <span class="sr-only">Copy code</span>
       </button>
@@ -187,12 +194,15 @@ CodeBlock({
       <span class="badge badge--success">201 Created</span>
     </span>
     <span class="code__copy">
-      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="{ &quot;id&quot;: &quot;lnk_8Hq2&quot; } // the new link" data-copy-announce="Copied" aria-label="Copy code">
+      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="{ &quot;id&quot;: &quot;lnk_8Hq2&quot; } // the new link" data-copy-announce="Copied" data-label-failed="Could not copy." aria-label="Copy code">
         <span class="btn__copy-icon" aria-hidden="true">
           <span class="btn__copy-glyph">
-            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </span>
           <svg width="15" height="15" …>…</svg>
+          <span class="btn__copy-cross">
+            <svg width="15" height="15" …>…</svg>
+          </span>
         </span>
         <span class="sr-only">Copy code</span>
       </button>
@@ -228,12 +238,15 @@ CodeBlock({
   <figcaption class="code__header">
     <span class="code__lang">bash</span>
     <span class="code__copy">
-      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="deno task build deno task build:demos CI=1 HERMETIC=1 deno task test " data-copy-announce="Copied" aria-label="Copy commands">
+      <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="deno task build deno task build:demos CI=1 HERMETIC=1 deno task test " data-copy-announce="Copied" data-label-failed="Could not copy." aria-label="Copy commands">
         <span class="btn__copy-icon" aria-hidden="true">
           <span class="btn__copy-glyph">
-            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </span>
           <svg width="15" height="15" …>…</svg>
+          <span class="btn__copy-cross">
+            <svg width="15" height="15" …>…</svg>
+          </span>
         </span>
         <span class="sr-only">Copy commands</span>
       </button>
@@ -257,6 +270,6 @@ Classes defined by `components/code/code.css` — structural, token-driven; over
 
 ## Behaviour
 
-`components/code/code.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/code/code.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-highlight`, `data-highlighted`.

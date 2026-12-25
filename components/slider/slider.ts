@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 
 /**
  * The text a range slider carries besides its own label. (A single slider
@@ -31,9 +32,15 @@ export type SliderProps = {
   label?: string;
   /**
    * Accessible name when nothing visible names the slider: of the input,
-   * or of the pair of thumbs when `range` is set.
+   * or of the pair of thumbs when `range` is set. Wins over `labelledBy`.
    */
   ariaLabel?: string;
+  /**
+   * Id of the visible label that names the slider (a FormField passes it).
+   * A range takes it on the pair, and each thumb is that label followed by
+   * its own word ("Price From").
+   */
+  labelledBy?: string;
   /**
    * Show the live value without a label of the slider's own — for a
    * Slider inside a `FormField`, whose label already names it. The value
@@ -67,8 +74,8 @@ export type SliderProps = {
   /** Built-in text of a range, any subset replaced — see {@link SliderLabels}. */
   labels?: Partial<SliderLabels>;
   /**
-   * `(v) => "12 workers"`. Pluralise here, not in the template. On a
-   * range it formats each value, and is each thumb's `aria-valuetext`.
+   * `(v) => "12 workers"`. Pluralise here, not in the template. Its text
+   * is the input's `aria-valuetext` too; a range formats each value.
    */
   format?: (value: number) => string;
   /**
@@ -84,9 +91,26 @@ export type SliderProps = {
   scale?: string[];
   /** Disables the input (both inputs of a range): it does not move and is not posted. */
   disabled?: boolean;
+  /** Paint the error state (a server-side `RapidFormError` for this field): danger thumbs and `aria-invalid`. */
+  invalid?: boolean;
+  /** Id(s) of the text that describes the slider (a FormField's help or error) → `aria-describedby`. */
+  describedBy?: string;
+  /** Goes on the input, as on every other field. A slider always holds a value, so it is always met. */
+  required?: boolean;
+  /** Shown if `required` ever fails (a page that replaces the input's rules itself). */
+  requiredMessage?: string;
   /** Attributes for the root element; `class` merges. */
   attrs?: Attrs;
 };
+
+/** The field contract's attributes, on every input of a slider. */
+const fieldAttrs = (props: SliderProps): Attrs => ({
+  disabled: props.disabled ? "" : undefined,
+  required: props.required ? "" : undefined,
+  "data-msg-required": props.required ? props.requiredMessage : undefined,
+  "aria-invalid": props.invalid ? "true" : undefined,
+  "aria-describedby": props.describedBy,
+});
 
 /** What the readout shows for one value, the way slider.js writes it as a thumb moves. */
 function valueText(props: SliderProps, value: number, min: number, step: number): string {
@@ -159,8 +183,11 @@ export function Slider(props: SliderProps): Html {
           step="${step}"
           value="${value}"
           ${renderAttrs({
-            disabled: props.disabled ? "" : undefined,
-            "aria-label": props.ariaLabel,
+            // Only when the words say more than the number the browser reads out anyway.
+            "aria-valuetext": initial === String(value) ? undefined : initial,
+            ...fieldAttrs(props),
+            // Its own `label` already reaches the input, beside a FormField's.
+            ...nameAttrs({ ariaLabel: props.ariaLabel, labelledBy: props.label ? undefined : props.labelledBy }),
           })}
         ><span class="slider__track"></span><span class="slider__fill"></span>${ticks}<span class="slider__thumb"></span>
       </div>${props
@@ -197,9 +224,11 @@ function rangeSlider(props: SliderProps): Html {
   const stepped = !!props.scale?.length;
   const active = [from, to].map((value) => Math.round((value - min) / step));
   const texts = [from, to].map((value) => valueText(props, value, min, step));
-  const readout = labels.range.replace("{from}", () => texts[0]).replace("{to}", () => texts[1]);
+  const readout = fillLabel(labels.range, { from: texts[0], to: texts[1] });
   const endId = `${props.id}-end`;
-  const labelId = props.label ? `${props.id}-label` : undefined;
+  // (Beside a FormField's label, `<id>-label`, the slider's own is only text.)
+  const labelId = props.label && !props.labelledBy ? `${props.id}-label` : undefined;
+  const labelledBy = props.ariaLabel ? undefined : props.labelledBy ?? labelId;
 
   const thumb = (which: "from" | "to", id: string, name: string, value: number, text: string) =>
     html`<label class="slider__thumb-label" id="${id}-thumb-label" for="${id}">${labels[which]}</label><input${
@@ -212,11 +241,11 @@ function rangeSlider(props: SliderProps): Html {
         max: String(max),
         step: String(step),
         value: String(value),
-        "aria-labelledby": labelId ? `${labelId} ${id}-thumb-label` : `${id}-thumb-label`,
+        "aria-labelledby": labelledBy ? `${labelledBy} ${id}-thumb-label` : `${id}-thumb-label`,
         // Only when the words say more than the number the browser reads out anyway.
         "aria-valuetext": text === String(value) ? undefined : text,
         [`data-slider-${which}`]: "",
-        disabled: props.disabled ? "" : undefined,
+        ...fieldAttrs(props),
       })
     }>`;
 
@@ -238,7 +267,8 @@ function rangeSlider(props: SliderProps): Html {
   }>${
     props.label || props.showValue
       ? html`<div class="slider__head">${
-        props.label && html`<label class="slider__label" id="${labelId}" for="${props.id}">${props.label}</label>`
+        props.label &&
+        html`<label${renderAttrs({ class: "slider__label", id: labelId, for: props.id })}>${props.label}</label>`
       }${
         props.showValue === false
           ? ""
@@ -248,9 +278,9 @@ function rangeSlider(props: SliderProps): Html {
   }<div${
     renderAttrs({
       class: "slider__control",
-      role: labelId || props.ariaLabel ? "group" : undefined,
-      "aria-labelledby": labelId,
-      "aria-label": labelId ? undefined : props.ariaLabel,
+      role: labelledBy || props.ariaLabel ? "group" : undefined,
+      "aria-labelledby": labelledBy,
+      "aria-label": props.ariaLabel,
     })
   }>${thumb("from", props.id, props.name, from, texts[0])}${
     thumb("to", endId, `${props.name}_end`, to, texts[1])

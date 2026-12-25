@@ -28,13 +28,14 @@
   display: flex;
   align-items: center;
   height: var(--control-height-md);
-  padding-inline: var(--space-2) var(--space-3);
+  /* Where an Input's text starts; the text itself adds nothing. */
+  padding-inline: var(--space-3);
 }
 
 /* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
    on a button inside draws none. A browser without :has() keeps :focus-within. */
 .combobox__field:has(:focus-visible) {
-  @mixin focus-ring 1px;
+  @mixin focus-ring var(--ring-offset-tight);
   border-color: var(--color-primary);
 }
 
@@ -69,12 +70,12 @@
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
-  padding-inline-start: var(--space-2);
+  padding-inline-start: 0;
   border: none;
   outline: none;
   background: transparent;
   font: inherit;
-  font-size: var(--font-size-base);
+  font-size: max(var(--field-font-size-min), var(--font-size-base));
   color: var(--color-text);
 }
 
@@ -148,15 +149,17 @@
 /* `size`: the heights and type of `Input({ size })`. */
 .combobox--sm .combobox__field {
   height: var(--control-height-sm);
+  padding-inline: var(--space-2);
   border-radius: var(--radius-sm);
 }
 
 .combobox--sm .combobox__input {
-  font-size: var(--font-size-sm);
+  font-size: max(var(--field-font-size-min), var(--font-size-sm));
 }
 
 .combobox--lg .combobox__field {
   height: var(--control-height-lg);
+  padding-inline: var(--space-4);
 }
 
 .combobox--lg .combobox__input {
@@ -239,7 +242,7 @@
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: var(--font-size-sm);
+  font-size: max(var(--field-font-size-min), var(--font-size-sm));
 
   &::placeholder {
     color: var(--color-text-subtle);
@@ -389,7 +392,21 @@
   min-height: var(--control-height-md);
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1) var(--space-2);
+}
+
+/* The tokens sit close to the frame; the text keeps an Input's inset. */
+.combobox--multi .combobox__input {
+  padding-inline-start: var(--space-2);
+}
+
+.combobox--multi.combobox--sm .combobox__input {
+  padding-inline-start: var(--space-1);
+}
+
+.combobox--multi.combobox--lg .combobox__input {
+  padding-inline-start: var(--space-3);
 }
 
 /* A token is the kit's removable Chip (`.chip.chip--removable`, badge.css);
@@ -485,27 +502,7 @@
 /* createButton: a + beside the caret that opens the create form. */
 .combobox__create-open {
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
   margin-block: calc(var(--space-1) * -1);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-
-  &:hover:where(:not(:disabled)) {
-    background: var(--color-surface-sunken);
-    color: var(--color-text);
-  }
-
-  &:focus-visible {
-    outline-offset: 0;
-  }
 }
 
 /* createForm: the panel of fields under the field, placed (fixed) by
@@ -519,7 +516,7 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  transform-origin: top left;
+  transform-origin: top var(--origin-start);
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }
 
@@ -534,7 +531,7 @@
 
 .combobox__create-title {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-sm);
 }
 
@@ -563,7 +560,7 @@
 @media (forced-colors: active) {
   .combobox__option[data-active] {
     outline: var(--ring-width) solid Highlight;
-    outline-offset: calc(-1 * var(--ring-width));
+    outline-offset: var(--ring-offset-inset);
   }
 
   .combobox__tone {
