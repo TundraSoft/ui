@@ -45,15 +45,17 @@ export const RATING_LABELS: RatingLabels = {
 };
 
 export type RatingProps = {
+  /** The root's id; the radios are `<id>-1` … `<id>-<max>`. */
   id: string;
   /** Field name; the picked star submits as its number. */
   name?: string;
   /** Current value, 0–`max`; a half (4.5) shows as a half star when `readonly`. */
   value?: number;
-  /** @default 5 */
+  /** How many stars there are, the highest value that can be given. @default 5 */
   max?: number;
   /** Display only: no inputs, a `role="img"` with the value as its name. */
   readonly?: boolean;
+  /** The size of the stars: `sm`, `md` and `lg` draw them at 14, 20 and 28px, and a touch screen draws an interactive rating's larger. @default "md" */
   size?: RatingSize;
   /** The group's accessible name ("Your rating", "Average rating"); wins over `labelledBy`. @default `labels.name` ("Rating") */
   ariaLabel?: string;
@@ -67,6 +69,7 @@ export type RatingProps = {
   shape?: RatingShape;
   /** Clicking the picked star again clears the rating, as Delete and Backspace do (rating.js; `labels.clear` says so). */
   clearable?: boolean;
+  /** Disables every radio, so nothing can be picked or posted. */
   disabled?: boolean;
   /** A star must be picked: every radio carries `required`, so the browser or `Form({ validate })` reports none. */
   required?: boolean;

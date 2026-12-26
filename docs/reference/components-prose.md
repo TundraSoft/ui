@@ -55,7 +55,7 @@ The words a `Prose` block hands its script.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `content` | `Html` | yes |  | Rendered content — a document body, a Markdown preview, help text. |
-| `size` | `ProseSize` |  | `"md"` |  |
+| `size` | `ProseSize` |  | `"md"` | The text size; the headings scale with it. |
 | `measure` | `boolean` |  |  | Cap the line length at `--layout-measure` (70ch). |
 | `labels` | `Partial<ProseLabels>` |  |  | Built-in text, any subset replaced — see [`ProseLabels`](#proselabels). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the wrapper; a `class` merges. |

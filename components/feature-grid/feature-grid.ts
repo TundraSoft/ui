@@ -16,19 +16,22 @@ export type FeatureGridHeadingLevel = 2 | 3 | 4 | 5 | 6;
 export type FeatureItem = {
   /** An icon's name or markup of your own, drawn in a chip above the title. */
   icon?: IconSlot;
+  /** The item's title, a heading of `headingLevel`; with `href` it is the link's text. */
   title: string | Html;
+  /** The sentence under the title. */
   text: string | Html;
   /** Makes the whole item a link (stretched over the card), marked by an arrow after the title. */
   href?: string;
 };
 
 export type FeatureGridProps = {
+  /** The features, in order. */
   items: FeatureItem[];
-  /** @default "3" */
+  /** How many columns the items sit in from 992px up (one below 576px, two between). @default "3" */
   columns?: FeatureGridColumns;
-  /** @default "plain" */
+  /** `cards` draws each item in its own bordered panel; `plain` leaves it on the page ground. @default "plain" */
   variant?: FeatureGridVariant;
-  /** @default "start" */
+  /** How each item's icon and text are aligned. @default "start" */
   align?: FeatureGridAlign;
   /** The items' titles' heading level — one below the heading the grid sits under. @default 3 */
   headingLevel?: FeatureGridHeadingLevel;

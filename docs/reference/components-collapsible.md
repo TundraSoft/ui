@@ -45,19 +45,19 @@ The level of a row's heading (`<h2>` … `<h6>`).
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | The row's own id, on its root: `#<id>` (or the id of anything inside the row) in the address opens the row on arrival and on hashchange. The panel is `<id>-panel`. |
-| `title` | `string \| Html` | yes |  |  |
+| `title` | `string \| Html` | yes |  | The trigger's text, set as a heading. |
 | `meta` | `string \| Html` |  |  | Beside the title, before the open/close mark: a count, a status `Badge`, a short value ("3 filters"). Part of the trigger, so it is read with the title. |
-| `content` | `Html` | yes |  |  |
+| `content` | `Html` | yes |  | What the panel holds, shown while the row is open. |
 | `open` | `boolean` |  | `false` | Rendered open. |
 | `name` | `string` |  |  | Rows sharing a name are exclusive: opening one closes the others — the native `<details name>`, so it holds without the script in a browser that supports it. `Accordion` sets it to its own id. |
 | `headingLevel` | `CollapsibleHeadingLevel` |  | `3` | The level of the title's heading, to fit the page's outline (an FAQ under an `<h3>` section is `4`). The row keeps its own type size at any level. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root `<details>`; a `class` merges. |
 
 ### `AccordionProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The accordion's id: the rows share it as their `name` (unless `multiple`), and their default ids start with it. |
 | `items` | `Array<Omit<CollapsibleProps, "id" \| "name" \| "attrs" \| "headingLevel"> & { id?: string }>` | yes |  | Each row's `id` (default `<accordion id>-<index>`) is its deep-link target. |
 | `multiple` | `boolean` |  | `false` | Any number of rows open at once (filters, settings groups) instead of one at a time: the rows share no `name`. |
 | `headingLevel` | `CollapsibleHeadingLevel` |  | `3` | The level of every row's heading — see `CollapsibleProps.headingLevel`. |

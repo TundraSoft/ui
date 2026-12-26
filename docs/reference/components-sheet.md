@@ -22,8 +22,9 @@ free) by any element carrying `data-sheet-open="#<id>"`; closed by
 `dismissible` and `guard` narrow that). Slides in from `side` on a wide
 screen; below 768px it is always a bottom sheet with a drag handle,
 capped at 85% of the small viewport, scrolling inside, its footer clear
-of the home indicator. The header and footer stay put while the body
-scrolls. `sheet:open` (detail.opener) and `sheet:close` bubble from it.
+of the home indicator. Focus starts on a form's `autofocus` or first
+field, as in `Modal`. The header and footer stay put while the body
+scrolls. `sheet:open` (detail.trigger) and `sheet:close` bubble from it.
 
 ## Types
 
@@ -60,7 +61,7 @@ Panel width (height for a bottom sheet): sm 20rem, md 28rem, lg 40rem.
 | `body` | `string \| Html` | yes |  | The scrolling content. |
 | `footer` | `string \| Html` |  |  | Sticky row at the foot — the actions of a form in the sheet. |
 | `side` | `SheetSide` |  | `"end"` | Edge it slides in from. |
-| `size` | `SheetSize` |  | `"md"` |  |
+| `size` | `SheetSize` |  | `"md"` | The panel's width, or a bottom sheet's height, see [`SheetSize`](#sheetsize). |
 | `ariaLabel` | `string` |  |  | Accessible name when there is no visible title. |
 | `describedBy` | `string` |  |  | Ids (space-separated) of what describes the sheet (`aria-describedby`), read after its name. |
 | `headingLevel` | `DialogHeadingLevel` |  | `2` | The title's heading level. |
@@ -70,7 +71,7 @@ Panel width (height for a bottom sheet): sm 20rem, md 28rem, lg 40rem.
 | `dismissible` | `boolean` |  | `true` | `false`: the × stays, but the backdrop and Escape do nothing, so a misclick never throws away a half-filled form. |
 | `guard` | `boolean` |  |  | Ask before closing it while it holds unsaved input; see `Modal`'s `guard`. |
 | `resetOnClose` | `boolean` |  |  | Reset the forms inside whenever it closes; see `Modal`'s `resetOnClose`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; a `class` merges. |
 
 ## Constants
 
@@ -197,4 +198,4 @@ Events it fires (all bubble; `preventDefault()` on one that can be cancelled sto
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
 | `sheet:close` |  |  | on the dialog once it has closed |
-| `sheet:open` |  | `opener` | on the dialog once it is open |
+| `sheet:open` |  | `trigger` | on the dialog once it is open |

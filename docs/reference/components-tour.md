@@ -60,19 +60,19 @@ Where the card sits relative to the step's target; flipped by the script when th
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `target` | `string` |  |  | CSS selector of the element this step points at; none → the card is centred. A step whose target is not on the page is passed over and not counted in "2 of 5". |
-| `title` | `string \| Html` | yes |  |  |
-| `body` | `string \| Html` | yes |  |  |
-| `placement` | `TourPlacement` |  | `"bottom"` |  |
+| `title` | `string \| Html` | yes |  | The step's heading. |
+| `body` | `string \| Html` | yes |  | The step's content, under the heading. |
+| `placement` | `TourPlacement` |  | `"bottom"` | The side of the target the card sits on, see [`TourPlacement`](#tourplacement). |
 
 ### `TourProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required: `data-tour-start="#<id>"` on any element starts it. |
-| `steps` | `TourStep[]` | yes |  |  |
+| `steps` | `TourStep[]` | yes |  | The steps, in order. |
 | `ariaLabel` | `string` |  | `labels.name` ("Tour") | What the tour is called: read before each step's title. |
 | `headingLevel` | `HeadingLevel` |  | `3` | The level of each step's heading. |
-| `startOn` | `TourStart` |  | `"manual"` |  |
+| `startOn` | `TourStart` |  | `"manual"` | What starts the tour, see [`TourStart`](#tourstart). |
 | `storageKey` | `string` |  |  | A `localStorage` key under which finishing (or skipping) is recorded, so a `load` tour runs once per browser. Omit it and a `load` tour runs on every visit. |
 | `labels` | `Partial<TourLabels>` |  |  | Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |

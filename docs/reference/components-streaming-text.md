@@ -17,7 +17,7 @@ StreamingText(props: StreamingTextProps): Html
 Text that arrives a few words at a time — an AI reply, a log, a live
 transcript. Each new run of words sharpens into place and a caret
 marks the end while it streams. Fed by pushes on `channel`, or by a
-script through `uiStream.append(el, text)` / `uiStream.done(el)`.
+script through `uiStreamingText.append(el, text)` / `uiStreamingText.done(el)`.
 Without the script it shows the text the server rendered.
 
 ## Types
@@ -26,7 +26,7 @@ Without the script it shows the text the server rendered.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The root element's `id`. |
 | `text` | `string \| Html` |  |  | What is already there (a reply rendered whole, or the part streamed so far). |
 | `streaming` | `boolean` |  | `true` when `channel` is set | Still arriving: the caret blinks at the end and the region is `aria-busy`, so a screen reader waits for the whole reply instead of reading every word. |
 | `channel` | `string` |  |  | The live channel the words come on: each `rapid:push` on it appends `data.text` (plain text — pushed data is never markup) and `data.done: true` ends the stream. A push with `data.replace` sets the whole text instead. |

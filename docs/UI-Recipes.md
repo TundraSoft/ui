@@ -19,7 +19,7 @@ rAPId's, and do nothing on a page without its runtime, so leave them out or let 
 - **Plain HTML**: the same markup, served by your framework of choice. The behaviour script in `ui.js` keys off `data-*`
   attributes and ARIA roles, so selection, menus, filters, toasts and the palette work; what needs a server round trip
   (sort, pagination, uploads, live search) is an ordinary link or form.
-- Skim the [Components](./UI-Components.md) tour for the props, the [Reference](./Reference.md) for every one.
+- Skim the [Components](./UI-Components.md) pages for the props, the [Reference](./Reference.md) for every one.
 
 Imports used throughout (rAPId):
 
@@ -785,7 +785,7 @@ Selection, the bulk bar, the row strip and the filter still work from `ui.js`:
     <span class="data-table__title" id="invoices-title">Invoices</span>
     <span class="input-clear" data-input-clear>
       <input type="search" class="input input--sm" data-table-search="" placeholder="Filter this page" aria-label="Filter invoices">
-      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+      <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" hidden="">
         <svg width="14" height="14" …>…</svg>
       </button>
     </span>
@@ -817,20 +817,20 @@ Selection, the bulk bar, the row strip and the filter still work from `ui.js`:
           </th>
           <th class="data-table__cell--pinned" scope="col" aria-sort="descending">
             <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
-              Invoice
+              <span class="data-table__sort-name">Invoice</span>
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
           <th class="" scope="col">
             <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
-              Client
+              <span class="data-table__sort-name">Client</span>
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
           <th class="" scope="col">Status</th>
           <th class="data-table__num" scope="col">
             <a class="data-table__sort" id="invoices-sort-total" href="/invoices?sort=total&amp;dir=asc" data-action="/invoices?sort=total&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
-              Total
+              <span class="data-table__sort-name">Total</span>
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
@@ -1140,7 +1140,7 @@ const palette = Command({
   labels: { placeholder: "Jump to…" },
   items: [
     { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
-    { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
+    { label: "Contoso Ltd", group: "Clients", mark: "CL", href: "/clients/contoso" },
   ],
 });
 const CommandsFragment = template<{ q: string; items: { label: string; href?: string; group?: string }[] }>(
@@ -1229,7 +1229,7 @@ options on the client; for a few hundred options that is all you need:
         </span>
       </button>
     </div>
-    <span hidden data-shortcut="⌘+K" data-shortcut-label="Open the command palette"></span>
+    <span hidden data-shortcut="mod+K" data-shortcut-label="Open the command palette"></span>
     <div class="command__list" id="palette-list" role="listbox">
       <div class="command__group" role="presentation">Actions</div>
       <button class="command__item" id="palette-item-0" role="option" tabindex="-1" type="button" data-shortcut="N" data-shortcut-group="Actions" data-shortcut-label="New invoice" data-shortcut-activate="hidden" aria-keyshortcuts="N">
@@ -1245,7 +1245,7 @@ options on the client; for a few hundred options that is all you need:
       </button>
       <div class="command__group" role="presentation">Clients</div>
       <a class="command__item" id="palette-item-1" role="option" tabindex="-1" href="/clients/contoso">
-        <span class="command__item-badge">CL</span>
+        <span class="command__item-mark">CL</span>
         <span class="command__item-label">Contoso Ltd</span>
       </a>
       <div class="command__empty" role="option" aria-disabled="true" hidden="">No matches.</div>
@@ -1487,7 +1487,7 @@ The same markup, served by anything. The email field:
 
 ```html
 <div class="input-group input-group--email" data-email-domains>
-  <input type="text" class="input input-group__control" data-msg-required="Enter the part before the @." data-msg-pattern="Just the part before the @." autocapitalize="none" spellcheck="false" inputmode="email" data-email-local="" id="c-email" name="email" required="" pattern="[^@\s]+" autocomplete="off" aria-describedby="c-email-help" aria-labelledby="c-email-label">
+  <input type="text" class="input input-group__control" data-msg-required="Enter the part before the @." data-msg-pattern="Just the part before the @." autocapitalize="none" spellcheck="false" inputmode="email" data-email-local="" data-label-email-domain-refused="Use an address at one of these domains: {list}." id="c-email" name="email" required="" pattern="[^@\s]+(@[^@\s]+)?" autocomplete="off" aria-describedby="c-email-help" aria-labelledby="c-email-label">
   <span class="input-group__addon input-group__at" aria-hidden="true">@</span>
   <span class="input-group__addon">
     <div class="select" data-select data-validate-group>
@@ -1632,7 +1632,7 @@ phone and the website field:
       </template>
     </div>
   </span>
-  <input type="tel" class="input input-group__control" inputmode="tel" id="c-phone" name="phone" pattern="[0-9 \(\)\-]{4,20}" autocomplete="tel-national" aria-labelledby="c-phone-label">
+  <input type="tel" class="input input-group__control" inputmode="tel" data-tel-national="" data-label-country-code-refused="This country code is not in the list. Enter the number without it." id="c-phone" name="phone" pattern="(\+[0-9 \(\)\-]{1,5})?[0-9 \(\)\-]{4,20}" autocomplete="tel-national" aria-labelledby="c-phone-label">
 </div>
 
 <div class="input-group input-group--url" data-url-scheme>

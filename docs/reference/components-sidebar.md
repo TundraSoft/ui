@@ -55,7 +55,7 @@ A labelled, non-collapsing group of links (`Sidebar({ sections })`).
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `label` | `string \| Html` |  |  | The group's heading; on the collapsed rail it gives way to a rule. |
-| `items` | `MenuItem[]` | yes |  |  |
+| `items` | `MenuItem[]` | yes |  | The group's links. |
 
 ### `SidebarTogglePosition`
 
@@ -68,9 +68,9 @@ Where the desktop collapse toggle sits.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The `<aside>`'s id, which the menus' ids derive from. Without it there is no collapse toggle, resize handle or close button. |
 | `ariaLabel` | `string` |  | `labels.nav` ("Main") | The nav landmark's accessible name. |
-| `brand` | `string \| Html` |  |  |  |
+| `brand` | `string \| Html` |  |  | At the top: a logo and the product's name. Wrap the name in `<span class="sidebar__brand-label">` to hide it on the collapsed rail. |
 | `head` | `Html` |  |  | Below the brand: an action button, an organisation switcher. Wrap a control's text in `<span class="sidebar__label">` and it folds to its icon on the collapsed rail (the text becomes its `title`), as menu labels do. A dropdown in it floats free of the sidebar's scroll box. |
 | `items` | `MenuItem[]` |  |  | The main links. |
 | `sections` | `SidebarSection[]` |  |  | Labelled groups after `items`, in the same nav. |
@@ -84,7 +84,7 @@ Where the desktop collapse toggle sits.
 | `size` | `MenuSize` |  | `"md"` | Row height of the links (`Menu`'s size; `data-density` retunes it). |
 | `closeButton` | `boolean` |  | `true` | A close (×) button at the top of the off-canvas drawer (below 992px, with script), after the brand: a `[data-toggle-close]` that closes the drawer and returns focus to the toggle that opened it. Needs `id`. Never shown on desktop. |
 | `labels` | `Partial<SidebarLabels>` |  |  | Built-in text; see `SidebarLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<aside>`; a `class` merges. |
 
 ### `SidebarToggleLabels`
 
@@ -173,7 +173,7 @@ Text in `.sidebar__label` folds to its icon on the collapsed rail; `foot` hides 
 ```ts
 Sidebar({
   id: "console-nav",
-  brand: "Brevily",
+  brand: "Acme",
   head: html`${
     Button({
       label: html`<span class="sidebar__label">Create link</span>`,
@@ -213,7 +213,7 @@ Sidebar({
 
 ```html
 <aside class="sidebar sidebar--toggle-edge sidebar--has-close" id="console-nav" data-label-drawer="Navigation">
-  <div class="sidebar__brand">Brevily</div>
+  <div class="sidebar__brand">Acme</div>
   <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon" data-toggle-close="#console-nav" aria-label="Close navigation">
     <svg width="16" height="16" …>…</svg>
   </button>

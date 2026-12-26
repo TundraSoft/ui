@@ -13,8 +13,10 @@
   color: var(--color-text-subtle);
 }
 
+/* A disabled field is grey, not red: nobody can correct it (the group's
+   rule, below, and every other field too). */
 .input--invalid,
-.input[aria-invalid="true"] {
+.input[aria-invalid="true"]:where(:not(:disabled)) {
   border-color: var(--color-danger);
 }
 
@@ -229,13 +231,6 @@
   border-end-end-radius: inherit;
 }
 
-/* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
-   on a button inside draws none. A browser without :has() keeps :focus-within. */
-.input-group:has(:focus-visible) {
-  @mixin focus-ring var(--ring-offset-tight);
-  border-color: var(--color-primary);
-}
-
 /* A disabled control inside: the whole group reads as one disabled field. */
 .input-group:has(> .input:disabled) {
   @mixin field-disabled;
@@ -243,7 +238,7 @@
 
 /* The group is the frame, so it is what turns red — from the server (the
    control's class) or from the validator (aria-invalid) — focused too. */
-.input-group:has(> .input:is(.input--invalid, [aria-invalid="true"])) {
+.input-group:has(> .input:is(.input--invalid, [aria-invalid="true"]):where(:not(:disabled))) {
   border-color: var(--color-danger);
 }
 
@@ -312,7 +307,6 @@
 .input-group .select .combobox__input {
   width: 5ch;
   flex: 0 0 auto;
-  padding-inline-start: var(--space-3);
 }
 
 /* The list is as wide as its options, not the narrow field. */
@@ -414,7 +408,7 @@ html.js .password__field .password__input {
 }
 
 .password__reveal:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 
@@ -607,7 +601,7 @@ html.js .input-expand:not(.is-open) .input-expand__toggle {
 }
 
 html.js .input-expand:not(.is-open) .input-expand__toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 /* Composite fields: the local part / number / rest takes the room; the

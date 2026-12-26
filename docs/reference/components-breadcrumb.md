@@ -24,8 +24,8 @@ press, Escape (focus back on the "…") or a pick (shared/js/details.js).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string` | yes |  |  |
-| `href` | `string` |  |  |  |
+| `label` | `string` | yes |  | The crumb's text. |
+| `href` | `string` |  |  | The crumb's page. Without it, and on the last crumb (the current page), the crumb is plain text. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the crumb's link (a rAPId swap: `data-action`, `data-target`, `data-push`); `class` merges. |
 
 ### `BreadcrumbLabels`
@@ -41,7 +41,7 @@ The words a `Breadcrumb` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `items` | `BreadcrumbItem[]` | yes |  |  |
+| `items` | `BreadcrumbItem[]` | yes |  | The crumbs, from the top level to the current page, which is the last one. |
 | `ariaLabel` | `string` |  | `labels.nav` ("Breadcrumb") | The `<nav>`'s accessible name. |
 | `collapse` | `boolean` |  |  | When the trail does not fit its container, fold the middle crumbs into a "…" disclosure listing them, keeping the first and the current page whole. A container query, no script: give the breadcrumb a width to measure (it is a block; in a flex row, let it grow). |
 | `labels` | `Partial<BreadcrumbLabels>` |  |  | Built-in text, any subset replaced (see [`BreadcrumbLabels`](#breadcrumblabels)). |

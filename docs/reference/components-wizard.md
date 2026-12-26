@@ -55,8 +55,8 @@ A step's state: still to come, the current one, finished, or finished with a pro
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string \| Html` | yes |  |  |
-| `status` | `WizardStepStatus` |  |  |  |
+| `label` | `string \| Html` | yes |  | The step's name, beside its number. |
+| `status` | `WizardStepStatus` |  | `"pending"` | The step's state, see [`WizardStepStatus`](#wizardstepstatus). |
 | `href` | `string` |  |  | Makes the step a link back to its page — a done (or error) step a person may revisit. The current step and the steps still to come are never links, whatever this says. |
 | `description` | `string \| Html` |  |  | A line under the label ("Name, email and password"). |
 
@@ -64,10 +64,10 @@ A step's state: still to come, the current one, finished, or finished with a pro
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `steps` | `WizardStep[]` | yes |  |  |
+| `id` | `string` |  |  | The root element's `id`. |
+| `steps` | `WizardStep[]` | yes |  | The steps, in order. |
 | `content` | `Html` |  |  | The current step's body. Leave it out to draw the step strip alone — a multi-page flow whose pages carry their own content. |
-| `orientation` | `WizardOrientation` |  | `"horizontal"` |  |
+| `orientation` | `WizardOrientation` |  | `"horizontal"` | A strip across the top or a list down the side, see [`WizardOrientation`](#wizardorientation). |
 | `ariaLabel` | `string` |  |  | The step list's accessible name ("Import steps"). |
 | `labels` | `Partial<WizardLabels>` |  |  | Built-in text; see `WizardLabels`. |
 | `listAttrs` | `Attrs` |  |  | Attributes on the `<ol>` itself (a class merges). |

@@ -86,10 +86,10 @@ Extends `TabExtras`.
 | `id` | `string` |  |  | The root's id. |
 | `items` | `TabItem[]` | yes |  | The tabs, in order, each with its panel. |
 | `active` | `string` |  | the first tab that is not disabled | The selected tab's id. |
-| `orientation` | `TabsOrientation` |  | `"horizontal"` |  |
-| `variant` | `TabsVariant` |  | `"underline"` |  |
-| `indicator` | `TabsIndicator` |  | `"glide"` |  |
-| `size` | `TabsSize` |  | `"md"` |  |
+| `orientation` | `TabsOrientation` |  | `"horizontal"` | Where the strip sits, see [`TabsOrientation`](#tabsorientation). |
+| `variant` | `TabsVariant` |  | `"underline"` | How the selected tab is marked, see [`TabsVariant`](#tabsvariant). |
+| `indicator` | `TabsIndicator` |  | `"glide"` | How the mark moves to a newly selected tab, see [`TabsIndicator`](#tabsindicator). |
+| `size` | `TabsSize` |  | `"md"` | The strip's size, see [`TabsSize`](#tabssize). |
 | `ariaLabel` | `string` |  |  | The tab list's accessible name, when no heading beside it names it. |
 | `listAttrs` | `Attrs` |  |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -121,9 +121,9 @@ The words a `TabLinks` prints of its own.
 | `ariaLabel` | `string` |  | `labels.nav` | The nav's accessible name ("Project sections"). |
 | `id` | `string` |  |  | The nav's id. |
 | `orientation` | `TabsOrientation` |  | `"horizontal"` | `"vertical"` stacks the links from 768px (a section nav beside the page); below that they are the horizontal strip. |
-| `variant` | `TabsVariant` |  | `"underline"` |  |
-| `indicator` | `TabsIndicator` |  | `"glide"` |  |
-| `size` | `TabsSize` |  | `"md"` |  |
+| `variant` | `TabsVariant` |  | `"underline"` | How the selected tab is marked, see [`TabsVariant`](#tabsvariant). |
+| `indicator` | `TabsIndicator` |  | `"glide"` | How the mark moves to a newly selected tab, see [`TabsIndicator`](#tabsindicator). |
+| `size` | `TabsSize` |  | `"md"` | The strip's size, see [`TabsSize`](#tabssize). |
 | `listAttrs` | `Attrs` |  |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
 | `labels` | `Partial<TabLinksLabels>` |  |  | Built-in text, any subset replaced — see [`TabLinksLabels`](#tablinkslabels). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<nav>`; a `class` merges. |
@@ -331,7 +331,7 @@ TabLinks({
 
 Classes defined by `components/tabs/tabs.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.tabs`, `.tabs--clip`, `.tabs--lg`, `.tabs--links`, `.tabs--pills`, `.tabs--sm`, `.tabs--vertical`, `.tabs__clip`, `.tabs__clip-tab`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
+`.js`, `.tabs`, `.tabs--clip`, `.tabs--lg`, `.tabs--pills`, `.tabs--sm`, `.tabs--vertical`, `.tabs__clip`, `.tabs__clip-tab`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
 
 ## Behaviour
 

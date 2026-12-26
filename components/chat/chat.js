@@ -15,7 +15,12 @@
  *
  * The composer (form[data-chat-composer], its field [data-chat-input]):
  * Enter sends, Shift+Enter breaks a line, and neither happens while an
- * IME composition is active. An empty message is not sent: Send says so in
+ * IME composition is active. Once a finger was the last thing to press in
+ * the composer (or a tap elsewhere put focus in its field), Enter breaks
+ * the line and Send sends: an on-screen keyboard has no Shift+Enter. The
+ * form then has `is-touch` (chat.css takes the keys reminder away) and the
+ * keyboard's own key says so (`enterkeyhint`). A mouse press there turns it
+ * back; Ctrl/Cmd+Enter always sends. An empty message is not sent: Send says so in
  * [data-chat-error] (`data-label-empty`; the browser's own bubble is turned
  * off with `novalidate`). While that line shows, the field is marked
  * invalid and described by it. Before a send
@@ -204,6 +209,23 @@
     form.requestSubmit(send?.type === "submit" ? send : undefined);
   }
 
+  /** Did a finger last press here? Then Enter is the on-screen keyboard's line break. */
+  function byTouch(form, touch) {
+    form.classList.toggle("is-touch", touch);
+    inputOf(form)?.setAttribute("enterkeyhint", touch ? "enter" : "send");
+  }
+
+  document.addEventListener("pointerdown", (event) => {
+    const form = event.target.closest?.(COMPOSER);
+    if (form) byTouch(form, globalThis.uiPointer.touch(event));
+  });
+
+  // Focus a tap brought from outside: the field's label, a Reply button.
+  document.addEventListener("focusin", (event) => {
+    const form = event.target.matches?.("[data-chat-input]") && event.target.form;
+    if (form && form.matches(COMPOSER) && globalThis.uiPointer.touch(event)) byTouch(form, true);
+  });
+
   /** The reader's message, cloned from the template the server rendered. */
   function echo(form, list, text) {
     const template = form.querySelector("template[data-chat-echo]");
@@ -223,6 +245,7 @@
     const input = event.target.closest?.("[data-chat-input]");
     const form = input?.form;
     if (!form?.matches(COMPOSER)) return;
+    if (form.classList.contains("is-touch") && !event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     if (input.value.trim()) submit(form);
   });

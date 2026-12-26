@@ -115,8 +115,8 @@ Which key of a push's data fills each part of a `LiveFeedItem` used as a templat
 | `items` | `Html[]` |  |  | The items the page starts with, in display order; each is one element. |
 | `action` | `string` |  |  | A route that renders one item. For every push live-feed.js asks rAPId to fetch it and insert the fragment (`window.rapid.swap`, one at a time). `{key}` in the URL is replaced by that key of the push's data, URL-encoded: `"/activity/{id}"`. The server renders the item, so nothing from the push reaches the page as markup. |
 | `template` | `Html` |  |  | One item, cloned for every push and filled from its data: an element with `data-field="key"` gets `data.key` as text — pass `LiveFeedItem({ fields: true })`, or markup of your own. Used when there is no `action`, or no rAPId runtime to fetch it. |
-| `mode` | `LiveFeedMode` |  | `"auto"` |  |
-| `insert` | `LiveFeedInsert` |  | `"prepend"` |  |
+| `mode` | `LiveFeedMode` |  | `"auto"` | Whether a push shows at once or waits behind the button; see [`LiveFeedMode`](#livefeedmode). |
+| `insert` | `LiveFeedInsert` |  | `"prepend"` | `prepend` puts new items on top, `append` at the end. |
 | `max` | `number` |  |  | The most items kept; the oldest leave first. |
 | `empty` | `Html` |  |  | Shown while the feed has no items. |
 | `scroll` | `boolean` |  |  | Cap the feed's height (`--live-feed-max-height`) and scroll the items inside it. |

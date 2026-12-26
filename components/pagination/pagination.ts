@@ -96,6 +96,7 @@ export type PaginationProps = {
   buildHref?: (page: number) => string;
   /** Cursor paging instead of page numbers — see {@link PaginationCursor}. */
   cursor?: PaginationCursor;
+  /** How many page numbers show on each side of the current page; the first and last pages always show. @default 1 */
   siblingCount?: number;
   /**
    * How many items there are in all: shows "21–40 of 1,204" (`labels.range`)
@@ -118,6 +119,7 @@ export type PaginationProps = {
   labels?: Partial<PaginationLabels>;
   /** Built-in text of the page-size `Select` (its keyboard hints). */
   selectLabels?: SelectProps["labels"];
+  /** Extra attributes on every page link and arrow link; a `class` merges, and the link's own attributes win. */
   linkAttrs?: Attrs;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;

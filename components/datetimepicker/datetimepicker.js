@@ -12,12 +12,12 @@
  *  - on the first / last allowed day the time picker's min / max become
  *    the bound's time (data-timepicker-min|max + `timepicker:refresh`)
  *  - each half reports what it lacks: a time without a date, or `required`
- *    and no date, is the date field's custom validity (shown on its
- *    trigger, data-validate-proxy); a date without a time is the time
+ *    and no date, is the date half's to say (data-datepicker-error, shown
+ *    on its first part); a date without a time is the time
  *    picker's own `required`. While the date is missing the time is not
  *    asked for, so one thing is said at a time
  *  - [data-datetime-preset] buttons set both halves at once
- *  - [data-datetime-clear] (`clearable`) empties both, and shows only
+ *  - the date half's × (`clearable`) empties both, and shows only
  *    while either half holds something
  *  - with data-datetimepicker-local the halves are the viewer's wall
  *    time: the server-rendered UTC value and bounds are converted on
@@ -39,9 +39,10 @@
     return {
       date: root.querySelector("[data-datepicker]"),
       dateInput: root.querySelector("[data-datepicker-start]"),
+      datePart: root.querySelector("[data-datepicker-part]"), // the first one reports for the date
       time,
       timeValue: time?.querySelector("[data-timepicker-value]"),
-      hour: time?.querySelector("[data-segment='hour']"),
+      hour: time?.querySelector("[data-timepicker-part='hour']"),
       whole: root.querySelector("[data-datetime-value]"),
     };
   }
@@ -86,16 +87,20 @@
     const required = root.hasAttribute("data-datetimepicker-required");
     // (A time half typed counts: it is waiting for its date too.)
     const dateless = !date && (time || p.hour?.value || required);
-    p.dateInput?.setCustomValidity(
-      dateless
-        ? root.getAttribute("data-msg-required") || root.getAttribute("data-label-date-required") || "Pick a date."
-        : "",
-    );
+    const lacking = dateless
+      ? root.getAttribute("data-msg-required") || root.getAttribute("data-label-date-required") || "Enter a date."
+      : "";
+    if (p.date && (p.date.getAttribute("data-datepicker-error") ?? "") !== lacking) {
+      setAttr(p.date, "data-datepicker-error", lacking);
+      refresh(p.date, "datepicker:refresh");
+    }
     p.time.toggleAttribute("data-timepicker-required", !!date);
     refresh(p.time, "timepicker:refresh");
 
-    const clear = root.querySelector("[data-datetime-clear]");
-    if (clear) clear.hidden = !date && !time;
+    showClear(
+      root,
+      Array.from(root.querySelectorAll("[data-datepicker-part], [data-timepicker-part]")).some((el) => el.value),
+    );
 
     const whole = join(root, date, time);
     if (p.whole.value !== whole) {
@@ -123,9 +128,17 @@
   const settle = (root) => told.set(root, parts(root).whole?.value ?? "");
   /** A person changed a half: say so when the whole value moved. */
   function tell(root) {
-    const value = parts(root).whole?.value ?? "";
+    const { whole, datePart, hour } = parts(root);
+    const value = whole?.value ?? "";
     if (told.get(root) === value) return;
     told.set(root, value);
+    // An error the server rendered is about the whole and drawn on both
+    // halves: a new whole value takes it off the half that was not touched too.
+    for (const half of value ? [datePart, hour] : []) {
+      if (half?.getAttribute("aria-invalid") === "true" && half.validity.valid) {
+        half.dispatchEvent(new Event("validate:check", { bubbles: true }));
+      }
+    }
     root.dispatchEvent(new CustomEvent("datetimepicker:change", { bubbles: true, detail: { value } }));
   }
 
@@ -139,7 +152,7 @@
   function choose(root, s) {
     fill(root, s);
     const p = parts(root);
-    recheck(p.dateInput);
+    recheck(p.datePart);
     recheck(p.hour);
     tell(root);
   }
@@ -169,19 +182,18 @@
   // missing then is the date half's to say, once the whole control is left.
   document.addEventListener("focusout", (event) => {
     const root = event.target?.closest?.("[data-datetimepicker]");
-    if (!root || !event.target.closest("[data-timepicker]") || root.contains(event.relatedTarget)) return;
-    if (!event.relatedTarget && globalThis.uiPointer.pressedIn(root)) return;
-    parts(root).dateInput?.dispatchEvent(new Event("validate:check", { bubbles: true }));
+    if (!root || !event.target.closest("[data-timepicker]") || !globalThis.uiPicker.left(root, event)) return;
+    parts(root).datePart?.dispatchEvent(new Event("validate:check", { bubbles: true }));
+  });
+
+  // The date half's own × (datepicker.js has emptied that half by now).
+  const showClear = globalThis.uiPicker.clearable("[data-datetimepicker]", {
+    button: "[data-datepicker-clear]",
+    clear: (root) => choose(root, EMPTY),
+    focus: (root) => parts(root).datePart,
   });
 
   document.addEventListener("click", (event) => {
-    const clear = event.target?.closest?.("[data-datetime-clear]");
-    const from = clear?.closest("[data-datetimepicker]");
-    if (from && !clear.disabled) {
-      choose(from, EMPTY);
-      from.querySelector(".datepicker__trigger")?.focus();
-      return;
-    }
     const preset = event.target?.closest?.("[data-datetime-preset]");
     const root = preset?.closest("[data-datetimepicker]");
     if (!root || preset.disabled) return;
@@ -196,19 +208,8 @@
     if (!p.whole) return;
     p.whole.disabled = Boolean(p.timeValue?.disabled);
     p.whole.setAttribute("data-initial", p.whole.value); // what a form reset goes back to
-
-    if (p.dateInput) {
-      // The date half reports a missing date: like a required DatePicker's,
-      // its field stays a date input (CSS hides it) and the message shows on
-      // the trigger. The calendar and the server hold the bounds.
-      const { value } = p.dateInput;
-      p.dateInput.removeAttribute("min");
-      p.dateInput.removeAttribute("max");
-      const trigger = p.date?.querySelector("[data-datepicker-trigger]");
-      if (trigger?.id) p.dateInput.setAttribute("data-validate-proxy", `#${CSS.escape(trigger.id)}`);
-      p.dateInput.type = "date";
-      p.dateInput.value = value;
-    }
+    // Going from the date to the time is not leaving the field.
+    p.date?.removeAttribute("data-validate-group");
 
     if (isLocal(root)) {
       // Bounds and value were rendered in UTC; move them to this browser.

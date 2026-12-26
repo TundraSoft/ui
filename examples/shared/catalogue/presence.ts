@@ -5,6 +5,7 @@ import { Presence, type PresenceUser } from "../../../components/presence/presen
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 import { fire } from "./live-status.ts";
+import { portrait } from "../pictures.ts";
 
 /** The channels the cases listen on — the example app declares each (`app.channel`). */
 export const presenceChannels = [
@@ -67,17 +68,17 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }`,
       ),
       caseOf(
-        "a picture from a push — an http(s) URL is shown, a javascript: one is dropped for initials (#cat-presence-pic)",
+        "a picture from a push — an http(s) URL is taken (the demo's host exists nowhere, so the initials come back when it fails), a javascript: one is dropped for initials (#cat-presence-pic)",
         html`${
           Presence({
             id: "cat-presence-pic",
             channel: "cat-presence-pic",
-            users: [{ id: "ada", name: "Ada Lovelace", avatar: "https://picsum.photos/seed/7/96/96" }],
+            users: [{ id: "ada", name: "Ada Lovelace", avatar: portrait(7) }],
           })
         }${
           caseRow(
             say("cat-presence-pic", "Join with a picture", {
-              join: { id: "pic-{n}", name: "Margaret Hamilton", avatar: "https://picsum.photos/seed/1{n}/96/96" },
+              join: { id: "pic-{n}", name: "Margaret Hamilton", avatar: "https://example.test/avatars/1{n}.png" },
             }, "pic"),
             say("cat-presence-pic", "Join with a javascript: URL", {
               join: { id: "bad-{n}", name: "<b>Mallory</b>", avatar: "javascript:alert(1)" },

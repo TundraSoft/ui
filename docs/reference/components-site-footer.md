@@ -26,15 +26,15 @@ so the page ends quietly.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `title` | `string` | yes |  |  |
-| `links` | `{ label: string; href: string }[]` | yes |  |  |
+| `title` | `string` | yes |  | The column's heading, which also names its list. |
+| `links` | `{ label: string; href: string }[]` | yes |  | The column's links, in order. |
 
 ### `SiteFooterSocial`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `ariaLabel` | `string` | yes |  | The link's accessible name — "Acme on GitHub". The link shows only its icon, so it is required. |
-| `href` | `string` | yes |  |  |
+| `href` | `string` | yes |  | Where the icon links to. |
 | `icon` | `IconSlot` | yes |  | An icon's name, or markup of your own (a brand's logo). |
 
 ### `SiteFooterTag`
@@ -79,12 +79,12 @@ The text `SiteFooter` prints of its own.
 | `id` | `string` |  | `"site-footer"` | The footer's id; the columns' titles derive theirs from it (`<id>-col-<n>`; `attrs.id` serves too). |
 | `brand` | `Html` |  |  | The mark and name, first column. |
 | `tagline` | `string \| Html` |  |  | A line under the brand. |
-| `columns` | `SiteFooterColumn[]` | yes |  |  |
+| `columns` | `SiteFooterColumn[]` | yes |  | The columns of links, in one navigation landmark; an empty list renders none. |
 | `bottom` | `Html` |  |  | The legal line in the bottom bar — "© 2026 Acme". |
 | `social` | `SiteFooterSocial[]` |  |  | Icon links in the bottom bar. |
 | `newsletter` | `Html` |  |  | A form slot beside the brand — a newsletter sign-up. |
 | `tag` | `SiteFooterTag` |  | `"footer"` | Pass `"div"` in a layout's `footer` slot: the layout already wraps it in a `<footer>`, and one may not hold another. |
-| `ground` | `SiteFooterGround` |  | `"default"` |  |
+| `ground` | `SiteFooterGround` |  | `"default"` | The footer's background (see [`SiteFooterGround`](#sitefooterground)). |
 | `headingLevel` | `SiteFooterHeadingLevel` |  | `3` | The columns' titles' heading level. |
 | `labels` | `Partial<SiteFooterLabels>` |  |  | Built-in text; see `SiteFooterLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |

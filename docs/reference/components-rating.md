@@ -67,19 +67,19 @@ The text `Rating` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The root's id; the radios are `<id>-1` … `<id>-<max>`. |
 | `name` | `string` |  |  | Field name; the picked star submits as its number. |
 | `value` | `number` |  |  | Current value, 0–`max`; a half (4.5) shows as a half star when `readonly`. |
-| `max` | `number` |  | `5` |  |
+| `max` | `number` |  | `5` | How many stars there are, the highest value that can be given. |
 | `readonly` | `boolean` |  |  | Display only: no inputs, a `role="img"` with the value as its name. |
-| `size` | `RatingSize` |  |  |  |
+| `size` | `RatingSize` |  | `"md"` | The size of the stars: `sm`, `md` and `lg` draw them at 14, 20 and 28px, and a touch screen draws an interactive rating's larger. |
 | `ariaLabel` | `string` |  | `labels.name` ("Rating") | The group's accessible name ("Your rating", "Average rating"); wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
 | `labels` | `Partial<RatingLabels>` |  |  | Built-in text; see `RatingLabels` (`stars`: one accessible name per star). |
 | `effect` | `RatingEffect` |  |  | How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. |
 | `shape` | `RatingShape` |  | `"star"` | a heart also takes the danger colour. |
 | `clearable` | `boolean` |  |  | Clicking the picked star again clears the rating, as Delete and Backspace do (rating.js; `labels.clear` says so). |
-| `disabled` | `boolean` |  |  |  |
+| `disabled` | `boolean` |  |  | Disables every radio, so nothing can be picked or posted. |
 | `required` | `boolean` |  |  | A star must be picked: every radio carries `required`, so the browser or `Form({ validate })` reports none. |
 | `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
 | `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field). |

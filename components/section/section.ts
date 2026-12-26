@@ -45,13 +45,13 @@ export type SectionProps = {
   actions?: Html;
   /** What the section holds: a grid, a table, prose. */
   content?: Html;
-  /** @default "start" */
+  /** Where the header's text sits, and so where `actions` go. @default "start" */
   align?: SectionAlign;
-  /** @default "md" */
+  /** The space above and below the band's contents. @default "md" */
   spacing?: SectionSpacing;
-  /** @default "default" */
+  /** The band's background (see {@link SectionGround}). @default "default" */
   ground?: SectionGround;
-  /** @default "default" */
+  /** How wide the content runs (see {@link SectionWidth}). @default "default" */
   width?: SectionWidth;
   /** A hairline along the section's top edge. */
   divider?: boolean;
@@ -60,6 +60,10 @@ export type SectionProps = {
    * section has no `id` and still needs its accessible name).
    */
   titleId?: string;
+  /**
+   * Extra attributes on the `<section>`; a `class` merges, and a set `id` and
+   * the title's `aria-labelledby` win.
+   */
   attrs?: Attrs;
 };
 

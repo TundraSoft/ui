@@ -51,7 +51,7 @@ A bordered card, a plain quote on the page ground, or one large pull quote.
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  |  | Its id; the rating's derives from it (`<id>-rating`). Give one when a page shows two testimonials by the same name with fractional ratings. |
 | `quote` | `string \| Html` | yes |  | Text, or block markup (`<p>`s) — the marks hang on its first and last paragraph. |
-| `name` | `string` | yes |  |  |
+| `name` | `string` | yes |  | Who said it, under the quote; without `id` the rating's id is made from it. |
 | `role` | `string` |  |  | Title and company — "CTO, Northwind". |
 | `avatar` | `Html` |  |  | An `Avatar(...)`. |
 | `logo` | `Html` |  |  | The customer's logo (an `<img>` or an inline SVG), shown at the top. |
@@ -59,9 +59,9 @@ A bordered card, a plain quote on the page ground, or one large pull quote.
 | `source` | `string` |  |  | Where the quote was published — "G2", "Trustpilot". A link with `href`, plain text without. |
 | `href` | `string` |  |  | The page the quote was published on. |
 | `date` | `string` |  |  | When it was said, as shown — "March 2026". |
-| `variant` | `TestimonialVariant` |  | `"card"` |  |
+| `variant` | `TestimonialVariant` |  | `"card"` | How the quote is drawn (see [`TestimonialVariant`](#testimonialvariant)). |
 | `labels` | `Partial<TestimonialLabels>` |  |  | Built-in text; see `TestimonialLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<figure>`; a `class` merges. |
 
 ### `TestimonialGridColumns`
 
@@ -74,10 +74,10 @@ Testimonials per row: one on a phone, two from 576px, `columns` from 992px.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `items` | `TestimonialProps[]` | yes |  |  |
-| `columns` | `TestimonialGridColumns` |  | `"3"` |  |
+| `items` | `TestimonialProps[]` | yes |  | The testimonials, in order; each is a `card` unless it sets `variant`. |
+| `columns` | `TestimonialGridColumns` |  | `"3"` | How many sit side by side from 992px up (one on a phone, two from 576px). |
 | `labels` | `Partial<TestimonialLabels>` |  |  | Built-in text of every item (an item's own `labels` win); see `TestimonialLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the grid; a `class` merges. |
 
 ## Constants
 

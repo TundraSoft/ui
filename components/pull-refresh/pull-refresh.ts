@@ -69,9 +69,13 @@ export type PullRefreshProps = {
   action?: string;
   /** How the reply replaces the target (rAPId's `data-swap`). @default replaces its content */
   swap?: "outer";
-  /** @default "self" */
+  /** What scrolls; see {@link PullRefreshScroll}. @default "self" */
   scroll?: PullRefreshScroll;
-  /** @default "md" */
+  /**
+   * The most the scroll box grows before it scrolls (`scroll: "self"` only):
+   * `sm` 16rem, `md` 24rem, `lg` 36rem.
+   * @default "md"
+   */
   size?: PullRefreshSize;
   /** A heading beside the Refresh button. */
   title?: string | Html;
@@ -88,6 +92,7 @@ export type PullRefreshProps = {
   ariaLabel?: string;
   /** Built-in text; see `PullRefreshLabels`. */
   labels?: Partial<PullRefreshLabels>;
+  /** Extra attributes on the root; a `class` merges, and the component's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -186,9 +191,9 @@ export type PullRefreshButtonProps = {
   for: string;
   /** A link for the no-JS page (usually the same `action`). Without it the button shows only with JS. */
   href?: string;
-  /** @default "ghost" */
+  /** The button's look. @default "ghost" */
   variant?: ButtonVariant;
-  /** @default "sm" */
+  /** The button's size. @default "sm" */
   size?: ButtonSize;
   /** Built-in text; only `button` is used here. */
   labels?: Partial<PullRefreshLabels>;

@@ -21,8 +21,9 @@ export type ScrollAreaLabels = {
 export const SCROLL_AREA_LABELS: ScrollAreaLabels = { region: "Scrollable content" };
 
 export type ScrollAreaProps = {
+  /** What scrolls inside the box. */
   content: Html;
-  /** @default "y" */
+  /** Which way it scrolls: `y` up and down, `x` sideways, `both` either way. @default "y" */
   axis?: ScrollAreaAxis;
   /** Caps the height (a vertical or both-axis area); without it the area fills its box. */
   maxHeight?: ScrollAreaSize;

@@ -15,6 +15,11 @@
  * Focus moving out of an open popover closes it (as Dropdown does): it
  * would cover what now has focus. A panel with no name of its own is named
  * by the trigger that opened it (`aria-labelledby`).
+ *
+ * @event popover:open { trigger }: on the root when its panel opens. One the
+ *   server rendered open fires nothing until it closes
+ * @event popover:close { trigger }: on the root when its panel closes, as its
+ *   exit animation starts
  */
 (() => {
   // uiFloat keeps the panel the same --space-4 off the viewport's edge as
@@ -36,7 +41,22 @@
     named.add(panel);
   }
 
+  const openPops = new WeakSet();
   function setOpen(pop, on, opener) {
+    const was = openPops.has(pop);
+    turn(pop, on, opener);
+    if (was === on || !pop.querySelector(".popover__panel")) return;
+    if (on) openPops.add(pop);
+    else openPops.delete(pop);
+    pop.dispatchEvent(
+      new CustomEvent(on ? "popover:open" : "popover:close", {
+        bubbles: true,
+        detail: { trigger: triggerOf(pop) ?? null },
+      }),
+    );
+  }
+
+  function turn(pop, on, opener) {
     const panel = pop.querySelector(".popover__panel");
     if (on && opener) {
       if (pop.contains(opener)) detachedTrigger.delete(pop);
@@ -108,6 +128,7 @@
     const pop = panel.closest("[data-popover]");
     const trigger = pop.querySelector("[data-popover-trigger]");
     name(panel, trigger);
+    openPops.add(pop);
     globalThis.uiLayer.open(panel, { trigger, inside: [pop], close: () => setOpen(pop, false) });
   });
 

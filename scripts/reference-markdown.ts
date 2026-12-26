@@ -174,6 +174,51 @@ export function propsOf(t?: TsType): { props: Prop[]; extends: string[] } {
   return { props: [], extends: [] };
 }
 
+/* ---------------------------------------------------------- descriptions */
+
+export type Documented = {
+  name: string;
+  declarations: { kind: string; declarationKind?: string; jsDoc?: JsDoc; def?: { tsType?: TsType } }[];
+};
+
+/**
+ * What the reference would print with an empty description, as
+ * `"<file> <Type>.<prop>"` or `"<file> <function>()"`: a prop of an exported
+ * type's object literal (an intersection's literals included) and an exported
+ * function (overloads count once, one described overload is enough). The test
+ * is the description cell's own, so an `@default` alone is none.
+ */
+export function undescribed(file: string, symbols: Documented[]): string[] {
+  const out: string[] = [];
+  const said = (jsDoc: JsDoc | undefined) => docParts(jsDoc, () => undefined).text !== "";
+  for (const symbol of symbols) {
+    const own = symbol.declarations.filter((d) => d.declarationKind === "export");
+    const functions = own.filter((d) => d.kind === "function");
+    if (functions.length && !functions.some((d) => said(d.jsDoc))) out.push(`${file} ${symbol.name}()`);
+    for (const d of own.filter((d) => d.kind === "typeAlias")) {
+      for (const p of propsOf(d.def?.tsType).props) {
+        if (!said(p.jsDoc)) out.push(`${file} ${symbol.name}.${p.name}`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Throws, naming each one, for a description that is missing and not
+ * exempted, and for an exemption that no longer matches a missing one.
+ */
+export function checkDescribed(missing: string[], exempt: Record<string, string> = {}): void {
+  const found = new Set(missing);
+  const bare = missing.filter((name) => !(name in exempt));
+  const stale = Object.keys(exempt).filter((name) => !found.has(name));
+  const problems = [
+    ...(bare.length ? [`${bare.length} without a description (write its JSDoc):`, ...bare.map((n) => `  ${n}`)] : []),
+    ...(stale.length ? ["Exempted but not missing (remove the entry):", ...stale.map((n) => `  ${n}`)] : []),
+  ];
+  if (problems.length) throw new Error(problems.join("\n"));
+}
+
 /* ---------------------------------------------------------------- tables */
 
 /** The cells of a table row as GitHub splits them: at every pipe that is not escaped, code spans included. */

@@ -64,7 +64,7 @@ export function applyKanbanMove(columns: KanbanColumnData[], move: KanbanMove): 
 
 /** The server board: posts each move, the reply replaces the board (or, on a static page, the echo line). */
 export const serverBoard = (
-  routes: Pick<DemoRoutes, "kanbanMove" | "kanbanTarget">,
+  routes: Pick<DemoRoutes, "kanbanMove" | "kanbanTarget" | "csrfToken">,
   columns: KanbanColumnData[] = releaseColumns(),
 ): KanbanProps => ({
   id: "cat-kanban-server",
@@ -72,6 +72,7 @@ export const serverBoard = (
   columns,
   action: routes.kanbanMove,
   swapTarget: routes.kanbanTarget,
+  csrfToken: routes.csrfToken,
   fields: { board: "release" },
 });
 
@@ -90,17 +91,18 @@ export function entry(routes: DemoRoutes, state: CatalogueState): CatalogueEntry
   const fragmentBoard: KanbanProps = {
     id: "cat-kanban-fragment",
     columns: releaseColumns(),
+    moveMenu: false, // no board around them here, so nothing to move within
   };
   const lone = fragmentBoard.columns[1]!;
   return {
     name: "kanban",
     cases: [
       caseOf(
-        "client-only — no action: a move stays in the page and fires a cancelable kanban:move; drag a card (a finger holds first), or focus one and use Space, the arrows and Escape; “Release 0.38.0” is locked (#cat-kanban-client)",
+        "client-only — no action: a move stays in the page and fires a cancelable kanban:move; drag a card (a finger holds first), use the ⋮ in its corner, or focus it and use Space, the arrows and Escape; “Release 0.38.0” is locked (#cat-kanban-client)",
         Kanban({ id: "cat-kanban-client", label: "Release board", columns: releaseColumns() }),
       ),
       caseOf(
-        "server board — each move posts card, from, column and index from the board's form (requestSubmit, so rAPId swaps); without the script every card has a Move menu of POST buttons (#cat-kanban-server)",
+        "server board — each move posts card, from, column and index from the board's form (requestSubmit, so rAPId swaps); without the script each Move menu posts by itself (#cat-kanban-server)",
         html`<div data-demo-runtime>${Kanban(serverBoard(routes, state.kanban))}${echo}</div>`,
       ),
       caseOf(
@@ -131,6 +133,15 @@ export function entry(routes: DemoRoutes, state: CatalogueState): CatalogueEntry
             },
             { id: "shipped", title: "Shipped", count: 41, cards: [{ id: "w7", title: "Resend button" }] },
           ],
+        }),
+      ),
+      caseOf(
+        "moveMenu: false — no ⋮ on the cards: a drag and the keyboard only (#cat-kanban-drag-only)",
+        Kanban({
+          id: "cat-kanban-drag-only",
+          ariaLabel: "Drag-only board",
+          moveMenu: false,
+          columns: releaseColumns(),
         }),
       ),
       caseOf(

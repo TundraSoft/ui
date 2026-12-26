@@ -64,7 +64,7 @@ LoadMore's own words; `{n}` is how many items a load brought.
 | `id` | `string` | yes |  | Required, and a plain identifier (it is used as `#id`): the element a load replaces. The next LoadMore the server renders takes the same id. |
 | `href` | `string` | yes |  | The next page's URL — `withQuery(view.path, view.query, { page: next })` keeps the sort and filters the page already has. Without script it is an ordinary link to that page. |
 | `action` | `string` |  | `href` | What a swap fetches, when that is not `href` (a route that only renders fragments). |
-| `tag` | `LoadMoreTag` |  | `"div"` |  |
+| `tag` | `LoadMoreTag` |  | `"div"` | The root element: `li` in a list, `tr` in a table body (see `colspan`), `div` otherwise. |
 | `colspan` | `number` |  |  | For `tag: "tr"`: how many columns the row spans. |
 | `auto` | `boolean` |  |  | Load as it nears the viewport, without a click (needs the rAPId runtime). |
 | `autoLimit` | `number` |  | `3` | How many loads in a row may be automatic. After that it waits for a click, so whatever is under the list stays reachable; a click starts the count again. |

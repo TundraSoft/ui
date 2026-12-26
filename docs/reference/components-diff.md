@@ -71,7 +71,7 @@ A line's part in the change: added, removed, unchanged context, or a hunk header
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `type` | `DiffLineType` | yes |  |  |
+| `type` | `DiffLineType` | yes |  | The line's part in the change, which picks its tone and marker (see [`DiffLineType`](#difflinetype)); a `meta` line spans the row. |
 | `text` | `string` | yes |  | The line's text, without its newline. |
 | `oldNo` | `number` |  |  | Line number in the old text (context and removed lines). |
 | `newNo` | `number` |  |  | Line number in the new text (context and added lines). |
@@ -91,7 +91,7 @@ One run of a word diff (see [`diffWords`](#diffwords)).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `type` | `DiffWordType` | yes |  |  |
+| `type` | `DiffWordType` | yes |  | Whether the run is unchanged, added (`<ins>`) or removed (`<del>`). |
 | `text` | `string` | yes |  | The run's text, whitespace included. |
 
 ### `DiffGranularity`
@@ -145,9 +145,9 @@ The words a `DiffView` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The view's `id`, on its root. |
 | `lines` | `DiffLine[]` | yes |  | The lines, in order — from [`diffLines`](#difflines) or a parsed patch. |
-| `view` | `DiffViewMode` |  | `"unified"` |  |
+| `view` | `DiffViewMode` |  | `"unified"` | How the old and new text are laid out, see [`DiffViewMode`](#diffviewmode). |
 | `title` | `string` |  |  | The file's path, shown in the header. |
 | `stats` | `boolean` |  | `true` | Show `+N −M` in the header. |
 | `wrap` | `boolean` |  |  | Wrap long lines instead of scrolling sideways. |

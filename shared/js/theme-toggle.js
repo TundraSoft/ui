@@ -32,7 +32,8 @@
  * styles/motion.css). While it runs the page shows a snapshot and takes no
  * clicks, so it is opt-in; it falls back to the cross-fade where View
  * Transitions are missing, while another one (a rAPId swap) is running,
- * and under reduced motion (no transition at all).
+ * and under reduced motion (no transition at all). `"fade"` on a toggle
+ * keeps the cross-fade where the page asks for the wipe.
  *
  * @event theme:change { theme }: on `<html>` after a toggle; save it to render
  *   `data-theme` from the server

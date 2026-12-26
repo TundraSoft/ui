@@ -22,8 +22,12 @@ export type SkeletonWidth = "xs" | "sm" | "md" | "lg" | "xl" | "half" | "full";
 export type SkeletonVariant = "text" | "title" | "block" | "avatar" | "circle";
 
 export type SkeletonProps = {
-  /** @default "text" */
+  /** The shape and height of the placeholder; see {@link SkeletonVariant}. @default "text" */
   variant?: SkeletonVariant;
+  /**
+   * A width from the fixed scale; see {@link SkeletonWidth}. An `avatar` keeps
+   * its own size. @default the box's full width, 60% for a `title`
+   */
   width?: SkeletonWidth;
   /** Attributes for the element; a `class` merges. */
   attrs?: Attrs;
@@ -46,7 +50,13 @@ export function Skeleton(props: SkeletonProps = {}): Html {
 }
 
 export type SkeletonTableProps = {
+  /** How many body rows are drawn. @default 4 */
   rows?: number;
+  /**
+   * The widths of each row's blocks, one list per row, repeated in turn down the
+   * table.
+   * @default four patterns of two blocks
+   */
   columns?: SkeletonWidth[][];
   /** Built-in text (see {@link SkeletonLabels}). */
   labels?: Partial<SkeletonLabels>;

@@ -747,7 +747,7 @@ for (const name of pages) {
       fail("a11y", `email field describedby=${described.by} invalid=${described.invalid}`);
     }
 
-    // Client-mode date picker: pick two days → hidden inputs + label update.
+    // Client-mode date picker: pick two days → hidden inputs + the field update.
     await page.click("#w-trial [data-datepicker-trigger]");
     await pause();
     const heading = await page.$eval("#w-trial .datepicker__month", (el) => el.textContent);
@@ -761,13 +761,13 @@ for (const name of pages) {
     const range = await page.$eval("#w-trial", (el) => ({
       start: (el.querySelector("[data-datepicker-start]") as HTMLInputElement).value,
       end: (el.querySelector("[data-datepicker-end]") as HTMLInputElement).value,
-      label: el.querySelector("[data-datepicker-label]")!.textContent,
+      parts: [...el.querySelectorAll<HTMLInputElement>("[data-datepicker-part]")].map((p) => p.value).join("/"),
       closed: el.querySelector(".datepicker__panel")!.hasAttribute("hidden"),
     }));
     if (range.start !== "2026-10-05" || range.end !== "2026-10-09") {
       fail("datepicker-client", `range picked ${range.start}..${range.end}`);
     }
-    if (range.label !== "5 Oct 2026 – 9 Oct 2026") fail("datepicker-client", `trigger label "${range.label}"`);
+    if (range.parts !== "05/10/2026/09/10/2026") fail("datepicker-client", `the field reads "${range.parts}"`);
     if (!range.closed) fail("datepicker-client", "panel stayed open after completing a range");
   }
 
@@ -1137,7 +1137,9 @@ async function deadControls(path: string): Promise<void> {
     if (levels.filter((l) => l === 1).length !== 1) out.push(`headings: ${levels.filter((l) => l === 1).length} <h1>`);
     levels.forEach((l, i) => l > (levels[i - 1] ?? 0) + 1 && out.push(`headings: h${levels[i - 1] ?? 0} to h${l}`));
     for (const bar of [...document.querySelectorAll(".toolbar")].filter(shown)) {
-      const controls = bar.querySelectorAll(".input, .segmented, .btn, .combobox__field, .datepicker__trigger");
+      const controls = bar.querySelectorAll(
+        ".input, .segmented, .btn, .combobox__field, .datepicker__trigger, .datepicker__field",
+      );
       const heights = new Set(
         [...controls].filter(shown).filter((el) => !el.closest(".input-clear__button, .datepicker__panel"))
           .map((el) => Math.round(el.getBoundingClientRect().height)),

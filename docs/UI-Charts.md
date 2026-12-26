@@ -56,7 +56,7 @@ not restrict.
 
 ---
 
-## `Chart`
+## [`Chart`](./reference/components-chart.md)
 
 ```ts
 import { Chart } from "@tundralibs/ui/chart";
@@ -85,6 +85,17 @@ Chart({
 is mapped to a violin with the raincloud preset (the alias draws nothing in the CDN bundle).
 
 `examples/shared/charts.ts` holds one working sample per type; the catalogue's Charts page renders all of them.
+
+### The table and the summary
+
+A drawn chart carries no values a screen reader can reach, so every chart also renders its series as a `<table>` (off
+screen while the chart is drawn; in its place without script or when the engine never loads), and `summary` adds a
+sentence saying what to take from it. Both describe the chart (`aria-describedby`, given an `id`). `table: false` drops
+the table; series that do not fit a table (a treemap's nesting) render none.
+
+```ts
+Chart({ id: "revenue", type: "line", series, categories, summary: "Revenue rose 12% in Q3; costs stayed flat." });
+```
 
 ---
 

@@ -19,7 +19,7 @@ says what the app is doing in the background — and morphs, rather than
 pops, from one state to the next: it widens for a longer line, its icon
 turns from a spinner into a tick, and with `detail` it opens into a
 card. A page renders one; the server sets its state with a swap of the
-whole island, a `channel` push, or `uiIsland.show(el, { state, text })`
+whole island, a `channel` push, or `uiStatusIsland.show(el, { state, text })`
 from a script. `idle` hides it.
 
 It speaks through `uiLive.announce` rather than being a live region
@@ -63,11 +63,11 @@ The text a `StatusIsland` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"status-island"` |  |
-| `state` | `StatusIslandState` |  | `"idle"` |  |
+| `id` | `string` |  | `"status-island"` | The island's id; its line is `<id>-text` and its detail `<id>-detail`. |
+| `state` | `StatusIslandState` |  | `"idle"` | The state it renders in, see [`StatusIslandState`](#statusislandstate); `idle` renders it hidden. |
 | `text` | `string \| Html` |  |  | The one line: "Uploading 3 files", "Published". |
 | `detail` | `Html` |  |  | More, shown when the island is opened (a list of files, a link). |
-| `position` | `StatusIslandPosition` |  | `"top"` |  |
+| `position` | `StatusIslandPosition` |  | `"top"` | Floats it at the top or the bottom middle of the screen. |
 | `channel` | `string` |  |  | Follow a live channel: a `rapid:push` on it whose data carries `{ state, text, detail?, progress? }` (detail as plain lines) updates it. |
 | `labels` | `Partial<StatusIslandLabels>` |  |  | Built-in text; see `StatusIslandLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |

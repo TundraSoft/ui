@@ -48,16 +48,16 @@ type EmptyHeadingLevel = HeadingLevel
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `title` | `string` | yes |  |  |
+| `id` | `string` |  |  | The root's id. |
+| `title` | `string` | yes |  | Names what is missing. |
 | `headingLevel` | `EmptyHeadingLevel` |  |  | Render the title as `<h2>`…`<h6>` so heading navigation finds the empty state and it sits in the page outline (pick the level under the region's own heading). Without it the title is a `<span>`: an empty state inside a list or a table is rarely a section of its own, and a default heading would add one to every page that shows one. |
-| `text` | `string \| Html` |  |  |  |
+| `text` | `string \| Html` |  |  | The explanation under the title. |
 | `details` | `Html` |  |  | Between the text and the actions: a plan line, a note, a small list. |
 | `icon` | `IconSlot` |  |  | One of the library's icons by name, or your own markup (another icon set). |
-| `actions` | `Html` |  |  |  |
-| `variant` | `EmptyVariant` |  | `"card"` |  |
-| `tone` | `EmptyTone` |  | `"neutral"` |  |
-| `code` | `string` |  |  | Request id / status, shown monospaced. Danger tone only. |
+| `actions` | `Html` |  |  | The buttons or links that put it right, after the text. |
+| `variant` | `EmptyVariant` |  | `"card"` | `card` is a bordered panel, `inline` a compact one for inside a list or table, `page` a tall one without a border for a route with nothing to show. |
+| `tone` | `EmptyTone` |  | `"neutral"` | `danger` colours the border and icon for something that failed. |
+| `code` | `string` |  |  | A request id or a status, shown monospaced under the text; most useful with the `danger` tone. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage

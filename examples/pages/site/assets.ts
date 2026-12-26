@@ -24,9 +24,13 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
   :root:not([data-theme="light"]):not([data-theme-default="light"]) .site-mode--light { display: none; }
   :root:not([data-theme="light"]):not([data-theme-default="light"]) .site-mode--dark { display: inline-flex; }
 }
-@media screen and (max-width: 575px) {
-  .navbar__actions .site-control { width: 7.5rem; }
-  .site-header__brand .sidebar__brand-label { display: none; }
+.site-header__brand .sidebar__brand-label { display: none; }
+@media screen and (max-width: 991.98px) {
+  .navbar__actions .command__trigger { min-width: 0; }
+}
+@media screen and (max-width: 575.98px) {
+  .navbar__actions .site-control { --select-min-width: 6.25rem; width: 6.25rem; }
+  .site-header__brand { display: none; }
 }
 [data-site-apply-theme][aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-contrast); }
 .sidebar .menu__sublist .menu__sublist { margin-inline-start: var(--space-2); }
@@ -39,6 +43,26 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
 .site-subtitle { margin: var(--space-2) 0 0; font-size: var(--font-size-base); }
 .site-usage { display: flex; flex-direction: column; gap: var(--space-2); }
 .site-usage__title { margin: var(--space-2) 0 0; font-size: var(--font-size-base); }
+.site-toc { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); }
+.site-toc__title { margin: 0; font-size: var(--font-size-sm); }
+.site-toc__list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.site-props { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.site-props__signature { margin: 0; font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.site-props__table { scroll-margin-top: var(--scroll-padding-top); }
+/* A table from 768px; below that the kit's cards, one per prop. */
+@media (min-width: 768px) {
+  .site-props__table .data-table__table { min-width: 40rem; }
+  .site-props__table .data-table__table td { padding-block: var(--space-2); vertical-align: top; white-space: normal; }
+  .site-props__table .data-table__table td:nth-child(1) { min-width: 8rem; }
+  .site-props__table .data-table__table td:nth-child(2) { min-width: 9rem; max-width: 18rem; overflow-wrap: anywhere; }
+  .site-props__table .data-table__table td:nth-child(3) { min-width: 6rem; max-width: 14rem; overflow-wrap: anywhere; }
+  .site-props__table .data-table__table td:nth-child(4) { width: 50%; min-width: 9rem; }
+}
+@media (max-width: 767.98px) {
+  .site-props__table .data-table__table td { overflow-wrap: anywhere; }
+  .site-props__table .data-table__table td:empty { display: none; }
+}
+.site-props__required { color: var(--color-text-muted); font-size: var(--font-size-xs); }
 .site-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .site-details summary { cursor: pointer; color: var(--color-text-muted); font-size: var(--font-size-sm); padding-block: var(--space-2); }
 
@@ -155,9 +179,9 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  *
  * `[data-demo-call="<global>.<fn>"]` calls that script API on click, once
  * per element `data-demo-target` matches (all of them), with the element
- * as its argument — `uiMarks.draw`, `uiEffects.decode` replay a case. With
+ * as its argument — `uiStatusMark.draw`, `uiEffects.decode` replay a case. With
  * `data-demo-add="<n>"` the element's `data-value` plus n goes along as a
- * second argument (`uiRolling.set` steps a number).
+ * second argument (`uiRollingNumber.set` steps a number).
  *
  * A template with `data-demo-progress` (optionally a byte total, default
  * 100) also reports an upload while it waits: `rapid:progress { url,

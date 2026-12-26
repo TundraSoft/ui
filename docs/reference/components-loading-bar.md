@@ -44,7 +44,7 @@ The text a `LoadingBar` carries of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"loading-bar"` |  |
+| `id` | `string` |  | `"loading-bar"` | The bar's `id`, on its root. |
 | `ariaLabel` | `string` |  | `labels.name` ("Loading") | What a screen reader calls the bar while it shows. |
 | `labels` | `Partial<LoadingBarLabels>` |  |  | Built-in text (see [`LoadingBarLabels`](#loadingbarlabels)): the place to translate the default name once. |
 | `delay` | `number` |  | `120` | How long a request must be in flight before the bar shows, in ms — a quick swap shows nothing. |

@@ -32,7 +32,7 @@ const french = {
   monthsShort: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
 };
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "monthpicker",
     cases: [
@@ -67,6 +67,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "required, in a validated form (#cat-mp-req, #cat-yp-req) — Save with nothing picked shows each message on its picker; a pick clears it",
         Form({
           id: "cat-mp-form",
+          csrfToken: routes.csrfToken,
           action: "#",
           validate: true,
           content: html`

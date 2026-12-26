@@ -27,11 +27,11 @@ shows the upload's progress on it.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `name` | `string` | yes |  |  |
+| `name` | `string` | yes |  | The file's name, shown in the row and in the name of its Remove button. |
 | `kind` | `string` |  |  | Short type tag shown in the row chip, e.g. "pdf". |
-| `size` | `string` |  |  |  |
+| `size` | `string` |  |  | The file's size as shown beside its name, already formatted (`"1.2 MB"`). |
 | `progress` | `number` |  |  | 0–100. Omit for a finished upload. |
-| `error` | `string` |  |  |  |
+| `error` | `string` |  |  | Why the upload failed: shown in the row, which takes the danger style. |
 | `removeHref` | `string` |  |  | POST endpoint that removes the upload and answers with the re-rendered `Dropzone` (it is swapped `outer` into `#<id>`). Removal is a state change, so it is a POST, never a GET link — and never a form of its own, because a Dropzone sits inside the upload form and HTML has no nested forms. The control is a submit button: with rAPId's runtime its `data-action` makes the POST swap; without it (or without JS) its `formaction` posts the surrounding form's fields there instead (urlencoded, so no file is uploaded, and unvalidated), which is how the form's CSRF field reaches the route. FileInput differs on purpose: it holds one stored file that the next save replaces, so its removal is a `<name>-remove` field of that save; a Dropzone's rows are uploads already on the server, each removed on its own, at once. |
 
 ### `DropzoneLabels`
@@ -57,21 +57,21 @@ The words a `Dropzone` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
-| `name` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The root's id; the file input is `<id>-input`, and a `removeHref` reply is swapped into it. |
+| `name` | `string` | yes |  | The field name the chosen files are posted under. |
 | `accept` | `string` |  |  | The native `accept` list. The picker filters by it, a drop does not: dropzone.js checks every dropped or picked file against it and refuses the rest with `labels.wrongType` (a custom validity the validator and a plain form both report). The server checks again. |
-| `multiple` | `boolean` |  |  |  |
+| `multiple` | `boolean` |  |  | Lets the field take, and post, more than one file; `maxFiles` then limits how many. |
 | `maxSize` | `number` |  |  | The largest file accepted, in bytes (`labels.tooLarge`). Checked in the page; the server checks again. |
 | `maxFiles` | `number` |  |  | With `multiple`: the most files at once (`labels.tooMany`). |
 | `required` | `boolean` |  |  | A file must be chosen. The validator reports on the area (`requiredMessage`, else the browser's words). |
 | `requiredMessage` | `string` |  |  | The message for an empty `required` dropzone. |
-| `disabled` | `boolean` |  |  |  |
+| `disabled` | `boolean` |  |  | Disables the file input and the rows' Remove buttons, so no file can be chosen, posted or removed. |
 | `invalid` | `boolean` |  |  | The danger frame (a server error shown elsewhere, or `FormField({ error })` around it). |
 | `describedBy` | `string` |  |  | Ids for the file input's `aria-describedby` (a FormField's help or error), after the hint. |
 | `ariaLabel` | `string` |  |  | Accessible name of the file input, instead of the prompt; wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names it (a FormField passes it): the input is that label, then the prompt. |
 | `label` | `Html \| string` |  | `labels.prompt` with `labels.browse` underlined | The area's prompt. |
-| `hint` | `string` |  |  |  |
+| `hint` | `string` |  |  | A line under the prompt, part of the input's description. |
 | `attrs` | `Attrs` |  |  | Attributes on the root (`class` merges). |
 | `labels` | `Partial<DropzoneLabels>` |  |  | Built-in text, any subset replaced (see [`DropzoneLabels`](#dropzonelabels)). |
 | `files` | `DropzoneFile[]` |  |  | Server-rendered upload records. A file input is never echoed back into re-rendered markup (keptValues() strips it), so this list must come from your own store, not the submitted form values. |

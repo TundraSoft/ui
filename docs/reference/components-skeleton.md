@@ -72,16 +72,16 @@ What the placeholder stands in for: a line of text, a heading, a picture, a face
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `variant` | `SkeletonVariant` |  | `"text"` |  |
-| `width` | `SkeletonWidth` |  |  |  |
+| `variant` | `SkeletonVariant` |  | `"text"` | The shape and height of the placeholder; see [`SkeletonVariant`](#skeletonvariant). |
+| `width` | `SkeletonWidth` |  | the box's full width, 60% for a `title` | A width from the fixed scale; see [`SkeletonWidth`](#skeletonwidth). An `avatar` keeps its own size. |
 | `attrs` | `Attrs` |  |  | Attributes for the element; a `class` merges. |
 
 ### `SkeletonTableProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `rows` | `number` |  |  |  |
-| `columns` | `SkeletonWidth[][]` |  |  |  |
+| `rows` | `number` |  | `4` | How many body rows are drawn. |
+| `columns` | `SkeletonWidth[][]` |  | four patterns of two blocks | The widths of each row's blocks, one list per row, repeated in turn down the table. |
 | `labels` | `Partial<SkeletonLabels>` |  |  | Built-in text (see [`SkeletonLabels`](#skeletonlabels)). |
 | `attrs` | `Attrs` |  |  | Attributes for the block; a `class` merges. |
 

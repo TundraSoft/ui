@@ -56,9 +56,9 @@ bar), which it passes on to the `ComboboxList` it renders.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `value` | `string` | yes |  |  |
-| `label` | `string` | yes |  |  |
-| `disabled` | `boolean` |  |  |  |
+| `value` | `string` | yes |  | What the form posts when this option is picked. |
+| `label` | `string` | yes |  | The text shown in the list and, once picked, in the closed field. |
+| `disabled` | `boolean` |  |  | Shown in the list but cannot be picked. |
 | `lead` | `Html` |  |  | Rendered before the label in the list, and beside the value in the closed field — a flag, an avatar, a colour swatch, a brand mark. The library ships no flag artwork; pass your own (see `CountryCode.flag`). |
 | `tone` | `Tone` |  |  | A dot in this tone before the label, in the list and beside the closed value (see `ComboboxOption.tone`). |
 
@@ -113,7 +113,7 @@ html`
 <div class="cluster">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input input--sm" id="q" name="q" placeholder="Filter">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
+    <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" aria-controls="q" hidden="">
       <svg width="14" height="14" …>…</svg>
     </button>
   </span>
@@ -398,9 +398,9 @@ Select({
 
 ## CSS hooks
 
-Classes defined by `components/select/select.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/select/select.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox__field`, `.combobox__hints`, `.combobox__input`, `.input-group`, `.js`, `.select`, `.select--disabled`, `.select--fit`, `.select--invalid`, `.select--lg`, `.select--sm`, `.select__button`, `.select__clear`, `.select__lead`, `.select__native`, `.select__text`, `.select__text--placeholder`, `.select__tone`, `.select__ui`
+`.avatar`, `.combobox__field`, `.combobox__hints`, `.input-group`, `.js`, `.select`, `.select--disabled`, `.select--fit`, `.select--invalid`, `.select--lg`, `.select--sm`, `.select__button`, `.select__clear`, `.select__lead`, `.select__native`, `.select__text`, `.select__text--placeholder`, `.select__tone`, `.select__ui`
 
 ## Behaviour
 

@@ -114,7 +114,7 @@ One row. Extend it with whatever your columns read
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `kind` | `ExplorerKind` | yes |  |  |
+| `kind` | `ExplorerKind` | yes |  | `folder` or `item`: it sets the default icon and tint, and only an `item` can open a `sheet`. |
 | `id` | `string` | yes |  | Unique within the listing: the row key, the checkbox value, part of ids. |
 | `label` | `string` | yes |  | The name, the first column, as plain text. It also names the row's ⋮ menu, its checkbox and the folder picker, so it stays text even when `labelHtml` draws the name. |
 | `labelHtml` | `Html` |  |  | The name as drawn, in place of `label`: trusted markup with the same text, such as a short link with a `<wbr>` after the host (`go.example.com/<wbr>q3-launch`) so a narrow column breaks there. Accessible names keep using `label`. |
@@ -129,9 +129,9 @@ One row. Extend it with whatever your columns read
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `key` | `string` | yes |  |  |
-| `label` | `string` | yes |  |  |
-| `sortable` | `boolean` |  |  |  |
+| `key` | `string` | yes |  | The column's id, unique among the columns (`name` is the first column's): its sort key, and without `render` the row property it shows. |
+| `label` | `string` | yes |  | The column's heading. |
+| `sortable` | `boolean` |  |  | Makes the heading a sort link. It needs `ExplorerProps.buildSortHref`. |
 | `numeric` | `boolean` |  |  | Right-aligned, tabular figures. |
 | `mono` | `boolean` |  |  | Monospace. |
 | `render` | `(row: T) => Html \| string` |  |  | The cell. It gets the whole row, so a column can show different things for a folder and an item (a folder's link count, a link's clicks). Default: the row's `key` property as text. |
@@ -149,7 +149,7 @@ a phone and the right-click menu still have it.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `label` | `string` | yes |  | The button's accessible name and tooltip, and the menu item's text. |
-| `icon` | `IconSlot` | yes |  |  |
+| `icon` | `IconSlot` | yes |  | The button's icon: a kit icon by name, or your own markup. The ⋮ menu item shows `label` alone. |
 | `href` | `string` |  |  | A link (Open). |
 | `copy` | `string` |  |  | Copy this value to the clipboard (shared/js/copy.js). |
 | `attrs` | `Attrs` |  |  | Any other button: its behaviour comes from attributes (`data-sheet-open`, `data-modal-open`). |
@@ -166,11 +166,11 @@ a phone and the right-click menu still have it.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `nodes` | `TreeNode[]` | yes |  | The folders. Mark the open one `selected`; give a node a `badge` for a count or a lock. |
+| `nodes` | `TreeNode[]` | yes |  | The folders. Mark the open one `active`; give a node a `badge` for a count or a lock. |
 | `footer` | `Html` |  |  | Under the tree: a "New folder" link, a usage meter, a plan limit, Trash. |
 | `initial` | `number` |  | `24` | The panel's share of the width, in percent. |
-| `min` | `number` |  | `16` |  |
-| `max` | `number` |  | `40` |  |
+| `min` | `number` |  | `16` | The narrowest the folder panel can be dragged, in percent. |
+| `max` | `number` |  | `40` | The widest the folder panel can be dragged, in percent. |
 | `storageKey` | `string` |  |  | Remember a dragged width under this `localStorage` key. |
 | `phone` | `ExplorerTreePhone` |  | `"picker"` | Below 768px. |
 
@@ -182,21 +182,10 @@ and pushes the URL.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `action` | `string` | yes |  |  |
+| `action` | `string` | yes |  | The URL the search form GETs. |
 | `name` | `string` |  | `"q"` | The query parameter. |
 | `value` | `string` |  |  | The current search, so a reload shows it. |
 | `fields` | `Readonly<Record<string, string>>` |  |  | Other parameters to keep (the view, a status filter), as hidden fields. |
-
-### `ExplorerSelection`
-
-| Prop | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `action` | `string` | yes |  | The POST target of the bulk bar's buttons (each a submit with `name="op"`). |
-| `actions` | `Html` | yes |  | The bulk bar's buttons. |
-| `name` | `string` |  | `"selected"` | The checkboxes' name. |
-| `selected` | `string[]` |  |  | Row ids rendered checked (a reply after a failed bulk action). |
-| `selectAll` | `DataTableSelectAll` |  |  | "Select all N matching": the filters it applies to travel as `fields`. |
-| `rowSelectable` | `(row: T) => boolean` |  |  | Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. |
 
 ### `ExplorerProps`
 
@@ -204,11 +193,11 @@ and pushes the URL.
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required and stable: every id inside derives from it, and a swap targets `#<id>`. |
 | `ariaLabel` | `string` | yes |  | The listing's accessible name ("Links in Campaigns"). |
-| `items` | `T[]` | yes |  |  |
+| `items` | `T[]` | yes |  | The rows of the open folder, in the order given. |
 | `columns` | `ExplorerColumn<T>[]` |  |  | The columns after the name. Leave out any the viewer may not see: a column is never shown empty. |
 | `name` | `{ label?: string; sortable?: boolean }` |  |  | The name column: its heading and whether it sorts. |
 | `sort` | `{ key: string; dir: "asc" \| "desc" }` |  |  | The current sort, and the URL of each sort (a server sort, like `DataTable`). |
-| `buildSortHref` | `(key: string, dir: "asc" \| "desc") => string` |  |  |  |
+| `buildSortHref` | `(key: string, dir: "asc" \| "desc") => string` |  |  | The URL that sorts by a column: each sortable heading becomes a link that swaps the explorer and updates the address. Without it no heading sorts. |
 | `tree` | `ExplorerTree` |  |  | A folder panel beside the listing (hidden below 768px). Leave it out for none. |
 | `path` | `BreadcrumbItem[]` |  |  | Where the listing is, as a breadcrumb at the start of its top row. Leave it out for none. |
 | `search` | `boolean \| ExplorerSearch` |  |  | `true` filters the rows on the page as you type; an object is a server search. Leave it out for none. |
@@ -217,7 +206,13 @@ and pushes the URL.
 | `switcher` | `boolean` |  | `true` | The list / grid switch. |
 | `toolbar` | `Html` |  |  | More controls in the top row, before the switch: status segments, filter pickers. |
 | `above` | `Html` |  |  | A full-width strip under the top row, above the rows (the open folder's settings). |
-| `selection` | `ExplorerSelection<T>` |  |  | Row checkboxes and a bulk bar. |
+| `selectable` | `boolean` |  |  | Row checkboxes and, with `bulkActions`, a bulk bar: this and the six props below are `DataTable`'s. |
+| `selectName` | `string` |  | `"selected"` | The checkboxes' form field name. |
+| `selected` | `string[]` |  |  | Row ids rendered checked (a reply after a failed bulk action). |
+| `bulkAction` | `string` |  |  | The POST target of the bulk bar's buttons; the reply replaces the explorer. |
+| `bulkActions` | `Html` |  |  | The bulk bar's buttons, each a submit with `name="op"`. |
+| `selectAll` | `DataTableSelectAll` |  |  | "Select all N matching": the filters it applies to travel as `fields`. |
+| `rowSelectable` | `(row: T) => boolean` |  |  | Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. |
 | `actions` | `(row: T) => ExplorerActions` |  |  | Each row's quick actions and ⋮ menu. |
 | `contextMenu` | `boolean` |  | `true` when there are actions | Right-clicking a row (or Shift+F10 in it) opens its ⋮ menu. |
 | `tile` | `(row: T) => Html` |  |  | Extra content on a grid tile, under the name (a badge, a preview). |
@@ -229,7 +224,7 @@ and pushes the URL.
 | `actionsCollapse` | `boolean \| ActionStripCollapse` |  |  | `actionsDisplay: "icons"`: fold each row's icons behind one ⋮ that slides them out over the row — see `ActionStripCollapse`. A right-click or Shift+F10 on the row expands the folded strip, focus on its first icon. |
 | `csrfToken` | `string` |  |  | `view.csrfToken`: the hidden CSRF field of the bulk form and of every row menu item that `post`s, for a submit without the runtime (which sends the header instead). |
 | `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
-| `labels` | `Partial<ExplorerLabels>` |  |  |  |
+| `labels` | `Partial<ExplorerLabels>` |  |  | Replaces any of the explorer's own words (see `ExplorerLabels`); the table's words are `tableLabels`. |
 | `tableLabels` | `Partial<DataTableLabels>` |  |  | Words of the underlying `DataTable` (the bulk bar's count, "Select all"). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
@@ -255,7 +250,7 @@ Explorer<File>({
     { key: "size", label: "Size", numeric: true, tile: true },
   ],
   tree: {
-    nodes: [{ label: "Marketing", href: "/files/marketing", selected: true, badge: 2 }],
+    nodes: [{ label: "Marketing", href: "/files/marketing", active: true, badge: 2 }],
     footer: Button({ label: "New folder", variant: "ghost", size: "sm", href: "/files/new" }),
   },
   path: [{ label: "Workspace", href: "/files" }, { label: "Marketing" }],
@@ -279,7 +274,7 @@ Explorer<File>({
     <div class="split-pane__pane split-pane__pane--start" id="files-split-start">
       <div class="explorer__nav">
         <ul class="tree" id="files-tree" role="tree" aria-label="Folders" data-tree>
-          <li class="tree__item tree__item--selected" id="files-tree-0" role="treeitem" aria-level="1" aria-setsize="1" aria-posinset="1" aria-selected="true" tabindex="0">
+          <li class="tree__item" id="files-tree-0" role="treeitem" aria-level="1" aria-setsize="1" aria-posinset="1" aria-selected="true" tabindex="0">
             <div class="tree__row">
               <span class="tree__spacer"></span>
               <a class="tree__link" href="/files/marketing" tabindex="-1" aria-current="page">
@@ -337,7 +332,7 @@ Explorer<File>({
                 </span>
                 <span class="input-clear" data-input-clear>
                   <input type="search" class="input" aria-label="Search" data-table-search="" placeholder="Search…">
-                  <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+                  <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" hidden="">
                     <svg width="14" height="14" …>…</svg>
                   </button>
                 </span>
@@ -376,7 +371,7 @@ Explorer<File>({
               </thead>
               <tbody>
                 <tr class="data-table__row" data-explorer-kind="folder" data-row-key="brand">
-                  <td class="explorer__name-cell" data-label="Name">
+                  <th scope="row" class="data-table__row-header explorer__name-cell" data-label="Name">
                     <span class="explorer__name">
                       <span class="explorer__icon explorer__icon--accent" aria-hidden="true">
                         <svg width="18" height="18" …>…</svg>
@@ -389,7 +384,7 @@ Explorer<File>({
                         </span>
                       </span>
                     </span>
-                  </td>
+                  </th>
                   <td class="explorer__cell" data-label="Modified">Dec 8</td>
                   <td class="data-table__num explorer__cell explorer__cell--tile" data-label="Size">24 items</td>
                   <td class="data-table__actions">
@@ -419,7 +414,7 @@ Explorer<File>({
                   </td>
                 </tr>
                 <tr class="data-table__row" data-explorer-kind="item" data-row-key="brief">
-                  <td class="explorer__name-cell" data-label="Name">
+                  <th scope="row" class="data-table__row-header explorer__name-cell" data-label="Name">
                     <span class="explorer__name">
                       <span class="explorer__icon explorer__icon--danger" aria-hidden="true">
                         <svg width="18" height="18" …>…</svg>
@@ -432,7 +427,7 @@ Explorer<File>({
                         </span>
                       </span>
                     </span>
-                  </td>
+                  </th>
                   <td class="explorer__cell" data-label="Modified">Dec 10</td>
                   <td class="data-table__num explorer__cell explorer__cell--tile" data-label="Size">2.4 MB</td>
                   <td class="data-table__actions">
@@ -510,17 +505,16 @@ Explorer<Link>({
   viewHref: (view) => `/links?show=${view}`,
   search: { action: "/links", name: "q", value: "", fields: { show: "list" } },
   csrfToken: "token-from-view",
-  selection: {
-    action: "/links/bulk",
-    actions: html`${
-      Button({ label: "Disable", size: "sm", type: "submit", attrs: { name: "op", value: "disable" } })
-    }`,
-    selectAll: { total: 128 },
-    rowSelectable: (row) => row.kind === "item",
-  },
+  selectable: true,
+  bulkAction: "/links/bulk",
+  bulkActions: html`${
+    Button({ label: "Disable", size: "sm", type: "submit", attrs: { name: "op", value: "disable" } })
+  }`,
+  selectAll: { total: 128 },
+  rowSelectable: (row) => row.kind === "item",
   actions: (row) => ({
     quick: [
-      { label: "Copy short link", icon: "copy", copy: `https://brv.ly/${row.id}` },
+      { label: "Copy short link", icon: "copy", copy: `https://lnk.test/${row.id}` },
       { label: "Open", icon: "externalLink", href: `/links/${row.id}` },
     ],
     menu: [{ label: "Edit", href: `/links/${row.id}/edit` }],
@@ -542,7 +536,7 @@ Explorer<Link>({
             </span>
             <span class="input-clear" data-input-clear>
               <input type="search" class="input" aria-label="Search" id="q" name="q" value="" placeholder="Search…">
-              <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
+              <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" aria-controls="q" hidden="">
                 <svg width="14" height="14" …>…</svg>
               </button>
             </span>
@@ -580,6 +574,88 @@ Explorer<Link>({
             <button type="submit" class="btn btn--sm" name="op" value="disable">Disable</button>
           </div>
         </form>
+        <div class="data-table__sort-by" data-print="hide">
+          <div class="data-table__sort-pick js-only">
+            <span class="data-table__sort-label" id="links-table-sort-by-label">Sort by</span>
+            <div class="select" data-select data-validate-group>
+              <select class="select__native" data-table-sort-by="" id="links-table-sort-by-native" data-validate-proxy="#links-table-sort-by" aria-labelledby="links-table-sort-by-label">
+                <option value="/links?sort=name:asc">Link, ascending</option>
+                <option value="/links?sort=name:desc">Link, descending</option>
+                <option value="/links?sort=clicks:asc">Clicks, ascending</option>
+                <option value="/links?sort=clicks:desc" selected>Clicks, descending</option>
+              </select>
+              <div class="combobox select__ui" data-combobox data-select-ui>
+                <div class="combobox__anchor">
+                  <div class="combobox__field">
+                    <input type="hidden" value="/links?sort=clicks:desc" data-combobox-value>
+                    <button type="button" class="combobox__input select__button" id="links-table-sort-by" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="links-table-sort-by-listbox" aria-labelledby="links-table-sort-by-label">
+                      <span class="select__text" data-select-text>Clicks, descending</span>
+                    </button>
+                    <span class="combobox__caret">
+                      <svg width="15" height="15" …>…</svg>
+                    </span>
+                  </div>
+                  <div class="combobox__list combobox__list--popup" id="links-table-sort-by-list" hidden>
+                    <div class="combobox__options" id="links-table-sort-by-listbox" role="listbox" data-label-empty="No matches.">
+                      <div class="combobox__option" role="option" id="links-table-sort-by-opt-0" aria-selected="false" data-value="/links?sort=name:asc">
+                        <span class="combobox__option-label">Link, ascending</span>
+                        <span class="combobox__check" aria-hidden="true"></span>
+                      </div>
+                      <div class="combobox__option" role="option" id="links-table-sort-by-opt-1" aria-selected="false" data-value="/links?sort=name:desc">
+                        <span class="combobox__option-label">Link, descending</span>
+                        <span class="combobox__check" aria-hidden="true"></span>
+                      </div>
+                      <div class="combobox__option" role="option" id="links-table-sort-by-opt-2" aria-selected="false" data-value="/links?sort=clicks:asc">
+                        <span class="combobox__option-label">Clicks, ascending</span>
+                        <span class="combobox__check" aria-hidden="true"></span>
+                      </div>
+                      <div class="combobox__option" role="option" id="links-table-sort-by-opt-3" aria-selected="true" data-value="/links?sort=clicks:desc">
+                        <span class="combobox__option-label">Clicks, descending</span>
+                        <span class="combobox__check" aria-hidden="true"></span>
+                      </div>
+                      <div class="combobox__hints">
+                        <span>&uarr;&darr; navigate</span>
+                        <span>&crarr; select</span>
+                        <span class="combobox__count">4 matches</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <template data-select-option>
+                <div class="combobox__option" role="option" aria-selected="false" data-value="">
+                  <span class="combobox__option-label"></span>
+                  <span class="combobox__check" aria-hidden="true"></span>
+                </div>
+              </template>
+            </div>
+            <a hidden href="/links?sort=clicks:desc" data-target="#links" data-swap="outer" data-push="" data-table-sort-link=""></a>
+          </div>
+          <details class="dropdown data-table__sort-fold">
+            <summary class="btn btn--outline">
+              Sort by
+              <svg width="14" height="14" …>…</svg>
+            </summary>
+            <div class="dropdown__panel dropdown__panel--end">
+              <div class="dropdown__body">
+                <ul class="menu__list menu__list--sm" aria-label="Sort by">
+                  <li>
+                    <a class="menu__link" href="/links?sort=name:asc">Link, ascending</a>
+                  </li>
+                  <li>
+                    <a class="menu__link" href="/links?sort=name:desc">Link, descending</a>
+                  </li>
+                  <li>
+                    <a class="menu__link" href="/links?sort=clicks:asc">Clicks, ascending</a>
+                  </li>
+                  <li>
+                    <a class="menu__link menu__link--active" href="/links?sort=clicks:desc" aria-current="true">Clicks, descending</a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </details>
+        </div>
         <table class="data-table__table" aria-label="Links">
           <thead>
             <tr>
@@ -591,14 +667,14 @@ Explorer<Link>({
               </th>
               <th class="" scope="col">
                 <a class="data-table__sort" id="links-table-sort-name" href="/links?sort=name:asc" data-action="/links?sort=name:asc" data-target="#links" data-swap="outer" data-push>
-                  Link
+                  <span class="data-table__sort-name">Link</span>
                   <svg width="11" height="11" …>…</svg>
                 </a>
               </th>
               <th class="" scope="col">Status</th>
               <th class="data-table__num" scope="col" aria-sort="descending">
                 <a class="data-table__sort" id="links-table-sort-clicks" href="/links?sort=clicks:asc" data-action="/links?sort=clicks:asc" data-target="#links" data-swap="outer" data-push>
-                  Clicks
+                  <span class="data-table__sort-name">Clicks</span>
                   <svg width="11" height="11" …>…</svg>
                 </a>
               </th>
@@ -614,7 +690,7 @@ Explorer<Link>({
                   <input type="checkbox" name="selected" aria-label="Select row Pricing page" form="links-table-bulk" data-select-row value="pricing">
                 </label>
               </td>
-              <td class="explorer__name-cell" data-label="Link">
+              <th scope="row" class="data-table__row-header explorer__name-cell" data-label="Link">
                 <span class="explorer__name">
                   <span class="explorer__icon explorer__icon--neutral" aria-hidden="true">
                     <svg width="16" height="16" …>…</svg>
@@ -625,10 +701,10 @@ Explorer<Link>({
                         <span class="explorer__label">Pricing page</span>
                       </a>
                     </span>
-                    <span class="explorer__sub">brv.ly/pricing → acme.test/pricing</span>
+                    <span class="explorer__sub">lnk.test/pricing → acme.test/pricing</span>
                   </span>
                 </span>
-              </td>
+              </th>
               <td class="explorer__cell" data-label="Status">
                 <span class="badge badge--success">Active</span>
               </td>
@@ -636,7 +712,7 @@ Explorer<Link>({
               <td class="data-table__actions">
                 <div class="explorer__actions">
                   <span class="explorer__quick">
-                    <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-tip="Copy short link" data-copy="https://brv.ly/pricing" data-copy-announce="Copied" data-label-failed="Could not copy.">
+                    <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-tip="Copy short link" data-copy="https://lnk.test/pricing" data-copy-announce="Copied" data-label-failed="Could not copy.">
                       <span class="btn__copy-icon" aria-hidden="true">
                         <span class="btn__copy-glyph">
                           <svg width="15" height="15" …>…</svg>
@@ -662,7 +738,7 @@ Explorer<Link>({
                       <div class="dropdown__body">
                         <ul class="data-table__row-menu-list">
                           <li>
-                            <button type="button" class="btn btn--sm btn--ghost data-table__row-menu-item" data-copy="https://brv.ly/pricing">Copy short link</button>
+                            <button type="button" class="btn btn--sm btn--ghost data-table__row-menu-item" data-copy="https://lnk.test/pricing">Copy short link</button>
                           </li>
                           <li>
                             <a class="btn btn--sm btn--ghost data-table__row-menu-item" href="/links/pricing">Open</a>
@@ -722,7 +798,7 @@ Explorer<Link>({
 
 Classes defined by `components/explorer/explorer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table`, `.data-table--cards`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__sort`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--icons`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
+`.data-table`, `.data-table--cards`, `.data-table--selectable`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__sort`, `.data-table__sort-by`, `.data-table__sort-name`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--icons`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__name-cell`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
 
 ## Behaviour
 

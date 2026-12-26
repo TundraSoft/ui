@@ -66,9 +66,9 @@ What a frame receives: the page's markup, its title, and the route's `layoutData
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `body` | `Html` | yes |  |  |
-| `title` | `string` |  |  |  |
-| `page` | `P` |  |  |  |
+| `body` | `Html` | yes |  | The page's rendered markup, for the frame's content slot. |
+| `title` | `string` |  |  | The route's page title. |
+| `page` | `P` |  |  | The route's `layoutData`; its `crumbs` are what `PageCrumbs` draws. |
 
 ### `LayoutLabels`
 
@@ -82,9 +82,9 @@ Extends `SidebarLabels`, `SidebarLayoutLabels`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `brand` | `string \| Html` |  |  |  |
-| `navLinks` | `NavbarLink[]` |  |  |  |
-| `navActions` | `Html` |  |  |  |
+| `brand` | `string \| Html` |  |  | The brand at the start of the `Navbar`. |
+| `navLinks` | `NavbarLink[]` |  |  | The `Navbar`'s links. |
+| `navActions` | `Html` |  |  | Controls in the `Navbar`'s actions slot, after the links. |
 | `sidebarItems` | `MenuItem[]` |  |  | The sidebar's links. One that posts (`post`) carries the request's CSRF token. |
 | `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
 | `navbarLabels` | `Partial<NavbarLabels>` |  |  | Built-in text of the frame's `Navbar`; see `NavbarLabels`. |

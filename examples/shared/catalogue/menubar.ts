@@ -15,7 +15,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           items: [
             {
               label: "File",
-              items: [
+              children: [
                 { label: "New", href: "#" },
                 { label: "Open…", href: "#" },
                 { label: "Save", href: "#" },
@@ -27,17 +27,17 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             },
             {
               label: "Edit",
-              items: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }, { label: "Find…", href: "#" }],
+              children: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }, { label: "Find…", href: "#" }],
             },
             {
               label: "View",
-              items: [{ label: "Zoom in", href: "#" }, { label: "Zoom out", href: "#" }, {
+              children: [{ label: "Zoom in", href: "#" }, { label: "Zoom out", href: "#" }, {
                 label: "Full screen",
                 href: "#",
               }],
             },
-            { label: "Window", disabled: true, items: [{ label: "Minimise", href: "#" }] },
-            { label: "Help", items: [{ label: "Documentation", href: "#" }, { label: "About", href: "#" }] },
+            { label: "Window", disabled: true, children: [{ label: "Minimise", href: "#" }] },
+            { label: "Help", children: [{ label: "Documentation", href: "#" }, { label: "About", href: "#" }] },
           ],
         }),
       ),
@@ -48,7 +48,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ariaLabel: "Reports",
           items: [{
             label: "Reports",
-            items: [{ label: "Sales", href: "#sales", children: [{ label: "By region", href: "#region" }] }],
+            children: [{ label: "Sales", href: "#sales", children: [{ label: "By region", href: "#region" }] }],
           }],
         }),
       ),
@@ -59,7 +59,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ariaLabel: "Workspace",
           items: ["File", "Edit", "Selection", "View", "Go", "Run", "Terminal", "Window", "Help"].map((label) => ({
             label,
-            items: [{ label: `${label} action one`, href: "#" }, { label: `${label} action two`, href: "#" }],
+            children: [{ label: `${label} action one`, href: "#" }, { label: `${label} action two`, href: "#" }],
           })),
         }),
       ),

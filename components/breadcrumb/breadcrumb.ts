@@ -4,7 +4,9 @@ import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
 export type BreadcrumbItem = {
+  /** The crumb's text. */
   label: string;
+  /** The crumb's page. Without it, and on the last crumb (the current page), the crumb is plain text. */
   href?: string;
   /** Extra attributes on the crumb's link (a rAPId swap: `data-action`, `data-target`, `data-push`); `class` merges. */
   attrs?: Attrs;
@@ -22,6 +24,7 @@ export type BreadcrumbLabels = {
 export const BREADCRUMB_LABELS: BreadcrumbLabels = { nav: "Breadcrumb", more: "Show the path" };
 
 export type BreadcrumbProps = {
+  /** The crumbs, from the top level to the current page, which is the last one. */
   items: BreadcrumbItem[];
   /** The `<nav>`'s accessible name. @default `labels.nav` ("Breadcrumb") */
   ariaLabel?: string;

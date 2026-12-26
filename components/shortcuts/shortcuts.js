@@ -21,6 +21,9 @@
  *   enough, for a menu item in a closed panel), and nothing fires while
  *   typing, while a modal dialog is open, or for a key another script
  *   already took.
+ * - `mod` in a spec is the platform's command key: ⌘ on Apple's, Ctrl
+ *   elsewhere. The markup says Ctrl; here `[data-shortcut-mod]` keycaps
+ *   and `aria-keyshortcuts` are completed for the platform.
  *
  * @event shortcuts:activate (can be cancelled) { keys }: on the element a
  *   shortcut names, before it is clicked
@@ -82,6 +85,7 @@
     if (token.endsWith("++")) return [...token.slice(0, -2).split("+").filter(Boolean), "+"];
     return token.split("+").filter(Boolean);
   }
+  const isMod = (key) => key.toLowerCase() === "mod";
   /** A chord as what a keydown must carry. */
   function step(keys) {
     const want = { meta: false, ctrl: false, alt: false, shift: false, key: "" };
@@ -116,11 +120,12 @@
       if (a > 0) box.append(clone(dialog, "or") ?? "");
       steps.forEach((keys, s) => {
         if (s > 0) box.append(clone(dialog, "then") ?? "");
+        const spaced = keys.some(isMod);
         keys.forEach((k, i) => {
-          if (i > 0) box.append(clone(dialog, "plus") ?? "");
+          if (i > 0) box.append(spaced ? " " : clone(dialog, "plus") ?? "");
           const cap = clone(dialog, "key");
           if (!cap) return;
-          cap.textContent = k;
+          cap.textContent = isMod(k) ? (MAC ? "⌘" : "Ctrl") : k;
           box.append(cap);
         });
       });
@@ -192,6 +197,26 @@
     applyFilter(dialog);
     globalThis.uiDialog.open(dialog, opener);
     (box ?? dialog.querySelector("[data-modal-close]"))?.focus();
+  }
+
+  // The platform's command key, where the server could only guess.
+  if (MAC) {
+    globalThis.uiInit("[data-shortcut-mod]", (cap) => {
+      cap.textContent = "⌘";
+    });
+    globalThis.uiInit("[data-shortcut][aria-keyshortcuts]", (el) => {
+      if (!/\bmod\+/i.test(el.getAttribute("data-shortcut"))) return;
+      // "mod+K / Ctrl+J": only the keys that were spelled mod.
+      const names = el.getAttribute("aria-keyshortcuts").split(" ");
+      parse(el.getAttribute("data-shortcut")).forEach(([keys], i) => {
+        const at = names[i]?.split("+");
+        keys.forEach((key, k) => {
+          if (at && isMod(key)) at[k] = "Meta";
+        });
+        if (at) names[i] = at.join("+");
+      });
+      el.setAttribute("aria-keyshortcuts", names.join(" "));
+    });
   }
 
   const pageDialog = () => document.querySelector("dialog[data-shortcuts-dialog]");

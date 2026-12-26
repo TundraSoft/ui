@@ -68,11 +68,11 @@ Every built-in piece of text. `{n}`, `{name}`, `{max}` and `{size}` are filled i
 | `accept` | `string` |  |  | Accepted types, as the native attribute: `"image/*"`, `".pdf,.docx"`. Also checked after a pick. |
 | `multiple` | `boolean` |  |  | Several files; the face then shows their number. |
 | `capture` | `"user" \| "environment"` |  |  | Open the camera on a phone: `"user"` (front) or `"environment"` (back). |
-| `disabled` | `boolean` |  |  |  |
+| `disabled` | `boolean` |  |  | Disables the input, the clear button and the remove box; nothing is posted. |
 | `required` | `boolean` |  |  | A file must be chosen, unless `value` says the server already holds one. |
 | `requiredMessage` | `string` |  | `labels.required`, else the browser's text | Shown when `required` fails. |
 | `invalid` | `boolean` |  |  | Reported invalid by the server: a danger frame and `aria-invalid`. |
-| `size` | `FileInputSize` |  | `"md"` |  |
+| `size` | `FileInputSize` |  | `"md"` | The field's height, `--control-height-<size>`. |
 | `preview` | `FileInputPreview` |  |  | Show the picked image. The picture is an object URL (revoked when it is replaced or cleared), so a Content-Security-Policy must allow `img-src blob:`. |
 | `value` | `{ name: string; url?: string }` |  |  | The file the server already holds. Display only: a file input can never be pre-filled, so nothing is posted for it. `url` is its picture for a preview. With a value the field also carries the `<name>-remove` flag: Remove sets it to `1`, and the server deletes the stored file when it arrives with no new upload. Come from your own store, never from the submitted values. |
 | `maxSize` | `number` |  |  | The largest file accepted, in bytes. Checked in the page after a pick; the server checks again. |

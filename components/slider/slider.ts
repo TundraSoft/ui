@@ -48,11 +48,11 @@ export type SliderProps = {
    * `label` is set
    */
   showValue?: boolean;
-  /** @default 0 */
+  /** The lowest value of the track. @default 0 */
   min?: number;
-  /** @default 100 */
+  /** The highest value of the track. @default 100 */
   max?: number;
-  /** @default 1 */
+  /** The distance between the values a thumb can take. @default 1 */
   step?: number;
   /** The value; the lower one of a range. @default min */
   value?: number;

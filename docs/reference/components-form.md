@@ -126,7 +126,7 @@ html`
 <form class="cluster" data-action="/links" data-target="#links" data-swap="outer" data-push="" id="filters" action="/links" method="get" data-autosubmit="">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input" id="q" name="q" aria-label="Search links">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
+    <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" aria-controls="q" hidden="">
       <svg width="14" height="14" …>…</svg>
     </button>
   </span>
@@ -336,9 +336,9 @@ Form({
 
 ## CSS hooks
 
-Classes defined by `components/form/form.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/form/form.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.form`, `.form-savebar`, `.form-savebar__actions`, `.form-savebar__text`
+`.form`, `.form-actions`, `.form-savebar`, `.form-savebar__actions`, `.form-savebar__text`
 
 ## Behaviour
 

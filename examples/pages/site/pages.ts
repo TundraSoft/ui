@@ -124,7 +124,7 @@ await Application.initialize({
           },
         ],
       }),
-      "The sidebar is the only navigation. Collapse it to an icon rail with the button at its foot; hover or focus a group there to open it as a flyout.",
+      "The sidebar lists every page, and ⌘K (Ctrl+K) or Search pages in the header finds one by name. Collapse the sidebar to an icon rail with the button at its foot; hover or focus a group there to open it as a flyout.",
     )
   }
     ${

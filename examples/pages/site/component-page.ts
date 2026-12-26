@@ -1,14 +1,16 @@
 /**
- * One component's page: what it is, how to import it, every catalogued
- * case live (the exhaustive inventory from examples/shared/catalogue.ts),
- * the usage examples as TypeScript and the HTML they render, and its API
- * surface — the exported template functions, the CSS class hooks a theme
- * can target and the data-* attributes and events its script uses.
+ * One component's page: what it is, how to import it, the page's sections
+ * as links, the usage examples as TypeScript and the HTML they render, the
+ * props of every exported function (from the committed reference page, see
+ * reference.ts), every catalogued case live (the exhaustive inventory from
+ * examples/shared/catalogue.ts), and the hooks: the CSS classes a theme can
+ * target and the data-* attributes and events its script uses.
  */
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { readTextFile } from "@tundralibs/compat/file";
 import { Badge } from "../../../components/badge/badge.ts";
 import { CodeBlock } from "../../../components/code/code.ts";
+import { DataTable } from "../../../components/data-table/data-table.ts";
 import { DescriptionList } from "../../../components/description-list/description-list.ts";
 import { PageHeader } from "../../../components/page-header/page-header.ts";
 import { Tabs } from "../../../components/tabs/tabs.ts";
@@ -18,6 +20,14 @@ import { prettyHtml } from "../../docs/pretty-html.ts";
 import { cssHooks, sharedHooks } from "../../docs/css-hooks.ts";
 import { type EventDoc, jsHooks } from "../../docs/js-hooks.ts";
 import { COMPONENTS } from "./nav.ts";
+import {
+  type FunctionProps,
+  inlineMarkdown,
+  type PropDoc,
+  propsByFunction,
+  readReference,
+  referenceUrl,
+} from "./reference.ts";
 
 /** A section with an anchored heading — the building block of every page. */
 export const section = (id: string, title: string, body: Html, intro?: string | Html): Html =>
@@ -37,19 +47,9 @@ export const chips = (items: string[]): Html =>
 export const prose = (text: string): Html =>
   html`${text.split(/(`[^`]+`)/).map((part) => /^`.+`$/.test(part) ? html`<code>${part.slice(1, -1)}</code>` : part)}`;
 
-type Fn = { name: string; doc: string };
-
-/** Every `export function Name(` in a module, with the first paragraph of its JSDoc. */
-async function exportedFunctions(file: string): Promise<Fn[]> {
-  const src = await readTextFile(file);
-  const out: Fn[] = [];
-  // A comment body that cannot contain "*/", so a match never spans two comments.
-  for (const m of src.matchAll(/(?:\/\*\*([^*]*(?:\*(?!\/)[^*]*)*)\*\/\s*)?export function ([A-Za-z]\w*)[<(]/g)) {
-    const raw = (m[1] ?? "").split("\n").map((l) => l.replace(/^\s*\*\s?/, "")).join("\n").trim();
-    const doc = raw.split(/\n\s*\n/)[0]!.replace(/\s+/g, " ").replace(/\{@link (\w+)[^}]*\}/g, "`$1`");
-    out.push({ name: m[2]!, doc });
-  }
-  return out;
+/** Every `export function Name(` in a module. */
+async function exportedFunctions(file: string): Promise<string[]> {
+  return [...(await readTextFile(file)).matchAll(/export function ([A-Za-z]\w*)[<(]/g)].map((m) => m[1]!);
 }
 
 /** The events, each with what it carries and when it fires. */
@@ -120,28 +120,104 @@ function usageHtml(name: string, examples: UsageExample[], snippets: string[]): 
   );
 }
 
-async function apiHtml(name: string): Promise<Html> {
+/** The id of a type's props table, for the links to it. */
+const propsId = (type: string) => `props-${type.toLowerCase()}`;
+
+/** Every exported function with the table of its props, as the component's reference page documents them. */
+async function propsHtml(name: string): Promise<Html> {
+  const file = `components-${name}.md`;
+  // The component's own function first (Card before CardMedia), the rest in the reference's order.
+  const main = ({ fn }: FunctionProps) => Number(fn.name.toLowerCase() === name.replaceAll("-", ""));
+  const functions = propsByFunction(await readReference(name)).sort((a, b) => main(b) - main(a));
+  const printed = new Set(functions.flatMap((f) => f.tables.map((t) => propsId(t.type))));
+  // A type printed on this page is linked here; anything else is a heading of the reference.
+  const linkTo = (href: string) => {
+    if (/^https?:/.test(href)) return href;
+    if (!href.startsWith("#")) return referenceUrl(href);
+    return printed.has(`props-${href.slice(1)}`) ? `#props-${href.slice(1)}` : referenceUrl(file + href);
+  };
+  const text = (markdown: string) => inlineMarkdown(markdown, linkTo);
+  // One element per cell: a card on a phone lays the cell's children out as a grid.
+  const cell = (markdown: string) => markdown ? html`<span>${text(markdown)}</span>` : "";
+  const typeLink = (type: string) => html`<a href="#${propsId(type)}"><code>${type}</code></a>`;
+  return section(
+    "props",
+    "Props",
+    html`${
+      functions.map(({ fn, tables, elsewhere }) =>
+        html`
+          <div class="site-props" data-props-of="${fn.name}">
+            <h3 class="site-usage__title"><code>${fn.name}()</code></h3>
+            <p class="site-props__signature"><code>${fn.signature}</code></p>${fn.doc
+              ? html`<p class="site-section__intro">${text(fn.doc)}</p>`
+              : ""}${elsewhere.length
+              ? html`<p class="site-section__intro">See also ${
+                elsewhere.map((type, i) => html`${i ? ", " : ""}${typeLink(type)}`)
+              }.</p>`
+              : ""}${tables.map(({ type, props }) =>
+                DataTable<PropDoc>({
+                  id: propsId(type),
+                  ariaLabel: type,
+                  density: "compact",
+                  responsive: "cards",
+                  attrs: { class: "site-props__table" },
+                  rows: props,
+                  rowKey: (prop) => prop.name,
+                  columns: [
+                    {
+                      key: "name",
+                      label: "Name",
+                      render: (prop) =>
+                        html`<code>${prop.name}</code>${
+                          prop.required
+                            ? html`
+                              <span class="site-props__required">required</span>
+                            `
+                            : ""
+                        }`,
+                    },
+                    { key: "type", label: "Type", render: (prop) => html`<code>${prop.type}</code>` },
+                    { key: "default", label: "Default", render: (prop) => cell(prop.default) },
+                    { key: "description", label: "Description", render: (prop) => cell(prop.description) },
+                  ],
+                })
+              )}
+          </div>
+        `
+      )
+    }`,
+    html`What each function takes. The types they refer to are in the <a href="${
+      referenceUrl(file)
+    }">full reference</a>.`,
+  );
+}
+
+/** The CSS classes, script attributes and events; nothing for a component that has none of them. */
+async function hooksHtml(name: string): Promise<Html | undefined> {
   const dir = `components/${name}`;
-  const fns = await exportedFunctions(`${dir}/${name}.ts`);
   // Its own stylesheet's classes, and the ones styles/shared.css draws for it.
   const css = [...new Set([...await cssHooks(`${dir}/${name}.css`), ...await sharedHooks(name)])]
     .sort()
     .map((cls) => `.${cls}`);
   const js = await jsHooks(`${dir}/${name}.js`, name);
   const items = [
-    ...fns.map((f) => ({ term: html`<code>${f.name}()</code>`, description: prose(f.doc || "Template function.") })),
-    css.length ? { term: "CSS hooks", description: chips(css) } : undefined,
+    css.length ? { term: "CSS classes", description: chips(css) } : undefined,
     js.attrs.length ? { term: "Script attributes", description: chips(js.attrs) } : undefined,
     js.events.length ? { term: "Events", description: eventList(js.events) } : undefined,
     js.listens.length ? { term: "Events it listens to", description: eventList(js.listens) } : undefined,
   ].filter((x) => x !== undefined);
-  return section(
-    "api",
-    "API",
-    DescriptionList({ items, layout: "inline", divided: true }),
-    html`Props are documented on their types — see the generated reference, <code>docs/reference/components-${name}.md</code>.`,
-  );
+  if (!items.length) return undefined;
+  return section("hooks", "Hooks", DescriptionList({ items, layout: "inline", divided: true }));
 }
+
+/** The page's sections as links, in the order they come. */
+const onThisPage = (links: { id: string; label: string }[]): Html =>
+  html`
+    <nav class="site-toc" aria-labelledby="on-this-page">
+      <h2 class="site-toc__title" id="on-this-page">On this page</h2>
+      <ul class="site-toc__list">${links.map((link) => html`<li><a href="#${link.id}">${link.label}</a></li>`)}</ul>
+    </nav>
+  `;
 
 export async function componentPage(
   entry: CatalogueEntry,
@@ -150,15 +226,21 @@ export async function componentPage(
   snippets: string[],
 ): Promise<Html> {
   const info = COMPONENTS[entry.name]!;
-  const fns = (await exportedFunctions(`components/${entry.name}/${entry.name}.ts`)).map((f) => f.name);
+  const fns = await exportedFunctions(`components/${entry.name}/${entry.name}.ts`);
   const importLine = `import { ${fns.join(", ")} } from "@tundralibs/ui/${entry.name}";`;
+  const hooks = await hooksHtml(entry.name);
   return html`${
     PageHeader({
       title: info.label,
       subtitle: prose(info.blurb),
       badge: Badge({ label: context.group, tone: "neutral" }),
     })
-  }${CodeBlock({ code: importLine, language: "ts", attrs: { class: "site-import" } })}${casesHtml(entry)}${
-    usageHtml(entry.name, usage, snippets)
-  }${await apiHtml(entry.name)}`;
+  }${CodeBlock({ code: importLine, language: "ts", attrs: { class: "site-import" } })}${
+    onThisPage([
+      ...(usage.length ? [{ id: "usage", label: "Usage" }] : []),
+      { id: "props", label: "Props" },
+      { id: `cat-${entry.name}`, label: "Examples" },
+      ...(hooks ? [{ id: "hooks", label: "Hooks" }] : []),
+    ])
+  }${usageHtml(entry.name, usage, snippets)}${await propsHtml(entry.name)}${casesHtml(entry)}${hooks ?? ""}`;
 }

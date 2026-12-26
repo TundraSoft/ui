@@ -4,7 +4,17 @@
  *   uiDialog.open(dialog, opener?)  shows it modal (a pending exit is
  *                                   cancelled, so asking again mid-exit
  *                                   keeps it) and remembers what opened it
- *                                   (`opener`, else the focused element)
+ *                                   (`opener`, else the focused element).
+ *                                   Focus starts on `[autofocus]`, else on
+ *                                   the first field that can be filled in (in
+ *                                   a radio group the checked one; a data
+ *                                   table's checkboxes are not fields) when it
+ *                                   is in view without scrolling, else where
+ *                                   the browser puts it (the ×): a long text
+ *                                   with a field at its end opens at its top.
+ *                                   Opened by touch the browser's choice
+ *                                   stands: a field would raise the keyboard. A
+ *                                   ConfirmModal places its own focus
  *   uiDialog.close(dialog, { force })
  *                                   plays its exit (uiMotion.exit: the
  *                                   component's `.is-closing` rule), closes
@@ -21,7 +31,7 @@
  *                                   so dragging a selection out of a field
  *                                   does not slam it shut — and Escape goes
  *                                   through close() so the exit plays. With
- *                                   `name`, `<name>:open` (detail.opener) and
+ *                                   `name`, `<name>:open` (detail.trigger) and
  *                                   `<name>:close` bubble from the dialog.
  *   uiDialog.top()                  the topmost open modal dialog, or null.
  *
@@ -34,7 +44,9 @@
  *                                   dirty one (backdrop, Escape, ×, Cancel)
  *                                   asks first in the page's ConfirmModal
  *                                   (`data-label-guard-*` word it). A valid
- *                                   submit or a reset clears the mark, and a
+ *                                   submit or a reset clears the mark, so does
+ *                                   an Editor's autosave when its text is all
+ *                                   that changed (uiUnsaved), and a
  *                                   `form[data-dirty]` inside counts too.
  *   data-dialog-reset-on-close      the forms inside are reset whenever it
  *                                   closes, however it closed.
@@ -51,7 +63,7 @@
  * A component keeps its own triggers (data-modal-open, data-sheet-open,
  * data-lightbox) and calls these.
  *
- * @event modal:open, sheet:open, lightbox:open { opener }: on the dialog once
+ * @event modal:open, sheet:open, lightbox:open { trigger }: on the dialog once
  *   it is open
  * @event modal:close, sheet:close, lightbox:close: on the dialog once it has
  *   closed
@@ -92,6 +104,52 @@
     return chain;
   }
 
+  const FIELD = "input:not([type='hidden'], [type='submit'], [type='button'], [type='reset'], [type='image'], " +
+    "[readonly]), select, textarea:not([readonly]), [role='combobox'], [data-field-control], [contenteditable]";
+  /** Opened by a finger: the last press says so; with none just before, the device's main pointer does. */
+  const byTouch = () => {
+    const type = globalThis.uiPointer.type();
+    return type ? type === "touch" : matchMedia("(pointer: coarse)").matches;
+  };
+
+  /** Not a field to start on: ticking rows is not what a dialog with a table asks for first. */
+  const ROW_CHECK = ".data-table input[type='checkbox']";
+  /** Wholly inside every box between it and the dialog: focus there scrolls nothing. (An opening animation scales all.) */
+  function inView(el, dialog) {
+    const r = el.getBoundingClientRect();
+    for (let up = el; up !== dialog;) {
+      up = up.parentElement;
+      if (getComputedStyle(up).overflowY === "visible") continue;
+      const box = up.getBoundingClientRect();
+      if (r.top < box.top - 1 || r.bottom > box.bottom + 1) return false;
+    }
+    return true;
+  }
+
+  /** A dialog with something to fill in at its top starts there, not on its ×. */
+  function focusField(dialog) {
+    if (dialog.matches("[data-confirm-dialog], [autofocus]") || byTouch()) return;
+    const { can, to } = globalThis.uiFocus;
+    const wanted = dialog.querySelector("[autofocus]");
+    // A Select's `attrs` land on its hidden native control: its button stands in.
+    const stand = globalThis.uiFind(wanted?.getAttribute("data-validate-proxy"));
+    const fields = [...dialog.querySelectorAll(FIELD)].filter((f) => can(f) && !f.matches(ROW_CHECK));
+    let first = fields[0];
+    if (first?.type === "radio" && first.name) {
+      first = fields.find((f) => f.type === "radio" && f.name === first.name && f.form === first.form && f.checked) ??
+        first;
+    }
+    const el = to(wanted, stand);
+    if (!el && first && inView(first, dialog)) to(first);
+    // One marked `[autofocus]` below the fold of a long body: into view, inside the dialog only.
+    const body = el?.closest(".modal__body, .sheet__body");
+    if (!body) return;
+    const box = body.getBoundingClientRect();
+    const over = el.getBoundingClientRect().bottom - box.bottom;
+    // The opening animation scales the dialog: its boxes are measured small, its scroll is not.
+    if (over > 0) body.scrollTop += over * (body.offsetHeight / box.height) + el.offsetHeight;
+  }
+
   function open(dialog, opener) {
     if (!(dialog instanceof HTMLDialogElement)) return false;
     globalThis.uiMotion.cancelExit(dialog);
@@ -102,10 +160,11 @@
       globalThis.uiLive.prepare(dialog);
       dialog.removeAttribute("data-dialog-dirty");
       dialog.showModal();
+      focusField(dialog);
       unstack(dialog);
       stack.push(dialog);
       globalThis.uiScrollLock.hold(dialog);
-      emit(dialog, "open", { opener: openers.get(dialog) ?? null });
+      emit(dialog, "open", { trigger: openers.get(dialog) ?? null });
     }
     return true;
   }
@@ -116,7 +175,7 @@
   function confirmDiscard(dialog) {
     const words = (name, fallback) => dialog.getAttribute(name) || fallback;
     const question = words("data-label-guard-text", "What you entered here will be lost.");
-    const ask = globalThis.uiConfirm?.ask;
+    const ask = globalThis.uiConfirmModal?.ask;
     if (typeof ask !== "function") return Promise.resolve(globalThis.confirm(question));
     const focused = dialog.contains(document.activeElement) ? document.activeElement : dialog;
     return ask({
@@ -207,10 +266,16 @@
     if (isManaged(dialog)) emit(dialog, "close", {});
   }, true);
 
-  // Unsaved input in a guarded dialog.
+  // Unsaved input in a guarded dialog: the mark, and the fields behind it.
+  const changed = new WeakMap();
   const mark = (event) => {
     const dialog = event.target.closest?.("dialog[data-dialog-guard]");
-    if (dialog?.open) dialog.setAttribute("data-dialog-dirty", "");
+    if (!dialog?.open || !globalThis.uiUnsaved.counts(event)) return;
+    if (!dialog.hasAttribute("data-dialog-dirty")) {
+      changed.set(dialog, new Set());
+      dialog.setAttribute("data-dialog-dirty", "");
+    }
+    changed.get(dialog)?.add(event.target);
   };
   document.addEventListener("input", mark);
   document.addEventListener("change", mark);
@@ -220,6 +285,11 @@
     if (event.type === "reset" && event.defaultPrevented) return;
     event.target.closest?.("dialog[data-dialog-guard]")?.removeAttribute("data-dialog-dirty");
   };
+  document.addEventListener("editor:saved", (event) => {
+    const dialog = event.target.closest?.("dialog[data-dialog-guard]");
+    const fields = dialog && changed.get(dialog);
+    if (globalThis.uiUnsaved.stored(event, fields) && !fields.size) dialog.removeAttribute("data-dialog-dirty");
+  });
   document.addEventListener("submit", clean);
   document.addEventListener("reset", clean);
 

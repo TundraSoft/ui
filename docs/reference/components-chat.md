@@ -67,7 +67,8 @@ ChatComposer(props: ChatComposerProps): Html
 Where a message is written: a form with a field that grows with its
 text (`field-sizing: content`, and a script fallback), a send button
 and a slot for other controls. With chat.js Enter sends and Shift+Enter
-breaks a line (never during an IME composition), an empty message is
+breaks a line (never during an IME composition); after a tap in the
+composer Enter breaks the line and the Send button sends. An empty message is
 not sent (Send says so under the field), the field is emptied once the send is on its way and its text
 is put back, with an error line, if the send fails. Without script it
 is a form with a textarea and a submit button.
@@ -142,8 +143,8 @@ The component's built-in text.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `direction` | `ChatDirection` |  | `"in"` |  |
+| `id` | `string` |  |  | The message's id. |
+| `direction` | `ChatDirection` |  | `"in"` | `out` is the reader's own message, set on the other side from `in`. |
 | `author` | `string` |  |  | The sender's name, over the first message of a run. An outgoing message without one reads as `labels.you`. |
 | `avatar` | `Html` |  |  | An `Avatar(...)` beside the first message of a run. |
 | `content` | `string \| Html` |  |  | The message. A string is plain text: escaped, its line breaks kept, long words and URLs wrapped. `Html` is rendered as it is — markup the server has already made safe. |
@@ -194,7 +195,7 @@ One thing in a `ChatList`: a message, a day separator (`day`) or a system note (
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The indicator's id. |
 | `label` | `string` |  | labels.typing | Who is typing — "Ana is typing…". Read by a screen reader, and shown in place of the dots under reduced motion. |
 | `avatar` | `Html` |  |  | An `Avatar(...)` beside the dots. |
 | `labels` | `Partial<ChatLabels>` |  |  | Built-in text (`typing`); see [`ChatLabels`](#chatlabels). |
@@ -206,16 +207,16 @@ One thing in a `ChatList`: a message, a day separator (`day`) or a system note (
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | The form's id; the field is `<id>-input`, the error line `<id>-error`. |
 | `action` | `string` |  |  | Where the form posts. |
-| `method` | `"post" \| "get"` |  | `"post"` |  |
+| `method` | `"post" \| "get"` |  | `"post"` | The form's `method`, for the browser and for rAPId's runtime alike. With `"get"` the fields travel in the address, so only for a question that changes nothing. |
 | `target` | `string` |  |  | The `ChatList`'s log, as a selector (`"#support-log"`). With an `action` the form also carries `data-action`, `data-target` and `data-swap="append"`, so rAPId posts it and appends the reply — the new message — to the log. |
 | `name` | `string` |  | `"message"` | The field's name. |
 | `value` | `string` |  |  | The field's text — what a failed post sends back to be tried again. |
-| `mode` | `ChatComposerMode` |  | `"form"` |  |
+| `mode` | `ChatComposerMode` |  | `"form"` | How a message is sent: see [`ChatComposerMode`](#chatcomposermode). |
 | `echo` | `Html` |  |  | `mode: "event"` only. The sender's own message as the server renders it, with an empty text — `ChatMessage({ direction: "out", content: "" })` and no `id`. It is kept in a `<template>`; on send chat.js clones it into the log and writes the text into the clone as text. The page's `chat:send` listener does the rest. |
 | `actions` | `Html` |  |  | Controls before the field: an attach button, an emoji picker's trigger. |
-| `maxLength` | `number` |  |  |  |
-| `disabled` | `boolean` |  |  |  |
-| `hint` | `string \| false` |  |  | The line under the field. A string always shows; by default it is the keys reminder (`labels.keys`), shown only when the script runs; `false` leaves it out. |
+| `maxLength` | `number` |  |  | The most characters the field takes. |
+| `disabled` | `boolean` |  |  | Disables the field and the Send button. |
+| `hint` | `string \| false` |  |  | The line under the field. A string always shows; by default it is the keys reminder (`labels.keys`), shown only when the script runs and never on a touch screen, where Enter breaks the line; `false` leaves it out. |
 | `error` | `string` |  | hidden, `labels.error` | An error to show at once — a post without script that failed. |
 | `csrfToken` | `string` |  |  | The CSRF token, as a hidden field: what a post without the runtime's header needs. |
 | `csrfField` | `string` |  | `"_csrf"` | The hidden field's name. |
@@ -338,7 +339,7 @@ Chat({
         <span class="chat__send-label">Send</span>
       </button>
     </div>
-    <p class="chat__hint js-only">Enter to send, Shift+Enter for a new line</p>
+    <p class="chat__hint chat__hint--keys js-only">Enter to send, Shift+Enter for a new line</p>
     <p class="chat__error" id="support-composer-error" role="alert" data-chat-error hidden="">Your message was not sent. Try again.</p>
   </form>
 </div>
@@ -432,7 +433,7 @@ Chat({
         <span class="chat__send-label">Ask</span>
       </button>
     </div>
-    <p class="chat__hint js-only">Enter to send, Shift+Enter for a new line</p>
+    <p class="chat__hint chat__hint--keys js-only">Enter to send, Shift+Enter for a new line</p>
     <p class="chat__error" id="assistant-composer-error" role="alert" data-chat-error hidden="">Your message was not sent. Try again.</p>
     <template data-chat-echo>
       <div class="chat__message chat__message--out" data-chat-message="out">
@@ -452,7 +453,7 @@ Chat({
 
 Classes defined by `components/chat/chat.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.chat`, `.chat--fill`, `.chat__actions`, `.chat__activity`, `.chat__attachments`, `.chat__author`, `.chat__avatar`, `.chat__body`, `.chat__bubble`, `.chat__composer`, `.chat__day`, `.chat__error`, `.chat__field`, `.chat__header`, `.chat__hint`, `.chat__input`, `.chat__jump`, `.chat__list`, `.chat__message`, `.chat__message--continued`, `.chat__message--out`, `.chat__meta`, `.chat__note`, `.chat__retry`, `.chat__send`, `.chat__send-label`, `.chat__status`, `.chat__status--failed`, `.chat__status--read`, `.chat__text`, `.chat__typing`, `.chat__typing-bubble`, `.chat__typing-dots`, `.chat__typing-label`, `.chat__viewport`
+`.chat`, `.chat--fill`, `.chat__actions`, `.chat__activity`, `.chat__attachments`, `.chat__author`, `.chat__avatar`, `.chat__body`, `.chat__bubble`, `.chat__composer`, `.chat__day`, `.chat__error`, `.chat__field`, `.chat__header`, `.chat__hint`, `.chat__hint--keys`, `.chat__input`, `.chat__jump`, `.chat__list`, `.chat__message`, `.chat__message--continued`, `.chat__message--out`, `.chat__meta`, `.chat__note`, `.chat__retry`, `.chat__send`, `.chat__send-label`, `.chat__status`, `.chat__status--failed`, `.chat__status--read`, `.chat__text`, `.chat__typing`, `.chat__typing-bubble`, `.chat__typing-dots`, `.chat__typing-label`, `.chat__viewport`
 
 ## Behaviour
 

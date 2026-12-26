@@ -1,8 +1,8 @@
 /**
  * The demo site (demo/): one page per component, per foundation, per
  * layout and per rAPId topic, all in one chrome whose collapsible sidebar
- * is the only navigation (see site/nav.ts for the map, site/chrome.ts for
- * the frame). Layout and error-page samples are standalone documents in
+ * and ⌘K palette are the only navigation (see site/nav.ts for the map,
+ * site/chrome.ts for the frame). Layout and error-page samples are standalone documents in
  * demo/frames/, shown in iframes. The admin example app is built by
  * build-admin-theme.ts. Writes demo/pages.json — every page, for the
  * browser suites to sweep. Build with `deno task build:demos`, then open

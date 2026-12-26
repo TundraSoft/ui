@@ -55,7 +55,7 @@ Where a day's text shows while it is hovered or focused.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `label` | `string` | yes |  | The day in words, read by a screen reader for its bar: "29 days ago · Slower answers for 22 minutes". Also the hover text when there is no `text`. |
-| `tone` | `UptimeTone` |  | `"success"` |  |
+| `tone` | `UptimeTone` |  | `"success"` | The bar's colour; `warning` and `danger` mark an incident day. |
 | `text` | `string` |  |  | Shorter hover text, when the label is long. |
 
 ### `UptimeBarProps`
@@ -68,7 +68,7 @@ Where a day's text shows while it is hovered or focused.
 | `summary` | `string \| Html` |  |  | Beside the title: "99.98% uptime". |
 | `ariaLabel` | `string` |  | the title and `labels.list` | The list's accessible name. |
 | `start` | `string` |  |  | Captions under the first and last bar: "90 days ago", "Today". |
-| `end` | `string` |  |  |  |
+| `end` | `string` |  |  | The caption under the last bar. |
 | `phoneStart` | `string` |  |  | The start caption on a phone, where only the newest half of the bars shows ("45 days ago"). |
 | `detail` | `UptimeDetail` |  |  | Where a hovered or focused day's text goes: `"slot"` (default) — the line under the bars (`<id>-detail`, holding `idle` until then); `"tip"` — the kit's tooltip on the bar. |
 | `idle` | `string` |  |  | What the detail line says while no day is picked. |

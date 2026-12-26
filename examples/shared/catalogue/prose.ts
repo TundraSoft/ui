@@ -3,6 +3,7 @@ import { html } from "@tundralibs/rapid/ui";
 import { Prose, proseHtml } from "../../../components/prose/prose.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
 const sizes = ["sm", "md", "lg"] as const;
 
@@ -19,7 +20,9 @@ import { Prose } from "@tundralibs/ui/prose";</code></pre>
 <table><thead><tr><th>Package</th><th>Version</th><th>Size</th></tr></thead><tbody><tr><td>ui.css</td><td>0.25.0</td><td>18.6 KB</td></tr><tr><td>ui.js</td><td>0.25.0</td><td>25.0 KB</td></tr></tbody></table>
 <ol><li>Build.</li><li>Ship.</li></ol>
 <hr>
-<figure><img src="https://picsum.photos/seed/prose/800/300" alt="A placeholder photograph" width="800" height="300" loading="lazy"><figcaption>A figure with its caption.</figcaption></figure>
+<figure><img src="${
+  picture("prose", 800, 300)
+}" alt="A placeholder photograph" width="800" height="300" loading="lazy"><figcaption>A figure with its caption.</figcaption></figure>
 <p>Done.</p>
 `;
 

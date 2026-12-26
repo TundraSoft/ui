@@ -17,11 +17,12 @@ export const usage: Record<string, UsageExample[]> = {
               icon: Icon("folder", { size: 16 }),
               expanded: true,
               children: [
-                { label: "app.ts", icon: Icon("file", { size: 16 }), href: "/files/src/app.ts", selected: true },
+                { label: "app.ts", icon: Icon("file", { size: 16 }), href: "/files/src/app.ts", active: true },
                 { label: "routes.ts", icon: Icon("file", { size: 16 }), href: "/files/src/routes.ts" },
               ],
             },
             { label: "README.md", icon: Icon("file", { size: 16 }), href: "/files/README.md" },
+            { label: "secrets.env", icon: Icon("lock", { size: 16 }), disabled: true },
           ],
         }),
     },

@@ -134,7 +134,7 @@
 
 .site-footer__social-link:hover {
   color: var(--color-text);
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   @supports (color: color-mix(in oklab, red, blue)) {
     background: color-mix(in oklab, var(--color-text) 8%, transparent);
   }

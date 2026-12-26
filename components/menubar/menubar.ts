@@ -5,13 +5,15 @@ import { Menu, type MenuItem, type MenuLabels } from "../menu/menu.ts";
 
 /** One top-level menu of the bar: a button and the panel it opens. */
 export type MenubarItem = {
+  /** The text of the menu's button. */
   label: string | Html;
   /**
    * The panel's entries, in the kit's shared item model (links, buttons
    * with `attrs`, POSTs, `danger`, `disabled`, choices, separators,
    * `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`.
    */
-  items: MenuItem[];
+  children: MenuItem[];
+  /** Marks the button `aria-disabled`: its panel does not open and the arrow keys pass it over. */
   disabled?: boolean;
   /** Attributes on the button; its own win, `class` merges. An `id` here replaces `<id>-button-<index>`. */
   attrs?: Attrs;
@@ -31,6 +33,7 @@ export type MenubarProps = {
   id: string;
   /** Accessible name of the bar. @default `labels.name` ("Application") */
   ariaLabel?: string;
+  /** The bar's menus, in order. */
   items: MenubarItem[];
   /** `view.csrfToken`, for items that `post`. */
   csrfToken?: string;
@@ -81,7 +84,7 @@ export function Menubar(props: MenubarProps): Html {
           )}>${item
             .label}</button><div class="menubar__panel" id="${panelId}" role="menu" aria-labelledby="${buttonId}" data-menubar-panel data-noscript-open hidden>${Menu(
               {
-                items: item.items,
+                items: item.children,
                 id: `${panelId}-list`,
                 menu: true,
                 csrfToken: props.csrfToken,

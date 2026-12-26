@@ -7,12 +7,15 @@ import { nameAttrs } from "../form-field/form-field.ts";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 
 export type DropzoneFile = {
+  /** The file's name, shown in the row and in the name of its Remove button. */
   name: string;
   /** Short type tag shown in the row chip, e.g. "pdf". */
   kind?: string;
+  /** The file's size as shown beside its name, already formatted (`"1.2 MB"`). */
   size?: string;
   /** 0–100. Omit for a finished upload. */
   progress?: number;
+  /** Why the upload failed: shown in the row, which takes the danger style. */
   error?: string;
   /**
    * POST endpoint that removes the upload and answers with the re-rendered
@@ -76,7 +79,9 @@ export const DROPZONE_LABELS: DropzoneLabels = {
 };
 
 export type DropzoneProps = {
+  /** The root's id; the file input is `<id>-input`, and a `removeHref` reply is swapped into it. */
   id: string;
+  /** The field name the chosen files are posted under. */
   name: string;
   /**
    * The native `accept` list. The picker filters by it, a drop does not:
@@ -85,6 +90,7 @@ export type DropzoneProps = {
    * plain form both report). The server checks again.
    */
   accept?: string;
+  /** Lets the field take, and post, more than one file; `maxFiles` then limits how many. */
   multiple?: boolean;
   /** The largest file accepted, in bytes (`labels.tooLarge`). Checked in the page; the server checks again. */
   maxSize?: number;
@@ -94,6 +100,7 @@ export type DropzoneProps = {
   required?: boolean;
   /** The message for an empty `required` dropzone. */
   requiredMessage?: string;
+  /** Disables the file input and the rows' Remove buttons, so no file can be chosen, posted or removed. */
   disabled?: boolean;
   /** The danger frame (a server error shown elsewhere, or `FormField({ error })` around it). */
   invalid?: boolean;
@@ -105,6 +112,7 @@ export type DropzoneProps = {
   labelledBy?: string;
   /** The area's prompt. @default `labels.prompt` with `labels.browse` underlined */
   label?: Html | string;
+  /** A line under the prompt, part of the input's description. */
   hint?: string;
   /** Attributes on the root (`class` merges). */
   attrs?: Attrs;
@@ -124,7 +132,7 @@ export type DropzoneProps = {
  * file waits in the input, a bar without a value (indeterminate) once it
  * is on its way up.
  */
-function fileRow(file: DropzoneFile, rootId: string, l: DropzoneLabels, pending = false): Html {
+function fileRow(file: DropzoneFile, rootId: string, l: DropzoneLabels, disabled = false, pending = false): Html {
   const done = !pending && !file.error && file.progress === undefined;
   const removeLabel = fillLabel(l.remove, { name: file.name });
   const remove = file.removeHref
@@ -138,11 +146,13 @@ function fileRow(file: DropzoneFile, rootId: string, l: DropzoneLabels, pending 
         formmethod: "post",
         formenctype: "application/x-www-form-urlencoded",
         formnovalidate: "",
+        disabled: disabled ? "" : undefined,
       })}>${Icon("x", { size: 15 })}</button>
     `
-    : html`<button type="button" class="dropzone__remove" aria-label="${removeLabel}" data-dropzone-remove>${
-      Icon("x", { size: 15 })
-    }</button>`;
+    : html`
+      <button type="button" class="dropzone__remove" aria-label="${removeLabel}"
+        data-dropzone-remove${renderAttrs({ disabled: disabled ? "" : undefined })}>${Icon("x", { size: 15 })}</button>
+    `;
 
   return html`
     <div
@@ -223,7 +233,7 @@ export function Dropzone(props: DropzoneProps): Html {
         })}</span><span class="dropzone__label" id="${promptId}">${props.label ?? prompt}</span>${props.hint
         ? html`<span class="dropzone__hint" id="${props.id}-hint">${props.hint}</span>`
         : ""}</div>${props.files?.length
-        ? html`<div class="dropzone__files">${props.files.map((f) => fileRow(f, props.id, l))}</div>`
-        : ""}<template data-dropzone-row>${fileRow({ name: "" }, props.id, l, true)}</template></div>
+        ? html`<div class="dropzone__files">${props.files.map((f) => fileRow(f, props.id, l, props.disabled))}</div>`
+        : ""}<template data-dropzone-row>${fileRow({ name: "" }, props.id, l, props.disabled, true)}</template></div>
   `;
 }

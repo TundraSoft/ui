@@ -309,6 +309,46 @@
   color: var(--rating-color);
 }
 
+/* A touch screen: 44px targets that touch each other, and stars drawn large
+   enough to fill most of them. A long scale narrows the targets, never
+   below 24px, and its stars with them. A read-only rating is not pressed:
+   it keeps its size. */
+@media (pointer: coarse) {
+  .rating:not(.rating--readonly) {
+    --rating-star-size: calc(var(--control-height-lg-base) - var(--space-3));
+    gap: 0;
+    max-width: 100%;
+  }
+
+  .rating--sm:not(.rating--readonly) {
+    --rating-star-size: calc(var(--control-height-lg-base) - var(--space-4));
+  }
+
+  .rating--lg:not(.rating--readonly) {
+    --rating-star-size: calc(var(--control-height-lg-base) - var(--space-2));
+  }
+
+  .rating .rating__label {
+    width: var(--control-height-lg-base);
+    min-width: 24px;
+    min-height: var(--control-height-lg-base);
+    margin-inline: 0;
+  }
+
+  .rating .rating__label .rating__star {
+    width: min(100% - 2 * var(--border-width), var(--rating-star-size));
+  }
+
+  .rating .rating__label .rating__star :is(svg, .liquid) {
+    width: 100%;
+    height: auto;
+  }
+
+  .rating--spark.rating--spark {
+    --rating-spark-r: 24px;
+  }
+}
+
 @media (forced-colors: active) {
   .rating__input:checked ~ .rating__label .rating__star,
   .rating__star--full,

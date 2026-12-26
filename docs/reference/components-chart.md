@@ -142,14 +142,14 @@ toolbar, "No data" — is the engine's: set it through `options`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `type` | `ChartType` | yes |  |  |
-| `series` | `ChartSeries` | yes |  |  |
+| `id` | `string` |  |  | The chart's id. The summary and data table take theirs from it, and only with it does the chart point to them (`aria-describedby`). |
+| `type` | `ChartType` | yes |  | Which of ApexCharts' chart types is drawn; `raincloud` is drawn as a violin with the raincloud preset. |
+| `series` | `ChartSeries` | yes |  | The data: a list of numbers for a circular chart, else one `{ name, data }` per series. |
 | `categories` | `readonly (string \| number)[]` |  |  | X-axis categories for axis charts. |
 | `labels` | `readonly string[]` |  |  | Slice labels for circular charts. |
 | `height` | `number \| string` |  | `240` | Pixel height (ApexCharts also accepts a CSS string). |
-| `title` | `string` |  |  |  |
-| `stacked` | `boolean` |  |  |  |
+| `title` | `string` |  |  | The title drawn on the chart, also the data table's caption. Without it the caption is the `data` text. |
+| `stacked` | `boolean` |  | `false` | Stacks the series on one another. |
 | `horizontal` | `boolean` |  |  | Horizontal bars. |
 | `sparkline` | `boolean` |  |  | Sparkline: no axes, grid, legend or toolbar — for a Stat tile. |
 | `toolbar` | `boolean` |  | `false` | ApexCharts' zoom/export toolbar. |

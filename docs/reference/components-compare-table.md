@@ -79,8 +79,8 @@ Rows under one heading row. Without a `title` the rows carry no heading.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `title` | `string \| Html` |  |  |  |
-| `features` | `CompareFeature[]` | yes |  |  |
+| `title` | `string \| Html` |  |  | The heading row over the group's features; without it the rows have none. |
+| `features` | `CompareFeature[]` | yes |  | The group's rows, in order. |
 
 ### `CompareTableLabels`
 
@@ -112,13 +112,13 @@ The heading level of the group titles, when they should be headings.
 | `id` | `string` | yes |  | Names the plan tabs' radio group and every hint (`<id>-plan-<n>`, `<id>-hint-<group>-<row>`). |
 | `caption` | `string` | yes |  | The table's accessible name (a visually hidden `<caption>`). |
 | `plans` | `ComparePlan[]` | yes |  | The columns. The phone switcher handles up to six; a table of more scrolls sideways instead. |
-| `groups` | `CompareGroup[]` | yes |  |  |
+| `groups` | `CompareGroup[]` | yes |  | The feature rows, in groups, each a `<tbody>`. |
 | `narrow` | `CompareTableNarrow` |  | `"switch"` | What a table of more than two plans does on a phone. `switch` is the default on purpose: scrolled sideways, a phone shows the feature and one and a bit plans, the reader loses the pinned plan header (an overflow box captures `position: sticky`) and has to scrub to read a row; the switcher keeps every row on one line and its plan tabs pinned, so tapping a tab flips the same rows to another plan. Choose `scroll` when every plan has to stay side by side — a spec sheet. Two plans fit a phone as they are, so neither applies to them. |
 | `selected` | `number` |  | the recommended plan, else the first | The plan the phone switcher starts on, from 0. |
 | `stickyHeader` | `boolean` |  | `true` | Keep the plan header (and the phone's plan tabs) under the sticky page header while the rows scroll: `--compare-table-sticky-top`, `--scroll-padding-top` by default. |
 | `headingLevel` | `CompareTableHeadingLevel` |  |  | Make each group title a heading of this level too (inside its row header cell), so a reader moving by headings finds the groups — one below the title the table sits under. Without it a group title is a row-group header only. |
 | `labels` | `Partial<CompareTableLabels>` |  |  | Built-in text, any subset replaced (see [`CompareTableLabels`](#comparetablelabels)). |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and `id` wins over `attrs.id`. |
 
 ## Constants
 

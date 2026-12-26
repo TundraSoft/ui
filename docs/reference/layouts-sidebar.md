@@ -38,18 +38,18 @@ The text `SidebarLayout` prints of its own.
 | `header` | `Html` |  |  | Usually a `Navbar`. The drawer toggle is added in front of it. |
 | `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
 | `sidebar` | `Html` | yes |  | A `Sidebar` component whose `id` equals `sidebarId`. |
-| `sidebarId` | `string` | yes |  |  |
-| `content` | `Html` | yes |  |  |
+| `sidebarId` | `string` | yes |  | The `id` of the `Sidebar` in `sidebar`: the drawer button and the backdrop act on it. |
+| `content` | `Html` | yes |  | The page itself, in the `<main>`. |
 | `aside` | `Html` |  |  | Secondary column beside the content (activity feed, filters). |
-| `footer` | `Html` |  |  |  |
-| `side` | `"start" \| "end"` |  |  |  |
-| `width` | `LayoutWidth` |  | `"fluid"` |  |
-| `headerWidth` | `LayoutHeaderWidth` |  | `"full"` |  |
+| `footer` | `Html` |  |  | Under the sidebar and the content, in a `<footer>`. Without it there is no footer. |
+| `side` | `"start" \| "end"` |  | `"start"` | Which side of the content the sidebar sits on (`"end"` is the right, or the left in a right-to-left page). Below 992px the drawer slides in from that side. |
+| `width` | `LayoutWidth` |  | `"fluid"` | `boxed` caps the content and the footer at `--layout-max-width` and centres them (see [`LayoutWidth`](layouts-rail.md#layoutwidth)). |
+| `headerWidth` | `LayoutHeaderWidth` |  | `"full"` | `boxed` lines the header's contents up with a boxed content column (see [`LayoutHeaderWidth`](layouts-rail.md#layoutheaderwidth)). |
 | `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
 | `drawerToggle` | `boolean` |  |  | Set false if the header already contains its own `SidebarToggle`. |
-| `contentId` | `string` |  |  |  |
+| `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps. |
 | `labels` | `Partial<SidebarLayoutLabels>` |  |  | Built-in text; see `SidebarLayoutLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 

@@ -12,16 +12,20 @@ import { shortcutAttrs, ShortcutKeys } from "../shortcuts/shortcuts.ts";
  * the cancelable `command:run` event.
  */
 export type CommandItem = {
+  /** The result's text, which the browser-side filter matches along with `keywords`. */
   label: string;
+  /** A heading shown above the item; consecutive items with the same `group` share one. */
   group?: string;
+  /** Makes the item a link to this URL; without it the item is a button. */
   href?: string;
   /** A kit icon name, or your own `Html`. @default `chevronRight` */
   icon?: IconSlot;
-  /** Two-letter badge instead of an icon — used for record results. */
-  badge?: string;
+  /** A two-letter mark drawn where the icon would be ("AK"), for record results. */
+  mark?: string;
+  /** Small text shown after the label. */
   meta?: string;
   /**
-   * A keyboard shortcut (`"⌘+N"`, `"g p"`): drawn as `ShortcutKeys` and
+   * A keyboard shortcut (`"mod+N"`, `"g p"`): drawn as `ShortcutKeys` and
    * bound through `shortcutAttrs({ activate: true, whenHidden: true })`, so
    * typing it runs the command with the palette closed, and the page's `?`
    * dialog lists it (under `group`).
@@ -79,7 +83,12 @@ export const COMMAND_LABELS: CommandLabels = {
 export type CommandProps = {
   /** Required: the result list is the swap target. */
   id: string;
+  /**
+   * The text the search field starts with; its first match in each label is marked, and the items are not filtered by
+   * it.
+   */
   query?: string;
+  /** The results, in the order shown. */
   items: CommandItem[];
   /**
    * URL that returns a fresh `CommandList(...)` fragment for `?q=<text>`;
@@ -87,6 +96,10 @@ export type CommandProps = {
    * Without it the rendered items are filtered client-side.
    */
   action?: string;
+  /**
+   * Renders the floating palette open; without it the palette is `hidden` until something opens it. An `inline` one
+   * always shows.
+   */
   open?: boolean;
   /** Renders in normal flow instead of over an overlay. */
   inline?: boolean;
@@ -137,8 +150,8 @@ export function CommandList(props: CommandListProps): Html {
     }
     const icon = iconOf(item.icon ?? "chevronRight", 16);
     const inner = html`${
-      item.badge
-        ? html`<span class="command__item-badge">${item.badge}</span>`
+      item.mark
+        ? html`<span class="command__item-mark">${item.mark}</span>`
         : html`<span class="command__item-icon">${icon}</span>`
     }<span class="command__item-label">${withMatch(item.label, props.query)}</span>${
       item.meta ? html`<span class="command__item-meta">${item.meta}</span>` : ""
@@ -235,7 +248,7 @@ export function Command(props: CommandProps): Html {
             })}</span><span class="command__esc-icon" aria-hidden="true">${Icon("x", { size: 16 })}</span></button>
         </div>
         ${floating
-          ? html`<span hidden ${renderAttrs(shortcutAttrs({ keys: "⌘+K", label: l.open }))}></span>`
+          ? html`<span hidden ${renderAttrs(shortcutAttrs({ keys: "mod+K", label: l.open }))}></span>`
           : ""}<div class="command__list" id="${listId}" role="listbox">${CommandList({ ...props, labels: l })}</div>
         <div
           class="command__footer"

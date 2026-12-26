@@ -92,8 +92,7 @@ The words a `Carousel` prints of its own (all of them for screen readers).
 | `next` | `string` | yes | `"Next slide"` | Accessible name of the next button. |
 | `goTo` | `string` | yes | `"Go to slide {n}"` | Accessible name of a dot; `{n}` is the slide's number. |
 | `position` | `string` | yes | `"{n} of {total}"` | Accessible name of a slide, and what is announced when the slide changes: `{n}` its number, `{total}` how many there are. |
-| `stop` | `string` | yes | `"Stop the slides"` | Accessible name of the autoplay control while the slides rotate. |
-| `start` | `string` | yes | `"Start the slides"` | Accessible name of the autoplay control once stopped. |
+| `pause` | `string` | yes | `"Pause the slides"` | Accessible name of the autoplay's pause button; `aria-pressed` says whether it is paused. |
 
 ### `CarouselProps`
 
@@ -102,11 +101,11 @@ The words a `Carousel` prints of its own (all of them for screen readers).
 | `id` | `string` |  |  | Only needed to refer to the carousel; carousel.js finds its parts without it. |
 | `ariaLabel` | `string` | yes |  | Accessible name of the region — "Customer stories". Every carousel needs one. |
 | `labels` | `Partial<CarouselLabels>` |  |  | Built-in text, any subset replaced (see [`CarouselLabels`](#carousellabels)). |
-| `items` | `Html[]` | yes |  |  |
-| `perView` | `CarouselPerView` |  | `"1"` |  |
-| `gap` | `CarouselGap` |  | `"md"` |  |
+| `items` | `Html[]` | yes |  | The slides, one per entry, each named by its position for screen readers. |
+| `perView` | `CarouselPerView` |  | `"1"` | How many slides show at once from 768px (one on a phone); `"auto"` keeps each slide's own width. The `depth` and `coverflow` effects size the slides themselves and ignore it. |
+| `gap` | `CarouselGap` |  | `"md"` | The space between slides. |
 | `loop` | `boolean` |  |  | Next from the last slide goes back to the first. |
-| `autoplay` | `number` |  |  | Advance every this many ms; pauses while hovered, focused or off screen. A stop / start button leads the bar (WCAG 2.2.2): once pressed the slides stay put until it is pressed again, whatever the pointer does. Never under reduced motion. |
+| `autoplay` | `number` |  |  | Advance every this many ms; pauses while hovered, focused or off screen. A pause button leads the bar (WCAG 2.2.2), the same one a LogoCloud marquee has: once pressed the slides stay put until it is pressed again, whatever the pointer does. Never under reduced motion. |
 | `controls` | `boolean \| CarouselControls` |  | `"bar"` | Prev/next buttons: `true` / `"bar"` in the bar under the slides, `"sides"` one at each middle edge (44px, outside the slides when the page has room beside them, inside the edge when it does not), or `false` for none. |
 | `dots` | `boolean` |  | `true` | One dot per slide. |
 | `peek` | `boolean` |  |  | The next slide peeks in at the edge, a hint there is more. |
@@ -149,7 +148,7 @@ Carousel({
 ```
 
 ```html
-<section class="carousel carousel--per-3 carousel--peek" id="stories" data-carousel="" aria-roledescription="carousel" aria-label="Customer stories" data-label-position="{n} of {total}" data-label-stop="Stop the slides" data-label-start="Start the slides">
+<section class="carousel carousel--per-3 carousel--peek" id="stories" data-carousel="" aria-roledescription="carousel" aria-label="Customer stories" data-label-position="{n} of {total}">
   <div class="carousel__track" data-carousel-track role="group" aria-label="Slides" tabindex="0">
     <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="1 of 4" data-carousel-slide>
       <div class="card">
@@ -241,7 +240,7 @@ Carousel({
 ```
 
 ```html
-<section class="carousel carousel--per-1 carousel--depth" id="plans" data-carousel="" aria-roledescription="carousel" aria-label="Plans" data-label-position="{n} of {total}" data-label-stop="Stop the slides" data-label-start="Start the slides">
+<section class="carousel carousel--per-1 carousel--depth" id="plans" data-carousel="" aria-roledescription="carousel" aria-label="Plans" data-label-position="{n} of {total}">
   <div class="carousel__track" data-carousel-track role="group" aria-label="Slides" tabindex="0">
     <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="1 of 4" data-carousel-slide>
       <div class="card">
@@ -326,7 +325,7 @@ Carousel({
 ```
 
 ```html
-<section class="carousel carousel--per-1 carousel--depth carousel--coverflow carousel--coverflow-overlap" id="screens" data-carousel="" aria-roledescription="carousel" aria-label="Screens" data-label-position="{n} of {total}" data-label-stop="Stop the slides" data-label-start="Start the slides">
+<section class="carousel carousel--per-1 carousel--depth carousel--coverflow carousel--coverflow-overlap" id="screens" data-carousel="" aria-roledescription="carousel" aria-label="Screens" data-label-position="{n} of {total}">
   <div class="carousel__track" data-carousel-track role="group" aria-label="Slides" tabindex="0">
     <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="1 of 4" data-carousel-slide>
       <div class="card">
@@ -413,7 +412,7 @@ Carousel({
 ```
 
 ```html
-<section class="carousel carousel--per-1" id="shots" data-carousel="" data-carousel-loop="" data-carousel-autoplay="5000" aria-roledescription="carousel" aria-label="Screenshots" data-label-position="{n} of {total}" data-label-stop="Stop the slides" data-label-start="Start the slides">
+<section class="carousel carousel--per-1" id="shots" data-carousel="" data-carousel-loop="" data-carousel-autoplay="5000" aria-roledescription="carousel" aria-label="Screenshots" data-label-position="{n} of {total}">
   <div class="carousel__track" data-carousel-track role="group" aria-label="Slides" tabindex="0">
     <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="1 of 3" data-carousel-slide>
       <img src="/img/shot-1.png" width="960" height="540" alt="Screen 1" loading="lazy">
@@ -426,11 +425,11 @@ Carousel({
     </div>
   </div>
   <div class="carousel__bar">
-    <button type="button" class="btn btn--ghost btn--icon btn--sm carousel__rotate" data-carousel-rotate aria-label="Stop the slides">
-      <span class="carousel__rotate-icon carousel__rotate-icon--stop" aria-hidden="true">
+    <button type="button" class="btn btn--ghost btn--icon btn--sm carousel__rotate" data-pause aria-pressed="false" aria-label="Pause the slides">
+      <span data-pause-icon="pause" aria-hidden="true">
         <svg width="16" height="16" …>…</svg>
       </span>
-      <span class="carousel__rotate-icon carousel__rotate-icon--start" aria-hidden="true">
+      <span data-pause-icon="play" aria-hidden="true">
         <svg width="16" height="16" …>…</svg>
       </span>
     </button>
@@ -473,7 +472,7 @@ Carousel({
 ```
 
 ```html
-<section class="carousel carousel--per-1 carousel--sides carousel--stack-md carousel--stack-reduced carousel--stack-noscript carousel--page" id="tour" data-carousel="" data-carousel-scroll="page" aria-roledescription="carousel" aria-label="How it works" data-label-position="{n} of {total}" data-label-stop="Stop the slides" data-label-start="Start the slides">
+<section class="carousel carousel--per-1 carousel--sides carousel--stack-md carousel--stack-reduced carousel--stack-noscript carousel--page" id="tour" data-carousel="" data-carousel-scroll="page" aria-roledescription="carousel" aria-label="How it works" data-label-position="{n} of {total}">
   <div class="carousel__pin" data-carousel-pin>
     <div class="carousel__frame">
       <div class="carousel__track" data-carousel-track role="group" aria-label="Slides" tabindex="0">
@@ -509,12 +508,12 @@ Carousel({
 
 ## CSS hooks
 
-Classes defined by `components/carousel/carousel.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/carousel/carousel.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.carousel`, `.carousel--coverflow`, `.carousel--coverflow-overlap`, `.carousel--coverflow-side`, `.carousel--coverflow-tilt`, `.carousel--depth`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__button`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__rotate`, `.carousel__rotate-icon`, `.carousel__rotate-icon--start`, `.carousel__rotate-icon--stop`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
+`.carousel`, `.carousel--coverflow`, `.carousel--coverflow-overlap`, `.carousel--coverflow-side`, `.carousel--coverflow-tilt`, `.carousel--depth`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__button`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__rotate`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
 
 ## Behaviour
 
 `components/carousel/carousel.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-carousel`, `data-carousel-autoplay`, `data-carousel-fits`, `data-carousel-hold`, `data-carousel-loop`, `data-carousel-next`, `data-carousel-paused`, `data-carousel-pin`, `data-carousel-pinned`, `data-carousel-prev`, `data-carousel-rotate`, `data-carousel-scroll`, `data-carousel-slide`, `data-carousel-stopped`, `data-carousel-to`, `data-carousel-track`, `data-carousel-unfit`, `data-label-position`, `data-label-start`, `data-label-stop`.
+Attributes it reads or writes: `data-carousel`, `data-carousel-autoplay`, `data-carousel-fits`, `data-carousel-hold`, `data-carousel-loop`, `data-carousel-next`, `data-carousel-paused`, `data-carousel-pin`, `data-carousel-pinned`, `data-carousel-prev`, `data-carousel-scroll`, `data-carousel-slide`, `data-carousel-stopped`, `data-carousel-to`, `data-carousel-track`, `data-carousel-unfit`, `data-label-position`, `data-pause`.

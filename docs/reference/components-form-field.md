@@ -74,7 +74,7 @@ own props, spelled the same on every control that takes them.)
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The control's id, which the field's `<label for>` points at; empty when the field has no `id`. |
 | `describedBy` | `string` |  |  | Goes on the control's `aria-describedby`: the error or help id. |
 | `invalid` | `boolean` | yes |  | The field has an error: `aria-invalid="true"` and the danger frame. |
 | `required` | `boolean` | yes |  | The field is required (`FormField({ required })`): put `required` on the control too. |
@@ -100,17 +100,17 @@ the control from 768px (settings pages), stacked below.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `label` | `string \| Html` |  |  |  |
+| `id` | `string` |  |  | The control's id: the label's `for`, and the base of the `<id>-label`, `<id>-help` and `<id>-error` ids. Without it none of them are wired. |
+| `label` | `string \| Html` |  |  | The field's visible label; without it the field has none. |
 | `required` | `boolean` |  |  | Marks the label with "*" and, when `control` is a function, hands `required: true` to it (`FieldA11y.required`) so the control itself is required — the mark alone tells neither the browser nor a screen reader. |
 | `optional` | `boolean` |  |  | The other convention: mark the fields that may be left empty ("(optional)", `labels.optional`) and leave the required ones plain. |
-| `help` | `string \| Html` |  |  |  |
+| `help` | `string \| Html` |  |  | Text under the control that describes it; an `error` takes its place. |
 | `error` | `string` |  |  | Set this from `RapidFormError.fields[name]` (§6) to show a field error instead of the help text. |
 | `control` | `Html \| ((a11y: FieldA11y) => Html)` | yes |  | The control. Pass a function to receive `{ id, describedBy, invalid, required, labelledBy }` ([`FieldA11y`](#fielda11y)) and spread it on the control; a plain `Html` is fine when the control wires itself. |
 | `span` | `12 \| 6 \| 4 \| 3` |  |  | Span at the `md` breakpoint inside a `.form-grid`: 12 (default), 6, 4, 3. |
-| `layout` | `FormFieldLayout` |  | `"stacked"` |  |
+| `layout` | `FormFieldLayout` |  | `"stacked"` | Where the label sits: above the control, or beside it from 768px (see [`FormFieldLayout`](#formfieldlayout)). |
 | `labels` | `Partial<FormFieldLabels>` |  |  | Built-in text, any subset replaced (see [`FormFieldLabels`](#formfieldlabels)). |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `FormFieldsetProps`
 

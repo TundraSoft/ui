@@ -115,8 +115,8 @@ Extends `ActionConfirm`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `label` | `string` | yes |  | The visible word, under the icon. |
-| `icon` | `IconSlot` |  |  |  |
-| `tone` | `SwipeActionTone` |  | `"neutral"` |  |
+| `icon` | `IconSlot` |  |  | An icon above the label, a kit icon name or your own `Html`. |
+| `tone` | `SwipeActionTone` |  | `"neutral"` | The button's colour. |
 | `href` | `string` |  |  | A link: the action navigates. |
 | `post` | `string` |  |  | Where the action posts: the button is a submit in a small `<form method="post" data-action>` of its own (with the row's CSRF field and `fields`), whose reply replaces `#<row id>` (`outer`). Add `effectAttrs({ fold: true })` to its `attrs` and a delete folds the row away as it leaves. `confirm` asks first. Without `href` or `post` it is a plain button: listen for `swipe:action` (`detail: { action }`, the button). |
 | `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields posted with `post`. |
@@ -128,12 +128,12 @@ Extends `ActionConfirm`.
 | --- | --- | --- | --- | --- |
 | `content` | `Html` | yes |  | What the row shows. It is the part that moves with the drag. |
 | `id` | `string` |  |  | The row's id — needed with `action`, whose reply replaces `#id`. |
-| `tag` | `"li" \| "div"` |  | `"li"` |  |
+| `tag` | `"li" \| "div"` |  | `"li"` | The row's element: `li` inside a list, `div` elsewhere. |
 | `item` | `string` |  |  | What the row is, for the × button's name ("Dismiss {item}"). |
 | `focusable` | `boolean` |  | `true` | The row itself takes focus (`tabindex="0"`), so Delete reaches it. Pass `false` when `content` is a link or button that takes the focus instead (Delete on it works the same). |
 | `action` | `string` |  |  | Where a dismissal is posted. The × is then a real submit button in a `<form method="post" data-action data-target="#id" data-swap="outer">`: without the script it posts (the server redirects back), with the runtime the row folds away first and the reply (usually empty) replaces it. Without `action` the dismissal stays in the browser: the row is removed and `swipe:dismiss` tells the page; the × is then shown only once the script runs. |
 | `csrfToken` | `string` |  |  | The CSRF token for the `action` form. |
-| `csrfField` | `string` |  | `"_csrf"` |  |
+| `csrfField` | `string` |  | `"_csrf"` | The hidden field's name `csrfToken` posts under. |
 | `labels` | `Partial<SwipeLabels>` |  |  | Built-in text, any subset replaced (see [`SwipeLabels`](#swipelabels)). |
 | `actions` | `{ start?: SwipeAction[]; end?: SwipeAction[] }` |  |  | Swipe actions instead of dismissal: the buttons a sideways drag (a finger or a mouse) uncovers under the row — `start` on the inline-start side, revealed by dragging towards the end, `end` on the other. The row stays open on its buttons; a tap elsewhere, Escape or dragging back closes it. Without the script the buttons sit in the row, visible. |
 | `fullSwipe` | `boolean` |  |  | With `actions`: dragging past half the row runs the outermost action of that side (the edge one: `start[0]`, the last of `end`), the way a mail list archives or deletes on a long swipe. |

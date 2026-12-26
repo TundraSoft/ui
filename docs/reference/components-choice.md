@@ -60,12 +60,12 @@ many or long. Two to five short single choices read better as a
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `type` | `ChoiceType` | yes |  |  |
+| `type` | `ChoiceType` | yes |  | The native input it renders: a checkbox or a radio. |
 | `id` | `string` |  |  | The input's id. `hint` and `error` need it: their ids (`<id>-hint`, `<id>-error`) and the label's (`<id>-label`) derive from it, and without one they are shown but not wired to the input. |
 | `name` | `string` |  |  | The field name; radios of one name are one set. |
 | `value` | `string` |  | `"on"` (the browser's) | What is submitted while checked. |
-| `checked` | `boolean` |  |  |  |
-| `disabled` | `boolean` |  |  |  |
+| `checked` | `boolean` |  |  | Renders the input checked. |
+| `disabled` | `boolean` |  |  | Disables the input: it cannot be changed and is not posted. |
 | `required` | `boolean` |  |  | The native rule: this box must be ticked, or one radio of the set picked. |
 | `label` | `string \| Html` |  |  | Visible label text. |
 | `hint` | `string \| Html` |  |  | Help text under the label; the input's description (`aria-describedby`). |

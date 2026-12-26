@@ -35,13 +35,13 @@ The level of a `PageHeader`'s title: `1` for the page, deeper for a section's ow
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `title` | `string \| Html` | yes |  |  |
-| `subtitle` | `string \| Html` |  |  |  |
+| `title` | `string \| Html` | yes |  | The heading's text. |
+| `subtitle` | `string \| Html` |  |  | A line under the title. |
 | `breadcrumb` | `Html` |  |  | Usually a `Breadcrumb`. |
 | `actions` | `Html` |  |  | Buttons, a Segmented, a search… |
 | `headingLevel` | `PageHeaderHeadingLevel` |  | `1` | The title's heading level: `1` for the page; `2` or deeper for a section's own header under the page's (a settings sub-page) — the same layout with a smaller title (`page-header--sub`). |
 | `badge` | `Html` |  |  | Beside the title: a status or plan `Badge`, a count. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 

@@ -23,6 +23,8 @@ the caller's `own` whenever the prop is absent; use this instead.
 renderAttrs(attrs: Attrs): Html
 ```
 
+Renders an object as HTML attributes: values are escaped, `undefined` ones are left out, and an invalid name throws.
+
 ### `classAttrs`
 
 ```ts

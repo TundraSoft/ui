@@ -97,7 +97,7 @@
 }
 
 a.calendar__day-number:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 
@@ -209,7 +209,7 @@ a.calendar__event:focus-visible {
 }
 
 .calendar__more:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 
@@ -306,5 +306,13 @@ a.calendar__event:focus-visible {
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--color-text-muted);
+  }
+}
+
+/* A phone's list of days on a touch screen: an event is a 44px row. */
+@media screen and (max-width: 767.98px) and (pointer: coarse) {
+  .calendar__event {
+    align-items: center;
+    min-height: var(--control-height-lg-base);
   }
 }

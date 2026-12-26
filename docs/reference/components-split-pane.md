@@ -47,7 +47,7 @@ Side by side (`horizontal`, the divider is vertical) or stacked (`vertical`).
 | `ariaLabel` | `string` |  | `labels.separator` ("Resize panes") | The divider's accessible name. |
 | `start` | `Html` | yes |  | The first pane (left / top). |
 | `end` | `Html` | yes |  | The second pane (right / bottom). |
-| `orientation` | `SplitPaneOrientation` |  | `"horizontal"` |  |
+| `orientation` | `SplitPaneOrientation` |  | `"horizontal"` | Side by side or one above the other, see [`SplitPaneOrientation`](#splitpaneorientation). |
 | `initial` | `number` |  | `50` | Start pane's share, in percent. |
 | `min` | `number` |  | `20` | Smallest start share, in percent. |
 | `max` | `number` |  | `80` | Largest start share, in percent. |

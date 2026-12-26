@@ -10,7 +10,7 @@
  *
  * 2. Client-side trigger: `[data-toast-open="#template-id"]` clones that
  *    <template>'s content into the region (`data-toast-region`, default
- *    `#toast-region`). For rAPId apps the server usually pushes toasts via
+ *    `#toast-region`, else the page's first region). For rAPId apps the server usually pushes toasts via
  *    `data-target="#toast-region" data-swap="append"`; this is the
  *    no-server path (plain HTML sites, optimistic UI).
  *
@@ -88,6 +88,8 @@
   const ACTION_MIN = 10000;
   const ACTIONS = ".toast__action, .toast__body a[href], .toast__body button";
   const REGION = ".toast-region";
+  /** The page's own region: the core template's id, else the first there is (a region with an id of its own). */
+  const pageRegion = () => document.getElementById("toast-region") ?? document.querySelector(REGION);
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
   const { uiMotion, uiFind } = globalThis;
@@ -440,7 +442,8 @@
     // Without the runtime nothing could be held back and sent later: post now.
     if (!globalThis.rapid) return;
     const template = uiFind(form.getAttribute("data-undo"));
-    const region = uiFind(form.getAttribute("data-undo-region") ?? "#toast-region");
+    const named = form.getAttribute("data-undo-region");
+    const region = named ? uiFind(named) : pageRegion();
     const row = rowOf(form);
     if (!template?.content || !region || !row) return;
     event.preventDefault();
@@ -477,7 +480,7 @@
    * through data-toast-open and data-toast-on.
    */
   function show(template, selector, body, meta) {
-    const region = uiFind(selector) ?? template?.closest(REGION) ?? document.getElementById("toast-region");
+    const region = uiFind(selector) ?? template?.closest(REGION) ?? pageRegion();
     if (!template?.content || !region) return;
     const fragment = template.content.cloneNode(true);
     const toast = fragment.querySelector(".toast");
@@ -530,7 +533,7 @@
     if (typeof text !== "string" || !text.trim()) return;
     // The page's own region first: a page may hold others.
     const template = `template[data-toast-notice="${CSS.escape(String(kind))}"]`;
-    show(document.querySelector(`#toast-region ${template}`) ?? document.querySelector(template), null, text);
+    show(pageRegion()?.querySelector(template) ?? document.querySelector(template), null, text);
   });
 
   globalThis.uiInit("template[data-toast-on]", (template) => {

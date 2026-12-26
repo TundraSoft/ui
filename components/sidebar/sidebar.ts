@@ -39,6 +39,7 @@ export const SIDEBAR_LABELS: SidebarLabels = {
 export type SidebarSection = {
   /** The group's heading; on the collapsed rail it gives way to a rule. */
   label?: string | Html;
+  /** The group's links. */
   items: MenuItem[];
 };
 
@@ -46,9 +47,17 @@ export type SidebarSection = {
 export type SidebarTogglePosition = "foot" | "edge";
 
 export type SidebarProps = {
+  /**
+   * The `<aside>`'s id, which the menus' ids derive from. Without it there is no collapse toggle, resize handle or
+   * close button.
+   */
   id?: string;
   /** The nav landmark's accessible name. @default `labels.nav` ("Main") */
   ariaLabel?: string;
+  /**
+   * At the top: a logo and the product's name. Wrap the name in `<span class="sidebar__brand-label">` to hide it on the
+   * collapsed rail.
+   */
   brand?: string | Html;
   /**
    * Below the brand: an action button, an organisation switcher. Wrap a
@@ -122,6 +131,7 @@ export type SidebarProps = {
   closeButton?: boolean;
   /** Built-in text; see `SidebarLabels`. */
   labels?: Partial<SidebarLabels>;
+  /** Extra attributes on the `<aside>`; a `class` merges. */
   attrs?: Attrs;
 };
 

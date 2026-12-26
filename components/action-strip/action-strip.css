@@ -241,7 +241,7 @@
   transition: background-color var(--transition-fast);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--color-surface-sunken);
+    @mixin hover-ground;
   }
 
   @mixin press 0.99;

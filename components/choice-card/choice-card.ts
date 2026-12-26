@@ -34,6 +34,7 @@ export type ChoiceCardProps = CardFace & {
   name?: string;
   /** What is submitted while checked. */
   value?: string;
+  /** Renders the input checked. */
   checked?: boolean;
   /** The native rule: this box must be ticked, or one radio of the set picked. */
   required?: boolean;
@@ -51,7 +52,7 @@ export type ChoiceCardProps = CardFace & {
   labelledBy?: string;
   /** Id(s) of text that describes the input (a FormField's help or error), before the description and aside. */
   describedBy?: string;
-  /** @default "md" */
+  /** The card's padding, gap, corner radius and text size. @default "md" */
   size?: ChoiceCardSize;
   /** Extra attributes on the `<input>`; a `class` merges. */
   inputAttrs?: Attrs;
@@ -171,7 +172,7 @@ export type ChoiceCardGroupProps = {
   describedBy?: string;
   /** Disables the whole fieldset, every card with it. */
   disabled?: boolean;
-  /** @default "md" */
+  /** The size of every card: its padding, gap, corner radius and text. @default "md" */
   size?: ChoiceCardSize;
   /** Extra attributes on the `<fieldset>`; a `class` merges. */
   attrs?: Attrs;

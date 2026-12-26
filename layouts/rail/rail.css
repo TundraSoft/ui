@@ -69,7 +69,7 @@
 /* The current link keeps its own colour under the pointer. */
 .layout__rail-link:hover:where(:not([aria-current="page"], .is-current)) {
   color: var(--color-text);
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .layout__rail-link[aria-current="page"],
@@ -106,7 +106,7 @@
   text-decoration: none;
 
   &:hover:where(:not([aria-current="page"])) {
-    background: var(--color-surface-sunken);
+    @mixin hover-ground;
   }
 
   &:focus-visible {

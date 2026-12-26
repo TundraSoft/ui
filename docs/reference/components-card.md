@@ -123,8 +123,8 @@ The heading level of a card's title (`<h2>` … `<h6>`).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `src` | `string` | yes |  |  |
-| `alt` | `string` | yes |  |  |
+| `src` | `string` | yes |  | The image's URL. |
+| `alt` | `string` | yes |  | The image's `alt` text. |
 | `ratio` | `RatioValue` |  | `"16x9"` | The media's shape, in the `Ratio` component's vocabulary. |
 | `loading` | `"lazy" \| "eager"` |  |  | Defaults to lazy — cards are usually many in a list. Use "eager" for a hero that is in the first viewport. |
 | `overlay` | `string \| Html` |  |  | Content pinned over the media, e.g. a title on a feature image. |
@@ -171,13 +171,13 @@ Explorer row does: one menu, not a second context menu to keep in step.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `items` | `RowAction[]` | yes |  |  |
+| `items` | `RowAction[]` | yes |  | The actions, in order (see `RowAction`). |
 | `display` | `CardMenuDisplay` |  | `"menu"` | see [`CardMenuDisplay`](#cardmenudisplay). |
 | `collapse` | `boolean \| ActionStripCollapse` |  |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the header — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). |
 | `id` | `string` |  | the card's `id` (required when this is not set) | Base id of the menu (the Dropdown is `<id>-menu`). |
 | `ariaLabel` | `string` |  | `labels.actions` with the card's title | Name of the kebab and the group. |
 | `csrfToken` | `string` |  |  | `view.csrfToken`, for the items that `post`. |
-| `csrfField` | `string` |  | `"_csrf"` |  |
+| `csrfField` | `string` |  | `"_csrf"` | The name of the CSRF field the `post` items send with `csrfToken`. |
 
 ### `CardSelect`
 
@@ -188,10 +188,10 @@ cards that is acted on in bulk (`CardGrid` wires it). Without
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | `string` | yes |  | What the checkbox posts. |
-| `name` | `string` |  | `"selected"` |  |
+| `name` | `string` |  | `"selected"` | The field name the ticked checkbox posts `value` under; `CardGrid` sets it from `selectName`. |
 | `form` | `string` |  |  | Id of the form the checkbox posts with when the card is not inside it (a bulk form). |
-| `checked` | `boolean` |  |  |  |
-| `ariaLabel` | `string` |  | `labels.select` with the card's title |  |
+| `checked` | `boolean` |  |  | Renders the checkbox ticked and the card drawn as selected. |
+| `ariaLabel` | `string` |  | `labels.select` with the card's title | The checkbox's accessible name. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the checkbox. |
 
 ### `CardStatus`
@@ -203,7 +203,7 @@ screen readers alone (when the card says it in its own text already).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `tone` | `CardStatusTone` | yes |  |  |
+| `tone` | `CardStatusTone` | yes |  | The colour of the edge and of the badge. |
 | `label` | `string` | yes |  | The state in words ("Live", "Certificate expired"). |
 | `badge` | `boolean` |  | `true` | Show `label` as a dotted badge in the header. `false`: screen-reader text only. |
 
@@ -269,7 +269,7 @@ The words a `CardEdit` prints of its own.
 | `subtitle` | `string \| Html` |  |  | A quieter line under it. |
 | `error` | `Html` |  |  | An error banner above the fields (`FormErrorAlert`). |
 | `csrfToken` | `string` |  |  | `view.csrfToken`: a hidden field for a submit without the runtime. |
-| `csrfField` | `string` |  | `"_csrf"` |  |
+| `csrfField` | `string` |  | `"_csrf"` | The name of the hidden CSRF field, sent with `csrfToken`. |
 | `variant` | `CardVariant` |  |  | The card's look, as `CardProps.variant`. |
 | `labels` | `Partial<CardEditLabels>` |  |  | Built-in text, any subset replaced — see [`CardEditLabels`](#cardeditlabels). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -476,7 +476,7 @@ html`${
 
 Classes defined by `components/card/card.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--select-whole`, `.card--selectable`, `.card--selected`, `.card--status`, `.card--status-accent`, `.card--status-danger`, `.card--status-info`, `.card--status-neutral`, `.card--status-success`, `.card--status-warning`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__body--flush`, `.card__content`, `.card__edit`, `.card__fields`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--1x1`, `.card__media--21x9`, `.card__media--3x4`, `.card__media--4x3`, `.card__media--9x16`, `.card__media-overlay`, `.card__meta`, `.card__select`, `.card__select-input`, `.card__status`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`, `.sortable__handle`
+`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--select-whole`, `.card--selectable`, `.card--selected`, `.card--status`, `.card--status-accent`, `.card--status-danger`, `.card--status-info`, `.card--status-neutral`, `.card--status-success`, `.card--status-warning`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__body--flush`, `.card__content`, `.card__edit`, `.card__fields`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--1x1`, `.card__media--21x9`, `.card__media--3x4`, `.card__media--4x3`, `.card__media--9x16`, `.card__media-overlay`, `.card__meta`, `.card__select`, `.card__select-input`, `.card__status`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`, `.sortable__handle`, `.sortable__moves`
 
 ## Behaviour
 

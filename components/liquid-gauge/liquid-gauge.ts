@@ -13,7 +13,7 @@ export type LiquidGaugeProps = {
   id: string;
   /** How full, 0–`max`. */
   value: number;
-  /** @default 100 */
+  /** The value that fills the vessel; `value` is held between 0 and it. @default 100 */
   max?: number;
   /** What it measures: the visible caption and the meter's name ("Storage used"). */
   label: string;
@@ -22,13 +22,13 @@ export type LiquidGaugeProps = {
   /**
    * The meter's spoken value ("6.4 of 10 GB"). It describes `value`: when a
    * script or a push moves the level, send the new words with it
-   * (`uiGauge.set(el, value, valueText)`, or `valueText` in the push), or
+   * (`uiLiquidGauge.set(el, value, valueText)`, or `valueText` in the push), or
    * the percentage is spoken. @default the percentage
    */
   valueText?: string;
-  /** @default "circle" */
+  /** The shape of the vessel. @default "circle" */
   shape?: LiquidGaugeShape;
-  /** @default "md" */
+  /** The vessel's height: `sm` 3rem, `md` 4.5rem, `lg` 6.5rem. @default "md" */
   size?: LiquidGaugeSize;
   /** Hide the big percentage (the label still shows). */
   hideValue?: boolean;
@@ -38,6 +38,7 @@ export type LiquidGaugeProps = {
    * level.
    */
   channel?: string;
+  /** Extra attributes on the root; a `class` merges, and the meter's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -45,7 +46,7 @@ export type LiquidGaugeProps = {
  * A meter drawn as a vessel of liquid — storage used, a goal reached, a
  * battery. The surface rolls gently; a new value pours in with an
  * overshoot or drains, and the percentage rolls to match. It changes when
- * its `data-value` changes, through `uiGauge.set(el, value, valueText?)`, a push on
+ * its `data-value` changes, through `uiLiquidGauge.set(el, value, valueText?)`, a push on
  * `channel`, or a swap that keeps its `id` (it pours from the old level).
  * It is a `role="meter"`; without the script it is drawn at its level.
  *

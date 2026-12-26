@@ -30,7 +30,7 @@ const links: Link[] = [
     label: "Pricing page",
     href: "/links/pricing",
     icon: Icon("link", { size: 16 }),
-    sub: "brv.ly/pricing → acme.test/pricing",
+    sub: "lnk.test/pricing → acme.test/pricing",
     clicks: 4812,
     status: "Active",
   },
@@ -52,7 +52,7 @@ export const usage: Record<string, UsageExample[]> = {
             { key: "size", label: "Size", numeric: true, tile: true },
           ],
           tree: {
-            nodes: [{ label: "Marketing", href: "/files/marketing", selected: true, badge: 2 }],
+            nodes: [{ label: "Marketing", href: "/files/marketing", active: true, badge: 2 }],
             footer: Button({ label: "New folder", variant: "ghost", size: "sm", href: "/files/new" }),
           },
           path: [{ label: "Workspace", href: "/files" }, { label: "Marketing" }],
@@ -89,17 +89,16 @@ export const usage: Record<string, UsageExample[]> = {
           viewHref: (view) => `/links?show=${view}`,
           search: { action: "/links", name: "q", value: "", fields: { show: "list" } },
           csrfToken: "token-from-view",
-          selection: {
-            action: "/links/bulk",
-            actions: html`${
-              Button({ label: "Disable", size: "sm", type: "submit", attrs: { name: "op", value: "disable" } })
-            }`,
-            selectAll: { total: 128 },
-            rowSelectable: (row) => row.kind === "item",
-          },
+          selectable: true,
+          bulkAction: "/links/bulk",
+          bulkActions: html`${
+            Button({ label: "Disable", size: "sm", type: "submit", attrs: { name: "op", value: "disable" } })
+          }`,
+          selectAll: { total: 128 },
+          rowSelectable: (row) => row.kind === "item",
           actions: (row) => ({
             quick: [
-              { label: "Copy short link", icon: "copy", copy: `https://brv.ly/${row.id}` },
+              { label: "Copy short link", icon: "copy", copy: `https://lnk.test/${row.id}` },
               { label: "Open", icon: "externalLink", href: `/links/${row.id}` },
             ],
             menu: [{ label: "Edit", href: `/links/${row.id}/edit` }],

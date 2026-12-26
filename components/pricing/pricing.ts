@@ -87,16 +87,17 @@ export type PricingSeats = {
   id: string;
   /** The field's name, what the form posts. Give each plan its own when several carry seats. @default "seats" */
   name?: string;
-  /** @default 1 */
+  /** The lowest count the control allows. @default 1 */
   min?: number;
+  /** The highest count the control allows. */
   max: number;
-  /** @default 1 */
+  /** How much one step of the control adds. @default 1 */
   step?: number;
   /** The count the page opens with (the server's, after a round trip). @default min */
   value?: number;
   /** The control's label. @default labels.seats */
   label?: string;
-  /** @default "slider" */
+  /** Which control sets the count (see {@link PricingSeatsControl}). @default "slider" */
   control?: PricingSeatsControl;
   /** Words after the total: what `amount` is per. @default labels.totalPeriod */
   period?: string;
@@ -124,6 +125,7 @@ export type PricingFeature = string | {
 
 /** A plan. It needs a price: `price` as text, or `amount` as a number. */
 export type PricingPlan = {
+  /** The plan's name, a heading of `headingLevel`. */
   name: string;
   /**
    * The price as shown — "$12", "Free", "Let's talk". Required unless
@@ -145,7 +147,9 @@ export type PricingPlan = {
   seats?: PricingSeats;
   /** "per seat / month" — the line under the price. */
   period?: string;
+  /** A line under the name. */
   description?: string | Html;
+  /** What the plan offers, one row each; a feature it lacks is struck through. */
   features: PricingFeature[];
   /** The call to action — a `Button({ href })`. */
   action: Html;
@@ -196,8 +200,12 @@ export type PricingToggle = {
 export type PricingTableProps = {
   /** The table's id; also the base of its feature hints' ids (`<id>-hint-<plan>-<feature>`). */
   id?: string;
+  /** The plans, side by side, in order. */
   plans: PricingPlan[];
-  /** @default "3" */
+  /**
+   * How many plans sit in a row from 768px (one on a phone; `"4"` is two by two
+   * until 992px). @default "3"
+   */
   columns?: PricingColumns;
   /** The plans' names' heading level — one below the section's title. @default 3 */
   headingLevel?: PricingHeadingLevel;

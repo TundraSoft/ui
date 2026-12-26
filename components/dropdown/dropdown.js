@@ -25,6 +25,10 @@
  * Keyboard (APG menu button): ↓ / ↑ on the trigger open with focus on the
  * first / last item; Home / End, type-ahead and → / ← for a submenu come
  * from uiMenu (menu.js); focus leaving the dropdown closes the panel.
+ *
+ * @event dropdown:open { trigger }: on the root when its panel opens
+ * @event dropdown:close { trigger }: on the root when its panel closes, as its
+ *   exit animation starts
  */
 (() => {
   const openPanels = () => document.querySelectorAll(".dropdown__panel.is-open");
@@ -136,6 +140,19 @@
     globalThis.uiFloat.clear(panel); // left, top and what fit() wrote
   }
 
+  const told = new WeakSet(); // panels whose dropdown:open was the last word
+  function tell(panel, trigger, on) {
+    if (told.has(panel) === on) return;
+    if (on) told.add(panel);
+    else told.delete(panel);
+    (panel.closest(".dropdown") ?? panel).dispatchEvent(
+      new CustomEvent(on ? "dropdown:open" : "dropdown:close", {
+        bubbles: true,
+        detail: { trigger: trigger ?? null },
+      }),
+    );
+  }
+
   function close(panel, trigger) {
     globalThis.uiLayer.closed(panel);
     reset(panel);
@@ -145,6 +162,7 @@
       panel.setAttribute("hidden", "");
       unplace(panel);
     });
+    tell(panel, trigger, false);
   }
 
   document.addEventListener("click", (event) => {
@@ -153,6 +171,7 @@
     const toggled = toggler && globalThis.uiFind(toggler.getAttribute("data-toggle"));
     if (toggled?.classList.contains("dropdown__panel") && !toggled.classList.contains("is-open")) {
       globalThis.uiLayer.closed(toggled);
+      tell(toggled, triggerFor(toggled), false);
     }
     openPanels().forEach((panel) => {
       const trigger = triggerFor(panel);
@@ -175,6 +194,7 @@
           inside: [panel.closest(".dropdown")],
           close: () => close(panel, trigger),
         });
+        tell(panel, trigger, true);
         return;
       }
       if (panel.contains(event.target)) {

@@ -61,14 +61,14 @@ Extends `CardFace`.
 | `id` | `string` |  |  | The input's id. With one, the title alone names the input (`<id>-label`) and the description and aside describe it; without one the whole card's text is its name. |
 | `name` | `string` |  |  | The field name; radio cards of one name are one set. |
 | `value` | `string` |  |  | What is submitted while checked. |
-| `checked` | `boolean` |  |  |  |
+| `checked` | `boolean` |  |  | Renders the input checked. |
 | `required` | `boolean` |  |  | The native rule: this box must be ticked, or one radio of the set picked. |
 | `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
 | `invalid` | `boolean` |  |  | The invalid state: a danger frame and `aria-invalid`. |
 | `ariaLabel` | `string` |  |  | Accessible name instead of the title; wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of a visible label outside the card (a FormField passes it) → `aria-labelledby`. With an `id` the card's title follows it in the name; without one the outside label is the whole name. |
 | `describedBy` | `string` |  |  | Id(s) of text that describes the input (a FormField's help or error), before the description and aside. |
-| `size` | `ChoiceCardSize` |  | `"md"` |  |
+| `size` | `ChoiceCardSize` |  | `"md"` | The card's padding, gap, corner radius and text size. |
 | `inputAttrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root `<label>`; a `class` merges. |
 
@@ -112,7 +112,7 @@ Cards per row from 768px, written as the other grids' columns are.
 | `invalid` | `boolean` |  |  | The invalid state without a message of its own (a FormField around it shows it): every card in the danger frame. |
 | `describedBy` | `string` |  |  | Id(s) of text that describes the group (a FormField's help or error), before its own error and hint. |
 | `disabled` | `boolean` |  |  | Disables the whole fieldset, every card with it. |
-| `size` | `ChoiceCardSize` |  | `"md"` |  |
+| `size` | `ChoiceCardSize` |  | `"md"` | The size of every card: its padding, gap, corner radius and text. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<fieldset>`; a `class` merges. |
 
 ## Usage

@@ -88,7 +88,7 @@ const footer =
   html`<p>&copy; 2026 Layout gallery &middot; every frame from <code class="text-mono">layouts/</code></p>`;
 
 /** Every layout's sample page, keyed by name. */
-export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutName, Html> {
+export function layoutSamples(hrefs: LayoutHrefs = staticHrefs, csrfToken?: string): Record<LayoutName, Html> {
   return {
     stacked: StackedLayout({
       header: navbar("stacked-nav", hrefs),
@@ -233,6 +233,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
       content: Card({
         title: "Sign in",
         body: Form({
+          csrfToken,
           content: html`${
             FormField({ id: "a-email", label: "Email", control: Input({ id: "a-email", type: "email" }) })
           }${FormField({ id: "a-pass", label: "Password", control: Input({ id: "a-pass", type: "password" }) })}${

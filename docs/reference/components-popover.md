@@ -16,7 +16,8 @@ Popover(props: PopoverProps): Html
 
 A small panel of rich content (`role="dialog"`) beside the control that
 opens it. It flips and shifts to stay on screen, and closes on Escape or a
-press outside.
+press outside. `popover:open` and `popover:close` (`detail.trigger`)
+bubble from its root.
 
 ### `PopoverTrigger`
 
@@ -49,8 +50,8 @@ Convenience trigger (a `Button`); any element with data-popover-trigger works.
 | `controls` | `string` | yes |  | The panel's id (`Popover({ id })`). |
 | `label` | `string` | yes |  | The words on the button. |
 | `open` | `boolean` |  | `false` | The panel is rendered open: `aria-expanded` starts true. |
-| `variant` | `ButtonVariant` |  | `"outline"` |  |
-| `size` | `ButtonSize` |  | `"sm"` |  |
+| `variant` | `ButtonVariant` |  | `"outline"` | The button's look. |
+| `size` | `ButtonSize` |  | `"sm"` | The button's size. |
 | `attrs` | `Attrs` |  |  | Attributes on the button; a `class` merges with the button's own. |
 | `detached` | `boolean` |  |  | Outside the popover: name the panel (`data-popover-trigger="#<controls>"`) so this button opens it from anywhere — one panel, many triggers. |
 
@@ -114,3 +115,10 @@ Classes defined by `components/popover/popover.css` — structural, token-driven
 `components/popover/popover.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-popover`, `data-popover-trigger`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `popover:close` |  | `trigger` | on the root when its panel closes, as its exit animation starts |
+| `popover:open` |  | `trigger` | on the root when its panel opens. One the server rendered open fires nothing until it closes |

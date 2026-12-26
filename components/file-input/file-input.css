@@ -8,7 +8,7 @@
 .file-input {
   --file-input-height: var(--control-height-md);
   --file-input-radius: var(--radius-md);
-  --file-input-pad: var(--space-3);
+  --file-input-padding: var(--space-3);
   --file-input-preview-size: var(--file-input-height);
   --file-input-avatar-size: var(--space-10);
 
@@ -24,12 +24,12 @@
 .file-input--sm {
   --file-input-height: var(--control-height-sm);
   --file-input-radius: var(--radius-sm);
-  --file-input-pad: var(--space-2);
+  --file-input-padding: var(--space-2);
 }
 
 .file-input--lg {
   --file-input-height: var(--control-height-lg);
-  --file-input-pad: var(--space-4);
+  --file-input-padding: var(--space-4);
 }
 
 .file-input--image,
@@ -116,7 +116,7 @@
   align-items: center;
   align-self: stretch;
   gap: var(--space-2);
-  padding-inline: var(--file-input-pad);
+  padding-inline: var(--file-input-padding);
   border-inline-end: var(--border-width) solid var(--color-border);
   background: var(--color-surface-sunken);
   font-size: var(--font-size-sm);
@@ -128,7 +128,7 @@
 .file-input__name {
   flex: 1 1 auto;
   min-width: 0;
-  padding-inline: var(--file-input-pad);
+  padding-inline: var(--file-input-padding);
   overflow: hidden;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);

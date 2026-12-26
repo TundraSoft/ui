@@ -7,7 +7,7 @@
  *
  * A numeric plan (`[data-pricing-plan]`, its amounts in
  * `data-amount-monthly|yearly`) prints its price as a RollingNumber: a
- * period change rolls it to the other amount (`uiRolling.set`). A seat
+ * period change rolls it to the other amount (`uiRollingNumber.set`). A seat
  * field inside `[data-pricing-seats]` multiplies the plan's current amount
  * by the count and rolls `[data-pricing-total]` on every `input`. The
  * saving badge (`[data-pricing-save]`) pops in while yearly is picked and
@@ -38,7 +38,7 @@
 
   function roll(el, n) {
     if (!el || !Number.isFinite(n)) return;
-    if (globalThis.uiRolling) globalThis.uiRolling.set(el, n);
+    if (globalThis.uiRollingNumber) globalThis.uiRollingNumber.set(el, n);
     else write(el, n);
   }
 

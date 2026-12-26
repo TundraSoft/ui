@@ -17,7 +17,12 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "lg";
 
 export type ButtonProps = {
+  /**
+   * The id of the button, or of the link with `href`; with `hold` it also names
+   * the hidden hint (`<id>-hold-hint`).
+   */
   id?: string;
+  /** The button's text or markup; with `iconOnly` it is for screen readers only. */
   label?: string | Html;
   /**
    * Before the label: markup, or an icon by name — built in or added with
@@ -37,10 +42,21 @@ export type ButtonProps = {
    * none (an icon-only button). Wins over `attrs["aria-label"]`.
    */
   ariaLabel?: string;
+  /** The button's look, its colour and weight. @default "primary" */
   variant?: ButtonVariant;
+  /** The height, padding and type size, and the size of an icon named by string. @default "md" */
   size?: ButtonSize;
+  /**
+   * The `<button>`'s `type`; `attrs.type` applies when this is unset. A link
+   * (`href`) has none. @default "button"
+   */
   type?: "button" | "submit" | "reset";
+  /**
+   * Renders a link to this URL instead of a `<button>`, so `type`, `hold` and
+   * `progress` do nothing. A `disabled` one renders as a disabled `<button>`.
+   */
   href?: string;
+  /** Disables the button; with `href` it is rendered as a disabled `<button>`, since a link cannot be disabled. */
   disabled?: boolean;
   /**
    * Busy: a spinner over the label, which stays (transparent) so the width
@@ -50,6 +66,7 @@ export type ButtonProps = {
    * its name. It keeps its variant's colours.
    */
   loading?: boolean;
+  /** Fills the container's width. */
   block?: boolean;
   /**
    * Press and hold to confirm: a fill sweeps across while the button is
@@ -76,6 +93,7 @@ export type ButtonProps = {
   progress?: boolean;
   /** Built-in text; see `ButtonLabels`. */
   labels?: Partial<ButtonLabels>;
+  /** Extra attributes on the `<button>` or `<a>`; a `class` merges, and the button's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -133,6 +151,10 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
  * and the progress of its own request.
  */
 export function Button(props: ButtonProps): Html {
+  const isLink = Boolean(props.href) && !props.disabled;
+  // A link goes somewhere: it is not held, and it starts no request to follow.
+  const hold = !isLink && props.hold;
+  const progress = !isLink && props.progress;
   const className = cx(
     "btn",
     VARIANT_CLASS[props.variant ?? "primary"],
@@ -140,8 +162,8 @@ export function Button(props: ButtonProps): Html {
     props.iconOnly && "btn--icon",
     props.block && "btn--block",
     props.loading && "btn--loading",
-    Boolean(props.hold) && "btn--hold",
-    props.progress && "btn--progress",
+    Boolean(hold) && "btn--hold",
+    progress && "btn--progress",
   );
 
   const l = resolveLabels(BUTTON_LABELS, props.labels);
@@ -156,8 +178,8 @@ export function Button(props: ButtonProps): Html {
   // The hint describes the button (aria-describedby) and is no part of its
   // name: `hidden` content is left out of a name computed from content.
   // With an id it is wired here; otherwise button.js gives the hint an id.
-  const hintId = props.hold && props.id ? `${props.id}-hold-hint` : undefined;
-  const hold = Boolean(props.hold) &&
+  const hintId = hold && props.id ? `${props.id}-hold-hint` : undefined;
+  const holdMarkup = Boolean(hold) &&
     html`
       <span class="btn__hold" aria-hidden="true">${content}</span><span class="btn__hold-hint" ${renderAttrs({
         id: hintId,
@@ -166,8 +188,8 @@ export function Button(props: ButtonProps): Html {
     `;
   // Progress: the label and its two outcomes share one grid cell; CSS
   // shows the one named by `data-button-state` (button.js).
-  const progress = props.progress && html`<span class="btn__progress" aria-hidden="true"></span>`;
-  if (props.progress) {
+  const progressMarkup = progress && html`<span class="btn__progress" aria-hidden="true"></span>`;
+  if (progress) {
     const size = props.size === "lg" ? 16 : 14;
     content = html`
       <span class="btn__face">${content}</span><span
@@ -176,11 +198,11 @@ export function Button(props: ButtonProps): Html {
     `;
   }
   const busy = props.loading && html`<span class="sr-only btn__busy">, ${l.loading}</span>`;
-  const inner = hold || progress || busy ? html`${content}${hold}${progress}${busy}` : content;
+  const inner = holdMarkup || progressMarkup || busy ? html`${content}${holdMarkup}${progressMarkup}${busy}` : content;
   const describedBy = hintId ? [props.attrs?.["aria-describedby"], hintId].filter(Boolean).join(" ") : undefined;
   const loading = props.loading ? { "aria-disabled": "true", "aria-busy": "true" } : {};
 
-  if (props.href && !props.disabled) {
+  if (isLink) {
     const attrs: Attrs = mergeAttrs(props.attrs, {
       id: props.id,
       href: props.href,
@@ -197,10 +219,10 @@ export function Button(props: ButtonProps): Html {
     "aria-label": props.ariaLabel,
     "aria-describedby": describedBy,
     ...loading,
-    "data-hold-confirm": props.hold ? String(props.hold === true ? 1200 : props.hold) : undefined,
-    "data-button-progress": props.progress ? "" : undefined,
-    "data-label-done": props.progress ? l.done : undefined,
-    "data-label-failed": props.progress ? l.failed : undefined,
+    "data-hold-confirm": hold ? String(hold === true ? 1200 : hold) : undefined,
+    "data-button-progress": progress ? "" : undefined,
+    "data-label-done": progress ? l.done : undefined,
+    "data-label-failed": progress ? l.failed : undefined,
   });
 
   return inline(html`
@@ -212,6 +234,7 @@ export function Button(props: ButtonProps): Html {
 export type ButtonGroupOrientation = "horizontal" | "vertical";
 
 export type ButtonGroupProps = {
+  /** The rendered buttons, fused in this order. */
   buttons: Html[];
   /** Names the group (`role="group"`): say what the buttons act on ("Text alignment"). */
   ariaLabel?: string;
@@ -219,6 +242,7 @@ export type ButtonGroupProps = {
   size?: ButtonSize;
   /** `"vertical"`: stacked, fused top to bottom. @default "horizontal" */
   orientation?: ButtonGroupOrientation;
+  /** Extra attributes on the group; a `class` merges, and `role` and a set `aria-label` win. */
   attrs?: Attrs;
 };
 
@@ -260,6 +284,7 @@ export const COPY_BUTTON_LABELS: CopyButtonLabels = {
 };
 
 export type CopyButtonProps = {
+  /** The button's id. */
   id?: string;
   /** The text copied. */
   value: string;
@@ -274,8 +299,9 @@ export type CopyButtonProps = {
   labels?: Partial<CopyButtonLabels>;
   /** Leading icon, by name or markup; `false` for none (not with `iconOnly`). @default the copy icon */
   icon?: IconSlot | false;
+  /** The button's look. @default "outline", or "ghost" with `iconOnly` */
   variant?: ButtonVariant;
-  /** @default "sm" */
+  /** The button's size, as `ButtonProps.size`. @default "sm" */
   size?: ButtonSize;
   /** Accessible name when the label alone is not enough ("Copy short link"). */
   ariaLabel?: string;

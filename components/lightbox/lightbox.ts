@@ -10,7 +10,9 @@ export type LightboxItem = {
   srcset?: string;
   /** How wide the image shows (`sizes`), for `srcset`. @default "100vw" with a `srcset` */
   sizes?: string;
+  /** The image's alternative text, also read out when the image changes. */
   alt: string;
+  /** Text or markup under the image; without it there is none. */
   caption?: string | Html;
 };
 
@@ -47,7 +49,9 @@ export const LIGHTBOX_LABELS: LightboxLabels = {
 };
 
 export type LightboxProps = {
+  /** The `<dialog>`'s id, which `LightboxLink`'s `controls` names. */
   id: string;
+  /** The images, in the order previous and next walk them. */
   items: LightboxItem[];
   /** Accessible name of the dialog. @default `labels.label`, "Image viewer" */
   ariaLabel?: string;

@@ -11,7 +11,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [alert](reference/components-alert.md) — `alertDismissed`, `Alert`, `FormErrorAlert`
 - [avatar](reference/components-avatar.md) — `Avatar`, `AvatarGroup`
 - [back-to-top](reference/components-back-to-top.md) — `BackToTop`
-- [badge](reference/components-badge.md) — `Badge`, `Count`, `Chip`
+- [badge](reference/components-badge.md) — `Badge`, `badgeOf`, `Count`, `Chip`
 - [banner](reference/components-banner.md) — `bannerDismissed`, `Banner`
 - [before-after](reference/components-before-after.md) — `BeforeAfter`
 - [breadcrumb](reference/components-breadcrumb.md) — `Breadcrumb`

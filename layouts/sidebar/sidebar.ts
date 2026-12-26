@@ -31,23 +31,29 @@ export type SidebarLayoutProps = {
   subheader?: Html;
   /** A `Sidebar` component whose `id` equals `sidebarId`. */
   sidebar: Html;
+  /** The `id` of the `Sidebar` in `sidebar`: the drawer button and the backdrop act on it. */
   sidebarId: string;
+  /** The page itself, in the `<main>`. */
   content: Html;
   /** Secondary column beside the content (activity feed, filters). */
   aside?: Html;
+  /** Under the sidebar and the content, in a `<footer>`. Without it there is no footer. */
   footer?: Html;
+  /** Which side of the content the sidebar sits on (`"end"` is the right, or the left in a right-to-left page). Below 992px the drawer slides in from that side. @default "start" */
   side?: "start" | "end";
-  /** @default "fluid" */
+  /** `boxed` caps the content and the footer at `--layout-max-width` and centres them (see {@link LayoutWidth}). @default "fluid" */
   width?: LayoutWidth;
-  /** @default "full" */
+  /** `boxed` lines the header's contents up with a boxed content column (see {@link LayoutHeaderWidth}). @default "full" */
   headerWidth?: LayoutHeaderWidth;
   /** Header is sticky by default. */
   stickyHeader?: boolean;
   /** Set false if the header already contains its own `SidebarToggle`. */
   drawerToggle?: boolean;
+  /** The id of the `<main>`, for skip links and swaps. @default "main-content" */
   contentId?: string;
   /** Built-in text; see `SidebarLayoutLabels`. */
   labels?: Partial<SidebarLayoutLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

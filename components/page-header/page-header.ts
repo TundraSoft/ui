@@ -5,7 +5,9 @@ import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 export type PageHeaderHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type PageHeaderProps = {
+  /** The heading's text. */
   title: string | Html;
+  /** A line under the title. */
   subtitle?: string | Html;
   /** Usually a `Breadcrumb`. */
   breadcrumb?: Html;
@@ -20,6 +22,7 @@ export type PageHeaderProps = {
   headingLevel?: PageHeaderHeadingLevel;
   /** Beside the title: a status or plan `Badge`, a count. */
   badge?: Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

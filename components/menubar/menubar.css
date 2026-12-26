@@ -43,7 +43,7 @@
 
 .menubar__button:hover,
 .menubar__button[aria-expanded="true"] {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .menubar__button:focus-visible {

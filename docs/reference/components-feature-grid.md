@@ -63,18 +63,18 @@ The heading level of each item's title.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `icon` | `IconSlot` |  |  | An icon's name or markup of your own, drawn in a chip above the title. |
-| `title` | `string \| Html` | yes |  |  |
-| `text` | `string \| Html` | yes |  |  |
+| `title` | `string \| Html` | yes |  | The item's title, a heading of `headingLevel`; with `href` it is the link's text. |
+| `text` | `string \| Html` | yes |  | The sentence under the title. |
 | `href` | `string` |  |  | Makes the whole item a link (stretched over the card), marked by an arrow after the title. |
 
 ### `FeatureGridProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `items` | `FeatureItem[]` | yes |  |  |
-| `columns` | `FeatureGridColumns` |  | `"3"` |  |
-| `variant` | `FeatureGridVariant` |  | `"plain"` |  |
-| `align` | `FeatureGridAlign` |  | `"start"` |  |
+| `items` | `FeatureItem[]` | yes |  | The features, in order. |
+| `columns` | `FeatureGridColumns` |  | `"3"` | How many columns the items sit in from 992px up (one below 576px, two between). |
+| `variant` | `FeatureGridVariant` |  | `"plain"` | `cards` draws each item in its own bordered panel; `plain` leaves it on the page ground. |
+| `align` | `FeatureGridAlign` |  | `"start"` | How each item's icon and text are aligned. |
 | `headingLevel` | `FeatureGridHeadingLevel` |  | `3` | The items' titles' heading level — one below the heading the grid sits under. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 

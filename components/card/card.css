@@ -362,10 +362,15 @@
 }
 
 /* ---------------------------------------------------- Card({ menu, handle }) */
-.card .sortable__handle {
+.card :is(.sortable__handle, .sortable__moves) {
   position: relative;
   z-index: 2;
   margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* Close to the grip and the title, so a narrow card keeps one line. */
+.card .sortable__moves {
+  margin-inline-end: calc(-1 * var(--space-2));
 }
 
 /* ---------------------------------------------------- CardEdit */

@@ -3,6 +3,7 @@ import { html } from "@tundralibs/rapid/ui";
 import { BeforeAfter, type BeforeAfterOrientation } from "../../../components/before-after/before-after.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
 /** A landscape drawn twice: flat and grey ("before"), graded and warm ("after"). */
 const scene = (graded: boolean, label: string) => {
@@ -23,9 +24,7 @@ const scene = (graded: boolean, label: string) => {
 
 const photo = (seed: string, grey: boolean, alt: string) =>
   html`
-    <img src="https://picsum.photos/seed/${seed}/800/500${grey
-      ? "?grayscale"
-      : ""}" width="800" height="500" alt="${alt}"
+    <img src="${picture(seed, 800, 500, { grey })}" width="800" height="500" alt="${alt}"
       loading="lazy" decoding="async">
   `;
 

@@ -1,18 +1,19 @@
 /** Catalogue cases for components/card-grid — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
 import { CardGrid, type CardGridItem } from "../../../components/card-grid/card-grid.ts";
+import { CsrfField } from "../../../components/form/form.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 import { groupActions } from "./card.ts";
 
 const links: CardGridItem[] = [
-  ["launch", "Launch post", "brv.ly/launch"],
-  ["price", "Pricing page", "brv.ly/price"],
-  ["web26", "Webinar", "brv.ly/web26"],
-  ["docs", "Docs home", "brv.ly/docs"],
-  ["jobs", "Careers", "brv.ly/jobs"],
-  ["up", "Status", "brv.ly/up"],
+  ["launch", "Launch post", "lnk.test/launch"],
+  ["price", "Pricing page", "lnk.test/price"],
+  ["web26", "Webinar", "lnk.test/web26"],
+  ["docs", "Docs home", "lnk.test/docs"],
+  ["jobs", "Careers", "lnk.test/jobs"],
+  ["up", "Status", "lnk.test/up"],
 ].map(([key, title, subtitle]) => ({ key, label: title, title, subtitle }));
 
 /** The bulk operations: submit buttons naming `op`, Delete asking first. */
@@ -33,10 +34,10 @@ const widgets: [string, string, string][] = [
   ["devices", "Devices", "62% mobile"],
   ["referrers", "Referrers", "Top: newsletter"],
   ["campaigns", "Campaigns", "7 running"],
-  ["top", "Top links", "brv.ly/spring leads"],
+  ["top", "Top links", "lnk.test/spring leads"],
 ];
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "card-grid",
     cases: [
@@ -44,6 +45,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "selectable + bulkActions — tick a card (or click it) and the bar turns to ink with the count; Shift+click (or Shift+Space) ticks the range from the last card toggled; Select all N; the bulk form posts `selected` + `op`, the cards in no form (#cat-cg-bulk)",
         CardGrid({
           id: "cat-cg-bulk",
+          csrfToken: routes.csrfToken,
           ariaLabel: "Links",
           selectable: true,
           bulkAction: "?bulk",
@@ -71,7 +73,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf(
         "sortable — drag a card by its grip, or focus the grip: Space lifts, the arrow keys move across and between rows, Space drops; the order posts as hidden `order` fields (#cat-cg-sort)",
-        html`<form id="cat-cg-sort-form" method="post" action="?order">${
+        html`<form id="cat-cg-sort-form" method="post" action="?order">${CsrfField({ token: routes.csrfToken })}${
           CardGrid({
             id: "cat-cg-sort",
             ariaLabel: "Dashboard widgets",
@@ -93,6 +95,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           items: links.slice(0, 3).map((item, i) => ({
             ...item,
             menu: {
+              csrfToken: routes.csrfToken,
               display: "icons" as const,
               collapse: i === 2 ? { start: "expanded" as const } : true,
               items: [
@@ -115,6 +118,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "everything at once — menus (right-click a card), status edges, a server-rendered selection, a card no bulk operation acts on (selectable: false), and a new order (#cat-cg-all)",
         CardGrid({
           id: "cat-cg-all",
+          csrfToken: routes.csrfToken,
           ariaLabel: "Link groups",
           selectable: true,
           selected: ["spring"],
@@ -129,7 +133,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               title: "spring-26",
               subtitle: "12 links",
               status: { tone: "success", label: "Live" },
-              menu: { items: groupActions("spring-26") },
+              menu: { csrfToken: routes.csrfToken, items: groupActions("spring-26") },
             },
             {
               key: "docs",
@@ -137,7 +141,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               title: "docs",
               subtitle: "48 links",
               status: { tone: "warning", label: "2 broken" },
-              menu: { items: groupActions("docs") },
+              menu: { csrfToken: routes.csrfToken, items: groupActions("docs") },
             },
             {
               key: "system",

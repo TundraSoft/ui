@@ -4,7 +4,7 @@
  * each column's list scrolls on its own past --kanban-column-max-height.
  * kanban.js writes --kanban-x / --kanban-y / --kanban-w / --kanban-tilt on
  * the card being dragged and --kanban-placeholder-height on the gap it
- * leaves (CSSOM), and the marks a theme can style: data-kanban-dragging
+ * leaves (CSSOM), and the marks a theme can style: .is-dragging
  * and data-kanban-lifted on a card, data-kanban-target on the column under
  * the pointer, data-kanban-active on the board while a drag runs, and
  * data-over on a column past its limit (the template renders it too).
@@ -189,7 +189,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .js .kanban__card:not([data-kanban-locked], [data-kanban-dragging]):hover {
+  .js .kanban__card:not([data-kanban-locked], .is-dragging):hover {
     border-color: var(--color-border-strong);
   }
 }
@@ -234,7 +234,7 @@ a.kanban__card-title {
 
 /* Following the pointer: out of the list's flow (and out of its scroll
    box's clip: a fixed box escapes overflow), where kanban.js puts it. */
-.kanban__card[data-kanban-dragging] {
+.kanban__card.is-dragging {
   position: fixed;
   z-index: var(--z-popover);
   left: var(--kanban-x, 0);
@@ -271,58 +271,80 @@ a.kanban__card-title {
   padding-inline: var(--space-1);
 }
 
-/* While a drag runs nothing on the page selects. */
-html.is-kanban-dragging {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* ---------------------------------------- the no-script move menu */
+/* --------------------------------------------------- the Move menu
+   A Dropdown behind a ⋮ in the card's corner. The card's first part leaves
+   it room, so a long title never runs under it. */
 .kanban__move {
-  font-size: var(--font-size-xs);
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
 }
 
-.kanban__move-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--space-5);
-  padding-inline: var(--space-1);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  list-style: none;
+.kanban__card--menu > :first-child:not(.kanban__move) {
+  margin-inline-end: var(--space-5);
+}
 
-  &::-webkit-details-marker {
-    display: none;
+/* A touch screen: the ⋮ has a 44px press area (styles/shared.css), 5px of
+   it past that room, so a tap on the title's end would open the menu. */
+@media (pointer: coarse) {
+  .kanban__card--menu > :first-child:not(.kanban__move) {
+    margin-inline-end: calc(var(--space-5) + var(--space-1) + var(--border-width));
   }
 }
 
-.kanban__move[open] .kanban__move-toggle svg {
-  rotate: 180deg;
-}
-
-.kanban__move-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-block-start: var(--space-2);
-}
-
-.kanban__move-to {
-  min-height: var(--space-5);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-/* The script moves cards by drag and keyboard: the menu steps aside. */
-.js .kanban__move {
+/* moveMenu: false: for a page without the script only. */
+.js .kanban__move--no-script {
   display: none;
+}
+
+.kanban__move-toggle {
+  display: none;
+}
+
+/* Without scripting nothing opens the ⋮: the panel sits in the card, its
+   buttons folded in a <details> of their own. */
+@media (scripting: none) {
+  .kanban__move {
+    position: static;
+    font-size: var(--font-size-xs);
+
+    > .dropdown__trigger {
+      display: none;
+    }
+
+    > .dropdown__panel {
+      position: static;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: none;
+      box-shadow: none;
+      animation: none;
+    }
+  }
+
+  .kanban__move-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--space-5);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  .kanban__move-fold[open] .kanban__move-toggle svg {
+    rotate: 180deg;
+  }
 }
 
 @media (forced-colors: active) {
@@ -330,7 +352,7 @@ html.is-kanban-dragging {
     outline-color: Highlight;
   }
 
-  .kanban__card[data-kanban-dragging],
+  .kanban__card.is-dragging,
   .kanban__card[data-kanban-lifted] {
     outline: var(--border-width-thick) solid Highlight;
   }

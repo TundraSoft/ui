@@ -17,7 +17,7 @@
   function paint(button, pressed, count) {
     button.setAttribute("aria-pressed", String(pressed));
     const number = button.querySelector("[data-rolling-number]");
-    if (number && count !== null) globalThis.uiRolling?.set(number, count);
+    if (number && count !== null) globalThis.uiRollingNumber?.set(number, count);
     button.dispatchEvent(new CustomEvent("like-button:change", { bubbles: true, detail: { pressed } }));
   }
 

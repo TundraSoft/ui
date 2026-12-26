@@ -66,23 +66,23 @@ inert button — pair it with the visible text it copies.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `label` | `string \| Html` |  |  |  |
+| `id` | `string` |  |  | The id of the button, or of the link with `href`; with `hold` it also names the hidden hint (`<id>-hold-hint`). |
+| `label` | `string \| Html` |  |  | The button's text or markup; with `iconOnly` it is for screen readers only. |
 | `iconStart` | `Html \| IconName` |  |  | Before the label: markup, or an icon by name — built in or added with `registerIcons()` — drawn at the button's size (14 / 16 / 18px). |
 | `iconEnd` | `Html \| IconName` |  |  | After the label; as `iconStart`. |
 | `iconOnly` | `boolean` |  |  | A square icon button: the icon is `iconStart` (or `iconEnd`), and `label` is kept for screen readers only (visually hidden) — it is the button's name unless `ariaLabel` is given. |
 | `ariaLabel` | `string` |  |  | The accessible name, when the visible label is not enough or there is none (an icon-only button). Wins over `attrs["aria-label"]`. |
-| `variant` | `ButtonVariant` |  |  |  |
-| `size` | `ButtonSize` |  |  |  |
-| `type` | `"button" \| "submit" \| "reset"` |  |  |  |
-| `href` | `string` |  |  |  |
-| `disabled` | `boolean` |  |  |  |
+| `variant` | `ButtonVariant` |  | `"primary"` | The button's look, its colour and weight. |
+| `size` | `ButtonSize` |  | `"md"` | The height, padding and type size, and the size of an icon named by string. |
+| `type` | `"button" \| "submit" \| "reset"` |  | `"button"` | The `<button>`'s `type`; `attrs.type` applies when this is unset. A link (`href`) has none. |
+| `href` | `string` |  |  | Renders a link to this URL instead of a `<button>`, so `type`, `hold` and `progress` do nothing. A `disabled` one renders as a disabled `<button>`. |
+| `disabled` | `boolean` |  |  | Disables the button; with `href` it is rendered as a disabled `<button>`, since a link cannot be disabled. |
 | `loading` | `boolean` |  |  | Busy: a spinner over the label, which stays (transparent) so the width does not change. The button is `aria-disabled` and `aria-busy`, a click or key press on it does nothing (button.js stops it in the capture phase — no second submit), and `labels.loading` is read after its name. It keeps its variant's colours. |
-| `block` | `boolean` |  |  |  |
+| `block` | `boolean` |  |  | Fills the container's width. |
 | `hold` | `boolean \| number` |  | `1200` | Press and hold to confirm: a fill sweeps across while the button is held (pointer, Space or Enter) and the click goes through only when it is full; letting go early cancels. A number is the hold in ms. A click from assistive technology (no key or pointer down) goes straight through — pair a destructive one with `data-confirm` if it must still ask. Without the script it is a plain button. |
 | `progress` | `boolean` |  |  | The button shows the progress of the request it starts — the submit of its `form[data-action]`, or its own `data-action` — as a bar along its bottom edge, filled from rAPId's `rapid:progress` (an upload) and indeterminate while the total is unknown. When the reply lands it pops and shows `labels.done` with a tick that draws itself for a moment, then its own label again; a failed request (`rapid:error`, a 4xx/5xx) shows `labels.failed` instead. The three faces share one grid cell, so the button never changes width, and the outcome is announced to screen readers. Without the runtime nothing fills: it is a plain button. Scripts doing their own work call `uiButton.progress()` and `uiButton.state(button, "done" \| "failed")`. |
 | `labels` | `Partial<ButtonLabels>` |  |  | Built-in text; see `ButtonLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<button>` or `<a>`; a `class` merges, and the button's own attributes win. |
 
 ### `ButtonLabels`
 
@@ -106,11 +106,11 @@ How a `ButtonGroup` lays its buttons out.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `buttons` | `Html[]` | yes |  |  |
+| `buttons` | `Html[]` | yes |  | The rendered buttons, fused in this order. |
 | `ariaLabel` | `string` |  |  | Names the group (`role="group"`): say what the buttons act on ("Text alignment"). |
 | `size` | `ButtonSize` |  |  | Sizes every `.btn` in the group (their own size classes are overridden). |
 | `orientation` | `ButtonGroupOrientation` |  | `"horizontal"` | `"vertical"`: stacked, fused top to bottom. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the group; a `class` merges, and `role` and a set `aria-label` win. |
 
 ### `CopyButtonLabels`
 
@@ -126,14 +126,14 @@ The words a `CopyButton` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The button's id. |
 | `value` | `string` | yes |  | The text copied. |
 | `label` | `string` |  | `labels.copy`, "Copy" | The text, visible unless `iconOnly`. |
 | `iconOnly` | `boolean` |  |  | Icon-only: the copy icon turns into a check for two seconds; `label` (or `ariaLabel`) names the button for screen readers. |
 | `labels` | `Partial<CopyButtonLabels>` |  |  | Built-in text, any subset replaced (see [`CopyButtonLabels`](#copybuttonlabels)). |
 | `icon` | `IconSlot \| false` |  | the copy icon | Leading icon, by name or markup; `false` for none (not with `iconOnly`). |
-| `variant` | `ButtonVariant` |  |  |  |
-| `size` | `ButtonSize` |  | `"sm"` |  |
+| `variant` | `ButtonVariant` |  | `"outline"`, or "ghost" with `iconOnly` | The button's look. |
+| `size` | `ButtonSize` |  | `"sm"` | The button's size, as `ButtonProps.size`. |
 | `ariaLabel` | `string` |  |  | Accessible name when the label alone is not enough ("Copy short link"). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the button; a `class` merges. |
 

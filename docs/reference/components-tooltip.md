@@ -16,8 +16,8 @@ InfoTip(props: InfoTipProps): Html
 
 An (i) beside a label or a figure that explains it: a small icon button
 with its own bubble (`role="tooltip"`, rich `Html` allowed). Hover or
-keyboard focus shows the bubble, a tap toggles it (a phone has no
-hover); the pointer can move onto the bubble to read it, and Escape
+keyboard focus shows the bubble, a mouse click keeps it, a tap toggles
+it (a phone has no hover); the pointer can move onto the bubble to read it, and Escape
 hides it (WCAG 1.4.13). The button is a real `<button type="button">`,
 so it never submits a form around it, and it is described by the
 bubble, so a screen reader reads the explanation with its name. Without
@@ -66,7 +66,7 @@ The text `InfoTip` prints of its own.
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | The bubble's id; the button is described by it. |
 | `content` | `string \| Html` | yes |  | What the (i) explains: a sentence or two. |
-| `side` | `TooltipSide` |  | `"top"` |  |
+| `side` | `TooltipSide` |  | `"top"` | Which side of the button the bubble opens on; it flips where there is no room. |
 | `delay` | `number` |  | `0` | Hover delay before it shows, in ms (focus shows at once). |
 | `icon` | `IconName \| Html` |  | `"info"` | The button's glyph: a kit icon name or your own `Html`. |
 | `ariaLabel` | `string` |  | `labels.info` | Name of the button — say what it explains ("About the click count"). |

@@ -61,8 +61,8 @@ Every piece of text the indicator can show (live-status.js writes each as the st
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"live-status"` |  |
-| `variant` | `LiveStatusVariant` |  | `"bar"` |  |
+| `id` | `string` |  | `"live-status"` | The indicator's `id`, on its root. |
+| `variant` | `LiveStatusVariant` |  | `"bar"` | A bar across the top of the page, or a dot and words for a navbar (see [`LiveStatusVariant`](#livestatusvariant)). |
 | `delay` | `number` |  | `1500` | How long the connection must stay down before anything shows, in ms — a page load, a navigation or a one-second blip never flashes it. |
 | `linger` | `number` |  | `2500` | How long "Back online." stays before the indicator leaves, in ms. |
 | `labels` | `Partial<LiveStatusLabels>` |  |  | The words shown, any subset replaced (see [`LiveStatusLabels`](#livestatuslabels)). |

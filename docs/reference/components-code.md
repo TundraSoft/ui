@@ -58,7 +58,7 @@ The words a `CodeBlock` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The block's `id`, on its root `<figure>`. |
 | `code` | `string` |  |  | The source, escaped like any text. Give this *or* `highlighted`. With a `language` that code.js knows (`json`, `bash`, `css`, `html`, `js`, `ts`, `python`, `php`, `java`) the block is coloured on the page by a small best-effort tokenizer; any other language renders plain. |
 | `highlighted` | `Html` |  |  | Markup a server-side highlighter produced — Prism, highlight.js or Shiki with class themes — wrapped with [`codeHtml`](#codehtml). The kit colours both libraries' class names (`.token.keyword`, `.hljs-keyword`) and its own `.tok-*` set from the theme's tokens. Hand-written markup marks a run inside a line the same way: `<span class="tok-mark">` emphasises it, `tok-quiet` quietens it. TRUSTED: only ever markup the server made from code it holds. |
 | `language` | `string` |  |  | Shown as a chip in the header and set as `language-<x>` on `<code>`. |

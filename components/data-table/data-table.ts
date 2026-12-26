@@ -1,5 +1,6 @@
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { inline } from "../../shared/inline.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
@@ -43,6 +44,7 @@ export type DataTableFilterOption = {
  *   text filter and a pick in a select submit it.
  */
 export type DataTableFilter = {
+  /** The control: `text` is a search box, `select` a list of `options`. */
   type: DataTableFilterType;
   /** `select`: the choices. A first "all" choice with an empty value is added for you. */
   options?: DataTableFilterOption[];
@@ -180,6 +182,16 @@ export type DataTableLabels = {
   error: string;
   /** The button beside that message: sends the failed request again. @default "Try again" */
   retry: string;
+  /** The label of the sort control that stands in for a header row out of sight (phone cards, an Explorer's tiles). @default "Sort by" */
+  sortBy: string;
+  /** One choice of it; `{column}` is the column's label, `{direction}` one of the next two. @default "{column}, {direction}" */
+  sortOption: string;
+  /** The word for an ascending sort, in `sortOption` and in the no-script direction control. @default "ascending" */
+  ascending: string;
+  /** The word for a descending sort, in `sortOption` and in the no-script direction control. @default "descending" */
+  descending: string;
+  /** What it shows while no sortable column is the sorted one. @default "Default order" */
+  sortNone: string;
 };
 
 /** English defaults of {@link DataTableLabels}. */
@@ -220,6 +232,11 @@ export const DATA_TABLE_LABELS: DataTableLabels = {
   total: "Total",
   error: "Could not update the table. Try again.",
   retry: "Try again",
+  sortBy: "Sort by",
+  sortOption: "{column}, {direction}",
+  ascending: "ascending",
+  descending: "descending",
+  sortNone: "Default order",
 };
 
 /**
@@ -240,6 +257,7 @@ export type DataTableChartType = "bar" | "bars";
  * is in the cell as text.
  */
 export type DataTableChart<T> = {
+  /** `bar` draws one horizontal bar from a number, `bars` small columns from a series. */
   type: DataTableChartType;
   /** The number (`bar`) or the series (`bars`). @default the row's value for the column key */
   value?: (row: T) => number | readonly number[];
@@ -289,8 +307,14 @@ export type DataTableCellEdit<T> = {
 };
 
 export type DataTableColumn<T> = {
+  /**
+   * Identifies the column, unique in the table: without `render`, `chart` or
+   * `edit` its cells show the row's property of this name.
+   */
   key: string;
+  /** The column's heading, also its name in the Columns menu, the "Sort by" control and a phone's cards. */
   label: string;
+  /** Makes the heading a sort link. It needs `DataTableProps.buildSortHref`. */
   sortable?: boolean;
   /** Right-aligns and applies tabular figures. */
   numeric?: boolean;
@@ -298,6 +322,12 @@ export type DataTableColumn<T> = {
   mono?: boolean;
   /** Sticky first column. Only set this on one column. */
   pinned?: boolean;
+  /**
+   * The column names its row: its cells are `<th scope="row">`, so a
+   * screen reader says the name as it moves down another column. They look
+   * like the `<td>`s they replace. One column per table. @default false
+   */
+  rowHeader?: boolean;
   /**
    * From 768px, the column takes the row's spare width and cuts its text
    * short with an ellipsis instead of widening the table (a long URL, a
@@ -307,6 +337,7 @@ export type DataTableColumn<T> = {
    * phone layouts (sideways scroll, `cards`) are unchanged.
    */
   fill?: boolean;
+  /** The cell's content for a row. Without it the cell shows `row[key]` as text (an object as JSON). */
   render?: (row: T) => Html | string;
   /**
    * Extra attributes on this column's header cell (`data-*`, `title`…);
@@ -360,7 +391,8 @@ export type DataTableSelectAll = {
  * every row out as a card below 768px — each cell labelled with its column
  * heading (`data-label`, CSS only), the first column as the card's title,
  * every value at the start edge, the checkbox and the actions at the
- * corners. The
+ * corners. "Select all rows" and, when columns sort, a "Sort by" `Select`
+ * stand above the cards in the header row's place. The
  * table's own frame goes, so the cards are not a box inside a box: they
  * line up with the column and the toolbar and footer are plain rows. A
  * flush table, a table in a flush `Card` body and a table in an `Explorer`
@@ -453,9 +485,16 @@ export type DataTableProps<T> = {
    * tables says "Invoices", not "table"; `ariaLabel` overrides the name.
    */
   title?: string;
+  /** The columns, in order. */
   columns: DataTableColumn<T>[];
+  /** The rows, drawn in the order given; when there are none, `empty` shows. */
   rows: T[];
+  /** A key for each row, unique in the table: its `data-row-key`, and the value its checkbox posts. */
   rowKey: (row: T) => string;
+  /**
+   * Adds a checkbox to each row and one in the header that ticks them all;
+   * `bulkActions` then act on the ticked rows.
+   */
   selectable?: boolean;
   /**
    * With `selectable`: whether this row gets a checkbox (default every
@@ -485,12 +524,20 @@ export type DataTableProps<T> = {
    * sections in a settings list. Rows are drawn in the order given.
    */
   rowGroup?: (row: T) => string | Html | undefined;
+  /** The keys (see `rowKey`) of the rows rendered ticked, with `selectable`. */
   selected?: string[];
   /** Form field name the row checkboxes submit under (default "selected"). */
   selectName?: string;
+  /**
+   * The current sort: with `buildSortHref`, that column's heading shows the
+   * direction. It does not reorder `rows`.
+   */
   sort?: { key: string; dir: "asc" | "desc" };
   /** Sort links are rAPId swaps (`outer` into `#<id>`, history push) —
-   * implement with `withQuery()` (§7) so other params survive. */
+   * implement with `withQuery()` (§7) so other params survive. With
+   * `responsive: "cards"` a "Sort by" `Select` offers the same URLs where
+   * the header row is out of sight (without the script, a disclosure with
+   * the same URLs as links). */
   buildSortHref?: (key: string, dir: "asc" | "desc") => string;
   /**
    * Bulk actions, shown only when `selected` is non-empty. With
@@ -527,7 +574,9 @@ export type DataTableProps<T> = {
   csrfField?: string;
   /** Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. */
   selectAll?: DataTableSelectAll;
+  /** Content at the top of the table, after `title` and before the Columns menu. */
   toolbar?: Html;
+  /** Content under the table, such as a `Pagination` or a row count. */
   footer?: Html;
   /**
    * A totals row at the foot of the table (`<tfoot>`, `.data-table__totals`):
@@ -549,6 +598,7 @@ export type DataTableProps<T> = {
    * its header and footer) is flush without this. @default false
    */
   flush?: boolean;
+  /** The content of an extra cell at the end of each row, usually a `RowActions`. */
   rowActions?: (row: T) => Html;
   /**
    * Caps the scroll body (sm 15rem / md 24rem / lg 36rem, the kit's one
@@ -643,6 +693,7 @@ export type DataTableProps<T> = {
   selectLabels?: SelectProps["labels"];
   /** Built-in text of the `Input` a text column filter renders: its clear button (`InputLabels.clear`). */
   inputLabels?: InputProps["labels"];
+  /** Extra attributes on the root; a `class` merges, and the table's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -698,13 +749,14 @@ function header<T>(
         colAttrs,
       ))}><a class="data-table__sort" id="${baseId}-sort-${idPart(
         col.key,
-      )}" href="${href}" data-action="${href}" data-target="${tableId}" data-swap="outer" data-push>${label}${active
+      )}" href="${href}" data-action="${href}" data-target="${tableId}" data-swap="outer" data-push><span class="data-table__sort-name">${label}</span>${active
         ? Icon(dir === "asc" ? "chevronUp" : "chevronDown", { size: 11 })
         : SORT_HINT}</a></th>
   `;
 }
 
 export type RowAction = {
+  /** The action's text; with an `icon` under `display: "icons"`, the button's name and tooltip. */
   label: string;
   /** A link (GET). Without it (and without `post`) the item is a `<button>` — give it `attrs`. */
   href?: string;
@@ -742,6 +794,7 @@ export type RowAction = {
   danger?: boolean;
   /** `display: "icons"`: the icon button's glyph. Without one the item shows its label. */
   icon?: IconSlot;
+  /** Extra attributes on the action's link or button; a `class` merges, and the confirmation attributes win. */
   attrs?: Attrs;
 };
 
@@ -952,18 +1005,28 @@ function cellOf<T extends Record<string, unknown>>(
     col.fill && !col.render && content === undefined && (typeof value === "string" || typeof value === "number")
       ? String(value)
       : undefined;
-  return html`
-    <td class="${cx(
+  // Everything a cell carries is the same whichever element it is.
+  const attrs = html`class="${
+    cx(
+      col.rowHeader && "data-table__row-header",
       col.pinned && "data-table__cell--pinned",
       col.mono && "data-table__mono",
       col.numeric && "data-table__num",
       col.fill && "data-table__cell--fill",
       ownClass,
       extraClass,
-    )}" ${renderAttrs(
+    )
+  }" ${
+    renderAttrs(
       mergeAttrs({ "data-label": labelled ? col.label : undefined, title, ...extra }, colAttrs),
-    )}>${content ??
-      (col.render ? col.render(row) : cell(row[col.key]))}</td>
+    )
+  }`;
+  const inner = content ?? (col.render ? col.render(row) : cell(row[col.key]));
+  const [open, tag] = col.rowHeader ? [html`th scope="row"`, html`th`] : [html`td`, html`td`];
+  // The whitespace is part of what a table has always rendered.
+  // deno-fmt-ignore
+  return html`
+    <${open} ${attrs}>${inner}</${tag}>
   `;
 }
 
@@ -1115,7 +1178,7 @@ function expandToggle(detail?: { open: boolean; controls: string; label: string 
 
 /**
  * The row under a row that holds its detail: one cell spanning the table.
- * `data-open` shows it (the script sets it; without the script every
+ * `.is-open` shows it (the script sets it; without the script every
  * detail shows). The wrap is the one-row grid that animates open and
  * shut, sticky at the scroll box's start and as wide as the box
  * (data-table.js writes `--data-table-view-width`), so a wide table's
@@ -1149,9 +1212,10 @@ function detailRow(id: string, key: string, detail: RowDetail, span: number, lab
         `
     }</div>`;
   return html`
-    <tr class="data-table__detail" id="${id}" data-detail-for="${key}" data-filter-follow${renderAttrs({
-      "data-open": detail.open ? "" : undefined,
-    })}>
+    <tr class="${cx(
+      "data-table__detail",
+      detail.open && "is-open",
+    )}" id="${id}" data-detail-for="${key}" data-filter-follow>
       <td class="data-table__detail-cell" colspan="${String(span)}">
         <div class="data-table__detail-wrap">
           <div class="data-table__detail-inner">
@@ -1161,6 +1225,77 @@ function detailRow(id: string, key: string, detail: RowDetail, span: number, lab
       </td>
     </tr>
   `;
+}
+
+/**
+ * "Sort by": the header row's sort links as one `Select`, for where that
+ * row is out of sight (CSS shows it there). A pick goes through a link
+ * that swaps like a header's own (data-table.js); without the script a
+ * `<details>` of plain links takes its place.
+ */
+function sortBy<T>(props: DataTableProps<T>, swapTarget: string, L: DataTableLabels): Html {
+  const build = props.buildSortHref;
+  const columns = props.columns.filter((col) => col.sortable && !(col.hidden && !props.columnToggle));
+  if (props.responsive !== "cards" || !build || !columns.length || !props.rows.length) return html``;
+  const dir = props.sort?.dir === "desc" ? "desc" : "asc";
+  const choices = columns.flatMap((col) =>
+    (["asc", "desc"] as const).map((way) => ({
+      label: fillLabel(L.sortOption, {
+        column: col.label,
+        direction: way === "asc" ? L.ascending : L.descending,
+      }),
+      href: build(col.key, way),
+      on: props.sort?.key === col.key && way === dir,
+    }))
+  );
+  const id = `${props.id}-sort-by`;
+  const on = choices.find((c) => c.on);
+  const words = {
+    ...props.selectLabels,
+    search: L.filterSearch,
+    searchPlaceholder: L.searchPlaceholder,
+    empty: L.searchEmpty,
+  };
+  return inline(html`
+    <div class="data-table__sort-by" data-print="hide">
+      <div class="data-table__sort-pick js-only"><span
+        class="data-table__sort-label" id="${id}-label">${L.sortBy}</span>${Select({
+          id,
+          labelledBy: `${id}-label`,
+          value: on?.href,
+          placeholder: on ? undefined : L.sortNone,
+          options: choices.map((c) => ({ value: c.href, label: c.label })),
+          searchable: 12,
+          labels: words,
+          attrs: { "data-table-sort-by": "" },
+        })}<a hidden${renderAttrs({
+          href: (on ?? choices[0]).href,
+          "data-target": swapTarget,
+          "data-swap": "outer",
+          "data-push": "",
+          "data-table-sort-link": "",
+        })}></a></div>
+      <details class="dropdown data-table__sort-fold">
+        <summary
+          class="btn btn--outline">${L.sortBy}${Icon("chevronDown", { size: 14 })}</summary>
+        <div class="dropdown__panel dropdown__panel--end">
+          <div class="dropdown__body">
+            <ul
+              class="menu__list menu__list--sm" aria-label="${L.sortBy}">${choices.map((c) =>
+                html`
+                  <li>
+                    <a${renderAttrs({
+                      class: cx("menu__link", c.on && "menu__link--active"),
+                      href: c.href,
+                      "aria-current": c.on ? "true" : undefined,
+                    })}>${c.label}</a></li>
+                `
+              )}</ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  `);
 }
 
 /**
@@ -1625,7 +1760,7 @@ function renderTable<T extends Record<string, unknown>>(
         tabindex: named ? "0" : undefined,
         role: named ? "group" : undefined,
         "aria-label": named ? tableName ?? props.title ?? L.scroll : undefined,
-      })}>${filterForm}${bulkForm}<table class="data-table__table"${renderAttrs({
+      })}>${filterForm}${bulkForm}${sortBy(props, swapTarget, L)}<table class="data-table__table"${renderAttrs({
         "aria-labelledby": tableName ? undefined : titleId,
         "aria-label": tableName,
       })}><thead>${head}${filterRow}</thead>${bodies}${foot}</table>${props

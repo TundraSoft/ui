@@ -190,3 +190,16 @@ p.alert__text {
 .form-errors__name:empty {
   display: none;
 }
+
+/* A touch screen: a problem to go to is a 44px row. */
+@media (pointer: coarse) {
+  .form-errors__list {
+    gap: 0;
+  }
+
+  .form-errors__link {
+    align-content: center;
+    align-items: center;
+    min-height: var(--control-height-lg-base);
+  }
+}

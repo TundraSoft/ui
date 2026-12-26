@@ -127,7 +127,7 @@
 }
 
 .sidebar__collapse-toggle:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .sidebar__collapse-toggle:focus-visible {
@@ -391,9 +391,11 @@
   .js .sidebar {
     position: fixed;
     inset-block: 0;
-    inset-inline-start: 0;
+    /* The start side, unless the frame hangs it from the end
+       (SidebarLayout({ side: "end" }) sets the three). */
+    inset-inline: var(--sidebar-drawer-start, 0) var(--sidebar-drawer-end, auto);
     z-index: var(--z-overlay);
-    transform: translateX(-100%);
+    transform: translateX(calc(-100% * var(--sidebar-drawer-side, 1)));
     /* Off-screen must also be out of the tab order and the accessibility
        tree. No transition in the resting state: a window narrowed past
        the breakpoint would otherwise slide the desktop sidebar out over
@@ -411,7 +413,7 @@
      something inside it (never above it). */
   .js[dir="rtl"] .sidebar,
   .js [dir="rtl"] .sidebar {
-    transform: translateX(100%);
+    transform: translateX(calc(100% * var(--sidebar-drawer-side, 1)));
   }
 
   .js .sidebar.is-closing {

@@ -74,9 +74,14 @@
   color: var(--color-success);
 }
 
+/* The step under way: the accent, as a soft fill (the solid one is tone
+   "accent"). Not a warning: nothing is wrong. */
 .timeline__item--current .timeline__marker {
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
+  background: var(--timeline-marker-ground);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent) 16%, transparent);
+  }
+  color: var(--color-accent);
 }
 
 .timeline__item--pending .timeline__marker {

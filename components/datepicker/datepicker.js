@@ -1,7 +1,8 @@
 /*
  * Date picker.
  *
- * Always: toggle the panel from its trigger; a floating panel closes on
+ * Always: toggle the panel from its trigger (a typed field's calendar
+ * button); a floating panel closes on
  * Escape or an outside click (uiLayer, shared/js/layer.js), focus back to
  * the trigger after Escape.
  *
@@ -11,15 +12,41 @@
  *
  * Client mode (no build*Href): the calendar runs here — month nav
  * re-renders the day grid, a pick writes the hidden input(s) and the
- * trigger label, and in range mode the first pick is the start and the
- * second the end. Same classes and ARIA as the server-rendered panel.
+ * field, and in range mode the first pick is the start and the second the
+ * end (Escape between the two drops the half range: the field gets back
+ * what it held; the next Escape closes). Same classes and ARIA as the
+ * server-rendered panel.
  * Client mode's value inputs are native date fields (the no-JS control),
  * turned into hidden inputs here on init and after every swap.
- * A pick (or the ×) that changes the value fires `change` on the value
+ * A date typed or picked (or the ×) that changes the value fires `change` on the value
  * input, then `datepicker:change` (`detail: { value, valueEnd }`; the end
  * only for a range) on the root; a form reset and a refresh do not.
  * `datepicker:refresh` on the root repaints after a wrapper changed the
  * bounds or (with `detail: { value }`) the date.
+ *
+ * The typed field (`data-datepicker-typed`: client mode, days): day, month
+ * and year are number boxes ([data-datepicker-part]) in the order and with
+ * the separator the template rendered, one [data-datepicker-group] per
+ * date. The value input holds ISO, and nothing while a date is incomplete
+ * or impossible.
+ *  - digits fill a part and move on once no further digit fits (a "4" in
+ *    the day, not a "1", which is no day until its part is left or Enter); "/", ".", "-" and space move on; one typed right
+ *    after the field moved on by itself is swallowed, so "25/12/2026" can
+ *    be typed straight through
+ *  - a number that is no day or month (35, 25) stays as typed and is
+ *    reported: changing it to the nearest one would be a wrong date
+ *  - ↑/↓ step a part and wrap (an empty one starts at today's); ←/→ move
+ *    between parts, left to right on any page, as the date reads;
+ *    Home/End go to the first and last; Backspace empties a part, then
+ *    walks back
+ *  - a pasted date fills all three: the field's own order, ISO, or a named
+ *    month; in a range both dates at once
+ *  - Alt+↓ or F4 opens the calendar; a pick or Escape comes back here
+ *    (after a tap focus stays on the button: a part would raise the
+ *    keyboard); a whole date typed turns the calendar to its month
+ *  - the first part reports for the field, as a custom validity, once focus
+ *    leaves it: data-msg-<rule> on the root, else data-label-<rule>. A
+ *    wrapper's own complaint about an empty date is data-datepicker-error.
  *
  * Week mode (`data-datepicker-week`, client mode): the value is an ISO
  * 8601 week, `YYYY-Www`, in the week-numbering year (the year the week's
@@ -38,12 +65,12 @@
  * that has no template.
  *
  * Words come from the root's data-label-* (DatePicker({ labels })):
- * data-label-placeholder, data-label-start / data-label-end (a range's
- * trigger), data-label-incomplete (a required range without its end),
- * data-label-week and data-label-week-day (week mode), the month names
+ * data-label-<rule> (what the typed field reports: required, incomplete,
+ * impossible, min, max, unavailable, start-missing, end-missing,
+ * end-before-start), data-label-placeholder, data-label-week and data-label-week-day (week mode), the month names
  * data-label-months / data-label-months-short ("January|February|…") and
- * the word order data-label-date (the trigger: {day} {month} {year},
- * short month), data-label-day (a day's accessible name, full month) and
+ * the word order data-label-date (a date in a message: {day} {month}
+ * {year}, short month), data-label-day (a day's accessible name, full month) and
  * data-label-heading ({month} {year}). The names the template rendered
  * are what is shown — except while they are the untouched English ones
  * (no data-datepicker-fixed-names, no word order set) on a page that
@@ -51,12 +78,14 @@
  * initials are written by Intl in that language, on load and from then
  * on. Markup with no names at all gets Intl's English ones.
  *
- * @event datepicker:change { value, valueEnd }: on the root when a date is
- *   picked; `valueEnd` is there for a range only
+ * @event datepicker:change { value, valueEnd }: on the root when a person
+ *   changes the date, "" while it is not a whole one; `valueEnd` is there
+ *   for a range only
  * @listens datepicker:refresh { value }: takes `detail.value` in when given,
  *   then draws the calendar again
  */
 (() => {
+  const { uiPicker } = globalThis;
   const { fill, pad } = globalThis.uiFormat;
   const iso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
   /** A day (yyyy-mm-dd), `days` later, as a UTC date. */
@@ -116,10 +145,11 @@
     return text ? text.split("|") : null;
   };
   /**
-   * How this picker writes a date on the trigger (`date`), a day's
+   * How this picker writes a date in a message (`date`), a day's
    * accessible name (`day`) and the heading: with the names and word order
    * the template rendered, or — those untouched, the page in another
-   * language — as Intl does (`weekdays` is then its initials, Monday first).
+   * language — as Intl does (`weekdays` is then its initials, Monday
+   * first). `names` are the months, long and short.
    */
   function wordsFor(dp) {
     const long = list(dp, "data-label-months");
@@ -139,10 +169,11 @@
       day: (y, m, d) => fill(day, { day: d, month: name("long", m), year: y }),
       heading: (y, m) => fill(heading, { month: name("long", m), year: y }),
       weekdays: null,
+      names,
     };
   }
 
-  /** "2026-09-14" as the trigger writes it ("14 Sep 2026"); "" for anything else. */
+  /** "2026-09-14" as a message writes it ("14 Sep 2026"); "" for anything else. */
   const fmt = (dp, v) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v ?? "");
     return m ? wordsFor(dp).date(m[1], Number(m[2]) - 1, Number(m[3])) : "";
@@ -189,33 +220,44 @@
   const shell = (dp) => ({
     panel: dp.querySelector(".datepicker__panel"),
     trigger: dp.querySelector("[data-datepicker-trigger]"),
-    openClass: "datepicker--open",
+    openClass: "is-open",
     aboveClass: "datepicker--above",
     align: dp.classList.contains("datepicker--end") ? "end" : "start",
-    close: (why) => setOpen(dp, false, why === "escape"),
+    close: (why) => setOpen(dp, false, why === "escape" && (cameFrom.get(dp) ?? true)),
   });
 
   /**
    * Open or close the panel. A floating one goes through the picker shell
    * (flip above, fit the viewport, escape a box that would clip it, the
-   * open layers); `focusDay` moves focus to the grid's tab stop, without
+   * open layers); `back` returns focus to the trigger, or to the element
+   * given; `focusDay` moves focus to the grid's tab stop, without
    * scrolling the page. An inline panel is page content: its trigger only
    * shows and hides it.
    */
-  function setOpen(dp, on, restoreFocus, focusDay = false) {
+  function setOpen(dp, on, back, focusDay = false) {
     const o = shell(dp);
+    const to = back instanceof Element ? back : back ? o.trigger : null;
+    if (!on) {
+      cameFrom.delete(dp);
+      half.delete(dp);
+    }
     if (!o.panel) return;
     if (dp.classList.contains("datepicker--inline")) {
       o.panel.hidden = !on;
-      dp.classList.toggle("datepicker--open", !!on);
+      dp.classList.toggle("is-open", !!on);
       o.trigger?.setAttribute("aria-expanded", on ? "true" : "false");
       if (on && focusDay) stopDay(dp)?.focus({ preventScroll: true });
-      else if (!on && restoreFocus) o.trigger?.focus({ preventScroll: true });
+      else if (!on && to) goTo(to);
       return;
     }
-    if (on) globalThis.uiPicker.open(dp, { ...o, focus: focusDay ? stopDay(dp) : null });
-    else globalThis.uiPicker.close(dp, { ...o, refocus: restoreFocus });
+    if (on) uiPicker.open(dp, { ...o, focus: focusDay ? stopDay(dp) : null });
+    else {
+      uiPicker.close(dp, o);
+      if (to) goTo(to);
+    }
   }
+  const cameFrom = new WeakMap(); // picker → the part whose key opened its calendar
+  const half = new Map(); // range picker → what its parts held before the first pick
 
   /* ------------------------------------------------------ client mode */
   function state(dp) {
@@ -356,7 +398,7 @@
       (again.find((btn) => btn.getAttribute("data-day") === focused) ?? again[0])?.focus({ preventScroll: true });
     }
     // Six weeks take more room than five: the panel is placed again (it may now need to open above).
-    if (dp.classList.contains("datepicker--open")) globalThis.uiPicker.place(dp);
+    if (dp.classList.contains("is-open")) uiPicker.place(dp);
   }
 
   /** Does this month lie wholly before min (`back`) or after max? */
@@ -402,70 +444,213 @@
     return monthOf(thursday || near);
   }
 
-  // A required range with a start and no end is not an answer: the
-  // reporting field carries that as a custom validity.
-  function completeness(dp) {
-    const input = dp.querySelector("[data-datepicker-start][data-validate-proxy]");
-    const end = dp.querySelector("[data-datepicker-end]");
-    if (!input || !end) return;
-    const half = Boolean(input.value) && !end.value;
-    input.setCustomValidity(
-      half
-        ? input.getAttribute("data-msg-incomplete") || dp.getAttribute("data-label-incomplete") || "Pick an end date."
-        : "",
-    );
+  /* ------------------------------------------------------- typed field */
+  const PART = "[data-datepicker-part]";
+  const TYPED = "[data-datepicker-typed]";
+  const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const typedRoot = (part) => part?.matches?.(PART) ? part.closest(TYPED) : null;
+  const partsOf = (box) => Array.from(box.querySelectorAll(PART));
+  const kindOf = (part) => part.getAttribute("data-datepicker-part");
+  const groupsOf = (dp) => Array.from(dp.querySelectorAll("[data-datepicker-group]"));
+  const inputOf = (dp, group) => dp.querySelector(`[data-datepicker-${group.getAttribute("data-datepicker-group")}]`);
+  const daysIn = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+  /** A day or a month one digit long while it is typed: "1" may be on its way to "15", so it is no number yet. */
+  const halfTyped = (part) => part.value.length === 1 && kindOf(part) !== "year" && part === document.activeElement;
+
+  /** What a date holds: "empty", "incomplete", "impossible" (on no calendar) or ISO. */
+  function read(group) {
+    const at = {};
+    const parts = partsOf(group);
+    parts.forEach((part) => (at[kindOf(part)] = part.value));
+    if (parts.every((part) => !part.value)) return "empty";
+    if (parts.some(halfTyped)) return "incomplete";
+    const [year, month, day] = [Number(at.year), Number(at.month), Number(at.day)];
+    // (A number out of range is said even before the rest is there.)
+    if (at.month.length === 2 && (month < 1 || month > 12)) return "impossible";
+    if (at.day.length === 2 && (day < 1 || day > 31)) return "impossible";
+    if (parts.some((part) => !part.value) || year < 1000) return "incomplete";
+    if (month < 1 || day < 1 || day > daysIn(year, month)) return "impossible";
+    return `${at.year}-${pad(month)}-${pad(day)}`;
+  }
+  const isoOf = (group) => {
+    const at = read(group);
+    return ISO.test(at) ? at : "";
+  };
+
+  /** Each rule's label attribute, and the English for markup that carries no words of its own. */
+  const REPORTS = {
+    required: ["data-label-required", "Enter a date."],
+    incomplete: ["data-label-incomplete", "Enter a full date."],
+    impossible: ["data-label-impossible", "That date does not exist."],
+    min: ["data-label-min", "Pick {min} or later."],
+    max: ["data-label-max", "Pick {max} or earlier."],
+    unavailable: ["data-label-unavailable", "That day is not available."],
+    "start-missing": ["data-label-start-missing", "Enter the start date."],
+    "end-missing": ["data-label-end-missing", "Enter the end date."],
+    "end-before-start": ["data-label-end-before-start", "The end date is before the start date."],
+  };
+
+  /** What is wrong with the field, in words; "" when nothing is. */
+  function problem(dp) {
+    if (readonly(dp)) return "";
+    const say = (rule, values = {}) => fill(dp.getAttribute(`data-msg-${rule}`) || label(dp, ...REPORTS[rule]), values);
+    const s = state(dp);
+    const found = groupsOf(dp).map(read);
+    for (const rule of ["impossible", "incomplete"]) if (found.includes(rule)) return say(rule);
+    for (const key of found) {
+      if (key === "empty" || allowed(s, key)) continue;
+      if (s.min && key < s.min) return say("min", { min: fmt(dp, s.min) });
+      if (s.max && key > s.max) return say("max", { max: fmt(dp, s.max) });
+      return say("unavailable");
+    }
+    const [start, end] = found;
+    const required = dp.hasAttribute("data-datepicker-required");
+    if (start === "empty") {
+      if (end && end !== "empty") return say("start-missing");
+      return dp.getAttribute("data-datepicker-error") || (required ? say("required") : "");
+    }
+    if (end === "empty") return required ? say("end-missing") : "";
+    return end && end < start ? say("end-before-start") : "";
   }
 
-  /** The trigger says what is picked — or, with nothing picked, the placeholder, which is then its name too. */
-  function relabel(dp) {
+  /**
+   * The first part carries the field's validity. While a message is up and
+   * the person is typing the correction it keeps its words, until the date
+   * is right; the next one is worded when they leave. With none up, the
+   * first digit of two brings none.
+   */
+  function report(dp, typing = false) {
+    const first = dp.querySelector(PART);
+    if (!first) return;
+    const up = first.getAttribute("aria-invalid") === "true" && first.validationMessage;
+    const text = typing && !up && partsOf(dp).some(halfTyped) ? "" : problem(dp);
+    first.setCustomValidity(text && typing && up ? up : text);
+  }
+
+  /** The date is right (or gone, and may be): a message about it comes down now, not on the next blur. */
+  function settled(dp) {
+    const first = dp.querySelector(PART);
+    if (first?.getAttribute("aria-invalid") !== "true" || !first.validity.valid) return;
+    first.dispatchEvent(new Event("validate:check", { bubbles: true }));
+  }
+
+  function describePart(dp, part) {
+    if (!part.value) {
+      part.removeAttribute("aria-valuenow");
+      part.removeAttribute("aria-valuetext");
+      return;
+    }
+    const n = Number(part.value);
+    part.setAttribute("aria-valuenow", String(n));
+    // A month is typed as a number and read out with its name.
+    const name = kindOf(part) === "month" ? wordsFor(dp).names?.long[n - 1] : "";
+    if (name) part.setAttribute("aria-valuetext", `${n}, ${name}`);
+    else part.removeAttribute("aria-valuetext");
+  }
+
+  /** The value inputs → the parts. One that is half typed over an empty value stays, unless `all`. */
+  function fillParts(dp, all = true) {
+    for (const group of groupsOf(dp)) {
+      const value = inputOf(dp, group)?.value ?? "";
+      if (!all && isoOf(group) === value) continue;
+      const m = ISO.exec(value);
+      const at = m ? { year: m[1], month: m[2], day: m[3] } : {};
+      for (const part of partsOf(group)) {
+        part.value = at[kindOf(part)] || "";
+        describePart(dp, part);
+      }
+    }
+  }
+
+  /** The parts → the value inputs, the calendar, the validity. */
+  function takeParts(dp, typing = true) {
+    const groups = groupsOf(dp);
+    partsOf(dp).forEach((part) => describePart(dp, part));
+    const values = groups.map(isoOf);
+    const moved = groups.map((group, i) => (inputOf(dp, group)?.value === values[i] ? null : values[i]))
+      .filter((value) => value !== null);
+    if (!moved.length) {
+      relabel(dp);
+      report(dp, typing);
+      settled(dp);
+      return;
+    }
+    half.delete(dp);
+    // A whole date turns the calendar to its month; an emptied one leaves the month shown.
+    const [y, m] = moved.some(Boolean) ? monthOf(moved.find(Boolean)) : shownView(dp);
+    dp.setAttribute("data-datepicker-view", `${y}-${m}`);
+    commit(dp, values[0], values[1] ?? "", typing);
+    retarget(dp, y, m);
+  }
+
+  /** Focus an element; a part takes it with its number selected, so typing replaces it. */
+  function goTo(el) {
+    if (!el || el.disabled) return;
+    el.focus({ preventScroll: true });
+    if (el.matches(PART)) el.select();
+  }
+  /** Where focus goes when the calendar is done: the field, or its trigger. */
+  const fieldOf = (dp) => dp.querySelector(PART) ?? dp.querySelector("[data-datepicker-trigger]");
+
+  /** Has the picker anything to clear? (In a DateTimePicker the × empties the time too.) */
+  function holds(dp) {
+    const box = dp.closest("[data-datetimepicker]") ?? dp;
     const s = state(dp);
+    return Boolean(s.start || s.end) ||
+      Array.from(box.querySelectorAll(`${PART}, [data-timepicker-part]`)).some((part) => part.value);
+  }
+
+  /** What the field says besides its parts: the × and, in week mode, the week on the trigger (or the placeholder, which is then its name too). */
+  function relabel(dp) {
+    showClear(dp, holds(dp));
     const text = dp.querySelector("[data-datepicker-label]");
+    if (!text) return;
+    const { start } = state(dp);
     const trigger = dp.querySelector("[data-datepicker-trigger]");
-    const placeholder = label(dp, "data-label-placeholder", s.week ? "Pick a week" : "Pick a date");
-    let shown = "";
-    if (s.week) shown = fmtWeek(dp, s.start);
-    else if (s.range) {
-      shown = `${fmt(dp, s.start) || label(dp, "data-label-start", "Start date")} – ${
-        fmt(dp, s.end) || label(dp, "data-label-end", "End date")
-      }`;
-    } else shown = fmt(dp, s.start);
-    if (text) text.textContent = shown || placeholder;
-    const clear = dp.querySelector("[data-datepicker-clear]");
-    if (clear) clear.hidden = !(s.start || s.end) || clear.disabled;
+    const placeholder = label(dp, "data-label-placeholder", "Pick a week");
+    const shown = fmtWeek(dp, start);
+    text.textContent = shown || placeholder;
+    text.classList.toggle("datepicker__text--placeholder", !start);
     if (!trigger || trigger.hasAttribute("aria-labelledby")) return;
     if (shown) trigger.removeAttribute("aria-label");
     else trigger.setAttribute("aria-label", placeholder);
   }
 
-  /** Write the value, say so (`change` for whoever listens) and repaint the month shown. */
-  function commit(dp, start, end) {
+  /** Write the value, say so (`change` for whoever listens) and repaint the month shown. `typing`: the parts are its source. */
+  function commit(dp, start, end, typing) {
     const startInput = dp.querySelector("[data-datepicker-start]");
     const endInput = dp.querySelector("[data-datepicker-end]");
     const moved = startInput?.value !== start || (!!endInput && endInput.value !== end);
     if (startInput) startInput.value = start;
     if (endInput) endInput.value = end;
+    if (typing === undefined) fillParts(dp);
     relabel(dp);
-    completeness(dp);
+    report(dp, typing);
     startInput?.dispatchEvent(new Event("change", { bubbles: true }));
     if (moved) {
       const detail = endInput ? { value: start, valueEnd: end } : { value: start };
       dp.dispatchEvent(new CustomEvent("datepicker:change", { bubbles: true, detail }));
     }
+    settled(dp);
     const [y, m] = currentView(dp);
     renderDays(dp, y, m);
   }
 
-  /** Clearable: back to nothing picked (a range: both ends). */
-  function clearValue(dp) {
-    commit(dp, "", "");
-    setOpen(dp, false);
-    dp.querySelector("[data-datepicker-trigger]")?.focus({ preventScroll: true });
-  }
+  /** Clearable: back to nothing (a range: both ends). */
+  const showClear = uiPicker.clearable("[data-datepicker]", {
+    button: "[data-datepicker-clear]",
+    clear: (dp) => {
+      commit(dp, "", "");
+      setOpen(dp, false);
+    },
+    focus: fieldOf,
+  });
 
   /** Read-only: the date stays, the calendar does not open and takes no pick. */
   const readonly = (dp) => dp.hasAttribute("data-datepicker-readonly");
 
-  function pick(dp, key) {
+  function pick(dp, key, tapped = false) {
     if (readonly(dp)) return;
     const s = state(dp);
     let start = key, end = "";
@@ -474,8 +659,22 @@
       start = s.start;
       end = key;
     }
+    if (s.range && !end && !half.has(dp)) half.set(dp, partsOf(dp).map((part) => part.value));
     commit(dp, start, end);
-    if (!s.range || end) setOpen(dp, false, true);
+    // (After a tap focus stays off the parts: one would raise the keyboard.)
+    if (!s.range || end) setOpen(dp, false, tapped ? true : fieldOf(dp));
+  }
+
+  /** A range with only its first pick: back to what the field held before it. */
+  function dropHalf(dp) {
+    const held = half.get(dp);
+    if (!held) return false;
+    half.delete(dp);
+    partsOf(dp).forEach((part, i) => (part.value = held[i]));
+    const [y, m] = shownView(dp);
+    takeParts(dp, false);
+    turn(dp, y, m);
+    return true;
   }
 
   /* ----------------------------------------------------------- events */
@@ -486,21 +685,14 @@
       const panel = dp?.querySelector(".datepicker__panel");
       // Opening moves focus to the day the arrow keys start from (a press
       // and Enter alike), so the grid is one Tab stop, not forty.
-      if (panel && !readonly(dp)) setOpen(dp, panel.hidden, true, panel.hidden);
+      if (panel && !uiPicker.blocked(dp, trigger)) setOpen(dp, panel.hidden, true, panel.hidden);
       return;
     }
-    const clear = event.target.closest?.("[data-datepicker-clear]");
-    if (clear) {
-      const dp = clear.closest("[data-datepicker]");
-      if (dp && !clear.disabled) clearValue(dp);
-      return;
-    }
-
     const dp = event.target.closest?.("[data-datepicker]");
     if (dp && !dp.hasAttribute("data-datepicker-server")) {
       const day = event.target.closest("button[data-day]");
       if (day && !day.disabled) {
-        pick(dp, day.getAttribute("data-day"));
+        pick(dp, day.getAttribute("data-day"), globalThis.uiPointer.touch(event));
         return;
       }
       // Week mode: the week number takes its row's week too.
@@ -520,8 +712,8 @@
     }
   });
 
-  // A wrapper (the DateTimePicker) moved min/max, or sets the date
-  // (`detail: { value: "yyyy-mm-dd" | "" }`, single mode): repaint.
+  // A wrapper (the DateTimePicker) moved min/max or its error, or sets the
+  // date (`detail: { value: "yyyy-mm-dd" | "" }`, single mode): repaint.
   document.addEventListener("datepicker:refresh", (event) => {
     const dp = event.target?.closest?.("[data-datepicker]");
     if (!dp || dp.hasAttribute("data-datepicker-server")) return;
@@ -534,7 +726,10 @@
     const [y, m] = currentView(dp);
     headWeekdays(dp);
     turn(dp, y, m);
+    fillParts(dp, typeof value === "string");
+    partsOf(dp).forEach((part) => describePart(dp, part));
     relabel(dp);
+    report(dp, partsOf(dp).includes(document.activeElement));
   });
 
   /* The month the panel shows before anything was turned: the one the nav buttons step away from. */
@@ -576,9 +771,6 @@
     relabel(dp);
   }
 
-  // Client mode renders native date fields (the no-JS control); from here
-  // on the calendar sets them, so they become hidden inputs — a hidden
-  // native field with min/max could block a submit with nothing to show.
   // A form reset. The browser does not put a hidden input back (its value
   // is its attribute), so the picker restores what it rendered with.
   globalThis.uiReset("[data-datepicker]:not([data-datepicker-server])", (dp) => {
@@ -588,41 +780,295 @@
       if (input.hasAttribute("data-initial")) input.value = input.getAttribute("data-initial");
     });
     dp.removeAttribute("data-datepicker-view");
-    completeness(dp);
+    half.delete(dp);
     dp.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
   });
 
   const CLIENT = "[data-datepicker]:not([data-datepicker-server])";
   globalThis.uiInit(`${CLIENT} :is([data-datepicker-start], [data-datepicker-end])`, (input) => {
-    // What a form reset goes back to.
-    if (!input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
+    if (uiPicker.keep(input)) input.removeAttribute("aria-invalid"); // the field on show says it
   });
-  globalThis.uiInit(`${CLIENT} input.datepicker__native`, (input) => {
-    // A required picker's reporting field stays a date input (hidden by
-    // CSS) so the browser still checks it; the validator shows its message
-    // on the trigger (data-validate-proxy).
-    if (input.type === "hidden" || input.hasAttribute("data-validate-proxy")) return;
-    const value = input.value;
-    input.type = "hidden";
-    input.value = value;
-  });
-  globalThis.uiInit("[data-datepicker][data-datepicker-range]", completeness);
   globalThis.uiInit(CLIENT, localise);
+  globalThis.uiInit(TYPED, (dp) => {
+    // A plain <label for> around the root named the first part (shared/js/
+    // label-control.js): it names the field and the other parts too.
+    const first = dp.querySelector(PART);
+    const field = first?.closest(".datepicker__field");
+    const [by] = (first?.getAttribute("aria-labelledby") || "").split(" ");
+    if (field && by && !field.hasAttribute("aria-labelledby") && document.getElementById(by)?.matches("label")) {
+      field.setAttribute("aria-labelledby", by);
+      field.removeAttribute("aria-label");
+      for (const part of partsOf(dp).slice(1)) {
+        part.setAttribute("aria-labelledby", `${by} ${part.getAttribute("aria-labelledby") || part.id}`);
+      }
+    }
+    partsOf(dp).forEach((part) => describePart(dp, part));
+    report(dp);
+  });
   // A floating picker rendered open (DatePicker({ open }), or a server-mode
   // month link that swapped the whole picker back in): its panel joins the
   // open layers, so an outside click or Escape closes it.
-  globalThis.uiInit("[data-datepicker].datepicker--open:not(.datepicker--inline)", (dp) => {
+  globalThis.uiInit("[data-datepicker].is-open:not(.datepicker--inline)", (dp) => {
     if (dp.querySelector(".datepicker__panel")?.hidden === false) setOpen(dp, true);
   });
 
-  // Tabbing (or clicking into another field) out of a floating picker
-  // closes it; a click on nothing focusable (focus moves to nothing, or to
-  // a focusable ancestor such as a <dialog>) is the outside-click handler's.
+  /* ----------------------------------------------------------- typing */
+  const beside = (dp, part, by) => {
+    const all = partsOf(dp);
+    return all[all.indexOf(part) + by];
+  };
+
+  /** A lone digit becomes two ("4" → "04") when its part is left. */
+  function padPart(part) {
+    if (kindOf(part) !== "year" && /^[1-9]$/.test(part.value)) part.value = pad(part.value);
+  }
+
+  /** Can this part take no further digit? */
+  function full(part) {
+    const kind = kindOf(part);
+    if (kind === "year") return part.value.length === 4;
+    return part.value.length === 2 || Number(part.value) > (kind === "day" ? 3 : 1);
+  }
+
+  // The part the field moved to by itself: a separator typed there was
+  // meant for the part before.
+  let arrived = null;
+  function moveOn(dp, part) {
+    const next = beside(dp, part, 1);
+    goTo(next ?? part);
+    return next ?? null;
+  }
+
+  function separate(dp, part) {
+    if (arrived === part) {
+      arrived = null;
+      return;
+    }
+    padPart(part);
+    takeParts(dp);
+    moveOn(dp, part);
+  }
+
+  const SEPARATOR = /[/.\-\s]/;
+  document.addEventListener("beforeinput", (event) => {
+    const part = event.target;
+    const dp = typedRoot(part);
+    if (!dp || !event.data || !event.cancelable || event.inputType === "insertFromPaste") return;
+    if (event.data.length === 1 && SEPARATOR.test(event.data)) {
+      event.preventDefault();
+      separate(dp, part);
+    } else if (/^\D+$/.test(event.data)) event.preventDefault(); // a letter does not empty the part
+    else arrived = null;
+  });
+
+  // Capture: the validity is fresh before the validator's own listener reads it.
+  document.addEventListener("input", (event) => {
+    const part = event.target;
+    const dp = typedRoot(part);
+    if (!dp) return;
+    // (A phone's keyboard may compose, which `beforeinput` cannot stop.)
+    const separated = SEPARATOR.test(part.value);
+    const digits = part.value.replace(/\D/g, "").slice(0, part.maxLength);
+    if (part.value !== digits) part.value = digits;
+    // The browser fills a part it is not in (a birth date): focus stays put.
+    const here = document.activeElement === part;
+    if (separated) separate(dp, part);
+    else if (full(part) || !here) {
+      padPart(part);
+      takeParts(dp);
+      arrived = here ? moveOn(dp, part) : null;
+    } else takeParts(dp);
+  }, true);
+
+  /** A pasted text as { year, month, day } strings, or null. */
+  function readDate(dp, text) {
+    const t = text.trim();
+    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/.exec(t);
+    if (m) return { year: m[1], month: m[2], day: m[3] };
+    const order = partsOf(groupsOf(dp)[0]).map(kindOf);
+    m = /^(\d{1,4})(?:\s*[-/.]\s*|\s+)(\d{1,4})(?:\s*[-/.]\s*|\s+)(\d{1,4})$/.exec(t) ||
+      (order[0] === "year" ? /^(\d{4})(\d{2})(\d{2})$/ : /^(\d{2})(\d{2})(\d{4})$/).exec(t);
+    if (m) {
+      const at = { [order[0]]: m[1], [order[1]]: m[2], [order[2]]: m[3] };
+      return at.day.length < 3 && at.month.length < 3 && at.year.length === 4 ? at : null;
+    }
+    // "25 Dec 2026", "Dec 25, 2026", with the picker's own month names.
+    const dayFirst = /^(\d{1,2})\s+([^\d\s,.]+)[.,]?\s+(\d{4})$/.exec(t);
+    const monthFirst = /^([^\d\s,.]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(t);
+    const word = dayFirst?.[2] ?? monthFirst?.[1];
+    if (!word) return null;
+    const plain = (name) => name.toLowerCase().replace(/\.$/, "");
+    const { long = [], short = [] } = wordsFor(dp).names ?? {};
+    const i = Math.max(...[long, short].map((names) => names.findIndex((name) => plain(name) === plain(word))));
+    return i < 0
+      ? null
+      : { year: (dayFirst ?? monthFirst)[3], month: String(i + 1), day: dayFirst?.[1] ?? monthFirst[2] };
+  }
+
+  document.addEventListener("paste", (event) => {
+    const part = event.target;
+    const dp = typedRoot(part);
+    if (!dp || part.readOnly) return;
+    const text = (event.clipboardData?.getData("text") ?? "").trim();
+    if (/^\d+$/.test(text) && text.length <= part.maxLength) return; // one part's digits
+    event.preventDefault();
+    const groups = groupsOf(dp);
+    // Both ends of a range in one text ("1/12/2026 – 5/12/2026").
+    const ends = groups.length > 1 ? text.split(/\s*[–—]\s*|\s+(?:-|to)\s+/i) : [text];
+    const targets = ends.length === 2 ? groups : [part.closest("[data-datepicker-group]")];
+    const dates = ends.length === targets.length ? ends.map((end) => readDate(dp, end)) : [null];
+    if (dates.some((date) => !date)) return;
+    targets.forEach((group, i) => {
+      for (const p of partsOf(group)) {
+        p.value = dates[i][kindOf(p)];
+        padPart(p);
+      }
+    });
+    arrived = null;
+    takeParts(dp);
+    goTo(partsOf(targets[targets.length - 1])[2]);
+  });
+
+  /** ↑/↓: one up or down, wrapping; an empty part (a year half typed) starts at today's. */
+  function stepPart(dp, part, by) {
+    const kind = kindOf(part);
+    const s = state(dp);
+    const near = s.max && s.today > s.max ? s.max : s.today < s.min ? s.min : s.today;
+    const [year, month, day] = near.split("-").map(Number);
+    const at = {};
+    partsOf(part.closest("[data-datepicker-group]")).forEach((p) => (at[kindOf(p)] = Number(p.value)));
+    let lo = 1;
+    let hi = 12;
+    if (kind === "day") {
+      // (29 February until a year says otherwise.)
+      hi = at.month >= 1 && at.month <= 12 ? daysIn(at.year >= 1000 ? at.year : 2000, at.month) : 31;
+    } else if (kind === "year") {
+      lo = Number((s.min || "1000").slice(0, 4));
+      hi = Number((s.max || "9999").slice(0, 4));
+    }
+    const now = Number(part.value);
+    let n = now + by;
+    if (!part.value || (kind === "year" && now < 1000)) n = { year, month, day }[kind];
+    else if (now > hi) n = by > 0 ? lo : hi;
+    else if (now < lo) n = by > 0 ? lo : hi;
+    else if (n > hi) n = lo;
+    else if (n < lo) n = hi;
+    part.value = pad(n, kind === "year" ? 4 : 2);
+    takeParts(dp);
+    part.select();
+  }
+
+  document.addEventListener("keydown", (event) => {
+    const part = event.target;
+    const dp = typedRoot(part);
+    if (!dp || event.defaultPrevented || event.isComposing) return;
+    if ((event.altKey && event.key === "ArrowDown") || event.key === "F4") {
+      event.preventDefault();
+      const trigger = dp.querySelector("[data-datepicker-trigger]");
+      if (!trigger || uiPicker.blocked(dp, trigger)) return;
+      if (dp.classList.contains("is-open")) {
+        stopDay(dp)?.focus({ preventScroll: true });
+        return;
+      }
+      setOpen(dp, true, false, true);
+      cameFrom.set(dp, part);
+      return;
+    }
+    if (globalThis.uiKeys.modified(event)) return;
+    if (event.key === "Enter") {
+      padPart(part);
+      takeParts(dp, false); // the submit this key causes reads a fresh validity
+      return;
+    }
+    const all = partsOf(dp);
+    // Left to right on any page: the parts read that way.
+    const to = {
+      ArrowLeft: beside(dp, part, -1) ?? part,
+      ArrowRight: beside(dp, part, 1) ?? part,
+      Home: all[0],
+      End: all[all.length - 1],
+    }[event.key];
+    if (to) {
+      event.preventDefault();
+      arrived = null;
+      goTo(to);
+      return;
+    }
+    if (part.readOnly) return;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      arrived = null;
+      stepPart(dp, part, event.key === "ArrowUp" ? 1 : -1);
+    } else if (event.key === "Backspace" || event.key === "Delete") {
+      event.preventDefault();
+      arrived = null;
+      if (part.value) {
+        part.value = "";
+        takeParts(dp);
+      } else if (event.key === "Backspace") goTo(beside(dp, part, -1));
+    }
+  });
+
+  // Escape, before the open layers hear it (they listen on `window`): a
+  // half-picked range is dropped first; a calendar a part's key opened
+  // hands focus back to that part.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    let dp = event.target.closest?.("[data-datepicker]");
+    // (Safari: a clicked day took no focus, so the key lands on the page.)
+    if (!dp && event.target === document.body) dp = [...half.keys()].reverse().find((el) => el.isConnected);
+    if (!dp) return;
+    const from = cameFrom.get(dp);
+    if (dropHalf(dp)) arrived = null;
+    else if (from && dp.classList.contains("is-open")) setOpen(dp, false, from);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  document.addEventListener("focusin", (event) => {
+    if (typedRoot(event.target)) event.target.select();
+  });
+  // Safari ends a press inside a selection by putting the caret there: the
+  // part would stay full, and the first digit typed would be lost.
+  document.addEventListener("mouseup", (event) => {
+    if (typedRoot(event.target)) event.preventDefault();
+  });
+
+  // Leaving the whole field, not moving between its parts, is the blur the
+  // validator hears. (Capture: before its own focusout listener.)
   document.addEventListener("focusout", (event) => {
-    const dp = event.target?.closest?.("[data-datepicker]:not(.datepicker--inline)");
+    const dp = event.target.closest?.(TYPED);
+    if (!dp) return;
     const to = event.relatedTarget;
-    if (!dp || !to || dp.contains(to) || to.contains(dp)) return;
-    if (dp.classList.contains("datepicker--open")) setOpen(dp, false);
+    if (event.target.matches(PART)) {
+      if (arrived === event.target) arrived = null;
+      const before = event.target.value;
+      padPart(event.target);
+      if (event.target.value !== before) takeParts(dp);
+    }
+    if (!uiPicker.left(dp, event)) return;
+    report(dp);
+    // Beside a time half, an empty date waits until both are left (datetimepicker.js asks).
+    if (to && dp.closest("[data-datetimepicker]")?.contains(to) && !partsOf(dp).some((part) => part.value)) return;
+    dp.querySelector(PART)?.dispatchEvent(new Event("validate:check", { bubbles: true }));
+  }, true);
+
+  // A click in the frame, beside the parts, goes to the first empty one.
+  document.addEventListener("click", (event) => {
+    const field = event.target.closest?.(".datepicker__field");
+    if (!field) return;
+    arrived = null;
+    if (event.target.matches(PART)) event.target.select();
+    else if (!event.target.closest("button")) {
+      const all = partsOf(field);
+      goTo(all.find((part) => !part.value) ?? all[0]);
+    }
+  });
+
+  // Tabbing (or clicking into another field) out of a floating picker closes it.
+  uiPicker.movedOn("[data-datepicker]:not(.datepicker--inline)", (dp) => {
+    if (dp.classList.contains("is-open")) setOpen(dp, false);
   });
 
   /*
@@ -658,9 +1104,9 @@
     const trigger = event.target.closest?.("[data-datepicker-trigger]");
     if (trigger && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       const dp = trigger.closest("[data-datepicker]");
-      if (dp && !trigger.disabled && !readonly(dp)) {
+      if (dp && !uiPicker.blocked(dp, trigger)) {
         event.preventDefault();
-        if (dp.classList.contains("datepicker--open")) stopDay(dp)?.focus({ preventScroll: true });
+        if (dp.classList.contains("is-open")) stopDay(dp)?.focus({ preventScroll: true });
         else setOpen(dp, true, false, true);
       }
       return;

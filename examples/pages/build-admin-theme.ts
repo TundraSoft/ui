@@ -226,7 +226,7 @@ const globalCommand = Command({
       keywords: ["keys", "help"],
       attrs: { "data-shortcuts-open": "" },
     },
-    { label: "INV-1042 · Blue Bottle Co.", group: "Recent", badge: "IN", meta: "$2,430", href: "invoice.html" },
+    { label: "INV-1042 · Blue Bottle Co.", group: "Recent", mark: "IN", meta: "$2,430", href: "invoice.html" },
   ],
 });
 
@@ -251,9 +251,17 @@ function adminNavbar() {
         // Icon-only below sm: the label and shortcut hint hide, the
         // aria-label keeps the accessible name.
         label: html`
-          <span class="hide-sm">Search…</span><span class="hide-sm">${ShortcutKeys({ keys: "⌘+K", size: "sm" })}</span>
+          <span class="hide-sm">Search…</span><span class="hide-sm">${ShortcutKeys({
+            keys: "mod+K",
+            size: "sm",
+          })}</span>
         `,
-        attrs: { "data-command-open": "#global-command", "aria-label": "Search (⌘K)", class: "command__trigger" },
+        ariaLabel: "Search",
+        attrs: {
+          "data-command-open": "#global-command",
+          "aria-keyshortcuts": "Meta+K Control+K",
+          class: "command__trigger",
+        },
       })}${Dropdown({
         id: "admin-notifications",
         align: "end",
@@ -1762,8 +1770,9 @@ const fileActions = (entry: FileEntry): ExplorerActions => ({
 });
 
 const fileSelection = {
-  action: "?bulk",
-  actions: html`
+  selectable: true,
+  bulkAction: "?bulk",
+  bulkActions: html`
     ${bulkButton("Download", "download")}${bulkButton("Move", "move")}${bulkButton(
       "Delete",
       "delete",
@@ -1822,7 +1831,7 @@ const folderTree: TreeNode[] = [
             label: "Campaigns 2026",
             href: folderHref("Campaigns 2026"),
             icon: Icon("folder", { size: 16 }),
-            selected: true,
+            active: true,
             badge: 9,
           },
           { label: "Events", href: folderHref("Events"), icon: Icon("folder", { size: 16 }) },
@@ -1941,7 +1950,7 @@ const filesContent = html`
             href: folderHref("Marketing"),
           }, { label: "Campaigns 2026" }],
           search: true,
-          selection: fileSelection,
+          ...fileSelection,
           actions: fileActions,
           footer: `${fileSummary(campaignFiles)} · 196 MB`,
         }),
@@ -1956,7 +1965,7 @@ const filesContent = html`
           columns: fileColumns,
           path: [{ label: "Shared with me", href: folderHref("Shared with me") }, { label: "Brand assets" }],
           view: "grid",
-          selection: fileSelection,
+          ...fileSelection,
           actions: fileActions,
           footer: fileSummary(brandFiles),
         }),

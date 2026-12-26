@@ -50,7 +50,9 @@ export type CompareFeature = {
 
 /** Rows under one heading row. Without a `title` the rows carry no heading. */
 export type CompareGroup = {
+  /** The heading row over the group's features; without it the rows have none. */
   title?: string | Html;
+  /** The group's rows, in order. */
   features: CompareFeature[];
 };
 
@@ -90,6 +92,7 @@ export type CompareTableProps = {
   caption: string;
   /** The columns. The phone switcher handles up to six; a table of more scrolls sideways instead. */
   plans: ComparePlan[];
+  /** The feature rows, in groups, each a `<tbody>`. */
   groups: CompareGroup[];
   /**
    * What a table of more than two plans does on a phone. `switch` is the
@@ -120,6 +123,7 @@ export type CompareTableProps = {
   headingLevel?: CompareTableHeadingLevel;
   /** Built-in text, any subset replaced (see {@link CompareTableLabels}). */
   labels?: Partial<CompareTableLabels>;
+  /** Extra attributes on the root; a `class` merges, and `id` wins over `attrs.id`. */
   attrs?: Attrs;
 };
 

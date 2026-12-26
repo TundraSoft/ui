@@ -37,16 +37,16 @@ The text `Resend` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The button's id. |
 | `label` | `string` | yes |  | What it does once the wait is over: "Send a new code". |
 | `seconds` | `number` |  | `30` | How long it rests, in seconds, after it renders and after each press. |
 | `href` | `string` |  |  | A GET link that sends again (a magic-link page that re-sends on load). Without `href` and `action` it is a plain button for the app to wire through `attrs` (`data-action`, …). |
 | `action` | `string` |  |  | A POST route that sends again. Rendered as a submit button for the surrounding form, never a form of its own (it usually sits inside the sign-in form, and HTML has no nested forms): with rAPId's runtime its `data-action` posts it, without the runtime its `formaction` posts the form's fields there, unvalidated (the form's CSRF field rides along). |
 | `target` | `string` |  |  | With `action`: the region the reply replaces (`data-target`) and how (`data-swap`). |
-| `swap` | `"outer" \| "append" \| "prepend"` |  |  |  |
+| `swap` | `"outer" \| "append" \| "prepend"` |  |  | With `action`: how the reply goes into `target` (`data-swap`). Without it the reply replaces the target's contents. |
 | `waiting` | `boolean` |  | `true` | Count down from the first render (the code was just sent). `false` starts ready. |
-| `variant` | `ButtonVariant` |  | `"ghost"` |  |
-| `size` | `ButtonSize` |  | `"sm"` |  |
+| `variant` | `ButtonVariant` |  | `"ghost"` | The button's look. |
+| `size` | `ButtonSize` |  | `"sm"` | The button's size. |
 | `labels` | `Partial<ResendLabels>` |  |  | Built-in text; see `ResendLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 

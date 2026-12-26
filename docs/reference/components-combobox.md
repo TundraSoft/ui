@@ -108,6 +108,7 @@ matches, on the create row for its text.
 | `createTitle` | `string` | yes | `"New item"` | The create form's heading (`createForm`). |
 | `createSave` | `string` | yes | `"Create"` | The create form's save button. |
 | `createCancel` | `string` | yes | `"Cancel"` | The create form's cancel button. |
+| `clear` | `string` | yes | `"Clear selection"` | Accessible name of the × that empties the field (`clearable`). |
 | `createOpen` | `string` | yes | `"Create new"` | Accessible name of the + button that opens the create form (`createButton`). |
 | `createFailed` | `string` | yes | `"Could not create it. Try again."` | Shown in the create form when saving failed and the reply said nothing more. |
 | `searching` | `string` | yes | `"Searching…"` | Shown while a server search (`action`) is on its way. |
@@ -168,6 +169,7 @@ reads either. `options` are suggestions (value and label both the tag).
 | `required` | `boolean` |  |  | A pick is required: one option (single) or at least one token (`multi`). combobox.js keeps a custom validity on the input while nothing is picked — typed text that matches nothing does not count — so the browser (a plain form) or form.js (`Form({ validate })`) reports it like any rule. The server must check it too. |
 | `requiredMessage` | `string` |  | `labels.required` / `labels.requiredMulti` | This field's wording while nothing is picked. |
 | `disabled` | `boolean` |  |  | Nothing can be typed, picked or removed, and nothing is submitted. |
+| `clearable` | `boolean` |  | `false` | A × in a single field while it holds a pick: it empties the field and fires `combobox:change` with no value. Not shown while the field is disabled or empty; a `multi` field's tokens have a × each. |
 | `invalid` | `boolean` |  |  | The field is in error (`aria-invalid` and the danger border). Implied by `error`. |
 | `describedBy` | `string` |  |  | Id(s) of the text that describes the field (a `FormField`'s help or error, which passes it): added to the input's `aria-describedby`. |
 | `error` | `string` |  |  | An error message under the field — `RapidFormError.fields[name]`. It sits in the slot form.js reports into, so inside `Form({ validate })` it goes when the field is edited. |
@@ -211,6 +213,55 @@ Extends `Pick<ComboboxProps, "id" | "options" | "query" | "total">`.
 ## Usage
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
+
+### An optional filter that can be emptied
+
+`clearable` puts a × in a single field while it holds a pick; it fires `combobox:change` with no value.
+
+```ts
+Combobox({
+  id: "city",
+  name: "city",
+  label: "City",
+  placeholder: "Any city",
+  clearable: true,
+  value: "accra",
+  options: [{ value: "accra", label: "Accra" }, { value: "lagos", label: "Lagos" }],
+})
+```
+
+```html
+<div class="combobox" data-combobox>
+  <label class="form-field__label" id="city-label" for="city">City</label>
+  <div class="combobox__anchor">
+    <div class="combobox__field">
+      <input type="hidden" name="city" value="accra" data-combobox-value>
+      <input class="combobox__input" id="city" type="text" role="combobox" autocomplete="off" value="Accra" placeholder="Any city" aria-expanded="false" aria-controls="city-list" aria-autocomplete="list">
+      <button type="button" class="combobox__clear" aria-label="Clear selection" data-combobox-clear="">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <span class="combobox__caret">
+        <svg width="15" height="15" …>…</svg>
+      </span>
+    </div>
+    <div class="combobox__list" id="city-list" role="listbox" aria-labelledby="city-label" hidden>
+      <div class="combobox__option" role="option" id="city-opt-0" aria-selected="true" data-value="accra">
+        <span class="combobox__option-label">Accra</span>
+        <span class="combobox__check" aria-hidden="true"></span>
+      </div>
+      <div class="combobox__option" role="option" id="city-opt-1" aria-selected="false" data-value="lagos">
+        <span class="combobox__option-label">Lagos</span>
+        <span class="combobox__check" aria-hidden="true"></span>
+      </div>
+      <div class="combobox__hints">
+        <span>&uarr;&darr; navigate</span>
+        <span>&crarr; select</span>
+        <span class="combobox__count">2 matches</span>
+      </div>
+    </div>
+  </div>
+</div>
+```
 
 ### Tags with a category: a create form, saved by a route
 
@@ -742,15 +793,15 @@ Combobox({
 
 ## CSS hooks
 
-Classes defined by `components/combobox/combobox.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/combobox/combobox.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox`, `.combobox--above`, `.combobox--disabled`, `.combobox--invalid`, `.combobox--lg`, `.combobox--multi`, `.combobox--no-hints`, `.combobox--open`, `.combobox--sm`, `.combobox--tags`, `.combobox__anchor`, `.combobox__caret`, `.combobox__check`, `.combobox__count`, `.combobox__create`, `.combobox__create-actions`, `.combobox__create-error`, `.combobox__create-fields`, `.combobox__create-open`, `.combobox__create-title`, `.combobox__empty`, `.combobox__field`, `.combobox__group`, `.combobox__hints`, `.combobox__input`, `.combobox__list`, `.combobox__list--popup`, `.combobox__match`, `.combobox__more`, `.combobox__option`, `.combobox__option--create`, `.combobox__option-label`, `.combobox__option-lead`, `.combobox__option-meta`, `.combobox__options`, `.combobox__search`, `.combobox__search-input`, `.combobox__token`, `.combobox__token-lead`, `.combobox__token-remove`, `.combobox__tone`, `.form-field__help`
+`.combobox`, `.combobox--above`, `.combobox--disabled`, `.combobox--invalid`, `.combobox--lg`, `.combobox--multi`, `.combobox--no-hints`, `.combobox--sm`, `.combobox--tags`, `.combobox__anchor`, `.combobox__caret`, `.combobox__check`, `.combobox__clear`, `.combobox__count`, `.combobox__create`, `.combobox__create-actions`, `.combobox__create-error`, `.combobox__create-fields`, `.combobox__create-open`, `.combobox__create-title`, `.combobox__empty`, `.combobox__field`, `.combobox__group`, `.combobox__hints`, `.combobox__input`, `.combobox__list`, `.combobox__list--popup`, `.combobox__match`, `.combobox__more`, `.combobox__option`, `.combobox__option--create`, `.combobox__option-label`, `.combobox__option-lead`, `.combobox__option-meta`, `.combobox__options`, `.combobox__search`, `.combobox__search-input`, `.combobox__token`, `.combobox__token-lead`, `.combobox__token-remove`, `.combobox__tone`, `.form-field__help`, `.select--invalid`
 
 ## Behaviour
 
 `components/combobox/combobox.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-combobox`, `data-combobox-action`, `data-combobox-creatable`, `data-combobox-create`, `data-combobox-create-action`, `data-combobox-create-cancel`, `data-combobox-create-error`, `data-combobox-create-fields`, `data-combobox-create-for`, `data-combobox-create-open`, `data-combobox-create-panel`, `data-combobox-create-save`, `data-combobox-create-template`, `data-combobox-create-text`, `data-combobox-created`, `data-combobox-entry`, `data-combobox-error`, `data-combobox-hide-selected`, `data-combobox-load-on-focus`, `data-combobox-loaded`, `data-combobox-min-chars`, `data-combobox-name`, `data-combobox-new`, `data-combobox-note`, `data-combobox-open-on`, `data-combobox-pending`, `data-combobox-remove`, `data-combobox-required`, `data-combobox-search`, `data-combobox-selected`, `data-combobox-target`, `data-combobox-token`, `data-combobox-token-lead`, `data-combobox-total`, `data-combobox-tucked`, `data-combobox-value`, `data-flash`, `data-label`, `data-label-added`, `data-label-added-many`, `data-label-already-selected`, `data-label-create`, `data-label-create-failed`, `data-label-duplicate`, `data-label-empty`, `data-label-error`, `data-label-match-one`, `data-label-match-other`, `data-label-remove`, `data-label-removed`, `data-label-searching`, `data-label-selected`, `data-msg-max`, `data-msg-max-length`, `data-msg-pattern`, `data-select-text`, `data-select-ui`, `data-tag-blur`, `data-tag-input`, `data-tag-max`, `data-tag-max-length`, `data-tag-pattern`, `data-tag-separators`, `data-tone`, `data-validate`, `data-validate-proxy`, `data-value`.
+Attributes it reads or writes: `data-combobox`, `data-combobox-action`, `data-combobox-clear`, `data-combobox-creatable`, `data-combobox-create`, `data-combobox-create-action`, `data-combobox-create-cancel`, `data-combobox-create-error`, `data-combobox-create-fields`, `data-combobox-create-for`, `data-combobox-create-open`, `data-combobox-create-panel`, `data-combobox-create-save`, `data-combobox-create-template`, `data-combobox-create-text`, `data-combobox-created`, `data-combobox-entry`, `data-combobox-error`, `data-combobox-hide-selected`, `data-combobox-load-on-focus`, `data-combobox-loaded`, `data-combobox-min-chars`, `data-combobox-name`, `data-combobox-new`, `data-combobox-note`, `data-combobox-open-on`, `data-combobox-pending`, `data-combobox-remove`, `data-combobox-required`, `data-combobox-search`, `data-combobox-selected`, `data-combobox-target`, `data-combobox-token`, `data-combobox-token-lead`, `data-combobox-total`, `data-combobox-tucked`, `data-combobox-value`, `data-flash`, `data-label`, `data-label-added`, `data-label-added-many`, `data-label-already-selected`, `data-label-create`, `data-label-create-failed`, `data-label-duplicate`, `data-label-empty`, `data-label-error`, `data-label-match-one`, `data-label-match-other`, `data-label-remove`, `data-label-removed`, `data-label-searching`, `data-label-selected`, `data-msg-max`, `data-msg-max-length`, `data-msg-pattern`, `data-select-text`, `data-select-ui`, `data-tag-blur`, `data-tag-input`, `data-tag-max`, `data-tag-max-length`, `data-tag-pattern`, `data-tag-separators`, `data-tone`, `data-validate`, `data-validate-proxy`, `data-value`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

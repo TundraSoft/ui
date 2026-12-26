@@ -55,21 +55,21 @@ The two answers a card can get, posted as `choice`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Posted as `card` with the choice; also the card's id suffix (`<stack id>-card-<id>`). |
-| `content` | `Html` | yes |  |  |
+| `content` | `Html` | yes |  | The card's body. |
 | `label` | `string` |  | the card's first heading, else "Card n" | Plain text the announcements name the card by. |
 
 ### `CardStackProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The root's id, and the base of the deck's inner ids (`<id>-label`, `<id>-result`, `<id>-card-<card id>`). |
 | `label` | `string` | yes |  | Visible name of the deck: "Review expiring links". |
-| `cards` | `CardStackCard[]` | yes |  |  |
+| `cards` | `CardStackCard[]` | yes |  | The cards in deck order, the first on top; without any the deck shows as done. |
 | `action` | `string` |  |  | Where each card's choice posts: every card holds a small POST form with Skip and Keep submit buttons (`name="choice" value="skip\|keep"`), the card id (`name="card"`) and the CSRF field. The form carries rAPId's `data-action`, so with the runtime a swipe or a button posts in place; without it the page posts and the server answers with the deck minus that card (PRG). Without an action the buttons are plain buttons and the page answers the `card-stack:choose` event. |
 | `target` | `string` |  | `#<id>-result`, a polite line under the deck | The region each post's reply replaces (`data-target`). |
 | `swap` | `"outer" \| "append" \| "prepend"` |  |  | How the reply replaces the target (`data-swap`). |
-| `csrfToken` | `string` |  |  |  |
-| `csrfField` | `string` |  | `"_csrf"` |  |
+| `csrfToken` | `string` |  |  | With `action`: the CSRF token each card's form posts as a hidden field, for a post without the runtime's header. |
+| `csrfField` | `string` |  | `"_csrf"` | The name of the hidden field that carries `csrfToken`. |
 | `reset` | `Html` |  |  | Shown with "All done" once every card is decided: a "Start over" link, a summary. |
 | `labels` | `Partial<CardStackLabels>` |  |  | Built-in text; see `CardStackLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |

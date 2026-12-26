@@ -95,7 +95,7 @@
 
   document.addEventListener("click", (event) => {
     const el = event.target.closest?.(HOLD);
-    if (!el || passing.has(el) || globalThis.uiConfirm?.replaying(el)) return;
+    if (!el || passing.has(el) || globalThis.uiConfirmModal?.replaying(el)) return;
     // Assistive technology clicks with nothing pressed first: let it through.
     const pressed = recent && recent.el === el && performance.now() - recent.at < 3000;
     if (!pressed && event.detail === 0) return;

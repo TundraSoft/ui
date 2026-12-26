@@ -35,7 +35,7 @@
     const l = label.getBoundingClientRect();
     const style = getComputedStyle(root);
     const rtl = style.direction === "rtl";
-    // The thumb sits at the track's inset (--segmented-pad, the padding).
+    // The thumb sits at the track's inset (--segmented-padding, the padding).
     const pad = parseFloat(rtl ? style.paddingRight : style.paddingLeft) || 0;
     // scrollLeft is 0 → negative in RTL, 0 → positive in LTR; adding it
     // turns the label's on-screen edge into its edge in the content.

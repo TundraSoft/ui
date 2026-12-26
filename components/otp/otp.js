@@ -47,6 +47,9 @@
     carrier.value = value;
     carrier.setAttribute("tabindex", "-1");
     carrier.setAttribute("aria-hidden", "true");
+    // The Otp's own label names the field a page without the script shows; a click on it belongs to the cells now.
+    const label = root.querySelector(`:scope > label[for="${CSS.escape(carrier.id)}"]`);
+    if (label) label.htmlFor = cells[0].id;
     cells.forEach((c) => c.toggleAttribute("data-filled", c.value !== ""));
     // The first empty cell is the one Tab lands on.
     const firstEmpty = cells.findIndex((c) => !c.value);

@@ -43,21 +43,24 @@ export type TourStep = {
    * counted in "2 of 5".
    */
   target?: string;
+  /** The step's heading. */
   title: string | Html;
+  /** The step's content, under the heading. */
   body: string | Html;
-  /** @default "bottom" */
+  /** The side of the target the card sits on, see {@link TourPlacement}. @default "bottom" */
   placement?: TourPlacement;
 };
 
 export type TourProps = {
   /** Required: `data-tour-start="#<id>"` on any element starts it. */
   id: string;
+  /** The steps, in order. */
   steps: TourStep[];
   /** What the tour is called: read before each step's title. @default `labels.name` ("Tour") */
   ariaLabel?: string;
   /** The level of each step's heading. @default 3 */
   headingLevel?: HeadingLevel;
-  /** @default "manual" */
+  /** What starts the tour, see {@link TourStart}. @default "manual" */
   startOn?: TourStart;
   /**
    * A `localStorage` key under which finishing (or skipping) is recorded,

@@ -38,6 +38,7 @@ export type ModalPhone = "sheet" | "center" | "full";
 export type DialogHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type ModalProps = {
+  /** The `<dialog>`'s id: a `data-modal-open="#<id>"` trigger opens it, and the title is `<id>-title`. */
   id: string;
   /**
    * Heading in the header. Without one the header holds only the ×: give
@@ -45,7 +46,12 @@ export type ModalProps = {
    * which also turns off Escape and the backdrop.
    */
   title?: string | Html;
+  /** The content between the header and the footer; it scrolls when it is too tall for the dialog. */
   body: string | Html;
+  /**
+   * The row of actions under the body, aligned to the end; it stays in view while a long body scrolls. Without it there
+   * is no footer.
+   */
   footer?: string | Html;
   /** Accessible name when there is no visible title. */
   ariaLabel?: string;
@@ -57,7 +63,7 @@ export type ModalProps = {
   describedBy?: string;
   /** The title's heading level. @default 2 */
   headingLevel?: DialogHeadingLevel;
-  /** @default "md" */
+  /** The box's width, see {@link ModalSize}. @default "md" */
   size?: ModalSize;
   /** How it sits on a phone (below 576px). @default "sheet" */
   phone?: ModalPhone;
@@ -77,7 +83,8 @@ export type ModalProps = {
    * Ask before closing it while it holds unsaved input: typing in it marks
    * it dirty, and the backdrop, Escape, the × or Cancel then ask in the
    * page's `ConfirmModal` ("Discard changes?", `labels.guard*`) first. A
-   * valid submit or a reset clears the mark.
+   * valid submit or a reset clears the mark, and so does an `Editor`'s
+   * autosave when its text is the only thing changed.
    */
   guard?: boolean;
   /** Built-in text; see `ModalLabels`. */
@@ -96,6 +103,7 @@ export type ModalProps = {
    * time. modal.js calls `form.reset()`; every kit control follows a reset.
    */
   resetOnClose?: boolean;
+  /** Extra attributes on the `<dialog>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -125,6 +133,10 @@ export function dialogHeading(
  * `attrs: { "data-modal-open": "#<id>" }` (see modal.js), never by
  * toggling a CSS class; `.showModal()` is what gets the browser's
  * built-in focus-trapping and `::backdrop` for free.
+ *
+ * With a form inside, focus starts on the field marked `autofocus`, else
+ * on the first one; without one, on the ×. Opened by touch it stays on the
+ * ×, so the phone's keyboard does not cover the form.
  */
 export function Modal(props: ModalProps): Html {
   const l = resolveLabels(MODAL_LABELS, props.labels);
@@ -202,7 +214,7 @@ export const CONFIRM_MODAL_LABELS: ConfirmModalLabels = {
 };
 
 export type ConfirmModalProps = {
-  /** @default "confirm-dialog" */
+  /** The `<dialog>`'s id; the question's text is `<id>-text`. @default "confirm-dialog" */
   id?: string;
   /** The dialog's heading. @default `labels.title` ("Are you sure?") */
   title?: string;

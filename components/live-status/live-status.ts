@@ -24,9 +24,12 @@ export const LIVE_STATUS_LABELS: LiveStatusLabels = {
 };
 
 export type LiveStatusProps = {
-  /** @default "live-status" */
+  /** The indicator's `id`, on its root. @default "live-status" */
   id?: string;
-  /** @default "bar" */
+  /**
+   * A bar across the top of the page, or a dot and words for a navbar (see {@link LiveStatusVariant}).
+   * @default "bar"
+   */
   variant?: LiveStatusVariant;
   /**
    * How long the connection must stay down before anything shows, in ms —

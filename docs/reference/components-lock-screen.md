@@ -53,11 +53,11 @@ Who is signed in, shown on the lock screen.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  | `"lock-screen"` | The dialog's id; the unlock frame is `<id>-unlock`, and the slot the unlock form lives in (and the 422 reply replaces) is `<id>-form`. |
-| `user` | `LockScreenUser` | yes |  |  |
+| `user` | `LockScreenUser` | yes |  | Who is signed in: the avatar, name and detail shown on the card. |
 | `content` | `Html` | yes |  | The ways to unlock: the form (a password field, a passkey button). Its form posts with `unlockFormAttrs({ action, target: "#<id>-form" })`; the route answers `UnlockOpen()` (200) to unlock, or the form again with its error (422). Rendered into a `<template>` and copied into the slot on every lock, so each lock starts with an empty form. |
 | `signOut` | `{ action: string; csrfToken?: string; csrfField?: string }` |  |  | A sign-out form under the card: a POST (signing out changes state, so never a GET link) with the CSRF field when `csrfToken` is given. |
 | `mark` | `Html \| false` |  | the padlock | The seal above the card; `false` for none. |
-| `effect` | `UnlockEffect` |  | `"doors"` |  |
+| `effect` | `UnlockEffect` |  | `"doors"` | The motion that plays as it unlocks, see [`UnlockEffect`](components-unlock.md#unlockeffect). |
 | `locked` | `boolean` |  |  | Render it locked: the server knows the session is locked (a reload while locked). |
 | `idle` | `number` |  |  | Lock after this many minutes without input (pointer, keys, wheel, scroll, touch; fractions allowed). The clock is wall time and keeps running in a hidden tab, which locks when it is shown again if the time is up. Omit to lock only on demand (`[data-lock-now]`, `locked`). |
 | `lockAction` | `string` |  |  | A route lock-screen.js POSTs to (empty body, CSRF header) when the browser locks — idle or on demand — so the server knows the session is locked and renders `locked: true` on the next page. |

@@ -48,6 +48,8 @@ export type CardGridSortable = {
   form?: string;
   /** Submit that form after a drop that changed the order. */
   autosubmit?: boolean;
+  /** Buttons beside each handle that move the card one place back or on (`SortableHandle.moveButtons`). @default true */
+  moveButtons?: boolean;
   /** Wording of the handles and the announcements (see `SortableLabels`). */
   labels?: Partial<SortableLabels>;
 };
@@ -59,6 +61,7 @@ export type CardGridProps = {
    * `<id>-<key>`, a handle `<id>-handle-<key>`.
    */
   id: string;
+  /** The cards, in order, each drawn as a `Card` in a list item. */
   items: CardGridItem[];
   /** Names the list of cards. */
   ariaLabel?: string;
@@ -86,7 +89,7 @@ export type CardGridProps = {
   swapTarget?: string;
   /** `view.csrfToken`: a hidden field in the bulk form, for a submit without the runtime. */
   csrfToken?: string;
-  /** @default "_csrf" */
+  /** The name of the hidden CSRF field in the bulk form, sent with `csrfToken`. @default "_csrf" */
   csrfField?: string;
   /**
    * Drag the cards into a new order (components/sortable, grid
@@ -163,6 +166,8 @@ export function CardGrid(props: CardGridProps): Html {
           value: key,
           name: orderName,
           form: sortable.form,
+          orientation: "grid",
+          moveButtons: sortable.moveButtons,
           labels: sortable.labels,
         })
         : undefined,

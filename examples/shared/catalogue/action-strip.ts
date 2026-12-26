@@ -7,7 +7,7 @@ import type { DemoRoutes } from "../data.ts";
 
 const linkItems = (key: string): ActionStripItem[] => [
   { label: "Open", icon: "externalLink", href: "#" },
-  { label: "Copy link", icon: "copy", attrs: { "data-copy": `https://brv.ly/${key}` } },
+  { label: "Copy link", icon: "copy", attrs: { "data-copy": `https://lnk.test/${key}` } },
   { label: "Edit", icon: "edit", href: "#" },
   {
     label: "Delete link",
@@ -20,7 +20,7 @@ const linkItems = (key: string): ActionStripItem[] => [
   },
 ];
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "action-strip",
     cases: [
@@ -29,6 +29,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`<div class="cluster">${
           ActionStrip({
             id: "cat-as-row",
+            csrfToken: routes.csrfToken,
             ariaLabel: "Actions for spring-sale",
             items: linkItems("spring-sale"),
           })
@@ -39,10 +40,11 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`<div class="cluster">${
           ActionStrip({
             id: "cat-as-off",
+            csrfToken: routes.csrfToken,
             ariaLabel: "Actions for archived-link",
             items: [
               { label: "Open", icon: "externalLink", href: "#", disabled: true },
-              { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/archived-link" } },
+              { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://lnk.test/archived-link" } },
               { label: "Delete link", icon: "trash", danger: true, post: "?delete", disabled: true },
             ],
           })
@@ -55,6 +57,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           subtitle: "12 members · 3 domains",
           actions: ActionStrip({
             id: "cat-as-card",
+            csrfToken: routes.csrfToken,
             ariaLabel: "Actions for Acme",
             items: [
               { label: "Rename", icon: "edit", attrs: { "data-toast-open": "#cat-as-toast" } },
@@ -83,6 +86,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`<div class="cluster"><span>spring-sale · 1,204 clicks this week</span>${
           ActionStrip({
             id: "cat-as-fold",
+            csrfToken: routes.csrfToken,
             ariaLabel: "Actions for spring-sale",
             collapse: true,
             items: linkItems("spring-sale"),
@@ -96,6 +100,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           subtitle: "4 members · 1 domain",
           actions: ActionStrip({
             id: "cat-as-fold-hover",
+            csrfToken: routes.csrfToken,
             ariaLabel: "Actions for Globex",
             collapse: { start: "collapsed", open: "hover" },
             items: linkItems("globex"),
@@ -108,6 +113,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`<div class="cluster"><span>autumn-drop · 88 clicks</span>${
           ActionStrip({
             id: "cat-as-fold-open",
+            csrfToken: routes.csrfToken,
             ariaLabel: "Actions for autumn-drop",
             collapse: { start: "expanded", open: "click" },
             items: linkItems("autumn-drop"),

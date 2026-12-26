@@ -120,11 +120,11 @@ open: "click" }`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Base id; derive it from the row or card key (§4). |
-| `items` | `ActionStripItem[]` | yes |  |  |
+| `items` | `ActionStripItem[]` | yes |  | The actions, in order; the `danger` ones are drawn last, after a separator. |
 | `ariaLabel` | `string` |  |  | Name of the group, the kebab and the sheet's heading: say which thing ("Actions for INV-2048"). |
 | `sheet` | `string` |  | `"#action-sheet"` ([`ActionSheet`](#actionsheet)) | The shared sheet the phone kebab opens. |
 | `csrfToken` | `string` |  |  | `view.csrfToken`, for the items that `post`. |
-| `csrfField` | `string` |  | `"_csrf"` |  |
+| `csrfField` | `string` |  | `"_csrf"` | The hidden field's name `csrfToken` posts under. |
 | `always` | `boolean` |  |  | Show the icons at every width, never the kebab (a toolbar with room for them). No effect with `collapse`. |
 | `collapse` | `boolean \| ActionStripCollapse` |  |  | From 768px, fold the icons behind one ⋮ that expands them in place — see [`ActionStripCollapse`](#actionstripcollapse). Below 768 nothing changes: the same ⋮ opens the page's ActionSheet. Without the script the icons show and the ⋮ is hidden, as for a plain strip. |
 | `labels` | `Partial<ActionStripLabels>` |  |  | Built-in text, any subset replaced — see [`ActionStripLabels`](#actionstriplabels). |
@@ -143,7 +143,7 @@ The text `ActionSheet` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"action-sheet"` |  |
+| `id` | `string` |  | `"action-sheet"` | The `<dialog>`'s id, which a strip's `sheet` selector names. |
 | `labels` | `Partial<ActionSheetLabels>` |  |  | Built-in text — see [`ActionSheetLabels`](#actionsheetlabels). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; a `class` merges. |
 
@@ -165,7 +165,7 @@ ActionStrip({
   csrfToken: "token-from-view",
   items: [
     { label: "Open", icon: "externalLink", href: "/links/spring-sale" },
-    { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/spring-sale" } },
+    { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://lnk.test/spring-sale" } },
     {
       label: "Delete link",
       icon: "trash",
@@ -187,7 +187,7 @@ ActionStrip({
       <svg width="16" height="16" …>…</svg>
       <span class="sr-only" data-action-strip-label>Open</span>
     </a>
-    <button type="button" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-copy="https://brv.ly/spring-sale" data-tip="Copy link" data-action-strip-item="">
+    <button type="button" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-copy="https://lnk.test/spring-sale" data-tip="Copy link" data-action-strip-item="">
       <svg width="16" height="16" …>…</svg>
       <span class="sr-only" data-action-strip-label>Copy link</span>
     </button>
@@ -213,7 +213,7 @@ ActionStrip({
 DataTable({
   id: "domains",
   columns: [{ key: "host", label: "Domain" }, { key: "links", label: "Links", numeric: true }],
-  rows: [{ host: "brv.ly", links: 412 }, { host: "go.acme.com", links: 37 }],
+  rows: [{ host: "lnk.test", links: 412 }, { host: "go.acme.com", links: 37 }],
   rowKey: (row) => row.host,
   rowActions: (row) =>
     RowActions({
@@ -257,33 +257,33 @@ DataTable({
         </tr>
       </thead>
       <tbody>
-        <tr class="data-table__row" data-row-key="brv.ly">
-          <td class="">brv.ly</td>
+        <tr class="data-table__row" data-row-key="lnk.test">
+          <td class="">lnk.test</td>
           <td class="data-table__num">412</td>
           <td class="data-table__actions">
-            <div class="action-strip action-strip--collapse" id="domains-brv-ly-icons" role="group" aria-label="Actions for brv.ly" data-action-strip="#action-sheet" data-action-strip-collapse="hover">
-              <div class="action-strip__items" id="domains-brv-ly-icons-items">
-                <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Settings" data-action-strip-item="" href="/domains/brv.ly">
+            <div class="action-strip action-strip--collapse" id="domains-lnk-test-icons" role="group" aria-label="Actions for lnk.test" data-action-strip="#action-sheet" data-action-strip-collapse="hover">
+              <div class="action-strip__items" id="domains-lnk-test-icons-items">
+                <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Settings" data-action-strip-item="" href="/domains/lnk.test">
                   <svg width="16" height="16" …>…</svg>
                   <span class="sr-only" data-action-strip-label>Settings</span>
                 </a>
-                <form class="action-strip__form" method="post" action="/domains/brv.ly/verify" data-action="/domains/brv.ly/verify" data-target="#domains" data-swap="outer">
+                <form class="action-strip__form" method="post" action="/domains/lnk.test/verify" data-action="/domains/lnk.test/verify" data-target="#domains" data-swap="outer">
                   <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Verify DNS" data-action-strip-item="">
                     <svg width="16" height="16" …>…</svg>
                     <span class="sr-only" data-action-strip-label>Verify DNS</span>
                   </button>
                 </form>
                 <span class="action-strip__sep" aria-hidden="true"></span>
-                <form class="action-strip__form" method="post" action="/domains/brv.ly/remove">
+                <form class="action-strip__form" method="post" action="/domains/lnk.test/remove">
                   <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon action-strip__item--danger" data-confirm="Its links stop redirecting." data-confirm-tone="danger" data-tip="Remove" data-action-strip-item="">
                     <svg width="16" height="16" …>…</svg>
                     <span class="sr-only" data-action-strip-label>Remove</span>
                   </button>
                 </form>
               </div>
-              <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="domains-brv-ly-icons-items" data-action-strip-more>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="domains-lnk-test-icons-items" data-action-strip-more>
                 <svg width="16" height="16" …>…</svg>
-                <span class="sr-only">Actions for brv.ly</span>
+                <span class="sr-only">Actions for lnk.test</span>
               </button>
             </div>
           </td>

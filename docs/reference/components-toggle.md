@@ -55,28 +55,28 @@ A toggle's height, padding and type: those of `Button({ size })` of the same nam
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The button's id. |
 | `label` | `string \| Html` | yes |  | The visible label; with `icon` and `iconOnly` it becomes the accessible name. |
 | `icon` | `IconSlot` |  |  | Before the label: a kit icon's name, or any markup. |
 | `iconOnly` | `boolean` |  |  | Hide the label visually (sr-only); the icon stands alone. |
 | `pressed` | `boolean` |  |  | Starts pressed. |
 | `disabled` | `boolean` |  |  | Cannot be pressed, and submits nothing (as a disabled Switch), pressed or not. |
-| `size` | `ToggleSize` |  |  |  |
-| `variant` | `ToggleVariant` |  |  |  |
+| `size` | `ToggleSize` |  | `"md"` | The toggle's height, padding and type size. |
+| `variant` | `ToggleVariant` |  | `"subtle"` | `outline` gives it a border; without it the toggle is transparent until pressed. |
 | `value` | `string` |  |  | Submitted as `name=value` while pressed (toggle.js keeps a hidden input in step). |
 | `name` | `string` |  |  | With `value`: the field name the pressed state submits under. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the button; a `class` merges, and the toggle's own attributes win. |
 
 ### `ToggleGroupProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The id of the group. |
 | `ariaLabel` | `string` |  |  | Accessible name of the group; wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
-| `items` | `ToggleProps[]` | yes |  |  |
-| `size` | `ToggleSize` |  |  |  |
-| `variant` | `ToggleVariant` |  |  |  |
+| `items` | `ToggleProps[]` | yes |  | The toggles, in order; an item's own `size` and `variant` win over the group's. |
+| `size` | `ToggleSize` |  | `"md"` | The toggles' height and type size. |
+| `variant` | `ToggleVariant` |  | `"subtle"` | `subtle` sits them on one sunken tray; `outline` joins bordered buttons, and one item with `variant: "outline"` does that to the whole group. |
 | `disabled` | `boolean` |  |  | Disables every toggle. |
 | `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge and `aria-invalid`. |
 | `describedBy` | `string` |  |  | Id(s) of the text that describes the group (a FormField's help or error) → `aria-describedby`. |

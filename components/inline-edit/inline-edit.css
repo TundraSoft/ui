@@ -12,7 +12,7 @@
   --inline-edit-font-size: var(--font-size-base);
   --inline-edit-font-weight: inherit;
   --inline-edit-height: var(--control-height-md);
-  --inline-edit-pad: var(--space-1);
+  --inline-edit-padding: var(--space-1);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -34,7 +34,7 @@
   --inline-edit-font-size: var(--font-size-xl);
   --inline-edit-font-weight: var(--font-weight-semibold);
   --inline-edit-height: var(--control-height-lg);
-  --inline-edit-pad: var(--space-2);
+  --inline-edit-padding: var(--space-2);
 }
 
 .inline-edit--lg .inline-edit__value,
@@ -96,8 +96,8 @@ html:not(.js) .inline-edit__cancel {
   gap: var(--space-2);
   max-width: 100%;
   min-height: var(--inline-edit-height);
-  margin-inline-start: calc(-1 * var(--inline-edit-pad));
-  padding: 0 var(--inline-edit-pad);
+  margin-inline-start: calc(-1 * var(--inline-edit-padding));
+  padding: 0 var(--inline-edit-padding);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -110,7 +110,7 @@ html:not(.js) .inline-edit__cancel {
 }
 
 .inline-edit__text:hover:not(:disabled) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .inline-edit__text:disabled {

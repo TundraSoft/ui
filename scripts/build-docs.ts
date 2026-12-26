@@ -23,6 +23,7 @@ import { cssHooks, SHARED_CSS, sharedHooks } from "../examples/docs/css-hooks.ts
 import { type EventDoc, jsHooks, sharedEvents } from "../examples/docs/js-hooks.ts";
 import { withRecipeHtml } from "../examples/docs/recipe-html.ts";
 import {
+  checkDescribed,
   checkTables,
   code,
   docText,
@@ -35,6 +36,7 @@ import {
   propsTable,
   type TsType,
   typeRepr,
+  undescribed,
 } from "./reference-markdown.ts";
 
 type Decl = {
@@ -113,6 +115,20 @@ for (const [fileUrl, { symbols }] of Object.entries(api.nodes)) {
   }
 }
 modules.sort((a, b) => a.group.localeCompare(b.group) || a.id.localeCompare(b.id));
+
+/**
+ * Props and functions allowed to have no description, as
+ * `"components/x/x.ts XProps.name": "why"`. Only for one whose effect the code
+ * does not settle; an entry that is described by now fails the build.
+ */
+const UNDESCRIBED: Record<string, string> = {};
+
+// Before anything is written: every exported prop and function says what it is.
+checkDescribed(
+  Object.entries(api.nodes).filter(([url]) => modules.some((m) => m.file === rel(url)))
+    .flatMap(([url, { symbols }]) => undescribed(rel(url), symbols)),
+  UNDESCRIBED,
+);
 
 const exportPath = (m: Module): string => {
   if (m.group === "components") return `@tundralibs/ui/${m.id}`;

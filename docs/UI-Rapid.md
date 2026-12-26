@@ -52,24 +52,24 @@ const app = await Application.initialize({
 pass), then the body with a skip link to `#main-content`, your page, the shared `ToastRegion`, rAPId's runtime, the
 optional history/live modules, `ui.js`, and your own scripts — all `defer`red. Options:
 
-| Option                   | Meaning                                                                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `assets`                 | `"cdn"` (default) — pinned jsDelivr URLs with `integrity`; or a prefix like `"/ui"` — `view.asset()` URLs under a fingerprinted static mount.      |
-| `stylesheets`, `scripts` | Extra files. A path starting with `/` goes through `view.asset()`; a full URL is used as is. A script may be `{ src, integrity }`.                 |
-| `head`                   | Extra `<head>` markup for every page (favicon, preconnects, analytics), fixed or `(data, view) => Html \| undefined`.                              |
-| `bodyEnd`                | Markup just before `</body>`, after every script the core loads (embeds, deferred tags), fixed or `(data, view) => Html \| undefined`.             |
-| `history`, `live`        | Also load `/__rapid/history.js` / `/__rapid/live.js`. Pair with `ui.history` / `ui.live`.                                                          |
-| `toastRegion`            | The page's `ToastRegion`, on by default: `false` for none, or its props (`position`, `stack`, `hotkey`, `labels`, `notices`).                      |
-| `confirmDialog`          | The page's `ConfirmModal`, on by default, which every `data-confirm` asks in: `false` for the browser's own `confirm()`, or its props to word it.  |
-| `actionSheet`            | `true` (or props) renders the `ActionSheet` an `ActionStrip`'s phone kebab opens. Default off: the kebab then unfolds the icons in place.          |
-| `shortcutsDialog`        | `true` (or props) renders the `ShortcutsDialog` that `?` opens. Default off.                                                                       |
-| `lockScreen`             | `LockScreenProps`, or `(data, view) => LockScreenProps \| undefined` (nothing on a signed-out page). Default off.                                  |
-| `viewport`               | The viewport meta's content, default `width=device-width, initial-scale=1`. Add `viewport-fit=cover` when the page reads `env(safe-area-inset-*)`. |
-| `labels`                 | The shell's one text of its own: `{ skipLink }`.                                                                                                   |
-| `lang`                   | `<html lang>`, default `en`.                                                                                                                       |
-| `htmlAttrs`, `bodyAttrs` | Attributes on `<html>` / `<body>`, fixed or `(data, view) => Attrs` — a saved `data-theme`, a site's `data-theme-default`, `<body data-*>`.        |
-| `consent`                | `ConsentBannerProps`: every page carries the [consent banner](./UI-Components.md#consentbanner); analytics load only after Accept.                 |
-| `loadingBar`             | `true` renders the [loading bar](./UI-Components.md#livestatus-loadingbar): a thin bar across the top while a swap is in flight. Default off.      |
+| Option                   | Meaning                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `assets`                 | `"cdn"` (default) — pinned jsDelivr URLs with `integrity`; or a prefix like `"/ui"` — `view.asset()` URLs under a fingerprinted static mount.          |
+| `stylesheets`, `scripts` | Extra files. A path starting with `/` goes through `view.asset()`; a full URL is used as is. A script may be `{ src, integrity }`.                     |
+| `head`                   | Extra `<head>` markup for every page (favicon, preconnects, analytics), fixed or `(data, view) => Html \| undefined`.                                  |
+| `bodyEnd`                | Markup just before `</body>`, after every script the core loads (embeds, deferred tags), fixed or `(data, view) => Html \| undefined`.                 |
+| `history`, `live`        | Also load `/__rapid/history.js` / `/__rapid/live.js`. Pair with `ui.history` / `ui.live`.                                                              |
+| `toastRegion`            | The page's `ToastRegion`, on by default: `false` for none, or its props (`position`, `stack`, `hotkey`, `labels`, `notices`).                          |
+| `confirmDialog`          | The page's `ConfirmModal`, on by default, which every `data-confirm` asks in: `false` for the browser's own `confirm()`, or its props to word it.      |
+| `actionSheet`            | `true` (or props) renders the `ActionSheet` an `ActionStrip`'s phone kebab opens. Default off: the kebab then unfolds the icons in place.              |
+| `shortcutsDialog`        | `true` (or props) renders the `ShortcutsDialog` that `?` opens. Default off.                                                                           |
+| `lockScreen`             | `LockScreenProps`, or `(data, view) => LockScreenProps \| undefined` (nothing on a signed-out page). Default off.                                      |
+| `viewport`               | The viewport meta's content, default `width=device-width, initial-scale=1`. Add `viewport-fit=cover` when the page reads `env(safe-area-inset-*)`.     |
+| `labels`                 | The shell's one text of its own: `{ skipLink }`.                                                                                                       |
+| `lang`                   | `<html lang>`, default `en`.                                                                                                                           |
+| `htmlAttrs`, `bodyAttrs` | Attributes on `<html>` / `<body>`, fixed or `(data, view) => Attrs` — a saved `data-theme`, a site's `data-theme-default`, `<body data-*>`.            |
+| `consent`                | `ConsentBannerProps`: every page carries the [consent banner](./UI-Components-Feedback.md#consentbanner); analytics load only after Accept.            |
+| `loadingBar`             | `true` renders the [loading bar](./UI-Components-Feedback.md#livestatus-loadingbar): a thin bar across the top while a swap is in flight. Default off. |
 
 A route adds its own with the object form of `template` (rAPId ≥ 0.20): `head` and `bodyEnd`, each `Html` or a function
 of the page's data and the view, reach the core as `data.head` / `data.bodyEnd` and render after the core's own — a
@@ -229,6 +229,31 @@ app.post("/members/invite", { template: MembersTable }, async (ctx) => ({
 
 A page without a region, or with `ToastRegion({ notices: false })`, leaves the event to the app.
 
+Swaps toast it already; a full page does not. When a handler redirects instead (no script), rAPId keeps the notice in a
+signed cookie, which needs the application's `secret`, and hands it to the next page as `view.notice`. Showing it there
+is the app's choice, and the page frame is the place for it:
+
+```ts
+import { html } from "@tundralibs/rapid/ui";
+import { Alert } from "@tundralibs/ui/alert";
+import { StackedLayout } from "@tundralibs/ui/layouts/stacked";
+import { asRapidLayout } from "@tundralibs/ui/templates/layout";
+
+export const noticeLayout = asRapidLayout((body, _data, { notice }) =>
+  StackedLayout({
+    content: html`<div class="stack stack--lg">${
+      notice && Alert({
+        tone: notice.kind === "error" ? "danger" : notice.kind,
+        body: notice.text,
+        dismissible: true,
+      })
+    }${body}</div>`,
+  })
+);
+```
+
+A swapped fragment never carries `view.notice`, so the message cannot show twice.
+
 ### Uploads and progress
 
 A form that holds a file input posts real `multipart/form-data`. rAPId 0.4+ streams it over `XMLHttpRequest` and emits
@@ -284,7 +309,8 @@ const { picked, created } = picksFrom(body, "stops"); // option values, and text
 
 `Input({ validateAction: "/fragments/check-handle" })` is the async check: the validator POSTs `handle=<value>`
 (urlencoded, with the CSRF header the runtime uses) on blur once the native rules pass; answer with the message as plain
-text, or an empty body when fine — the example app's route is three lines.
+text, or an empty body when fine — the example app's route is three lines. What the page itself checks is in
+[Validation](./UI-Components-Forms.md#validation).
 
 `Input({ type: "date" })` renders the `DatePicker` (its hidden input carries the name and ISO value); `Otp` submits one
 `autocomplete="one-time-code"` field; `Editor` submits Markdown or HTML through its textarea.
@@ -293,14 +319,18 @@ text, or an empty body when fine — the example app's route is three lines.
 
 ## CSRF
 
-rAPId's `csrf()` middleware refuses a POST that does not carry the token it issued. Turn it on outside `session()`, so a
-token follows the session it belongs to:
+rAPId's `csrf()` middleware refuses a POST that does not carry the token it issued, with a 403. Turn it on outside
+`session()`, so a token follows the session it belongs to:
 
 ```ts
 import { csrf, session } from "@tundralibs/rapid/middlewares";
 
 app.use(csrf(), session());
 ```
+
+The token is signed with the application's `secret`: a string of 32 characters or more, from the environment, never from
+a file in the repository. Without one, every request answers 500. The cookie is `Secure`, which Safari drops over plain
+http even on your own machine: `csrf({ secure: false })` is for that case alone.
 
 A token reaches the server in one of two ways:
 
@@ -325,6 +355,10 @@ name: `Form`, `DataTable`, `RowActions`, `ActionStrip`, `Card({ menu })`, `CardE
 `ContextMenu`, `Dropdown`, `Menu`, `Menubar`, `Sidebar`, `Explorer`, `Inbox`, `InboxItem`, `InlineEdit`, `Kanban`,
 `ListGroup`, `SwipeRow` and the `LockScreen`'s sign-out. `createLayoutTemplate()` reads `view.csrfToken` itself. For a
 `<form>` you write by hand, `CsrfField({ token: view.csrfToken })` is the hidden field alone.
+
+The example app does all of this: `appRoutes()` in `examples/app/app.ts` hands `view.csrfToken` to every form it
+renders, and `test-app.ts` checks that a POST without a token is refused and that a swap and a post without script both
+pass.
 
 A token belongs to one session, so render it in the request and never cache the markup around it. If you rename the
 cookie or the header, say so in three places: the middleware (`csrf({ cookie, header })`), the application

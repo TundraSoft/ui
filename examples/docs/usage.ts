@@ -553,6 +553,20 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
   "components/combobox": [
     {
+      title: "An optional filter that can be emptied",
+      note: "`clearable` puts a × in a single field while it holds a pick; it fires `combobox:change` with no value.",
+      render: () =>
+        Combobox({
+          id: "city",
+          name: "city",
+          label: "City",
+          placeholder: "Any city",
+          clearable: true,
+          value: "accra",
+          options: [{ value: "accra", label: "Accra" }, { value: "lagos", label: "Lagos" }],
+        }),
+    },
+    {
       title: "Tags with a category: a create form, saved by a route",
       render: () =>
         html`${
@@ -759,7 +773,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             labels: { placeholder: "Jump to…" },
             items: [
               { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
-              { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
+              { label: "Contoso Ltd", group: "Clients", mark: "CL", href: "/clients/contoso" },
             ],
           })}
         `,
@@ -770,7 +784,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         CommandList({
           id: "palette",
           query: "con",
-          items: [{ label: "Contoso Ltd", badge: "CL", href: "/clients/contoso" }],
+          items: [{ label: "Contoso Ltd", mark: "CL", href: "/clients/contoso" }],
         }),
     },
   ],
@@ -1059,8 +1073,17 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "A due date",
       note:
-        'Without `buildMonthHref`/`buildDayHref` the picker runs on the client; the hidden input carries the ISO value under `name`. `Input({ type: "date" })` renders this.',
+        'Without `buildMonthHref`/`buildDayHref` the picker runs on the client: the date is typed or picked, and posts as ISO under `name`. `Input({ type: "date" })` renders this.',
       render: () => DatePicker({ id: "due", name: "due", value: "2026-10-15", min: "2026-09-18", today: "2026-09-18" }),
+    },
+    {
+      title: "Month first, and a birth date",
+      note:
+        '`format` is how the date is written; what posts stays `yyyy-mm-dd`. Set it once for an app with `withLabels(DatePicker, { format: "mm/dd/yyyy" })`. `calendar: false` leaves the calendar out where typing is quicker.',
+      render: () =>
+        html`${DatePicker({ id: "ships", name: "ships", format: "mm/dd/yyyy", today: "2026-09-18" })}${
+          DatePicker({ id: "born", name: "born", calendar: false, max: "2026-09-18", today: "2026-09-18" })
+        }`,
     },
     {
       title: "A reporting range with presets",
@@ -1826,7 +1849,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             {
               href: "/docs",
               label: "Docs",
-              items: [{ href: "/docs/start", label: "Getting started" }, {
+              children: [{ href: "/docs/start", label: "Getting started" }, {
                 href: "/docs/api",
                 label: "API reference",
                 active: true,
@@ -1847,7 +1870,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           hover: true,
           links: [{
             label: "Company",
-            items: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
+            children: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
           }],
         }),
     },
@@ -2105,7 +2128,7 @@ const ownUsage: Record<string, UsageExample[]> = {
       render: () =>
         Sidebar({
           id: "console-nav",
-          brand: "Brevily",
+          brand: "Acme",
           head: html`${
             Button({
               label: html`<span class="sidebar__label">Create link</span>`,
@@ -2283,8 +2306,9 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A word that follows the state",
-      note: "Both words are rendered; CSS shows the one matching the checkbox, so no script swaps the text.",
-      render: () => Switch({ name: "analytics", checked: true, labels: { on: "On", off: "Off" } }),
+      note:
+        "Both words are rendered (`labels` replaces On and Off); CSS shows the one matching the checkbox, so no script swaps the text.",
+      render: () => Switch({ name: "analytics", checked: true, showState: true }),
     },
   ],
   "components/tabs": [

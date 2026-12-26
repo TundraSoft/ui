@@ -15,7 +15,7 @@ Navbar(props: NavbarProps): Html
 ```
 
 The top bar: brand, links, actions, and a menu the links collapse into
-below 768px. A link with `items` opens a dropdown of links, one with
+below 768px. A link with `children` opens a dropdown of links, one with
 `mega` a panel as wide as the bar (navbar.js: click, Escape, focus and
 outside-press handling, optional `hover`); in the phone menu both are
 collapsible sections in flow. A link `active` inside a panel marks its
@@ -35,24 +35,24 @@ One column of a mega panel: an optional heading over a list of links.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `title` | `string` |  |  | The heading above the column's links. |
-| `items` | `NavbarLink[]` | yes |  | The column's links. `description` and `icon` apply; a link's own `items` / `mega` do not (one level). |
+| `items` | `NavbarLink[]` | yes |  | The column's links. `description` and `icon` apply; a link's own `children` / `mega` do not (one level). |
 
 ### `NavbarLink`
 
 A link of the bar. Plain (`href` + `label`), or a parent that opens a
-panel: `items` for a dropdown of links, `mega` for a wide panel.
+panel: `children` for a dropdown of links, `mega` for a wide panel.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `href` | `string` |  |  | Where the link goes. Optional only on a parent (`items` / `mega`): without it the parent is a button that opens the panel; with it the parent stays a link (to the section's index page) and a small disclosure button beside it opens the panel. |
+| `href` | `string` |  |  | Where the link goes. Optional only on a parent (`children` / `mega`): without it the parent is a button that opens the panel; with it the parent stays a link (to the section's index page) and a small disclosure button beside it opens the panel. |
 | `label` | `string` | yes |  | The link's text. |
 | `active` | `boolean` |  |  | The page being shown. On a link inside a panel it also marks the panel's parent as the current section. |
 | `description` | `string` |  |  | Inside a panel: a line of text under the label. |
 | `icon` | `IconSlot` |  |  | An icon before the label, by name or as markup — on a top-level link as well as inside a panel. |
 | `badge` | `string \| number \| Html` |  |  | A top-level link's count or short status after the label ("Inbox 3"): a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. |
 | `badgeTone` | `BadgeTone` |  | `"neutral"` | Variant of a string/number `badge`. |
-| `items` | `NavbarLink[]` |  |  | A dropdown of links under this one (each takes `description` and `icon`). |
-| `mega` | `Html \| NavbarMegaColumn[]` |  |  | A wide panel spanning the navbar instead of a dropdown: titled columns of links, or markup of your own. Wins over `items`. With `overflow: "more"`, markup of your own cannot be copied into the More panel: such a link folds there as one link to its `href`, and one without an `href` never folds. |
+| `children` | `NavbarLink[]` |  |  | A dropdown of links under this one (each takes `description` and `icon`). |
+| `mega` | `Html \| NavbarMegaColumn[]` |  |  | A wide panel spanning the navbar instead of a dropdown: titled columns of links, or markup of your own. Wins over `children`. With `overflow: "more"`, markup of your own cannot be copied into the More panel: such a link folds there as one link to its `href`, and one without an `href` never folds. |
 | `featured` | `Html` |  |  | Mega panel only: a slot beside the columns (below them under 992px) — a promo card, the latest post. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the link — or, for a parent without `href`, on its button (`data-action` + `data-target` + `data-push` for a swap). |
 
@@ -104,7 +104,7 @@ type NavbarOverflow = "more"
 | `links` | `NavbarLink[]` |  |  | The bar's links; below 768px they fold into the menu behind the toggle. |
 | `actions` | `string \| Html` |  |  | Extra content pinned to the end, e.g. a user menu or theme switch. |
 | `menuActions` | `Html` |  |  | Controls that move into the collapsed phone menu (below 768px), after the links — where `actions` has run out of room. Hidden on wider screens. The usual pairing: the same control in `actions` carries `hide-md`, so each width shows it exactly once. Renders the menu toggle even when there are no `links`. |
-| `hover` | `boolean` |  |  | Panels (`items` / `mega`) also open when a mouse rests on their link and close shortly after it leaves. Never the only way: a click, a tap and the keyboard work the same with or without it. |
+| `hover` | `boolean` |  |  | Panels (`children` / `mega`) also open when a mouse rests on their link and close shortly after it leaves. Never the only way: a click, a tap and the keyboard work the same with or without it. |
 | `scroll` | `NavbarScroll` |  |  | The sticky bar reacts to the page scrolling. `shadow`: a shadow once the page has scrolled (a CSS scroll-driven animation where the browser has one, navbar.js otherwise). `hide`: it slides up out of view while the page scrolls down and comes back as soon as it scrolls up — never while focus is inside it, a panel or the phone menu is open; focus arriving in it brings it back. Inside a layout header the header moves. |
 | `indicator` | `boolean` |  |  | From 768px a bar under the current top-level link that glides to the link the pointer is over and back (keyboard focus moves it at once). |
 | `overflow` | `NavbarOverflow` |  |  | `more`: from 768px, top-level links that do not fit fold into a trailing "More" panel (`labels.more`), last first, and come back as room returns (navbar.js measures). Without the script nothing folds. |
@@ -185,7 +185,7 @@ Navbar({
     {
       href: "/docs",
       label: "Docs",
-      items: [{ href: "/docs/start", label: "Getting started" }, {
+      children: [{ href: "/docs/start", label: "Getting started" }, {
         href: "/docs/api",
         label: "API reference",
         active: true,
@@ -302,7 +302,7 @@ Navbar({
   hover: true,
   links: [{
     label: "Company",
-    items: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
+    children: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
   }],
 })
 ```

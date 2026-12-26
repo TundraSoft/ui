@@ -14,11 +14,11 @@ export type TimelineStatus = "done" | "current" | "pending";
 
 /** The words a `Timeline` says of its own: an item's status, read before its title. */
 export type TimelineLabels = {
-  /** @default "Done:" */
+  /** Read before the title of a `done` item. @default "Done:" */
   done: string;
-  /** @default "Current step:" */
+  /** Read before the title of the `current` item. @default "Current step:" */
   current: string;
-  /** @default "Upcoming:" */
+  /** Read before the title of a `pending` item. @default "Upcoming:" */
   pending: string;
 };
 
@@ -29,7 +29,9 @@ export const TIMELINE_LABELS: TimelineLabels = { done: "Done:", current: "Curren
 export type TimelineTone = Tone;
 
 export type TimelineItem = {
+  /** The item's heading. */
   title: string | Html;
+  /** A short line under the title, such as a time or an author. */
   meta?: string | Html;
   /** A line or two under the title — what happened, what happens next. */
   text?: string | Html;
@@ -51,7 +53,9 @@ export type TimelineItem = {
 };
 
 export type TimelineProps = {
+  /** The list's id. */
   id?: string;
+  /** The events or steps, in the order shown. */
   items: TimelineItem[];
   /** Built-in text, any subset replaced (see {@link TimelineLabels}). */
   labels?: Partial<TimelineLabels>;

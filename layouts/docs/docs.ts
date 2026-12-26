@@ -27,6 +27,7 @@ export const DOCS_LAYOUT_LABELS: DocsLayoutLabels = {
 };
 
 export type DocsLayoutProps = {
+  /** The header across the top of the frame, usually a `Navbar`; the drawer button is added in front of it. */
   header?: Html;
   /**
    * A full-width second row under the header: an announcement or ticker
@@ -36,12 +37,17 @@ export type DocsLayoutProps = {
   subheader?: Html;
   /** A `Sidebar` component whose `id` equals `navId`. */
   nav: Html;
+  /** The `id` of the `Sidebar` in `nav`: the drawer button and the backdrop act on it. */
   navId: string;
+  /** The page itself, inside an `<article>` in the `<main>`. */
   content: Html;
   /** "On this page" links. */
   toc?: Html;
+  /** Under the frame's body, in a `<footer>`. Without it there is no footer. */
   footer?: Html;
+  /** `false` lets the header scroll away with the page. @default true */
   stickyHeader?: boolean;
+  /** The id of the `<main>`, for skip links and swaps; the contents panel is `<contentId>-toc`. @default "main-content" */
   contentId?: string;
   /**
    * The drawer button's glyph, in place of the three-line `menu` icon —

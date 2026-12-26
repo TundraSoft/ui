@@ -55,7 +55,7 @@ Toolbar({
 <div class="toolbar">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input input--sm" data-table-search="" placeholder="Search invoices">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+    <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" hidden="">
       <svg width="14" height="14" …>…</svg>
     </button>
   </span>
@@ -116,4 +116,4 @@ Toolbar({
 
 Classes defined by `components/toolbar/toolbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table__toolbar`, `.datepicker`, `.datepicker__trigger`, `.input`, `.input-clear`, `.input-group`, `.input-icon`, `.select`, `.toolbar`, `.toolbar__end`
+`.data-table__toolbar`, `.datepicker`, `.datepicker__field`, `.datepicker__trigger`, `.input`, `.input-clear`, `.input-group`, `.input-icon`, `.select`, `.toolbar`, `.toolbar__end`

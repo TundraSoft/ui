@@ -42,13 +42,14 @@ A fragment of `<li>`s without an element of its own, so it takes no
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string \| Html` | yes |  |  |
+| `label` | `string \| Html` | yes |  | The row's text. |
 | `href` | `string` |  |  | A link — the row navigates. Without one the row only selects / toggles. |
 | `icon` | `IconSlot` |  |  | Leading icon: a kit icon by name (`"folder"`), or any `Html`. |
-| `children` | `TreeNode[]` |  |  |  |
+| `children` | `TreeNode[]` |  |  | The nodes under this one, which makes it a parent. |
 | `expanded` | `boolean` |  |  | Render this parent open. Without JS every parent is open. |
-| `selected` | `boolean` |  |  | The current item (`aria-selected`, `aria-current` on a link). |
-| `badge` | `string \| number \| Html` |  |  | At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). |
+| `active` | `boolean` |  |  | The current item (`aria-selected`, `aria-current` on a link). |
+| `disabled` | `boolean` |  |  | A node that cannot be used: listed (`aria-disabled`), but a click does nothing, the arrow keys and type-ahead pass it, and its `href` is not rendered. Its branch cannot be opened or closed; render it `expanded` and the children stay usable, each unless it is `disabled` itself. |
+| `badge` | `string \| number \| Html` |  |  | At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). Text or a number is plain small text here, not the pill other components draw; pass a `Badge` as `Html` for one. |
 | `action` | `string` |  |  | A lazy branch: a parent whose children the server sends on first expand. tree.js fetches this URL through `rapid.swap()` into the branch's group (`<item id>-group`, inner HTML) and the route answers `TreeBranch({ parentId, level, items })`. Leave `children` unset. Without the runtime (or the script) the branch cannot open — give the node an `href` to a page that lists it too. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<li>`; a `class` merges. |
 
@@ -109,18 +110,19 @@ Tree({
       icon: Icon("folder", { size: 16 }),
       expanded: true,
       children: [
-        { label: "app.ts", icon: Icon("file", { size: 16 }), href: "/files/src/app.ts", selected: true },
+        { label: "app.ts", icon: Icon("file", { size: 16 }), href: "/files/src/app.ts", active: true },
         { label: "routes.ts", icon: Icon("file", { size: 16 }), href: "/files/src/routes.ts" },
       ],
     },
     { label: "README.md", icon: Icon("file", { size: 16 }), href: "/files/README.md" },
+    { label: "secrets.env", icon: Icon("lock", { size: 16 }), disabled: true },
   ],
 })
 ```
 
 ```html
 <ul class="tree" id="files" role="tree" aria-label="Files" data-tree>
-  <li class="tree__item tree__item--parent" id="files-0" role="treeitem" aria-level="1" aria-setsize="2" aria-posinset="1" aria-selected="false" aria-expanded="true" tabindex="-1" data-tree-expanded="">
+  <li class="tree__item tree__item--parent" id="files-0" role="treeitem" aria-level="1" aria-setsize="3" aria-posinset="1" aria-selected="false" aria-expanded="true" tabindex="-1" data-tree-expanded="">
     <div class="tree__row">
       <button type="button" class="tree__toggle" tabindex="-1" aria-hidden="true" aria-controls="files-0-group" data-tree-toggle>
         <svg width="14" height="14" …>…</svg>
@@ -135,7 +137,7 @@ Tree({
       </span>
     </div>
     <ul class="tree__group" role="group" id="files-0-group">
-      <li class="tree__item tree__item--selected" id="files-0-0" role="treeitem" aria-level="2" aria-setsize="2" aria-posinset="1" aria-selected="true" tabindex="0">
+      <li class="tree__item" id="files-0-0" role="treeitem" aria-level="2" aria-setsize="2" aria-posinset="1" aria-selected="true" tabindex="0">
         <div class="tree__row">
           <span class="tree__spacer"></span>
           <a class="tree__link" href="/files/src/app.ts" tabindex="-1" aria-current="page">
@@ -163,7 +165,7 @@ Tree({
       </li>
     </ul>
   </li>
-  <li class="tree__item" id="files-1" role="treeitem" aria-level="1" aria-setsize="2" aria-posinset="2" aria-selected="false" tabindex="-1">
+  <li class="tree__item" id="files-1" role="treeitem" aria-level="1" aria-setsize="3" aria-posinset="2" aria-selected="false" tabindex="-1">
     <div class="tree__row">
       <span class="tree__spacer"></span>
       <a class="tree__link" href="/files/README.md" tabindex="-1">
@@ -176,6 +178,19 @@ Tree({
       </a>
     </div>
   </li>
+  <li class="tree__item tree__item--disabled" id="files-2" role="treeitem" aria-level="1" aria-setsize="3" aria-posinset="3" aria-selected="false" aria-disabled="true" tabindex="-1">
+    <div class="tree__row">
+      <span class="tree__spacer"></span>
+      <span class="tree__link">
+        <span class="tree__label">
+          <span class="tree__icon">
+            <svg width="16" height="16" …>…</svg>
+          </span>
+          <span class="tree__text">secrets.env</span>
+        </span>
+      </span>
+    </div>
+  </li>
 </ul>
 ```
 
@@ -183,7 +198,7 @@ Tree({
 
 Classes defined by `components/tree/tree.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.tree`, `.tree--lg`, `.tree--md`, `.tree__badge`, `.tree__group`, `.tree__group--lazy`, `.tree__icon`, `.tree__item`, `.tree__item--parent`, `.tree__item--selected`, `.tree__label`, `.tree__link`, `.tree__row`, `.tree__spacer`, `.tree__status`, `.tree__text`, `.tree__toggle`
+`.js`, `.tree`, `.tree--lg`, `.tree--md`, `.tree__badge`, `.tree__group`, `.tree__group--lazy`, `.tree__icon`, `.tree__item`, `.tree__item--disabled`, `.tree__item--parent`, `.tree__label`, `.tree__link`, `.tree__row`, `.tree__spacer`, `.tree__status`, `.tree__text`, `.tree__toggle`
 
 ## Behaviour
 

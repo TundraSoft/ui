@@ -70,7 +70,7 @@ nothing. Build it with `html` like any template (values stay escaped).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `assets` | `CoreAssets` |  |  |  |
+| `assets` | `CoreAssets` |  | `"cdn"` | Where `ui.css` and `ui.js` load from: the jsDelivr CDN, or a URL prefix the app serves them at (see [`CoreAssets`](#coreassets)). |
 | `lang` | `string` |  | `"en"` | `<html lang>`. |
 | `stylesheets` | `readonly string[]` |  |  | Extra stylesheets after ui.css — a theme override file, fonts. A path starting with `/` is passed through `view.asset()`; anything else (a full URL) is used verbatim. |
 | `scripts` | `readonly (string \| { src: string; integrity?: string })[]` |  |  | Extra scripts after ui.js, same path rules as `stylesheets`. An object form carries a subresource-integrity hash for a third-party CDN script (e.g. `APEXCHARTS` from `@tundralibs/ui/chart`). |

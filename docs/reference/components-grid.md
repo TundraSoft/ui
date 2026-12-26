@@ -105,18 +105,18 @@ column — 12rem / 16rem / 20rem (`--grid-min-item` retunes it).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `items` | `Html[]` | yes |  |  |
+| `items` | `Html[]` | yes |  | The cells, in order, usually one `GridCol` each. |
 | `phoneColumns` | `GridPhoneColumns` |  | `"1"` | Below 768px the grid is one column (every item full width) unless this says `"2"`: then items sit two-up — stat tiles, small cards — instead of stacking one tall tile per row. |
 | `gap` | `GridGap` |  | `"md"` | The gutter between cells. |
 | `minItem` | `GridItemSize` |  |  | Auto-fit tiles instead of 12 columns: as many equal columns as fit, each at least this wide, a phone getting one. `GridCol` spans are ignored in this mode — every item takes one column. For tiles that are not cards (stats, links, logos); a set of cards is a `CardGrid`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `GridColProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `span` | `GridColSpan \| GridColSpans` |  |  | How many of the 12 columns the cell spans. A number applies from 768px (`col-N`; below that every cell is full width, or two-up with `phoneColumns`). An object sets a span per breakpoint, mobile first (`col-xs-N` … `col-xxl-N`): `{ xs: 6, md: 4, xl: 3 }`. |
-| `content` | `Html` | yes |  |  |
+| `content` | `Html` | yes |  | What the cell holds. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage

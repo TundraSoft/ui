@@ -65,11 +65,11 @@ Extends `ActionConfirm`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  |  | A parent's sublist id, in place of `<menu id>-sub-<index path>`; other items ignore it (an id for the link or button goes in `attrs`). |
-| `label` | `string \| Html` | yes |  |  |
+| `label` | `string \| Html` | yes |  | The item's text. |
 | `href` | `string` |  |  | Where the item goes. On a parent the link and a disclosure button stand side by side; in a `menu` container, where one item cannot be both, the parent opens its submenu and the link is the submenu's first item. |
 | `icon` | `string \| Html` |  |  | Before the label: markup, or an icon by name (built in or added with `registerIcons()`, drawn at 16px). Any other string is shown as text. |
 | `active` | `boolean` |  |  | The current page (`aria-current="page"`). |
-| `children` | `MenuItem[]` |  |  |  |
+| `children` | `MenuItem[]` |  |  | The entries of a submenu, which makes the item a parent. |
 | `expanded` | `boolean` |  |  | Render a parent with its sublist open (e.g. the section the current page lives in). menu.js also opens it when a child matches the URL. |
 | `badge` | `string \| number \| Html` |  |  | A count or short status after the label (`Tickets 6`; a parent can carry its children's sum). A string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. It sits outside `.menu__link-label`, so the collapsed rail's flyout title and link tooltip read the label alone, and the rail hides it. |
 | `badgeTone` | `BadgeTone` |  | `"neutral"` | Variant of a string/number `badge`. |
@@ -78,7 +78,7 @@ Extends `ActionConfirm`.
 | `disabled` | `boolean` |  |  | Shown but not usable: `aria-disabled`, no `href`, skipped by the arrow keys, its click ignored. |
 | `danger` | `boolean` |  |  | A destructive item, in the danger colour. Make it a `post`, never a link. |
 | `separator` | `boolean` |  |  | A rule between groups; every other field is ignored. Use [`MENU_SEPARATOR`](#constants). |
-| `shortcut` | `string` |  |  | A keyboard shortcut (`"⌘+E"`, `"g i"`): drawn as `ShortcutKeys` at the row's end and bound through `shortcutAttrs({ activate: true })`, so typing it presses the item — even while its menu is closed — and the page's `?` dialog lists it. |
+| `shortcut` | `string` |  |  | A keyboard shortcut (`"mod+E"`, `"g i"`): drawn as `ShortcutKeys` at the row's end and bound through `shortcutAttrs({ activate: true })`, so typing it presses the item — even while its menu is closed — and the page's `?` dialog lists it. |
 | `shortcutGroup` | `string` |  | the dialog's "Other" | The `?` dialog's heading for `shortcut`. |
 | `post` | `string` |  |  | POST to this URL: a submit button in its own small form carrying the CSRF field (`MenuProps.csrfToken`) and `fields`. A plain POST (PRG) unless `target` makes it a swap. Not inside another `<form>`. |
 | `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields the POST carries. |
@@ -101,7 +101,7 @@ The words a `Menu` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `items` | `MenuItem[]` | yes |  |  |
+| `items` | `MenuItem[]` | yes |  | The entries, in order. |
 | `id` | `string` |  |  | Base for the sublist ids (`<id>-sub-<index path>`). Deterministic — a module-level counter would drift across server renders and break `data-toggle`/`aria-controls` after a swap (§4). Defaults to "menu"; set it when a page has more than one Menu with submenus. |
 | `menu` | `boolean` |  |  | Render for a container whose role is `menu` (a Dropdown or ContextMenu panel, a Menubar panel): the lists and rows become `role="none"`, the items `menuitem` / `menuitemcheckbox` / `menuitemradio`, separators `separator`, and a parent a `menuitem` with `aria-haspopup="menu"` whose sublist is itself a `menu` (→ opens it, ← comes back). |
 | `size` | `MenuSize` |  | `"md"` | Row height. |

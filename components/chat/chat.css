@@ -452,6 +452,19 @@
   margin: 0;
 }
 
+/* The keys reminder is wrong under a finger: Enter breaks the line there
+   (chat.js). On a touch screen it is never drawn; on a screen with both it
+   keeps its room, so the composer does not move under the press. */
+@media (pointer: coarse) {
+  .chat__hint--keys {
+    display: none;
+  }
+}
+
+.chat__composer.is-touch > .chat__hint--keys {
+  visibility: hidden;
+}
+
 .chat__error {
   margin: 0;
 }

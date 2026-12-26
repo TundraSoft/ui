@@ -24,7 +24,7 @@ export type SplitPaneProps = {
   start: Html;
   /** The second pane (right / bottom). */
   end: Html;
-  /** @default "horizontal" */
+  /** Side by side or one above the other, see {@link SplitPaneOrientation}. @default "horizontal" */
   orientation?: SplitPaneOrientation;
   /** Start pane's share, in percent. @default 50 */
   initial?: number;

@@ -10,10 +10,19 @@
  * level is reported through setCustomValidity so form.js shows the
  * message inline like any other rule. Input is handled in the capture
  * phase so the validity is already updated when form.js (a bubbling
- * listener) reads it for the same keystroke. A Caps Lock notice
+ * listener) reads it for the same keystroke. A new level is announced
+ * (uiLive, politely) once the typing pauses. A Caps Lock notice
  * ([data-password-caps]) shows while the key is on and the field focused.
  *
- * Masks ([data-mask], Input({ mask })): phone, date, time, currency, card,
+ * Whole values in a split field ([data-email-local], Input({ domains });
+ * [data-tel-national], Input({ countries })): a pasted "me@acme.com" or
+ * "+44 20 7946 0958" is split, the Select set and the rest left in the
+ * field; a typed one is split when the field is left. A domain or a code
+ * that is not offered stays as typed (or as rendered), with a custom validity
+ * (data-label-email-domain-refused, `{list}` the domains;
+ * data-label-country-code-refused).
+ *
+ * Masks ([data-mask], Input({ mask })): phone, time, currency, card,
  * postcode and custom patterns are formatted as typed, with the caret
  * kept after the same characters; `data-mask-raw` submits the raw value
  * through a hidden input the script adds. See the "masks" section.
@@ -28,7 +37,7 @@
  * English here is for hand-written markup that left it out: the toggle's
  * data-label-show / data-label-hide, the strength levels' data-label-level-1 … -4,
  * data-label-too-weak on a password input with a floor (a field's own
- * data-msg-strength wins), data-label-mask on a date or time mask (a
+ * data-msg-strength wins), data-label-mask on a time mask (a
  * field's own data-msg-mask wins) and data-label-counter on the counter
  * ("{n} / {max}").
  */
@@ -94,9 +103,30 @@
     }
   }
 
+  // The level is said when it changed and the typing has paused, never per
+  // keystroke; an emptied field says nothing.
+  const STRENGTH_PAUSE = 800;
+  const spokenLevel = new WeakMap(); // input → { timer, level }
+  function speakStrength(input) {
+    const root = input.closest("[data-password]");
+    const line = root?.querySelector("[data-password-label]")?.parentElement;
+    if (!line) return;
+    const state = spokenLevel.get(input) ?? { timer: 0, level: "0" };
+    spokenLevel.set(input, state);
+    clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+      const level = root.dataset.strengthLevel;
+      if (!input.isConnected || level === state.level) return;
+      state.level = level;
+      if (level !== "0") globalThis.uiLive.announce(line.textContent);
+    }, STRENGTH_PAUSE);
+  }
+
   document.addEventListener("input", (event) => {
     const input = event.target;
-    if (input?.matches?.("[data-password] .password__input")) updateStrength(input);
+    if (!input?.matches?.("[data-password] .password__input")) return;
+    updateStrength(input);
+    speakStrength(input);
   }, true);
 
   // The toggle says what it will do ("Show password" / "Hide password"):
@@ -151,6 +181,88 @@
   document.addEventListener("focusout", (event) => {
     if (event.target?.matches?.("[data-password] .password__input")) capsNotice(event.target, false);
   });
+
+  /* ----------------------------------- a whole value in a split field */
+  const SPLIT = "[data-email-local], [data-tel-national]";
+  const refused = new WeakSet(); // fields whose custom validity is ours
+
+  /** The control that posts the other part: the native select, or a single domain's hidden input. */
+  function otherPart(input) {
+    const group = input.closest("[data-email-domains], [data-tel-countries]");
+    return group?.querySelector(".select__native") ?? group?.querySelector("input[type=hidden]");
+  }
+  const offeredBy = (part) =>
+    part.matches("select") ? [...part.options].filter((o) => !o.disabled && o.value).map((o) => o.value) : [part.value];
+
+  /** `{ pick, rest }` for a whole value, `{ pick: undefined }` when its domain or code is not offered, null for a part. */
+  function splitWhole(input, offered) {
+    const text = input.value.trim();
+    if (input.hasAttribute("data-email-local")) {
+      const at = text.indexOf("@");
+      const domain = text.slice(at + 1).trim().toLowerCase();
+      if (at < 1 || !domain) return null;
+      return { pick: offered.find((d) => d.toLowerCase() === domain), rest: text.slice(0, at).trim() };
+    }
+    const digits = text.replace(/\D/g, "");
+    if (!text.startsWith("+") || !digits) return null;
+    const plain = (code) => code.replace(/\D/g, "");
+    // "+1242" before "+1": the longest code that fits.
+    const pick = offered.filter((c) => plain(c) && digits.startsWith(plain(c)))
+      .sort((a, b) => plain(b).length - plain(a).length)[0];
+    if (pick === undefined) return { pick };
+    // The code may be written with separators of its own ("+1 (242) …").
+    let left = plain(pick).length;
+    let i = 0;
+    while (left > 0) if (/\d/.test(text[i++])) left--;
+    const rest = text.slice(i).replace(/^[^\d(]+/, "");
+    return /\d/.test(rest) ? { pick, rest } : null;
+  }
+
+  /** Check a split field for a whole value; `apply` splits it. True when it was split. */
+  function takeWhole(input, apply) {
+    const part = otherPart(input);
+    if (!part || input.disabled || input.readOnly) return false;
+    const offered = offeredBy(part);
+    const whole = splitWhole(input, offered);
+    if (whole && whole.pick === undefined) {
+      const text = input.hasAttribute("data-email-local")
+        ? input.getAttribute("data-label-email-domain-refused") || "Use an address at one of these domains: {list}."
+        : input.getAttribute("data-label-country-code-refused") ||
+          "This country code is not in the list. Enter the number without it.";
+      input.setCustomValidity(globalThis.uiFormat.fill(text, { list: offered.join(", ") }));
+      refused.add(input);
+      return false;
+    }
+    if (refused.delete(input)) input.setCustomValidity("");
+    if (!whole || !apply) return false;
+    input.value = whole.rest;
+    if (part.value !== whole.pick) {
+      part.value = whole.pick;
+      part.dispatchEvent(new CustomEvent("select:refresh", { bubbles: true }));
+      part.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return true;
+  }
+
+  // Capture: split, or refused, before form.js and the counter read the
+  // field. A keystroke only checks: "me@acme.co" may still become
+  // "me@acme.com", so typed text is split once the field is left (or Enter
+  // submits), which `change` comes ahead of.
+  const KEYED = /^(?:insertText|insertCompositionText|delete|history)/;
+  document.addEventListener("input", (event) => {
+    const input = event.target;
+    if (event.isComposing || !input?.matches?.(SPLIT)) return;
+    const pasted = !KEYED.test(event.inputType ?? "");
+    takeWhole(input, pasted);
+    // A refused paste is complete as it is: say so now, not on leaving.
+    if (pasted && refused.has(input)) input.dispatchEvent(new Event("validate:check", { bubbles: true }));
+  }, true);
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (input?.matches?.(SPLIT) && takeWhole(input, true)) {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }, true);
 
   /* ------------------------------------------------------ counter */
   function updateCounter(control) {
@@ -319,7 +431,7 @@
   // the same way — and the caret is put back after the same number of
   // significant characters it followed before. Backspace over a literal
   // the mask inserted skips it and deletes the character before it.
-  // Impossible dates and times, and a fixed shape left half typed, become
+  // An impossible time, and a fixed shape left half typed, become
   // a custom validity, set in the capture phase so form.js reads it fresh
   // on the same keystroke.
   const DIGIT = /[0-9]/;
@@ -387,7 +499,7 @@
   function format(input, text) {
     const kind = input.getAttribute("data-mask");
     const pattern = input.getAttribute("data-mask-pattern");
-    if (kind === "custom" || kind === "date" || kind === "time") return byPattern(text, pattern || "");
+    if (kind === "custom" || kind === "time") return byPattern(text, pattern || "");
     if (kind === "card") {
       // The grouping CardFields uses too (shared/js/card-number.js).
       const out = uiCard.group(text);
@@ -448,14 +560,6 @@
     if (text && text.length < length) {
       bad = "Complete this field.";
       rule = "incomplete";
-    } else if (kind === "date" && text) {
-      const order = input.getAttribute("data-mask-order") || "mdy";
-      const nums = text.split("/").map(Number);
-      const d = nums[order.indexOf("d")];
-      const m = nums[order.indexOf("m")];
-      const y = nums[order.indexOf("y")];
-      const days = new Date(y, m, 0).getDate();
-      if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= days)) bad = "Enter a real date.";
     } else if (kind === "time" && text) {
       const [h, mi] = text.split(":").map(Number);
       if (h > 23 || mi > 59) bad = "Enter a time between 00:00 and 23:59.";
@@ -560,6 +664,7 @@
   // follow it.
   uiReset("input, textarea", (control) => {
     if (control.hasAttribute("data-mask")) applyMask(control, { caret: false });
+    if (control.matches(SPLIT)) takeWhole(control, false);
     if (control.hasAttribute("data-counter")) updateCounter(control);
     if (control.closest("[data-input-clear]")) updateClear(control);
     if (control.matches("[data-password] .password__input")) updateStrength(control);
@@ -567,6 +672,7 @@
   });
 
   uiInit("[data-mask]", prepareMask);
+  uiInit(SPLIT, (input) => takeWhole(input, false));
   uiInit("[data-password] .password__input", (input) => {
     if (input.value) updateStrength(input);
   });

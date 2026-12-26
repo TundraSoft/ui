@@ -16,7 +16,9 @@ ConsentBanner(props: ConsentBannerProps): Html
 
 Asks once whether analytics may run, and runs them only after a yes.
 
-Rendered `hidden`: consent.js shows it to a visitor who has not chosen,
+Rendered `hidden`: consent.js shows it to a visitor who has not chosen
+(a screen reader hears its title and the first sentence of `body`; focus
+stays where it is),
 loads `loaders` on Accept (and on later visits while the choice stands),
 and on Reject withdraws — `gtag('consent', 'update', …denied)` and
 `clarity('consent', false)` when present, the trackers' cookies

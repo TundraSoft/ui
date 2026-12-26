@@ -5,10 +5,11 @@ import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 export type RatioValue = "16x9" | "4x3" | "1x1" | "21x9" | "3x4" | "9x16";
 
 export type RatioProps = {
-  /** @default "16x9" */
+  /** The box's shape, width by height. @default "16x9" */
   ratio?: RatioValue;
   /** What fills the box: an iframe, a video, an image. */
   content: Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

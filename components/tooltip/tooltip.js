@@ -14,8 +14,9 @@
  * - A pointer resting on the trigger shows it after `data-tooltip-delay` /
  *   `data-tip-delay` ms (default 150); keyboard focus shows it at once (a
  *   `[data-tip]` only for :focus-visible — a click on an icon button is its
- *   action, not a request for its name). A tap (touch has no hover)
- *   toggles a `[data-tooltip]`, and a `[data-tip]` on something a tap does
+ *   action, not a request for its name). A mouse click on a
+ *   `[data-tooltip]` keeps what the hover showed. A tap (touch has no hover)
+ *   toggles it, and a `[data-tip]` on something a tap does
  *   not activate (a chart's point, an uptime day, an avatar); on a link, a
  *   button or a field the tap is its action.
  * - Hoverable (WCAG 1.4.13): the pointer can move from the trigger onto the
@@ -191,7 +192,7 @@
   // Whether the bubble was open when the pointer went down. Chrome, and
   // WebKit on Linux, focus a button on press: focusin shows the bubble
   // before the click, and a toggle read at click time hid it again, so a
-  // first tap showed nothing. The click toggles from the state the press
+  // first tap showed nothing. The tap toggles from the state the press
   // found. A press anywhere hides a [data-tip] bubble at once.
   const openAtPress = new WeakMap();
   document.addEventListener("pointerdown", (event) => {
@@ -200,7 +201,7 @@
     if (session?.kind === "tip") close(true);
   }, true);
 
-  // Touch: no hover, so a tap toggles it.
+  // Touch: no hover, so a tap toggles it; a mouse click keeps it.
   document.addEventListener("click", (event) => {
     const root = event.target.closest?.("[data-tooltip]");
     const tipped = root ? null : zoneOf(event.target);
@@ -213,13 +214,15 @@
       return;
     }
     if (bubbleOf(root)?.contains(event.target)) return; // a click in the bubble (selecting its text)
-    // Any pointer's click toggles; a click from the keyboard or a script
-    // does not. (uiPointer: a click carries no pointerType in Safari, where
-    // a tap therefore never showed the bubble.)
-    if (!globalThis.uiPointer.type(event) && !(event.sourceCapabilities?.firesTouchEvents)) return;
+    // A tap toggles; a mouse or a pen, which hover, only ever show it (it
+    // goes when they leave, or on Escape); a click from the keyboard or a
+    // script does nothing. (uiPointer: a click carries no pointerType in
+    // Safari, where a tap therefore never showed the bubble.)
+    const tapped = globalThis.uiPointer.touch(event) || !!event.sourceCapabilities?.firesTouchEvents;
+    if (!tapped && !globalThis.uiPointer.type(event)) return;
     const wasOpen = openAtPress.has(root) ? openAtPress.get(root) : session?.root === root;
     openAtPress.delete(root);
-    if (wasOpen) close();
+    if (tapped && wasOpen) close();
     else open(root);
   });
 

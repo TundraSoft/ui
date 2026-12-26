@@ -173,7 +173,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           highlighted: codeHtml(
             `{
   "id": <span class="tok-mark">"lnk_8Hq2"</span>,
-  "short_url": "https://brv.ly/8Hq2", <span class="tok-quiet">// the one to share</span>
+  "short_url": "https://lnk.test/8Hq2", <span class="tok-quiet">// the one to share</span>
 }`,
           ),
         }),

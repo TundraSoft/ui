@@ -3,7 +3,28 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, MONTH_NAMES, MONTH_NAMES_SHORT, resolveLabels } from "../../shared/labels.ts";
+import { pad } from "../../shared/pad.ts";
 import type { InputSize } from "../input/input.ts";
+import { ClearButton } from "../../shared/clear.ts";
+
+/**
+ * How a typed date is written: day, month and four-digit year in one of
+ * the three usual orders, with one separator (slash, dash, dot or space).
+ * It words the field alone; what posts is always ISO `yyyy-mm-dd`.
+ */
+export type DatePickerFormat =
+  | "dd/mm/yyyy"
+  | "dd-mm-yyyy"
+  | "dd.mm.yyyy"
+  | "dd mm yyyy"
+  | "mm/dd/yyyy"
+  | "mm-dd-yyyy"
+  | "mm.dd.yyyy"
+  | "mm dd yyyy"
+  | "yyyy/mm/dd"
+  | "yyyy-mm-dd"
+  | "yyyy.mm.dd"
+  | "yyyy mm dd";
 
 /**
  * Every piece of text a `DatePicker` renders. `{placeholders}` are filled
@@ -19,13 +40,34 @@ import type { InputSize } from "../input/input.ts";
  * rendered.
  */
 export type DatePickerLabels = {
-  /** The trigger's text while no date is picked. @default "Pick a date" */
+  /**
+   * A setting, not text to translate: the order and separator of a typed
+   * date (one of {@link DatePickerFormat}, spelled as there), for every field these labels
+   * reach (`withLabels(DatePicker, { format: "mm/dd/yyyy" })`); a field's
+   * own `format` wins. @default "dd/mm/yyyy"
+   */
+  format: DatePickerFormat;
+  /** Accessible name of the part that takes the day. @default "Day" */
+  dayPart: string;
+  /** The same for the month. @default "Month" */
+  monthPart: string;
+  /** The same for the year. @default "Year" */
+  yearPart: string;
+  /** What the day's part shows while it is empty. @default "DD" */
+  dayPlaceholder: string;
+  /** The same for the month. @default "MM" */
+  monthPlaceholder: string;
+  /** The same for the year. @default "YYYY" */
+  yearPlaceholder: string;
+  /** Accessible name of the typed field's calendar button. @default "Choose a date" */
+  toggle: string;
+  /** Server mode: the trigger's text while no date is picked. @default "Pick a date" */
   placeholder: string;
-  /** A range: the trigger's text for a start that is not picked yet, and the name of the first no-script field. @default "Start date" */
+  /** A range: the name of its first date (server mode: also the trigger's text while it is not picked). @default "Start date" */
   start: string;
   /** A range: the same for the end. @default "End date" */
   end: string;
-  /** Accessible name of the field a page without the script shows. @default "Date" */
+  /** Accessible name of the field when nothing else names it. @default "Date" */
   field: string;
   /** Accessible name of the panel. @default "Calendar" */
   panel: string;
@@ -41,19 +83,29 @@ export type DatePickerLabels = {
   apply: string;
   /** Accessible name of the × that empties the field (`clearable`). @default "Clear date" */
   clear: string;
-  /**
-   * Reported (by datepicker.js) for a required range with a start and no
-   * end, unless `messages.incomplete` words it for this field.
-   * @default "Pick an end date."
-   */
+  /** Reported (by datepicker.js) for a date only part way typed. @default "Enter a full date." */
   incomplete: string;
+  /** Reported for a day that is on no calendar (31 February, a 25th month). It stays as typed. @default "That date does not exist." */
+  impossible: string;
+  /** Reported for a date before `min`; `{min}` is filled, written as `date`. @default "Pick {min} or later." */
+  min: string;
+  /** Reported for a date after `max`; `{max}` is filled. @default "Pick {max} or earlier." */
+  max: string;
+  /** Reported for a day `disabledDates` or `disabledWeekdays` closes. @default "That day is not available." */
+  unavailable: string;
+  /** Reported for a range with an end and no start. @default "Enter the start date." */
+  startMissing: string;
+  /** Reported for a required range with a start and no end. @default "Enter the end date." */
+  endMissing: string;
+  /** Reported for a range that ends before it starts. @default "The end date is before the start date." */
+  endBeforeStart: string;
   /** Twelve month names, January first: the panel's heading and each day's accessible name. @default `MONTH_NAMES` */
   months: string[];
-  /** Twelve short names, January first: the date on the trigger. @default `MONTH_NAMES_SHORT` */
+  /** Twelve short names, January first: a date in a message or on a server-mode trigger. @default `MONTH_NAMES_SHORT` */
   monthsShort: string[];
   /** Seven column headings, Monday first (`weekStart: "sunday"` moves Sunday to the front). @default "M", "T", "W", "T", "F", "S", "S" */
   weekdays: string[];
-  /** A date on the trigger; `{month}` is the short name. @default "{day} {month} {year}" */
+  /** A date in a message or on a server-mode trigger; `{month}` is the short name. @default "{day} {month} {year}" */
   date: string;
   /** A day's accessible name; `{month}` is the full name. @default "{day} {month} {year}" */
   day: string;
@@ -63,7 +115,7 @@ export type DatePickerLabels = {
   week: string;
   /** A day's accessible name in week mode: `{day}` is the day's own name, `{week}` its week's. @default "{day}, {week}" */
   weekDay: string;
-  /** Reported while a `required` picker is empty, unless `requiredMessage` words it. @default "Pick a date." */
+  /** Reported while a `required` picker is empty, unless `requiredMessage` words it. @default "Enter a date." */
   required: string;
   /** The same in week mode. @default "Pick a week." */
   weekRequired: string;
@@ -79,6 +131,14 @@ export type DatePickerLabels = {
 
 /** English defaults of {@link DatePickerLabels}. Weeks start on Monday, like the rest of the library. */
 export const DATE_PICKER_LABELS: DatePickerLabels = {
+  format: "dd/mm/yyyy",
+  dayPart: "Day",
+  monthPart: "Month",
+  yearPart: "Year",
+  dayPlaceholder: "DD",
+  monthPlaceholder: "MM",
+  yearPlaceholder: "YYYY",
+  toggle: "Choose a date",
   placeholder: "Pick a date",
   start: "Start date",
   end: "End date",
@@ -90,8 +150,15 @@ export const DATE_PICKER_LABELS: DatePickerLabels = {
   nextYear: "Next year",
   apply: "Apply",
   clear: "Clear date",
-  incomplete: "Pick an end date.",
-  required: "Pick a date.",
+  incomplete: "Enter a full date.",
+  impossible: "That date does not exist.",
+  min: "Pick {min} or later.",
+  max: "Pick {max} or earlier.",
+  unavailable: "That day is not available.",
+  startMissing: "Enter the start date.",
+  endMissing: "Enter the end date.",
+  endBeforeStart: "The end date is before the start date.",
+  required: "Enter a date.",
   weekRequired: "Pick a week.",
   months: MONTH_NAMES,
   monthsShort: MONTH_NAMES_SHORT,
@@ -115,14 +182,29 @@ const namesSet = (l: DatePickerLabels): boolean =>
 /** The day a calendar week starts on. */
 export type DatePickerWeekStart = "monday" | "sunday";
 
-/** Messages for a DatePicker's rules besides `required` (`requiredMessage`). */
+/**
+ * This one field's wording for its rules besides `required`
+ * (`requiredMessage`). The defaults are the same keys of
+ * {@link DatePickerLabels}. Not for a server-mode picker; a week picker
+ * reads `min` and `max`.
+ */
 export type DatePickerMessages = {
-  /** A required range with a start and no end. @default `labels.incomplete` */
+  /** A date only part way typed. @default `labels.incomplete` */
   incomplete?: string;
-  /** A date before `min` (on a required field, which the browser checks). */
+  /** A day that is on no calendar. @default `labels.impossible` */
+  impossible?: string;
+  /** A date before `min`; `{min}` is filled. @default `labels.min` */
   min?: string;
-  /** A date after `max`. */
+  /** A date after `max`; `{max}` is filled. @default `labels.max` */
   max?: string;
+  /** A day `disabledDates` or `disabledWeekdays` closes. @default `labels.unavailable` */
+  unavailable?: string;
+  /** A range with an end and no start. @default `labels.startMissing` */
+  startMissing?: string;
+  /** A required range with a start and no end. @default `labels.endMissing` */
+  endMissing?: string;
+  /** A range that ends before it starts. @default `labels.endBeforeStart` */
+  endBeforeStart?: string;
 };
 
 export type DatePickerProps = {
@@ -140,8 +222,27 @@ export type DatePickerProps = {
   month?: number;
   /** The day marked as today, ISO yyyy-mm-dd. Pass it where the markup must not change with the clock. */
   today?: string;
-  /** Pick a start and an end date. */
+  /** A start and an end date. */
   range?: boolean;
+  /**
+   * How the typed date is written in this field: the order of day, month
+   * and year and what stands between them. The value stays ISO, both ways.
+   * Client mode only, and not with `week`. @default `labels.format`, "dd/mm/yyyy"
+   */
+  format?: DatePickerFormat;
+  /**
+   * `false`: no calendar and no button for it, the date is typed (a birth
+   * date, where a calendar only slows the person). Where `format` applies.
+   * @default true
+   */
+  calendar?: boolean;
+  /**
+   * `"bday"`: a birth date the browser may fill in: the parts carry
+   * `bday-day`, `bday-month` and `bday-year`, the no-script field `bday`.
+   * A single typed date only (not a `range`, a `week` or server mode).
+   * @default "off"
+   */
+  autocomplete?: "off" | "bday";
   /** The first day that can be picked, ISO yyyy-mm-dd (with `week`, a week). */
   min?: string;
   /** The last day that can be picked, ISO yyyy-mm-dd (with `week`, a week). */
@@ -150,7 +251,8 @@ export type DatePickerProps = {
    * Server mode: month nav and day picks are GET links that rAPId swaps
    * (`outer`) into `#<id>` — the route answers with the re-rendered
    * `DatePicker`. Omit both and datepicker.js runs the calendar
-   * client-side (month nav, picking, range selection) with no server.
+   * client-side (month nav, picking, range selection) with no server, and
+   * the date can be typed as well.
    */
   buildMonthHref?: (year: number, month: number) => string;
   /** Server mode: the link a day follows (see `buildMonthHref`). */
@@ -163,23 +265,24 @@ export type DatePickerProps = {
   presets?: { label: string; href: string }[];
   /** Render the panel open. */
   open?: boolean;
-  /** Which edge of the trigger the floating panel aligns to. */
+  /** Which edge of the field the floating panel aligns to. */
   align?: "start" | "end";
   /** Render the panel in normal flow instead of floating below the trigger. */
   inline?: boolean;
-  /** Disable the trigger (and the hidden inputs). */
+  /** Disable the field (and the inputs that post). */
   disabled?: boolean;
   /**
-   * Client mode: a date must be picked (a range: both ends). The native
+   * Client mode: a date must be given (a range: both ends). The native
    * field carries `required`, so a page without the script enforces it;
-   * enhanced, the field stays a (CSS-hidden) date input that reports
-   * through the trigger — `Form({ validate: true })` shows the message in
-   * the field's error slot, a plain form blocks the submit and shows it
-   * the same way. Server mode ignores it (each pick is a round trip; the
-   * route checks). The server must check it either way.
+   * enhanced, the first part reports for the whole field, like the other
+   * rules (`min`, `max`, a closed day, a date that does not exist):
+   * `Form({ validate: true })` shows the message in the field's error
+   * slot, a plain form blocks the submit and the browser shows it. Server
+   * mode ignores it (each pick is a round trip; the route checks). The
+   * server must check it either way.
    */
   required?: boolean;
-  /** This field's wording while nothing is picked. @default `labels.required` (`labels.weekRequired` with `week`) */
+  /** This field's wording while it is empty. @default `labels.required` (`labels.weekRequired` with `week`) */
   requiredMessage?: string;
   /** Messages for the picker's other rules (see {@link DatePickerMessages}). */
   messages?: DatePickerMessages;
@@ -190,9 +293,9 @@ export type DatePickerProps = {
    * "read-only".
    */
   readonly?: boolean;
-  /** Paint the error state on the trigger (a server-side `RapidFormError` for this field). */
+  /** Paint the error state (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
-  /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script date fields'). */
+  /** Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the first part, or the trigger (and the no-script date fields). */
   describedBy?: string;
   /**
    * Client mode only: pick a whole ISO 8601 week instead of a day. The
@@ -220,25 +323,26 @@ export type DatePickerProps = {
    * the browser, so the predicate is run here for every day between `min`
    * and `max` (else from a year before the month shown to two years after
    * it, four years at most) and the answer travels as a list. The arrow
-   * keys step over these days. Not in week mode. The server must refuse
+   * keys step over these days, and typing one is reported. Not in week mode. The server must refuse
    * them too: a page without the script shows a native date field.
    */
   disabledDates?: string[] | ((iso: string) => boolean);
   /** Weekdays that cannot be picked, 0 = Sunday … 6 = Saturday (`[0, 6]`: no weekends). Not in week mode. */
   disabledWeekdays?: number[];
   /**
-   * Client mode: a × at the end of the trigger empties the field (a range:
-   * both ends) while it holds a value. @default false
+   * Client mode: a × at the end of the field empties it (a range: both
+   * ends) while it holds anything. @default false
    */
   clearable?: boolean;
-  /** Trigger height and type size, matching `Input({ size })`. @default "md" */
+  /** The field's height and type size, matching `Input({ size })`. @default "md" */
   size?: InputSize;
-  /** Accessible name when nothing visible names the picker (a toolbar filter); wins over `labelledBy`. The date shown follows it. */
+  /** Accessible name when nothing visible names the picker (a toolbar filter); wins over `labelledBy`. Each part's own name follows it. */
   ariaLabel?: string;
   /**
    * Id of the visible label that names the picker (a FormField passes it):
-   * the trigger's `aria-labelledby`, the date shown following it, and that
-   * of the native field a page without the script shows.
+   * the `aria-labelledby` of the field, of each part before its own name
+   * ("Due date Month"), and of the native field a page without the script
+   * shows.
    */
   labelledBy?: string;
   /** Built-in text, month and weekday names included, any subset replaced (see {@link DatePickerLabels}). */
@@ -247,7 +351,6 @@ export type DatePickerProps = {
   attrs?: Attrs;
 };
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -296,7 +399,7 @@ export function isoWeek(date?: string): string {
   at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7) + 3); // this week's Thursday
   const year = at.getUTCFullYear();
   const week = Math.floor((at.getTime() - Date.UTC(year, 0, 1)) / (7 * DAY_MS)) + 1;
-  return `${String(year).padStart(4, "0")}-W${pad(week)}`;
+  return `${pad(year, 4)}-W${pad(week)}`;
 }
 
 /**
@@ -326,6 +429,23 @@ const weekValue = (value?: string) => (value && weekDates(value) ? value : isoWe
 const inWeekMode = (props: DatePickerProps) => Boolean(props.week) && !props.buildDayHref && !props.buildMonthHref;
 /** Client mode: no links, so datepicker.js draws the months and takes the picks. */
 const inClientMode = (props: DatePickerProps) => !props.buildDayHref && !props.buildMonthHref;
+
+/** The date can be typed: client mode, days (weeks and server-mode links are picked). */
+const isTyped = (props: DatePickerProps) => inClientMode(props) && !inWeekMode(props);
+
+type DatePart = "day" | "month" | "year";
+const PART_OF: Record<string, DatePart> = { dd: "day", mm: "month", yyyy: "year" };
+const FORMAT_RE = /^(dd|mm|yyyy)([-/. ])(dd|mm|yyyy)\2(dd|mm|yyyy)$/;
+
+/** A format as its parts and its separator. Anything else throws, as an unknown icon name does: a wrong date order nobody notices is worse. */
+function readFormat(format: string): { order: DatePart[]; separator: string } {
+  const m = FORMAT_RE.exec(format);
+  const order = m ? [m[1], m[3], m[4]].map((token) => PART_OF[token]) : [];
+  if (new Set(order).size !== 3) {
+    throw new Error(`DatePicker: "${format}" is no date format; use one of DatePickerFormat, such as "dd/mm/yyyy"`);
+  }
+  return { order, separator: m![2] };
+}
 
 /** Weekdays a row starts with: Monday (0 = Monday … 6 = Sunday) or Sunday. */
 const sundayFirst = (props: DatePickerProps) => props.weekStart === "sunday" && !inWeekMode(props);
@@ -639,45 +759,43 @@ export function DatePickerPanel(props: DatePickerPanelProps): Html {
 }
 
 /**
- * A date, a range of dates or (`week`) an ISO week: a trigger and a
- * calendar panel. Client mode (no `buildDayHref` / `buildMonthHref`) is
- * run by datepicker.js over a native date field, which is what a page
- * without the script shows and posts; server mode's month and day links
- * are swaps that re-render the picker. Every word it prints is in
- * `labels` — month and weekday names included — and what the script
- * writes later travels on the root as `data-label-*`. In client mode
- * `datepicker:change` (`detail: { value, valueEnd }`) fires on the root for
- * every change a person makes.
+ * A date, a range of dates or (`week`) an ISO week. Client mode (no
+ * `buildDayHref` / `buildMonthHref`) is a field to type in, day, month and
+ * year in the order of `format`, with a calendar button at its end
+ * (`calendar: false` leaves it out); datepicker.js runs both over a native
+ * date field, which is what a page without the script shows and posts.
+ * Weeks and server mode are picked: a trigger and the calendar panel;
+ * server mode's month and day links are swaps that re-render the picker.
+ * What posts is ISO either way. Every word it prints is in `labels`, month
+ * and weekday names included, and what the script writes or reports later
+ * travels on the root as `data-label-*`. In client mode `datepicker:change`
+ * (`detail: { value, valueEnd }`) fires on the root for every change a
+ * person makes.
  */
 export function DatePicker(props: DatePickerProps): Html {
-  const serverMode = Boolean(props.buildDayHref || props.buildMonthHref);
+  const serverMode = !inClientMode(props);
   const week = inWeekMode(props);
+  const typed = isTyped(props);
   const L = resolveLabels(DATE_PICKER_LABELS, props.labels);
   const range = Boolean(props.range) && !week;
   const start = week ? weekValue(props.value) || undefined : props.value;
   const min = week ? weekValue(props.min) || undefined : props.min;
   const max = week ? weekValue(props.max) || undefined : props.max;
-  const placeholder = week ? L.weekPlaceholder : L.placeholder;
-  const triggerLabel = week
-    ? formatWeek(start, L.week)
-    : range
-    ? `${formatDate(props.value, L) || L.start} – ${formatDate(props.valueEnd, L) || L.end}`
-    : formatDate(props.value, L);
   // Word order travels only where it differs from datepicker.js's own.
   const changed = (key: "date" | "day" | "heading" | "weekDay") =>
     L[key] === DATE_PICKER_LABELS[key] ? undefined : L[key];
   // Server mode works without JS (its links are plain GETs), so its value
-  // travels in a hidden input. Client mode needs its script to pick
-  // anything, so its value input is a native date field — what a no-JS
-  // page shows and posts — that datepicker.js turns hidden on enhance.
-  // Week mode's is a native week field; Firefox and desktop Safari have
-  // none and show a text box, which the pattern and placeholder cover.
+  // travels in a hidden input. Client mode needs its script, so its value
+  // input is a native date field — what a no-JS page shows and posts —
+  // that datepicker.js turns hidden on enhance. Week mode's is a native
+  // week field; Firefox and desktop Safari have none and show a text box,
+  // which the pattern and placeholder cover.
   const triggerId = `${props.id}-trigger`;
   const required = !serverMode && props.required;
   // The name of its own (`ariaLabel`) is an element, so what is shown can follow it.
   const ownName = `${props.id}-name`;
   const labelledBy = props.ariaLabel ? ownName : props.labelledBy;
-  const valueInput = (name: string, value: string | undefined, marker: string, label: string, reports = false) =>
+  const valueInput = (name: string, value: string | undefined, marker: string, label: string, first = false) =>
     serverMode
       ? html`
         <input type="hidden" ${renderAttrs({ name, value: value ?? "", [marker]: "" })}>
@@ -685,12 +803,13 @@ export function DatePicker(props: DatePickerProps): Html {
       : html`
         <input ${renderAttrs({
           type: week ? "week" : "date",
-          id: reports ? `${props.id}-value` : `${props.id}-value-end`,
+          id: first ? `${props.id}-value` : `${props.id}-value-end`,
           class: "input datepicker__native",
           name,
           value: value ?? "",
           min,
           max,
+          autocomplete: typed && !range ? props.autocomplete : undefined,
           pattern: week ? "\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])" : undefined,
           placeholder: week ? L.weekFormat : undefined,
           disabled: props.disabled ? "" : undefined,
@@ -699,20 +818,18 @@ export function DatePicker(props: DatePickerProps): Html {
           "aria-label": label,
           // The field's own label first, then (a range) which end this is.
           "aria-labelledby": labelledBy
-            ? (range ? `${labelledBy} ${reports ? `${props.id}-value` : `${props.id}-value-end`}` : labelledBy)
+            ? (range ? `${labelledBy} ${first ? `${props.id}-value` : `${props.id}-value-end`}` : labelledBy)
             : undefined,
           "aria-invalid": props.invalid ? "true" : undefined,
           "aria-describedby": props.describedBy,
-          // The one field that reports for the picker: datepicker.js leaves
-          // it a date input so the browser still checks it, and the
-          // validator shows its message on the trigger.
-          "data-validate-proxy": required && reports ? `#${triggerId}` : undefined,
-          "data-msg-required": required && reports
-            ? props.requiredMessage ?? (week ? L.weekRequired : L.required)
-            : undefined,
-          "data-msg-incomplete": required && reports && range ? props.messages?.incomplete : undefined,
-          "data-msg-min": required && reports ? props.messages?.min : undefined,
-          "data-msg-max": required && reports ? props.messages?.max : undefined,
+          // Week mode: this field reports for the picker. datepicker.js
+          // leaves it a week input so the browser still checks it, and the
+          // validator shows its message on the trigger. (A typed date's
+          // first part reports.)
+          "data-validate-proxy": week && required ? `#${triggerId}` : undefined,
+          "data-msg-required": week && required ? props.requiredMessage ?? L.weekRequired : undefined,
+          "data-msg-min": week && required ? props.messages?.min : undefined,
+          "data-msg-max": week && required ? props.messages?.max : undefined,
           [marker]: "",
         })}>
       `;
@@ -721,10 +838,38 @@ export function DatePicker(props: DatePickerProps): Html {
   const hasValue = Boolean(start || (range && props.valueEnd));
   // The month the panel opens on, for the window a disabled-date predicate is run over.
   const shownAt = start && !week ? start : openingDay(props);
-  const offList = serverMode || week
-    ? []
-    : disabledList(props, props.year ?? Number(shownAt.slice(0, 4)), props.month ?? Number(shownAt.slice(5, 7)) - 1);
+  const offList = typed
+    ? disabledList(props, props.year ?? Number(shownAt.slice(0, 4)), props.month ?? Number(shownAt.slice(5, 7)) - 1)
+    : [];
   const offDays = week ? [] : (props.disabledWeekdays ?? []).filter((d) => d >= 0 && d <= 6);
+  // What datepicker.js reports: this field's own wording, and the defaults behind it.
+  const rules = {
+    incomplete: L.incomplete,
+    impossible: L.impossible,
+    min: L.min,
+    max: L.max,
+    unavailable: offList.length || offDays.length ? L.unavailable : undefined,
+    startMissing: range ? L.startMissing : undefined,
+    endMissing: range ? L.endMissing : undefined,
+    endBeforeStart: range ? L.endBeforeStart : undefined,
+  };
+  const msg = props.messages ?? {};
+  const reports: Attrs = typed
+    ? {
+      "data-datepicker-typed": "",
+      "data-datepicker-required": required ? "" : undefined,
+      "data-msg-required": required ? props.requiredMessage : undefined,
+      "data-msg-incomplete": msg.incomplete,
+      "data-msg-impossible": msg.impossible,
+      "data-msg-min": msg.min,
+      "data-msg-max": msg.max,
+      "data-msg-unavailable": msg.unavailable,
+      "data-msg-start-missing": msg.startMissing,
+      "data-msg-end-missing": msg.endMissing,
+      "data-msg-end-before-start": msg.endBeforeStart,
+      ...labelAttrs({ ...rules, required: required ? L.required : undefined }),
+    }
+    : {};
   const rootAttrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     "data-datepicker": "",
@@ -734,7 +879,7 @@ export function DatePicker(props: DatePickerProps): Html {
     "data-datepicker-max": max,
     "data-datepicker-today": props.today,
     "data-datepicker-server": serverMode ? "" : undefined,
-    "data-validate-group": required ? "" : undefined,
+    "data-validate-group": typed || required ? "" : undefined,
     "data-datepicker-week": week ? "" : undefined,
     "data-datepicker-readonly": props.readonly ? "" : undefined,
     "data-datepicker-week-start": sundayFirst(props) ? "sunday" : undefined,
@@ -742,14 +887,11 @@ export function DatePicker(props: DatePickerProps): Html {
     "data-datepicker-disabled-days": offDays.length ? offDays.join(" ") : undefined,
     // The names were set: datepicker.js keeps them whatever the page's language.
     "data-datepicker-fixed-names": !serverMode && namesSet(L) ? "" : undefined,
-    // The text datepicker.js writes — on the trigger, in a month it
-    // draws, as a validity. Server mode writes none: its links re-render.
+    // The text datepicker.js writes: a week on the trigger, a month it
+    // draws, a message. Server mode writes none: its links re-render.
     "data-label-week": week ? L.week : undefined,
     ...(serverMode ? {} : labelAttrs({
-      placeholder,
-      start: range ? L.start : undefined,
-      end: range ? L.end : undefined,
-      incomplete: required && range ? L.incomplete : undefined,
+      placeholder: week ? L.weekPlaceholder : undefined,
       months: L.months.join("|"),
       monthsShort: L.monthsShort.join("|"),
       date: changed("date"),
@@ -757,10 +899,18 @@ export function DatePicker(props: DatePickerProps): Html {
       heading: changed("heading"),
       weekDay: week ? changed("weekDay") : undefined,
     })),
+    ...reports,
   });
-  // A button has no read-only state; a combobox (which a trigger that opens
-  // a calendar is) does, and it takes no name from its text.
-  const triggerNames = [labelledBy, labelledBy || props.readonly ? `${triggerId}-text` : undefined].filter(Boolean);
+  const clearButton = clearable
+    ? ClearButton({
+      label: L.clear,
+      class: "datepicker__clear",
+      hook: "data-datepicker-clear",
+      filled: Boolean(hasValue),
+      disabled: props.disabled,
+    })
+    : "";
+  const withPanel = !typed || props.calendar !== false;
 
   return html`
     <div${classAttrs(
@@ -768,67 +918,193 @@ export function DatePicker(props: DatePickerProps): Html {
       rootAttrs,
       props.align === "end" && "datepicker--end",
       props.inline && "datepicker--inline",
-      props.open && "datepicker--open",
+      props.open && withPanel && "is-open",
       !serverMode && "datepicker--client",
       week && "datepicker--week",
       props.size === "sm" && "datepicker--sm",
       props.size === "lg" && "datepicker--lg",
       clearable && "datepicker--clearable",
       props.readonly && "datepicker--readonly",
-    )}>${props.ariaLabel ? html`<span class="sr-only" id="${ownName}">${props.ariaLabel}</span>` : ""}
-      <button
-        type="button"
-        id="${triggerId}"
-        class="${cx("datepicker__trigger", props.invalid && "datepicker__trigger--invalid")}"
-        ${props.disabled
-          ? html`
-            disabled
-          `
-          : ""}
-        aria-expanded="${props.open ? "true" : "false"}"
-        aria-controls="${props
-          .id}-panel"
-        data-datepicker-trigger
-        data-field-control${renderAttrs({
-          "aria-haspopup": props.inline ? undefined : "dialog",
-          "aria-label": triggerNames.length || triggerLabel ? undefined : placeholder,
-          "aria-labelledby": triggerNames.join(" ") || undefined,
-          "data-field-named": props.ariaLabel ? "" : undefined,
-          role: props.readonly ? "combobox" : undefined,
-          "aria-readonly": props.readonly ? "true" : undefined,
-          "aria-invalid": props.invalid ? "true" : undefined,
-          "aria-describedby": props.describedBy,
-        })}
-      >
-        <span class="datepicker__trigger-icon">${Icon("calendar", {
-          size: 15,
-        })}</span><span id="${triggerId}-text" data-datepicker-label>${triggerLabel ||
-          placeholder}</span>
-      </button>${clearable
-        ? html`
-          <button type="button" class="datepicker__clear" aria-label="${L.clear}"
-            data-datepicker-clear${renderAttrs({
-              hidden: hasValue && !props.disabled ? undefined : "",
-              disabled: props.disabled ? "" : undefined,
-            })}>${Icon("x", { size: 14 })}</button>
-        `
-        : ""}${valueInput(
-          props.name,
-          start,
-          "data-datepicker-start",
-          week ? L.weekField : range ? L.start : L.field,
-          true,
-        )}${range ? valueInput(`${props.name}_end`, props.valueEnd, "data-datepicker-end", L.end) : ""}<div
-        class="datepicker__panel"
-        id="${props.id}-panel"
-        role="${props.inline ? "group" : "dialog"}"
-        aria-label="${L.panel}"
-        ${props.open ? "" : html`
-          hidden
-        `}
-      >
-        ${DatePickerPanel(props)}
-      </div>
+    )}>${props.ariaLabel ? html`<span class="sr-only" id="${ownName}">${props.ariaLabel}</span>` : ""}${typed
+      ? typedField(props, L, labelledBy, clearButton)
+      : html`${triggerButton(props, L, labelledBy)}${clearButton}`}${valueInput(
+        props.name,
+        start,
+        "data-datepicker-start",
+        week ? L.weekField : range ? L.start : L.field,
+        true,
+      )}${range ? valueInput(`${props.name}_end`, props.valueEnd, "data-datepicker-end", L.end) : ""}${withPanel
+      ? html`
+        <div
+          class="datepicker__panel"
+          id="${props.id}-panel"
+          role="${props.inline ? "group" : "dialog"}"
+          aria-label="${L.panel}"
+          ${props.open ? "" : html`
+            hidden
+          `}
+        >
+                ${DatePickerPanel(props)}
+              </div>
+      `
+      : ""}
     </div>
   `;
+}
+
+/** The field of a picker that is only picked from (weeks, server mode): one button that says the value and opens the calendar. */
+function triggerButton(props: DatePickerProps, L: DatePickerLabels, labelledBy?: string): Html {
+  const week = inWeekMode(props);
+  const start = week ? weekValue(props.value) : props.value;
+  const hasValue = Boolean(start || (!week && props.range && props.valueEnd));
+  const triggerId = `${props.id}-trigger`;
+  const placeholder = week ? L.weekPlaceholder : L.placeholder;
+  const triggerLabel = week
+    ? formatWeek(start, L.week)
+    : props.range
+    ? `${formatDate(props.value, L) || L.start} – ${formatDate(props.valueEnd, L) || L.end}`
+    : formatDate(props.value, L);
+  // A button has no read-only state; a combobox (which a trigger that opens
+  // a calendar is) does, and it takes no name from its text.
+  const triggerNames = [labelledBy, labelledBy || props.readonly ? `${triggerId}-text` : undefined].filter(Boolean);
+  return html`
+    <button
+      type="button"
+      id="${triggerId}"
+      class="${cx("datepicker__trigger", props.invalid && "datepicker__trigger--invalid")}"
+      ${props.disabled
+        ? html`
+          disabled
+        `
+        : ""}
+      aria-expanded="${props.open ? "true" : "false"}"
+      aria-controls="${props
+        .id}-panel"
+      data-datepicker-trigger
+      data-field-control${renderAttrs({
+        "aria-haspopup": props.inline ? undefined : "dialog",
+        "aria-label": triggerNames.length || triggerLabel ? undefined : placeholder,
+        "aria-labelledby": triggerNames.join(" ") || undefined,
+        "data-field-named": props.ariaLabel ? "" : undefined,
+        role: props.readonly ? "combobox" : undefined,
+        "aria-readonly": props.readonly ? "true" : undefined,
+        "aria-invalid": props.invalid ? "true" : undefined,
+        "aria-describedby": props.describedBy,
+      })}
+    >
+      <span class="${cx("datepicker__text", !hasValue && "datepicker__text--placeholder")}" id="${triggerId}-text"
+        data-datepicker-label>${triggerLabel || placeholder}</span><span class="datepicker__trigger-icon">${Icon(
+          "calendar",
+          { size: 15 },
+        )}</span>
+    </button>
+  `;
+}
+
+/**
+ * The field of a date that can be typed: day, month and year as three
+ * number boxes in the order of `format` (a range: twice), then the × and
+ * the calendar button. The first part (`<id>-<part>`) stands for the
+ * field: it is what a label focuses and what reports.
+ */
+function typedField(
+  props: DatePickerProps,
+  L: DatePickerLabels,
+  labelledBy: string | undefined,
+  clear: Html | "",
+): Html {
+  const { order, separator } = readFormat(props.format ?? L.format);
+  const range = Boolean(props.range);
+  const names = { day: L.dayPart, month: L.monthPart, year: L.yearPart };
+  const empty = { day: L.dayPlaceholder, month: L.monthPlaceholder, year: L.yearPlaceholder };
+  const top = { day: "31", month: "12", year: "9999" };
+
+  const group = (which: "start" | "end", value?: string) => {
+    const m = value ? ISO_RE.exec(value) : null;
+    const at = { day: m?.[3] ?? "", month: m?.[2] ?? "", year: m?.[1] ?? "" };
+    const prefix = which === "end" ? `${props.id}-end` : props.id;
+    const groupId = `${prefix}-group`;
+    const parts = order.map((kind, i) => {
+      const id = `${prefix}-${kind}`;
+      const first = which === "start" && i === 0;
+      // The field's label, which date of a range, then the part's own name.
+      const before = [labelledBy, range ? groupId : undefined].filter(Boolean);
+      return html`${
+        i
+          ? html`<span class="datepicker__sep" aria-hidden="true">${separator === " " ? "\u00a0" : separator}</span>`
+          : ""
+      }<input ${
+        renderAttrs({
+          id,
+          class: "datepicker__part",
+          type: "text",
+          inputmode: "numeric",
+          autocomplete: props.autocomplete === "bday" && !range ? `bday-${kind}` : "off",
+          maxlength: kind === "year" ? "4" : "2",
+          placeholder: empty[kind],
+          value: at[kind],
+          role: "spinbutton",
+          "aria-label": names[kind],
+          "aria-labelledby": before.length ? [...before, id].join(" ") : undefined,
+          "aria-valuemin": "1",
+          "aria-valuemax": top[kind],
+          "aria-valuenow": at[kind] ? String(Number(at[kind])) : undefined,
+          // A month is typed as a number and read out with its name.
+          "aria-valuetext": kind === "month" && at.month
+            ? `${Number(at.month)}, ${L.months[Number(at.month) - 1] ?? ""}`
+            : undefined,
+          "aria-required": first && props.required ? "true" : undefined,
+          "aria-invalid": first && props.invalid ? "true" : undefined,
+          "aria-describedby": first ? props.describedBy : undefined,
+          "aria-readonly": props.readonly ? "true" : undefined,
+          readonly: props.readonly ? "" : undefined,
+          disabled: props.disabled ? "" : undefined,
+          "data-datepicker-part": kind,
+          "data-field-control": first ? "" : undefined,
+          "data-field-named": first && props.ariaLabel ? "" : undefined,
+          // One error slot has one owner: the first part carries the whole field's validity.
+          "data-validate-skip": first ? undefined : "",
+        })
+      }>`;
+    });
+    return html`
+      <span class="datepicker__parts" data-datepicker-group="${which}" ${renderAttrs(
+        range ? { id: groupId, role: "group", "aria-label": L[which] } : {},
+      )}>${parts}</span>
+    `;
+  };
+
+  const glyph = Icon("calendar", { size: 15 });
+  const toggle = props.calendar === false
+    ? ""
+    : props.readonly
+    ? html`<span class="datepicker__trigger-icon" aria-hidden="true">${glyph}</span>`
+    : html`<button ${
+      renderAttrs({
+        type: "button",
+        id: `${props.id}-trigger`,
+        class: "datepicker__toggle",
+        "aria-label": L.toggle,
+        "aria-haspopup": props.inline ? undefined : "dialog",
+        "aria-expanded": props.open ? "true" : "false",
+        "aria-controls": `${props.id}-panel`,
+        "data-datepicker-trigger": "",
+        disabled: props.disabled ? "" : undefined,
+      })
+    }>${glyph}</button>`;
+
+  return html`<div${
+    classAttrs(
+      "datepicker__field",
+      { role: "group", "aria-label": labelledBy ? undefined : L.field, "aria-labelledby": labelledBy },
+      range && "datepicker__field--range",
+      props.disabled && "datepicker__field--disabled",
+      props.invalid && "datepicker__field--invalid",
+    )
+  }>${
+    range
+      ? html`<span class="datepicker__ends">${group("start", props.value)}<span class="datepicker__until"><span
+      class="datepicker__dash" aria-hidden="true">–</span>${group("end", props.valueEnd)}</span></span>`
+      : group("start", props.value)
+  }${clear}${toggle}</div>`;
 }

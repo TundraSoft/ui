@@ -3,7 +3,8 @@
  *
  * - On load (and after a rAPId swap) each `[data-consent]` looks up its
  *   choice in localStorage (`data-consent-key`, default `ui-consent`):
- *   none → the banner is shown; `granted` → its loaders run; `denied` →
+ *   none → the banner is shown and announced politely (its title and the
+ *   first sentence of its body; focus stays where it is); `granted` → its loaders run; `denied` →
  *   nothing happens. The choice lives in the browser, so every visitor is
  *   served the same cached page.
  * - Accept stores `granted`, hides the banner, tells a tracker that is
@@ -141,6 +142,23 @@
     }
   }
 
+  /** The first sentence of `text`, by the page's language; all of it where the browser cannot tell. */
+  function firstSentence(text, lang) {
+    try {
+      return new Intl.Segmenter(lang || undefined, { granularity: "sentence" }).segment(text)[Symbol.iterator]().next()
+        .value?.segment ?? text;
+    } catch {
+      return text;
+    }
+  }
+
+  /** Nobody asked for the banner and it takes no focus: say that it is there. */
+  function say(root) {
+    const words = (selector) => (root.querySelector(selector)?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const lang = root.closest("[lang]")?.getAttribute("lang");
+    globalThis.uiLive.announce([words(".consent__title"), firstSentence(words(".consent__body"), lang)]);
+  }
+
   function close(root, keyboard) {
     const opener = openers.get(root);
     openers.delete(root);
@@ -170,7 +188,10 @@
     root.setAttribute("data-consent-ready", "");
     const state = read(keyOf(root));
     if (state === "granted") load(root);
-    else if (state === null) show(root);
+    else if (state === null) {
+      show(root);
+      say(root);
+    }
   }
 
   globalThis.uiInit("[data-consent]", init);

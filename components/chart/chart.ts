@@ -178,8 +178,14 @@ export const CHART_TEXT: ChartText = {
 };
 
 export type ChartProps = {
+  /**
+   * The chart's id. The summary and data table take theirs from it, and only
+   * with it does the chart point to them (`aria-describedby`).
+   */
   id?: string;
+  /** Which of ApexCharts' chart types is drawn; `raincloud` is drawn as a violin with the raincloud preset. */
   type: ChartType;
+  /** The data: a list of numbers for a circular chart, else one `{ name, data }` per series. */
   series: ChartSeries;
   /** X-axis categories for axis charts. */
   categories?: readonly (string | number)[];
@@ -187,7 +193,9 @@ export type ChartProps = {
   labels?: readonly string[];
   /** Pixel height (ApexCharts also accepts a CSS string). @default 240 */
   height?: number | string;
+  /** The title drawn on the chart, also the data table's caption. Without it the caption is the `data` text. */
   title?: string;
+  /** Stacks the series on one another. @default false */
   stacked?: boolean;
   /** Horizontal bars. */
   horizontal?: boolean;

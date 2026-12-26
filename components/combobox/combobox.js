@@ -97,6 +97,8 @@
  * result joins the list as an option and is picked; `combobox:create`
  * follows. Escape, Cancel or a click outside closes the panel (uiLayer).
  * `data-combobox-token-lead`: a token carries its option's lead.
+ * `[data-combobox-clear]` (Combobox({ clearable }), a single field) empties
+ * the field, and shows only while it holds a pick.
  *
  * Tags (`data-tag-input`, Combobox({ multi, creatable, tags })): a creatable multi field whose text
  * box IS the value until this script runs — init splits the separated
@@ -270,7 +272,7 @@
     });
   }
 
-  const isOpen = (root) => root.classList.contains("combobox--open");
+  const isOpen = (root) => root.classList.contains("is-open");
 
   /* ------------------------------------------------------------ validity */
   // A token the field would not take: the message, until the text is edited.
@@ -341,6 +343,7 @@
     // is shut: opening it must show it, not only re-place it.
     const was = isOpen(root) && !list.hidden;
     const input = inputOf(root);
+    if (on && uiPicker.blocked(root, input)) return;
     const search = searchOf(root);
     // The picker shell (shared/js/picker.js) places the list: under the
     // field, or above it when there is no room below, nudged inside the
@@ -351,7 +354,7 @@
       panel: list,
       trigger: input,
       anchor: root.querySelector(".combobox__anchor") ?? root,
-      openClass: "combobox--open",
+      openClass: "is-open",
       aboveClass: "combobox--above",
       offset: 0,
       layer: false,
@@ -685,6 +688,22 @@
     if (hidden) hidden.value = value;
     const el = twinOf(root);
     if (el) el.value = twin;
+    showClear(root, value);
+  }
+
+  /** `clearable`: nothing picked, no text, the whole list again, shut. */
+  function clearSingle(root) {
+    const input = inputOf(root);
+    putSingle(root, "", "");
+    input.value = "";
+    if (serverFiltered(root)) cancelSearch(root);
+    else showAll(root);
+    markPicks(root);
+    refresh(root);
+    open(root, false);
+    focusEntry(root);
+    syncValidity(root, true);
+    commitSingle(root);
   }
 
   const unhide = (root) => root.querySelectorAll(REAL).forEach((o) => (o.hidden = false));
@@ -1241,14 +1260,8 @@
   });
 
   // Focus leaving the control for another focusable element (Tab, a click
-  // on another field) closes the list. A click on something that takes no
-  // focus moves focus to nothing, or to a focusable ancestor (a <dialog>) —
-  // that is the outside-click handler's job, and leaving it there is what
-  // keeps a press on an option from closing the list before the click lands.
-  document.addEventListener("focusout", (event) => {
-    const root = event.target?.closest?.(ROOT);
-    const to = event.relatedTarget;
-    if (!root || !to || root.contains(to) || to.contains(root)) return;
+  // on another field) closes the list.
+  uiPicker.movedOn(ROOT, (root, event) => {
     // Text left in a tag field is a tag (form.js, listening after this,
     // then checks the field as it now stands).
     if (isTags(root) && root.getAttribute("data-tag-blur") !== "false" && inputOf(root)?.value.trim()) {
@@ -1257,7 +1270,7 @@
     if (isOpen(root)) open(root, false);
     // Into its own create form the text travels with it (the form takes
     // it); anywhere else it was never committed.
-    if (!panelOf(root)?.contains(to)) dropQuery(root);
+    if (!panelOf(root)?.contains(event.relatedTarget)) dropQuery(root);
   });
 
   // Focus moving to nothing (a press outside on something that takes no
@@ -1297,7 +1310,7 @@
     if (label && !event.target.closest(ROOT) && label.control?.closest(ROOT)) return;
 
     // Any click closes every other open list.
-    document.querySelectorAll("[data-combobox].combobox--open").forEach((root) => {
+    document.querySelectorAll("[data-combobox].is-open").forEach((root) => {
       if (event.target.closest?.(ROOT) !== root) open(root, false);
     });
 
@@ -1310,7 +1323,7 @@
     const touch = uiPointer.touch(event);
     const focusSearch = !touch;
     const input = event.target.closest?.("[data-combobox] [role='combobox']");
-    if (input && !input.disabled) {
+    if (input) {
       const root = input.closest(ROOT);
       // Safari focuses no clicked button: a Select's arrows, Enter and
       // Escape would go to the page.
@@ -1325,7 +1338,7 @@
     if (field && !event.target.closest("input, button, [role='combobox']")) {
       const root = field.closest(ROOT);
       const input = inputOf(root);
-      if (input && !input.disabled) {
+      if (input) {
         if (isOpen(root)) open(root, false);
         else {
           input.focus();
@@ -1362,6 +1375,10 @@
       else focusEntry(root);
     }
   });
+
+  // (Focus is back on the box before the events, so there is no `focus` here:
+  // what they set off, a submit that stops at a field in error, keeps it.)
+  const showClear = uiPicker.clearable(ROOT, { button: "[data-combobox-clear]", clear: clearSingle });
 
   /* --------------------------------------------------------- create form */
   // Combobox({ createForm }): the fields live in a panel beside the root

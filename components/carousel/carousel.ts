@@ -3,6 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { PauseButton } from "../../shared/pause.ts";
 
 /** Slides per view from 768px up (always one on a phone); `auto` keeps each slide's own width. */
 export type CarouselPerView = "1" | "2" | "3" | "auto";
@@ -45,10 +46,8 @@ export type CarouselLabels = {
   goTo: string;
   /** Accessible name of a slide, and what is announced when the slide changes: `{n}` its number, `{total}` how many there are. @default "{n} of {total}" */
   position: string;
-  /** Accessible name of the autoplay control while the slides rotate. @default "Stop the slides" */
-  stop: string;
-  /** Accessible name of the autoplay control once stopped. @default "Start the slides" */
-  start: string;
+  /** Accessible name of the autoplay's pause button; `aria-pressed` says whether it is paused. @default "Pause the slides" */
+  pause: string;
 };
 
 /** English defaults of {@link CarouselLabels}. */
@@ -60,8 +59,7 @@ export const CAROUSEL_LABELS: CarouselLabels = {
   next: "Next slide",
   goTo: "Go to slide {n}",
   position: "{n} of {total}",
-  stop: "Stop the slides",
-  start: "Start the slides",
+  pause: "Pause the slides",
 };
 
 export type CarouselProps = {
@@ -71,18 +69,24 @@ export type CarouselProps = {
   ariaLabel: string;
   /** Built-in text, any subset replaced (see {@link CarouselLabels}). */
   labels?: Partial<CarouselLabels>;
+  /** The slides, one per entry, each named by its position for screen readers. */
   items: Html[];
-  /** @default "1" */
+  /**
+   * How many slides show at once from 768px (one on a phone); `"auto"` keeps
+   * each slide's own width. The `depth` and `coverflow` effects size the
+   * slides themselves and ignore it.
+   * @default "1"
+   */
   perView?: CarouselPerView;
-  /** @default "md" */
+  /** The space between slides. @default "md" */
   gap?: CarouselGap;
   /** Next from the last slide goes back to the first. */
   loop?: boolean;
   /**
    * Advance every this many ms; pauses while hovered, focused or off
-   * screen. A stop / start button leads the bar (WCAG 2.2.2): once
-   * pressed the slides stay put until it is pressed again, whatever the
-   * pointer does. Never under reduced motion.
+   * screen. A pause button leads the bar (WCAG 2.2.2), the same one a
+   * LogoCloud marquee has: once pressed the slides stay put until it is
+   * pressed again, whatever the pointer does. Never under reduced motion.
    */
   autoplay?: number;
   /**
@@ -165,7 +169,7 @@ export function Carousel(props: CarouselProps): Html {
     "data-carousel-hold": props.scroll === "page" && props.hold !== undefined ? String(props.hold) : undefined,
     "aria-roledescription": l.carousel,
     "aria-label": props.ariaLabel,
-    ...labelAttrs({ position: l.position, stop: l.stop, start: l.start }),
+    ...labelAttrs({ position: l.position }),
   });
   const cls = cx(
     "carousel",
@@ -205,19 +209,7 @@ export function Carousel(props: CarouselProps): Html {
         `
       )}</div>
     `;
-  // The stop / start control of an autoplaying carousel; carousel.js
-  // swaps its name and icon.
-  const rotate = props.autoplay
-    ? html`
-      <button type="button" class="btn btn--ghost btn--icon btn--sm carousel__rotate" data-carousel-rotate
-        aria-label="${l
-          .stop}"><span class="carousel__rotate-icon carousel__rotate-icon--stop" aria-hidden="true">${Icon("pause", {
-            size: 16,
-          })}</span><span class="carousel__rotate-icon carousel__rotate-icon--start" aria-hidden="true">${Icon("play", {
-            size: 16,
-          })}</span></button>
-    `
-    : "";
+  const rotate = props.autoplay ? PauseButton({ label: l.pause, class: "carousel__rotate" }) : "";
   const track =
     html`<div class="carousel__track" data-carousel-track role="group" aria-label="${l.track}" tabindex="0">${
       props.items.map((item, i) =>

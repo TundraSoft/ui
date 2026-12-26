@@ -16,7 +16,7 @@ parseShortcut(keys: string): string[][][]
 
 A key spec, split: alternatives (`/` between them) of sequences (a space
 between steps) of chords (`+` between keys). `"g b"` is one alternative
-of two one-key steps, `"⌘+K"` one step of two keys, `"j / k"` two
+of two one-key steps, `"mod+K"` one step of two keys, `"j / k"` two
 alternatives. A lone `/` or `+` is the key itself.
 
 ### `ShortcutKeys`
@@ -26,7 +26,7 @@ ShortcutKeys(props: ShortcutKeysProps): Html
 ```
 
 A key spec drawn as keycaps: chords joined
-by `+`, the steps of a sequence by "then", alternatives by "or". The
+by `+` (a `mod` chord by a space: ⌘ K, Ctrl K), the steps of a sequence by "then", alternatives by "or". The
 keyboard-shortcut dialog draws every entry this way; use it in a menu
 item, a tooltip or a help page so they read the same. It is the kit's
 one key renderer: menu rows and the command palette's chips draw through it.
@@ -40,7 +40,8 @@ shortcutAttrs(options: ShortcutAttrsOptions): Attrs
 The attributes that declare a keyboard shortcut on any element, for the
 page's `ShortcutsDialog` to list (`?` opens it) and, with `activate`,
 for shortcuts.js to press. An activating shortcut without a sequence
-also gets `aria-keyshortcuts`, so a screen reader announces it.
+also gets `aria-keyshortcuts`, so a screen reader announces it (`mod`
+reads "Control"; shortcuts.js makes it "Meta" on Apple's platforms).
 
 ### `ShortcutsDialog`
 
@@ -90,16 +91,16 @@ Keycap size: `sm` for a menu row or a tooltip.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `keys` | `string` | yes |  | A key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). |
-| `size` | `ShortcutKeysSize` |  | `"md"` |  |
+| `keys` | `string` | yes |  | A key spec: `"?"`, `"mod+K"`, `"g b"` (g then b), `"j / k"` (j or k). `mod` is the platform's command key: ⌘ on Apple's, Ctrl elsewhere (and without the script). |
+| `size` | `ShortcutKeysSize` |  | `"md"` | `sm` draws smaller keycaps, for a menu row or a tooltip. |
 | `labels` | `Partial<ShortcutsLabels>` |  |  | Built-in text (`then`, `or`); see `ShortcutsLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root `<span>`; a `class` merges. |
 
 ### `ShortcutAttrsOptions`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `keys` | `string` | yes |  | The key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). |
+| `keys` | `string` | yes |  | The key spec: `"?"`, `"mod+K"` (⌘ on Apple's platforms, Ctrl elsewhere), `"g b"` (g then b), `"j / k"` (j or k). |
 | `label` | `string` | yes |  | What the shortcut does, as the dialog lists it ("Go to the board"). |
 | `group` | `string` |  | the dialog's `labels.other` | The dialog's heading it is listed under ("Navigation"). |
 | `activate` | `boolean` |  |  | Press the element (`click()`) when its keys are typed: a link follows, a button runs. Never while typing in a field, never with a modifier the spec does not name; a sequence's next key must come within a second. shortcuts.js dispatches a cancelable `shortcuts:activate` first (`detail.keys` is the alternative typed); preventing it keeps the click, for an element whose script handles the keys itself. |
@@ -109,7 +110,7 @@ Keycap size: `sm` for a menu row or a tooltip.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"shortcuts"` |  |
+| `id` | `string` |  | `"shortcuts"` | The `<dialog>`'s id; the list inside it is `<id>-groups`. |
 | `filter` | `boolean` |  | `true` | Render the filter box above the list. |
 | `labels` | `Partial<ShortcutsLabels>` |  |  | Built-in text; see `ShortcutsLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; its own win, `class` merges. |
@@ -187,10 +188,12 @@ html`<a${
 
 ### Keys drawn the dialog's way, anywhere
 
+`mod` is the platform's command key: ⌘ on Apple's platforms, Ctrl elsewhere (and without the script).
+
 ```ts
 html`<button type="button" class="btn btn--ghost" data-shortcuts-open>Shortcuts ${
   ShortcutKeys({ keys: "?" })
-}</button> ${ShortcutKeys({ keys: "⌘+K" })} ${ShortcutKeys({ keys: "j / k" })}`
+}</button> ${ShortcutKeys({ keys: "mod+K" })} ${ShortcutKeys({ keys: "j / k" })}`
 ```
 
 ```html
@@ -201,8 +204,7 @@ html`<button type="button" class="btn btn--ghost" data-shortcuts-open>Shortcuts 
   </span>
 </button>
 <span class="kbd shortcut-keys">
-  <kbd class="kbd__key">⌘</kbd>
-  <span class="kbd__plus" aria-hidden="true">+</span>
+  <kbd class="kbd__key" data-shortcut-mod>Ctrl</kbd>
   <kbd class="kbd__key">K</kbd>
 </span>
 <span class="kbd shortcut-keys">
@@ -222,7 +224,7 @@ Classes defined by `components/shortcuts/shortcuts.css` — structural, token-dr
 
 `components/shortcuts/shortcuts.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-label-other`, `data-modal-close`, `data-shortcut`, `data-shortcut-activate`, `data-shortcut-group`, `data-shortcut-label`, `data-shortcuts`, `data-shortcuts-dialog`, `data-shortcuts-empty`, `data-shortcuts-filter`, `data-shortcuts-groups`, `data-shortcuts-open`, `data-shortcuts-text`.
+Attributes it reads or writes: `data-label-other`, `data-modal-close`, `data-shortcut`, `data-shortcut-activate`, `data-shortcut-group`, `data-shortcut-label`, `data-shortcut-mod`, `data-shortcuts`, `data-shortcuts-dialog`, `data-shortcuts-empty`, `data-shortcuts-filter`, `data-shortcuts-groups`, `data-shortcuts-open`, `data-shortcuts-text`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

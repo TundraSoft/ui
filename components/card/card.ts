@@ -28,7 +28,9 @@ export type CardMenuDisplay = "menu" | "icons";
 export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type CardMediaProps = {
+  /** The image's URL. */
   src: string;
+  /** The image's `alt` text. */
   alt: string;
   /** The media's shape, in the `Ratio` component's vocabulary. @default "16x9" */
   ratio?: RatioValue;
@@ -105,6 +107,7 @@ export const CARD_LABELS: CardLabels = {
  * Explorer row does: one menu, not a second context menu to keep in step.
  */
 export type CardMenu = {
+  /** The actions, in order (see `RowAction`). */
   items: RowAction[];
   /** @default "menu" — see {@link CardMenuDisplay}. */
   display?: CardMenuDisplay;
@@ -120,7 +123,7 @@ export type CardMenu = {
   ariaLabel?: string;
   /** `view.csrfToken`, for the items that `post`. */
   csrfToken?: string;
-  /** @default "_csrf" */
+  /** The name of the CSRF field the `post` items send with `csrfToken`. @default "_csrf" */
   csrfField?: string;
 };
 
@@ -132,12 +135,16 @@ export type CardMenu = {
 export type CardSelect = {
   /** What the checkbox posts. */
   value: string;
-  /** @default "selected" */
+  /**
+   * The field name the ticked checkbox posts `value` under; `CardGrid` sets it from `selectName`.
+   * @default "selected"
+   */
   name?: string;
   /** Id of the form the checkbox posts with when the card is not inside it (a bulk form). */
   form?: string;
+  /** Renders the checkbox ticked and the card drawn as selected. */
   checked?: boolean;
-  /** @default `labels.select` with the card's title */
+  /** The checkbox's accessible name. @default `labels.select` with the card's title */
   ariaLabel?: string;
   /** Extra attributes on the checkbox. */
   attrs?: Attrs;
@@ -150,6 +157,7 @@ export type CardSelect = {
  * screen readers alone (when the card says it in its own text already).
  */
 export type CardStatus = {
+  /** The colour of the edge and of the badge. */
   tone: CardStatusTone;
   /** The state in words ("Live", "Certificate expired"). */
   label: string;
@@ -522,7 +530,7 @@ export type CardEditProps = {
   error?: Html;
   /** `view.csrfToken`: a hidden field for a submit without the runtime. */
   csrfToken?: string;
-  /** @default "_csrf" */
+  /** The name of the hidden CSRF field, sent with `csrfToken`. @default "_csrf" */
   csrfField?: string;
   /** The card's look, as `CardProps.variant`. */
   variant?: CardVariant;

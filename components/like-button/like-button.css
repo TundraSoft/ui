@@ -26,7 +26,7 @@
 }
 
 .like:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 

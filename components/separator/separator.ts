@@ -12,6 +12,7 @@ export type SeparatorProps = {
   label?: string | Html;
   /** Accessible name of the rule. @default `label` when it is a string */
   ariaLabel?: string;
+  /** `vertical` draws an upright rule, for between things in a row. @default "horizontal" */
   orientation?: SeparatorOrientation;
   /** Purely visual: `aria-hidden` instead of `role="separator"`. */
   decorative?: boolean;
@@ -23,6 +24,7 @@ export type SeparatorProps = {
    * `--separator-beam-text` (the lit label) and `--separator-beam-duration`.
    */
   beam?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

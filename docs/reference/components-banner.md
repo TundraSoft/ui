@@ -53,7 +53,7 @@ The words a `Banner` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The strip's `id`, on its root. |
 | `tone` | `BannerTone` |  | `"neutral"` | Colour. `accent` is the brand strip — a launch, a promotion. |
 | `body` | `string \| Html` | yes |  | The one line (two at most) the strip says. |
 | `action` | `{ label: string; href?: string; attrs?: Attrs }` |  |  | The inline action beside the text — a link when `href` is set, else a button that needs its own `attrs` (`data-action`, `data-modal-open`…). |

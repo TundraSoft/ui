@@ -74,7 +74,7 @@
   box-shadow: var(--shadow-sm);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--color-surface-sunken);
+    @mixin hover-ground;
     border-color: var(--color-border-strong);
   }
 }
@@ -99,11 +99,10 @@
   color: var(--color-text-muted);
   box-shadow: none;
 
-  /* A host whose own ground is already the hover ground while the pointer
-     is over it (a hovered table row, a hovered list row) sets the knob one
-     step further, so a ghost button in it still answers the pointer. */
+  /* On a hovered table or list row, whose own ground is this one,
+     styles/shared.css points the token one step further. */
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--btn-ghost-hover-ground, var(--color-surface-sunken));
+    @mixin hover-ground;
     border-color: transparent;
     color: var(--color-text);
   }

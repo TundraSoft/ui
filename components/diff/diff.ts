@@ -7,6 +7,10 @@ import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 export type DiffLineType = "add" | "remove" | "context" | "meta";
 
 export type DiffLine = {
+  /**
+   * The line's part in the change, which picks its tone and marker (see {@link DiffLineType}); a `meta` line spans the
+   * row.
+   */
   type: DiffLineType;
   /** The line's text, without its newline. */
   text: string;
@@ -29,6 +33,7 @@ export type DiffWordType = "same" | "add" | "remove";
 
 /** One run of a word diff (see {@link diffWords}). */
 export type DiffWord = {
+  /** Whether the run is unchanged, added (`<ins>`) or removed (`<del>`). */
   type: DiffWordType;
   /** The run's text, whitespace included. */
   text: string;
@@ -79,10 +84,11 @@ export const DIFF_VIEW_LABELS: DiffViewLabels = {
 };
 
 export type DiffViewProps = {
+  /** The view's `id`, on its root. */
   id?: string;
   /** The lines, in order — from {@link diffLines} or a parsed patch. */
   lines: DiffLine[];
-  /** @default "unified" */
+  /** How the old and new text are laid out, see {@link DiffViewMode}. @default "unified" */
   view?: DiffViewMode;
   /** The file's path, shown in the header. */
   title?: string;

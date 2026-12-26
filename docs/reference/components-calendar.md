@@ -47,9 +47,9 @@ Which day begins the week.
 | `id` | `string` | yes |  | Yours: on each of its chips as `data-event-id` (a multi-day event has one chip a day). |
 | `date` | `string` | yes |  | ISO day (`2026-10-14`). |
 | `end` | `string` |  |  | ISO day of a multi-day event's last day; it fills every day in between. |
-| `title` | `string` | yes |  |  |
+| `title` | `string` | yes |  | The event's name, on its chip after `time`. |
 | `href` | `string` |  |  | The chip links here. |
-| `tone` | `CalendarTone` |  | `"neutral"` |  |
+| `tone` | `CalendarTone` |  | `"neutral"` | The chip's colour. |
 | `time` | `string` |  |  | Shown before the title (`"09:30"`). |
 
 ### `CalendarLabels`
@@ -75,11 +75,11 @@ The words a `Calendar` prints of its own.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required: the region a month swap replaces, and the base of every inner id. |
-| `year` | `number` | yes |  |  |
+| `year` | `number` | yes |  | The year of the month shown, as four digits. |
 | `month` | `number` | yes |  | 0-based, like `Date`. |
-| `events` | `CalendarEvent[]` | yes |  |  |
+| `events` | `CalendarEvent[]` | yes |  | The events, in any order; a day lists its own in the order given. |
 | `today` | `string` |  |  | ISO day that gets the today ring. Omit and no day is marked — the server knows the date, not this template. |
-| `weekStart` | `CalendarWeekStart` |  | `"monday"` |  |
+| `weekStart` | `CalendarWeekStart` |  | `"monday"` | The day that starts each week row. |
 | `buildHref` | `(year: number, month: number) => string` |  |  | Prev/next month links — `(year, month) => url`; implement with `withQuery()` so other params survive. |
 | `target` | `string` |  |  | Make the month links rAPId swaps of this selector (`#<id>`, outer, pushed to history) instead of full navigations. |
 | `buildDayHref` | `(iso: string) => string` |  |  | A day number becomes a link here (`(iso) => url`) — a day view, a "new event on" form. |

@@ -1,6 +1,14 @@
 /** Catalogue cases for components/tree — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
 import { Tree, TreeBranch, type TreeNode } from "../../../components/tree/tree.ts";
+import { ComboboxList } from "../../../components/combobox/combobox.ts";
+import { CommandList } from "../../../components/command/command.ts";
+import { Input } from "../../../components/input/input.ts";
+import { ListGroup } from "../../../components/list-group/list-group.ts";
+import { Menu } from "../../../components/menu/menu.ts";
+import { Navbar } from "../../../components/navbar/navbar.ts";
+import { Pagination } from "../../../components/pagination/pagination.ts";
+import { TabLinks } from "../../../components/tabs/tabs.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
@@ -19,7 +27,7 @@ const files: TreeNode[] = [
         icon: folder,
         expanded: true,
         children: [
-          { label: "calendar.ts", icon: file, href: "#calendar-ts", selected: true },
+          { label: "calendar.ts", icon: file, href: "#calendar-ts", active: true },
           { label: "calendar.css", icon: file, href: "#calendar-css" },
           { label: "calendar.js", icon: file, href: "#calendar-js" },
         ],
@@ -58,6 +66,55 @@ const checklist: TreeNode[] = [
   { label: "Billing", children: [{ label: "Add card" }] },
 ];
 
+/** Disabled nodes: a link, a closed branch, an open branch whose children still work. */
+const access: TreeNode[] = [
+  { label: "Handbook", icon: file, href: "#handbook" },
+  { label: "Payroll", icon: folder, href: "#payroll", disabled: true, badge: Icon("lock", { size: 14 }) },
+  { label: "Contracts", icon: folder, disabled: true, children: [{ label: "2026", icon: file, href: "#contracts" }] },
+  {
+    label: "Shared with me",
+    icon: folder,
+    disabled: true,
+    expanded: true,
+    children: [{ label: "Roadmap", icon: file, href: "#roadmap" }, { label: "Budget", icon: file, disabled: true }],
+  },
+  { label: "Archive", icon: file, href: "#archive" },
+];
+
+/** One of each row that reads as a control, beside a field, at one density. */
+const rows = (density: "compact" | "default" | "comfortable") => {
+  const id = `cat-density-${density}`;
+  const two = (extra: Record<string, unknown> = {}) => [
+    { label: "Invoices", href: "#", active: true, ...extra },
+    { label: "Clients", href: "#" },
+  ];
+  return html`
+    <div class="stack" id="${id}" data-density="${density}">
+      <p class="text-muted">${density}</p>
+      ${Input({ id: `${id}-field`, value: "A field", attrs: { "aria-label": `A field, ${density}` } })}
+      <div class="combobox__list cat-listbox" role="listbox" aria-label="Options, ${density}">${ComboboxList({
+        id: `${id}-options`,
+        options: [{ value: "a", label: "Ada Grant" }, { value: "b", label: "Graham Bell" }],
+      })}</div>
+      <div role="listbox" aria-label="Commands, ${density}">${CommandList({
+        id: `${id}-command`,
+        items: [{ label: "New invoice" }, { label: "Open table" }],
+      })}</div>
+      ${Menu({ id: `${id}-menu`, items: two() })}
+      ${Tree({ id: `${id}-tree`, ariaLabel: `Files, ${density}`, items: two() })}
+      ${ListGroup({ items: two() })}
+      ${TabLinks({ ariaLabel: `Sections, ${density}`, items: two() })}
+      ${Pagination({
+        ariaLabel: `Pages, ${density}`,
+        page: 2,
+        totalPages: 3,
+        buildHref: () => "#",
+      })}
+      ${Navbar({ id: `${id}-navbar`, brand: html`Acme`, links: two() })}
+    </div>
+  `;
+};
+
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "tree",
@@ -69,6 +126,14 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       caseOf(
         "no links — rows select, parents toggle on click",
         Tree({ id: "cat-tree-list", ariaLabel: "Checklist", items: checklist }),
+      ),
+      caseOf(
+        "disabled nodes — a locked link, a closed branch that cannot open, an open one whose children still work: no click, passed by the arrow keys (#cat-tree-disabled)",
+        Tree({ id: "cat-tree-disabled", ariaLabel: "Folders you can open", items: access }),
+      ),
+      caseOf(
+        "data-density compact, default and comfortable — every row that reads as a control moves with the field beside it: list options, results, menu and tree rows, list items, tabs, pages, navbar links (#cat-density-compact, #cat-density-default, #cat-density-comfortable)",
+        html`${rows("compact")}${rows("default")}${rows("comfortable")}`,
       ),
       caseOf(
         "size md, a long badge that gives way to the name, and a lazy branch: its children come from the server on first expand (TreeBranch; #cat-tree-lazy)",

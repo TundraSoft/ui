@@ -3,8 +3,10 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { pad } from "../../shared/pad.ts";
 import { DATE_PICKER_LABELS } from "../datepicker/datepicker.ts";
 import type { InputSize } from "../input/input.ts";
+import { ClearButton } from "../../shared/clear.ts";
 
 /** Every piece of text a `MonthPicker` renders. */
 export type MonthPickerLabels = {
@@ -219,7 +221,6 @@ export type YearPickerProps = PeriodPickerProps & {
   labels?: Partial<YearPickerLabels>;
 };
 
-const pad = (n: number, length = 2) => String(n).padStart(length, "0");
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 /** `"2026-09"` (or a longer ISO date) → `"2026-09"`; anything else → undefined. */
 const monthOf = (value?: string) => (value && MONTH_RE.test(value.slice(0, 7)) ? value.slice(0, 7) : undefined);
@@ -334,7 +335,7 @@ function shell(s: Shell): Html {
         "datepicker--client",
         props.align === "end" && "datepicker--end",
         props.inline && "datepicker--inline",
-        props.open && "datepicker--open",
+        props.open && "is-open",
         props.size === "sm" && "datepicker--sm",
         props.size === "lg" && "datepicker--lg",
         clearable && "datepicker--clearable",
@@ -369,17 +370,17 @@ function shell(s: Shell): Html {
         "data-field-control": "",
         "data-field-named": props.ariaLabel ? "" : undefined,
       })}>
-        <span class="datepicker__trigger-icon">${Icon("calendar", {
-          size: 15,
-        })}</span><span id="${triggerId}-text" data-monthpicker-label>${s.triggerText || s.labels.placeholder}</span>
+        <span class="${cx("datepicker__text", !s.hasValue && "datepicker__text--placeholder")}" id="${triggerId}-text"
+          data-monthpicker-label>${s.triggerText ||
+            s.labels.placeholder}</span><span class="datepicker__trigger-icon">${Icon("calendar", { size: 15 })}</span>
       </button>${clearable
-        ? html`
-          <button type="button" class="datepicker__clear" aria-label="${s.labels.clear}"
-            data-monthpicker-clear${renderAttrs({
-              hidden: s.hasValue && !props.disabled ? undefined : "",
-              disabled: props.disabled ? "" : undefined,
-            })}>${Icon("x", { size: 14 })}</button>
-        `
+        ? ClearButton({
+          label: s.labels.clear,
+          class: "datepicker__clear",
+          hook: "data-monthpicker-clear",
+          filled: Boolean(s.hasValue),
+          disabled: props.disabled,
+        })
         : ""}${s.fields}<div${renderAttrs({
           class: "datepicker__panel monthpicker__panel",
           id: `${props.id}-panel`,

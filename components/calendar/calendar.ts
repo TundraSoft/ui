@@ -19,10 +19,11 @@ export type CalendarEvent = {
   date: string;
   /** ISO day of a multi-day event's last day; it fills every day in between. */
   end?: string;
+  /** The event's name, on its chip after `time`. */
   title: string;
   /** The chip links here. */
   href?: string;
-  /** @default "neutral" */
+  /** The chip's colour. @default "neutral" */
   tone?: CalendarTone;
   /** Shown before the title (`"09:30"`). */
   time?: string;
@@ -72,13 +73,15 @@ export const CALENDAR_LABELS: CalendarLabels = {
 export type CalendarProps = {
   /** Required: the region a month swap replaces, and the base of every inner id. */
   id: string;
+  /** The year of the month shown, as four digits. */
   year: number;
   /** 0-based, like `Date`. */
   month: number;
+  /** The events, in any order; a day lists its own in the order given. */
   events: CalendarEvent[];
   /** ISO day that gets the today ring. Omit and no day is marked — the server knows the date, not this template. */
   today?: string;
-  /** @default "monday" */
+  /** The day that starts each week row. @default "monday" */
   weekStart?: CalendarWeekStart;
   /** Prev/next month links — `(year, month) => url`; implement with `withQuery()` so other params survive. */
   buildHref?: (year: number, month: number) => string;

@@ -123,7 +123,7 @@
   color: var(--color-text-muted);
 }
 
-/* State words (labels: { on, off }): both rendered, the one that does not
+/* State words (showState): both rendered, the one that does not
    match the checkbox hidden — display: none also drops it from the
    accessible name, so a word-only switch is named by its current state. */
 .switch__input:checked ~ * .switch__state--off,
@@ -169,5 +169,14 @@
 
   .switch__input:disabled ~ .switch__track .switch__thumb {
     background: GrayText;
+  }
+}
+
+/* A touch screen: the whole row is the target, 44px high; the track keeps
+   its size and its place beside the first line. */
+@media (pointer: coarse) {
+  .switch {
+    min-width: var(--control-height-lg-base);
+    padding-block: calc((var(--control-height-lg-base) - var(--switch-height) - var(--border-width)) / 2);
   }
 }

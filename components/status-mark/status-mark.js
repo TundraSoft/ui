@@ -2,7 +2,7 @@
  * StatusMark ([data-status-mark]): draws a mark when it comes into view —
  * on load, or when a swap brings one in. Until then it is `.is-waiting`
  * (strokes undrawn); in view it becomes `.is-drawing` and status-mark.css
- * plays the ring, the glyph and the settle. `uiMarks.draw(el)` replays one.
+ * plays the ring, the glyph and the settle. `uiStatusMark.draw(el)` replays one.
  * Under reduced motion nothing is hidden or drawn: the mark is just there.
  */
 (() => {
@@ -29,5 +29,5 @@
     seen.observe(el);
   });
 
-  globalThis.uiMarks = { draw };
+  globalThis.uiStatusMark = { draw };
 })();

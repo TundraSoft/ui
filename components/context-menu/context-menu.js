@@ -8,6 +8,11 @@
  * `role="menuitem"`s walked by the arrow keys, Home and End; a pick,
  * Escape or an outside press (uiLayer), a scroll or a resize closes it
  * (globalThis.uiMotion.exit, then hidden) and focus returns to the element it opened on.
+ *
+ * @event context-menu:open { trigger }: on the menu when it opens; `trigger`
+ *   is the element it opened on
+ * @event context-menu:close { trigger }: on the menu when it closes, as its
+ *   exit animation starts
  */
 (() => {
   const PRESS_MS = 600;
@@ -32,9 +37,13 @@
 
   const items = (panel) => globalThis.uiMenu.items(panel);
 
+  const emit = (panel, what, trigger) =>
+    panel.dispatchEvent(new CustomEvent(`context-menu:${what}`, { bubbles: true, detail: { trigger } }));
+
   function close(restoreFocus) {
     const panel = openPanel;
     if (!panel) return;
+    const trigger = opener;
     const from = [cameFrom, opener];
     openPanel = null;
     opener = cameFrom = null;
@@ -44,11 +53,13 @@
       globalThis.uiFloat.clear(panel);
     });
     if (restoreFocus) globalThis.uiFocus.to(...from);
+    emit(panel, "close", trigger);
   }
 
   /** Open `panel` for `el` at a point, or at the element's box. */
   function open(el, panel, x, y) {
     if (openPanel && openPanel !== panel) close(false);
+    const fresh = openPanel !== panel;
     // The element itself may take no focus (a card opened from a link in it).
     if (openPanel !== panel) cameFrom = document.activeElement === document.body ? null : document.activeElement;
     globalThis.uiMotion.cancelExit(panel);
@@ -71,6 +82,7 @@
     globalThis.uiFloat.place(anchor, panel, { side: "bottom", align: "start", offset: 2 });
     growFrom(panel, anchor.getBoundingClientRect());
     (items(panel)[0] ?? panel).focus({ preventScroll: true });
+    if (fresh) emit(panel, "open", el);
   }
 
   // The menu grows from the point it was opened at, wherever placing it

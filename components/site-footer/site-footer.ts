@@ -6,13 +6,16 @@ import { resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
 
 export type SiteFooterColumn = {
+  /** The column's heading, which also names its list. */
   title: string;
+  /** The column's links, in order. */
   links: { label: string; href: string }[];
 };
 
 export type SiteFooterSocial = {
   /** The link's accessible name — "Acme on GitHub". The link shows only its icon, so it is required. */
   ariaLabel: string;
+  /** Where the icon links to. */
   href: string;
   /** An icon's name, or markup of your own (a brand's logo). */
   icon: IconSlot;
@@ -47,6 +50,7 @@ export type SiteFooterProps = {
   brand?: Html;
   /** A line under the brand. */
   tagline?: string | Html;
+  /** The columns of links, in one navigation landmark; an empty list renders none. */
   columns: SiteFooterColumn[];
   /** The legal line in the bottom bar — "© 2026 Acme". */
   bottom?: Html;
@@ -59,7 +63,7 @@ export type SiteFooterProps = {
    * a `<footer>`, and one may not hold another. @default "footer"
    */
   tag?: SiteFooterTag;
-  /** @default "default" */
+  /** The footer's background (see {@link SiteFooterGround}). @default "default" */
   ground?: SiteFooterGround;
   /** The columns' titles' heading level. @default 3 */
   headingLevel?: SiteFooterHeadingLevel;

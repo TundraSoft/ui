@@ -16,7 +16,9 @@ export type StackedLayoutProps = {
    * the strip instead of widening the page.
    */
   subheader?: Html;
+  /** The page itself, in the `<main>`. */
   content: Html;
+  /** Under the content, in a `<footer>`. Without it there is no footer. */
   footer?: Html;
   /**
    * `fluid` (default) fills the frame, its content column padded by the
@@ -27,12 +29,13 @@ export type StackedLayoutProps = {
    * top rule the same way, so a footer band spans the viewport too.
    */
   width?: StackedLayoutWidth;
-  /** @default "full" */
+  /** `boxed` lines the header's contents up with a boxed content column (see {@link LayoutHeaderWidth}). @default "full" */
   headerWidth?: LayoutHeaderWidth;
   /** Header is sticky by default. */
   stickyHeader?: boolean;
   /** Stable id for the swap/push region (§4). Default `main-content`. */
   contentId?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

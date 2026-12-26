@@ -50,11 +50,11 @@ turn the danger colour, then clear and focus goes back to the first).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  | Required: cells are `<id>-1 … <id>-N`, the label targets the first. |
+| `id` | `string` | yes |  | Required: cells are `<id>-1 … <id>-N` (a click on the label focuses the first), the field that posts is `<id>-value`. |
 | `name` | `string` | yes |  | The submitted field — ONE value, the joined code. |
 | `length` | `number` |  | `6` | Number of cells. |
 | `value` | `string` |  |  | Prefilled code (e.g. re-rendered after a failed attempt). |
-| `label` | `string \| Html` |  |  |  |
+| `label` | `string \| Html` |  |  | The visible label above the cells. |
 | `ariaLabel` | `string` |  | the text `label`, else `labels.name` | Accessible name of the cell group when there is no visible `label` (or the label is markup); wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names the code (a FormField passes it): on the group and the field a page without the script shows, and before each cell's own name ("Code Digit 1 of 6"). |
 | `hint` | `string \| Html` |  |  | Help text under the cells (`<id>-hint`). |
@@ -65,13 +65,13 @@ turn the danger colour, then clear and focus goes back to the first).
 | `requiredMessage` | `string` |  |  | The message for an empty `required` code. |
 | `mode` | `"numeric" \| "alphanumeric"` |  |  | `numeric` (default) uses the numeric keyboard and accepts digits only. |
 | `groups` | `number` |  |  | Visual separator after every `groups` cells, e.g. 3 → `123 · 456`. |
-| `autofocus` | `boolean` |  |  |  |
-| `disabled` | `boolean` |  |  |  |
+| `autofocus` | `boolean` |  |  | Focuses the first cell when the page loads. Without the script the cells are not shown, and nothing is focused. |
+| `disabled` | `boolean` |  |  | Disables the cells and the field that posts the code, so nothing is posted. |
 | `autosubmit` | `boolean` |  |  | Submit the surrounding form as soon as every cell is filled. |
 | `state` | `OtpState` |  |  | Render in a result state: a reply that swaps the Otp back in with `state: "bad"` plays the refusal (shake, clear, focus the first cell) as it arrives, `"ok"` shows the tick. Without it, otp.js still plays `checking` while the surrounding `form[data-action]` request runs and `ok` / `bad` when it answers in place; an app can also set `data-otp-state` on the root itself, or dispatch `otp:checking`, `otp:ok`, `otp:bad` on it. |
 | `resend` | `ResendProps` |  |  | "Send a new code" under the cells, resting `seconds` (30) with the count in its label before it works again; see `Resend`. Give it `action` (a POST the surrounding form's fields go to) or `href`. |
 | `labels` | `Partial<OtpLabels>` |  |  | Built-in text; see `OtpLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 

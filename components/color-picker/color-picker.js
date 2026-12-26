@@ -2,7 +2,7 @@
  * Colour picker ([data-color-picker]): the panel's square, hue and alpha
  * sliders, text field and presets all edit one HSV + alpha state; every
  * change paints the swatch, thumb and tracks through CSSOM custom
- * properties (--cp-hue, --cp-color, --cp-x, --cp-y), writes the native
+ * properties (--color-picker-hue, --color-picker-color, --color-picker-x, --color-picker-y), writes the native
  * <input type="color"> (#rrggbb; `input` fired on it while the value moves,
  * `change` once it is committed — a release, Enter, a key on the square, a
  * preset — as the native control does), fills the hidden
@@ -16,16 +16,31 @@
  * is posted as written until the colour changes, and a form reset goes back
  * to it. What the square reads as its
  * value is the root's `data-label-area-value` (`{s}` and `{b}` filled in);
- * the English here is for hand-written markup.
+ * the English here is for hand-written markup. `data-color-picker-clearable`:
+ * the field may hold no colour (`[data-color-picker-clear]` empties it, any
+ * colour fills it again); the value then posts from the hidden input, "" for
+ * none. With `data-color-picker-required` as well, no colour is reported as the
+ * native input's custom validity: its `data-msg-required`, else the root's
+ * `data-label-required`.
+ *
+ * Text typed that is no colour is kept: once the field is left (or Enter),
+ * the field and the trigger are invalid and show it, the message rendered
+ * with the panel (`[data-color-picker-error]`) says which formats are read,
+ * and the native input's custom validity holds the form back. It is moved
+ * out under the trigger while the panel is shut. A colour from anywhere (typing, the
+ * square, a preset, a reset) ends it; an emptied field goes back to its
+ * colour, or clears a `clearable` one.
  *
  * @event color-picker:change { hex, rgb, hsl, alpha, value }: on the root for
- *   every colour, while a slider is dragged too
+ *   every colour, while a slider is dragged too; once cleared `alpha` is null
+ *   and the rest are ""
  */
 (() => {
   const state = new WeakMap();
   /** Each picker's state as rendered, for a form reset. */
   const rendered = new WeakMap();
 
+  const { uiPicker } = globalThis;
   const { clamp, fill } = globalThis.uiFormat;
   const hex2 = (n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, "0");
 
@@ -106,6 +121,13 @@
 
   /** Any of #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla() → { r, g, b, a } or null. */
   function parse(text) {
+    const c = read(text);
+    return c && [c.r, c.g, c.b, c.a].every(Number.isFinite)
+      ? { r: clamp(c.r, 0, 255), g: clamp(c.g, 0, 255), b: clamp(c.b, 0, 255), a: c.a }
+      : null;
+  }
+
+  function read(text) {
     const t = String(text ?? "").trim().toLowerCase();
     let m = t.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/);
     if (m) {
@@ -119,7 +141,7 @@
     if (m) return { r: +m[1], g: +m[2], b: +m[3], a: alphaOf(m[4]) };
     m = t.match(/^hsla?\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%?[\s,]+([\d.]+)%?(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
     if (m) {
-      const [r, g, b] = hslToRgb(+m[1] % 360, +m[2], +m[3]);
+      const [r, g, b] = hslToRgb(+m[1] % 360, clamp(+m[2], 0, 100), clamp(+m[3], 0, 100));
       return { r, g, b, a: alphaOf(m[4]) };
     }
     return null;
@@ -167,12 +189,15 @@
   function paint(root, { typing = false, notify = true } = {}) {
     const st = state.get(root);
     const f = formats(st);
-    root.style.setProperty("--cp-hue", String(r(st.h)));
-    root.style.setProperty("--cp-color", f.hexA);
+    // Cleared: the panel keeps the last colour to start from, the field shows none.
+    const value = st.empty ? "" : f.value;
+    root.classList.toggle("is-empty", st.empty);
+    root.style.setProperty("--color-picker-hue", String(r(st.h)));
+    root.style.setProperty("--color-picker-color", f.hexA);
     const area = root.querySelector("[data-color-picker-area]");
     if (area) {
-      area.style.setProperty("--cp-x", `${st.s * 100}%`);
-      area.style.setProperty("--cp-y", `${(1 - st.v) * 100}%`);
+      area.style.setProperty("--color-picker-x", `${st.s * 100}%`);
+      area.style.setProperty("--color-picker-y", `${(1 - st.v) * 100}%`);
       area.setAttribute("aria-valuenow", String(r(st.v * 100)));
       const text = root.getAttribute("data-label-area-value") || "Saturation {s}%, brightness {b}%";
       area.setAttribute(
@@ -185,9 +210,13 @@
     const alpha = root.querySelector("[data-color-picker-alpha]");
     if (alpha && document.activeElement !== alpha) alpha.value = String(r(st.a * 100));
     const field = root.querySelector("[data-color-picker-field]");
-    if (field && !typing) field.value = f.value;
+    if (field && !typing && !st.bad) field.value = value;
     const text = root.querySelector("[data-color-picker-text]");
-    if (text) text.textContent = f.value;
+    if (text) {
+      text.textContent = st.bad || value || root.getAttribute("data-label-placeholder") || "Pick a colour";
+      text.classList.toggle("color-picker__text--placeholder", st.empty && !st.bad);
+    }
+    showClear(root, !st.empty);
     const ratio = root.querySelector("[data-color-picker-contrast]");
     if (ratio) {
       const c = contrast(root, f.R, f.G, f.B, f.a);
@@ -196,13 +225,14 @@
     }
     root.querySelectorAll("[data-color-picker-preset]").forEach((btn) => {
       const p = parse(btn.getAttribute("data-color"));
-      const same = p && r(p.r) === r(f.R) && r(p.g) === r(f.G) && r(p.b) === r(f.B);
+      const same = !st.empty && p && r(p.r) === r(f.R) && r(p.g) === r(f.G) && r(p.b) === r(f.B);
       btn.setAttribute("aria-pressed", same ? "true" : "false");
     });
-    root.setAttribute("data-color", f.value);
+    root.setAttribute("data-color", value);
+    validity(root);
     const native = root.querySelector(".color-picker__native");
     const hidden = root.querySelector("[data-color-picker-value]");
-    if (hidden) hidden.value = f.value;
+    if (hidden) hidden.value = value;
     let holder = hidden;
     if (native && native.value !== f.hex) {
       native.value = f.hex;
@@ -221,17 +251,114 @@
       root.dispatchEvent(
         new CustomEvent("color-picker:change", {
           bubbles: true,
-          detail: { hex: f.hexA, rgb: f.rgb, hsl: f.hsl, alpha: f.a, value: f.value },
+          detail: st.empty
+            ? { hex: "", rgb: "", hsl: "", alpha: null, value: "" }
+            : { hex: f.hexA, rgb: f.rgb, hsl: f.hsl, alpha: f.a, value },
         }),
       );
     }
   }
 
+  /** Text that is no colour holds the form back, and so does no colour in a field that must have one. */
+  function validity(root) {
+    const st = state.get(root);
+    const native = root.querySelector(".color-picker__native");
+    const words = st.bad
+      ? errorOf(root)?.textContent.trim() || "This is not a colour."
+      : st.empty && root.hasAttribute("data-color-picker-required")
+      ? native?.getAttribute("data-msg-required") || root.getAttribute("data-label-required") || "Pick a colour."
+      : "";
+    native?.setCustomValidity(words);
+  }
+
   /** The colour moved: from here on the value is written in the picker's `format`. */
   function moved(root, opts) {
-    state.get(root).text = null;
+    const st = state.get(root);
+    st.text = null;
+    st.empty = false;
+    accept(root);
     paint(root, opts);
+    if (opts?.notify !== "live" && pending.has(root)) commit(root);
   }
+
+  /* ------------------------------------- typed text that is no colour */
+  const errorOf = (root) => root.querySelector("[data-color-picker-error]");
+  const fieldOf = (root) => root.querySelector("[data-color-picker-field]");
+
+  /** The message under the text field while the panel is up, under the trigger while it is shut. */
+  function placeError(root) {
+    const error = errorOf(root);
+    if (!error) return;
+    const shut = triggerOf(root) && !uiPicker.isOpen(root);
+    const after = shut ? panelOf(root) : root.querySelector(".color-picker__fields");
+    if (after && error.previousElementSibling !== after) after.after(error);
+  }
+
+  /** Mark (or unmark) what shows the text: invalid, and described by the message. */
+  function flag(root, on) {
+    const st = state.get(root);
+    const id = errorOf(root)?.id;
+    for (const el of [fieldOf(root), triggerOf(root)]) {
+      if (!el) continue;
+      const ids = (el.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((x) => x && x !== id);
+      if (on && id) ids.push(id);
+      if (ids.length) el.setAttribute("aria-describedby", ids.join(" "));
+      else el.removeAttribute("aria-describedby");
+      // An error the server rendered on the trigger outlives this one.
+      if (on || (el === triggerOf(root) && st.served)) el.setAttribute("aria-invalid", "true");
+      else el.removeAttribute("aria-invalid");
+    }
+  }
+
+  /** The field was left holding `text`, which is no colour: keep it and say so. */
+  function refuse(root, text) {
+    const st = state.get(root);
+    if (st.bad === text) return;
+    const first = !st.bad;
+    if (first) st.served = triggerOf(root)?.getAttribute("aria-invalid") === "true";
+    st.bad = text;
+    paint(root, { notify: false });
+    if (!first) return;
+    flag(root, true);
+    const error = errorOf(root);
+    const words = root.querySelector(".color-picker__native")?.validationMessage ?? "";
+    const show = () => {
+      if (!state.get(root)?.bad) return;
+      if (error) error.hidden = false;
+      placeError(root);
+      globalThis.uiLive.announce(words);
+    };
+    // A press took the focus away: a line appearing now would move what is
+    // being pressed (a preset, a button below) from under the pointer.
+    if (globalThis.uiPointer.pressedIn(document.documentElement)) setTimeout(show, 350);
+    else show();
+  }
+
+  /** The text is a colour again, or gone. */
+  function accept(root) {
+    const st = state.get(root);
+    if (!st.bad) return;
+    st.bad = "";
+    flag(root, false);
+    const error = errorOf(root);
+    if (error) error.hidden = true;
+    validity(root);
+    // A report by form.js goes with the next `change`, due even when the
+    // colour is the one it was.
+    pending.add(root);
+  }
+
+  /** `clearable`: no colour, said once, and back to the trigger. */
+  const showClear = uiPicker.clearable("[data-color-picker]", {
+    button: "[data-color-picker-clear]",
+    clear: (root) => {
+      state.get(root).empty = true;
+      accept(root);
+      close(root, { refocus: false });
+      paint(root);
+    },
+    focus: (root) => triggerOf(root),
+  });
 
   // Committed `change` events, once per gesture; `input` re-entering this
   // script's own listener is ignored (re-parsing the hex would round the
@@ -271,23 +398,35 @@
     const valid = parse(text);
     const parsed = valid ?? { r: 59, g: 130, b: 246, a: 1 };
     const [h, s, v] = rgbToHsv(parsed.r, parsed.g, parsed.b);
-    const st = { h, s, v, a: alpha ? parsed.a : 1, alpha, format, text: valid && text };
+    const clearable = root.hasAttribute("data-color-picker-clearable");
+    const st = {
+      h,
+      s,
+      v,
+      a: alpha ? parsed.a : 1,
+      alpha,
+      format,
+      text: valid && text,
+      empty: clearable && !text,
+      bad: "", // typed text that is no colour
+    };
     state.set(root, st);
     rendered.set(root, { ...st });
     const native = root.querySelector(".color-picker__native");
-    // A non-hex format or an alpha channel cannot ride the native input:
-    // move the name to a hidden input the script keeps filled.
-    if (native?.name && (format !== "hex" || alpha)) {
+    // A non-hex format, an alpha channel or no colour at all cannot ride the
+    // native input: move the name to a hidden input the script keeps filled.
+    if (native?.name && (format !== "hex" || alpha || clearable)) {
       const hidden = document.createElement("input");
       hidden.type = "hidden";
       hidden.name = native.name;
       hidden.setAttribute("data-color-picker-value", "");
+      hidden.disabled = native.disabled;
       native.removeAttribute("name");
       native.after(hidden);
     }
     root.querySelectorAll("[data-color-picker-preset]").forEach((btn) => {
       const p = parse(btn.getAttribute("data-color"));
-      if (p) btn.style.setProperty("--cp-preset", `rgb(${r(p.r)} ${r(p.g)} ${r(p.b)} / ${p.a})`);
+      if (p) btn.style.setProperty("--color-picker-preset", `rgb(${r(p.r)} ${r(p.g)} ${r(p.b)} / ${p.a})`);
     });
     paint(root, { notify: false });
   }
@@ -296,14 +435,14 @@
   const rootOf = (el) => el?.closest?.("[data-color-picker]");
   const panelOf = (root) => root.querySelector(".color-picker__panel");
   const triggerOf = (root) => root.querySelector("[data-color-picker-trigger]");
-  const disabled = (root) => root.hasAttribute("data-color-picker-disabled");
+  const disabled = (root) => root.classList.contains("color-picker--disabled");
   const isOpen = (root) => !panelOf(root)?.hidden && !root.classList.contains("color-picker--inline");
 
   /** The picker shell's view of this picker (shared/js/picker.js). */
   const shell = (root) => ({
     panel: panelOf(root),
     trigger: triggerOf(root),
-    openClass: "color-picker--open",
+    openClass: "is-open",
     aboveClass: "color-picker--above",
     inside: [root],
     close: (why) => close(root, { refocus: why === "escape" }),
@@ -317,21 +456,24 @@
   function open(root) {
     const o = shell(root);
     if (!o.panel || !o.trigger) return;
-    const focus = root.querySelector("[data-color-picker-area]");
-    globalThis.uiPicker.open(root, { ...o, focus });
+    // Text to put right first, else the square.
+    const focus = state.get(root)?.bad ? fieldOf(root) : root.querySelector("[data-color-picker-area]");
+    uiPicker.open(root, { ...o, focus });
+    placeError(root);
   }
 
   function close(root, { refocus = true } = {}) {
     const o = shell(root);
     if (!o.panel || o.panel.hidden || !o.trigger) return;
-    globalThis.uiPicker.close(root, { ...o, refocus: refocus && o.trigger.isConnected });
+    uiPicker.close(root, { ...o, refocus: refocus && o.trigger.isConnected });
+    placeError(root);
   }
 
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-color-picker-trigger]");
     if (trigger) {
       const root = rootOf(trigger);
-      if (!root || trigger.disabled) return;
+      if (!root || uiPicker.blocked(root, trigger)) return;
       if (isOpen(root)) close(root);
       else open(root);
       return;
@@ -424,8 +566,10 @@
       moved(root, { notify: "live" });
     } else if (el.matches("[data-color-picker-field]")) {
       const p = parse(el.value);
-      el.setAttribute("aria-invalid", p ? "false" : "true");
       if (p) setColor(root, p, { typing: true, notify: "live" });
+      // Half-typed text is not reported; text already reported stays so.
+      else if (st.bad && el.value.trim()) refuse(root, el.value);
+      else accept(root);
     } else if (el.matches(".color-picker__native")) {
       // The native input, changed by hand (a no-JS page turned JS, or a
       // script): follow it.
@@ -441,30 +585,38 @@
     const el = event.target;
     if (!el?.matches?.("[data-color-picker-hue], [data-color-picker-alpha], [data-color-picker-field]")) return;
     const root = rootOf(el);
-    if (root && pending.has(root)) commit(root);
+    if (!root || !state.has(root)) return;
+    if (el.matches("[data-color-picker-field]")) settle(root, el);
+    if (pending.has(root)) commit(root);
   });
+
+  /** The text field was left, or Enter: a colour, nothing, or text to refuse. */
+  function settle(root, el) {
+    const st = state.get(root);
+    if (parse(el.value)) return;
+    if (el.value.trim()) refuse(root, el.value);
+    else if (root.hasAttribute("data-color-picker-clearable") && !st.empty) {
+      st.empty = true;
+      paint(root);
+    }
+  }
 
   document.addEventListener("focusout", (event) => {
     const el = event.target;
     if (!el?.matches?.("[data-color-picker-field]")) return;
     const root = rootOf(el);
     if (root) paint(root, { notify: false });
-    el.removeAttribute("aria-invalid");
   });
 
-  // Tabbing (or clicking into another field) out of an open picker closes
-  // it; a press that moves focus to nothing, or to a box around the picker,
-  // is the outside-click handler's.
-  document.addEventListener("focusout", (event) => {
-    const root = rootOf(event.target);
-    const to = event.relatedTarget;
-    if (!root || !to || root.contains(to) || to.contains(root) || !isOpen(root)) return;
-    close(root, { refocus: false });
+  // Tabbing (or clicking into another field) out of an open picker closes it.
+  uiPicker.movedOn("[data-color-picker]", (root) => {
+    if (isOpen(root)) close(root, { refocus: false });
   });
 
   // A form reset: the browser puts the native input back, the rest is here.
   globalThis.uiReset("[data-color-picker]", (root) => {
     if (!rendered.has(root)) return;
+    accept(root);
     state.set(root, { ...rendered.get(root) });
     pending.delete(root);
     paint(root, { notify: false });

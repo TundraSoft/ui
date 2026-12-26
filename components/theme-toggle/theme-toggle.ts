@@ -27,6 +27,7 @@ export type ThemeToggleLabels = {
 export const THEME_TOGGLE_LABELS: ThemeToggleLabels = { name: "Dark mode", toDark: "Dark mode", toLight: "Light mode" };
 
 export type ThemeToggleProps = {
+  /** The button's `id`. */
   id?: string;
   /**
    * Show words beside the icon that say what a click does ("Dark mode"
@@ -35,11 +36,14 @@ export type ThemeToggleProps = {
    * named `labels.name`, `aria-pressed` while dark mode is on.
    */
   text?: boolean;
-  /** @default "fade" */
+  /**
+   * How this button's switch plays (`data-theme-transition`, see {@link ThemeTransition}), whatever the page asks for.
+   * Without it the nearest `data-theme-transition` around the button decides, and with none it fades.
+   */
   transition?: ThemeTransition;
-  /** @default "ghost" */
+  /** The button's look, as `Button`'s `variant`. @default "ghost" */
   variant?: ButtonVariant;
-  /** @default "md" */
+  /** The button's size. @default "md" */
   size?: ButtonSize;
   /** Built-in text, any subset replaced (see {@link ThemeToggleLabels}). */
   labels?: Partial<ThemeToggleLabels>;
@@ -70,7 +74,7 @@ export function ThemeToggle(props: ThemeToggleProps = {}): Html {
     "aria-pressed": "false",
     ...tipAttrs(l.name),
   };
-  own["data-theme-transition"] = props.transition === "wipe" ? "wipe" : undefined;
+  own["data-theme-transition"] = props.transition;
   return inline(html`
     <button${classAttrs(
       `theme-toggle btn btn--${variant} js-only`,

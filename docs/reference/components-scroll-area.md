@@ -55,8 +55,8 @@ The words a `ScrollArea` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `content` | `Html` | yes |  |  |
-| `axis` | `ScrollAreaAxis` |  | `"y"` |  |
+| `content` | `Html` | yes |  | What scrolls inside the box. |
+| `axis` | `ScrollAreaAxis` |  | `"y"` | Which way it scrolls: `y` up and down, `x` sideways, `both` either way. |
 | `maxHeight` | `ScrollAreaSize` |  |  | Caps the height (a vertical or both-axis area); without it the area fills its box. |
 | `shadows` | `boolean` |  | `true` | Edge shadows that show there is more to scroll. |
 | `thin` | `boolean` |  |  | A thinner scrollbar track. |

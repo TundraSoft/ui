@@ -67,6 +67,7 @@ export type FileInputProps = {
   multiple?: boolean;
   /** Open the camera on a phone: `"user"` (front) or `"environment"` (back). */
   capture?: "user" | "environment";
+  /** Disables the input, the clear button and the remove box; nothing is posted. */
   disabled?: boolean;
   /** A file must be chosen, unless `value` says the server already holds one. */
   required?: boolean;
@@ -74,7 +75,7 @@ export type FileInputProps = {
   requiredMessage?: string;
   /** Reported invalid by the server: a danger frame and `aria-invalid`. */
   invalid?: boolean;
-  /** @default "md" */
+  /** The field's height, `--control-height-<size>`. @default "md" */
   size?: FileInputSize;
   /**
    * Show the picked image. The picture is an object URL (revoked when it

@@ -33,11 +33,11 @@ the form's submit, not clicks on the radios (which it would cancel).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `value` | `string` | yes |  |  |
+| `value` | `string` | yes |  | What the form posts when this option is checked. |
 | `label` | `string \| Html` |  |  | Text, or markup (an icon and words); escaped like any `Html`. |
 | `icon` | `IconSlot` |  |  | A kit icon's name, or any markup. Alone (no `label`) it needs an `ariaLabel`. |
-| `ariaLabel` | `string` |  |  |  |
-| `disabled` | `boolean` |  |  |  |
+| `ariaLabel` | `string` |  |  | Accessible name of the option's radio; an option with an `icon` and no `label` needs it. |
+| `disabled` | `boolean` |  |  | This option cannot be picked. |
 | `count` | `number \| string \| Html` |  |  | A number after the label (how many rows the option would show): plain, or markup (a compact figure). |
 | `countTitle` | `string` |  |  | The exact figure as a tooltip when `count` is rounded ("48.2k" → "48,213"). |
 | `alert` | `boolean` |  |  | Paint `count` in the danger tone (a queue that needs attention). |
@@ -57,22 +57,22 @@ without the script both look the same and the radios still submit).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
-| `name` | `string` | yes |  |  |
-| `options` | `SegmentedOption[]` | yes |  |  |
-| `value` | `string` |  |  |  |
+| `id` | `string` | yes |  | The group's id; the radios are `<id>-0`, `<id>-1`, … |
+| `name` | `string` | yes |  | The field name the checked option is posted under. |
+| `options` | `SegmentedOption[]` | yes |  | The options, in order. |
+| `value` | `string` |  |  | The `value` of the checked option; without it none is checked. |
 | `size` | `InputSize` |  | `"md"` | The control's height, as `Input({ size })`: exactly `--control-height-<size>`. |
-| `block` | `boolean` |  |  |  |
+| `block` | `boolean` |  |  | Fills the container's width, the options sharing it equally; without it the control is as wide as its options. |
 | `required` | `boolean` |  |  | One option must be picked: every radio carries `required`, so the browser (or `Form({ validate: true })`) reports an empty group. Give the group no `value` for it to mean anything. |
 | `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
 | `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge and `aria-invalid`. |
 | `describedBy` | `string` |  |  | Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. |
-| `indicator` | `SegmentedIndicator` |  | `"glide"` |  |
+| `indicator` | `SegmentedIndicator` |  | `"glide"` | How the checked option is shown changing (see [`SegmentedIndicator`](#segmentedindicator)). |
 | `ariaLabel` | `string` |  |  | The group's accessible name when no visible label names it; wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
 | `disabled` | `boolean` |  |  | Disables every option: nothing can be picked and nothing is posted. |
 | `inputAttrs` | `Attrs` |  |  | Extra attributes on every radio, e.g. `data-table-filter` for filter.js or `data-view-target` for view-switch.js. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 

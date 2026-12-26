@@ -69,7 +69,7 @@ Presence's own words; `{n}` is a count, `{name}` a person. presence.js rewrites 
 | `channel` | `string` | yes |  | The rAPId channel (`app.channel(name)`) that carries the pushes below. |
 | `users` | `readonly PresenceUser[]` |  |  | Who is here as the page renders. |
 | `max` | `number` |  | `5` | Avatars shown before the rest fold into "+N". |
-| `size` | `AvatarSize` |  | `"md"` |  |
+| `size` | `AvatarSize` |  | `"md"` | The size of the avatars. |
 | `ariaLabel` | `string` |  |  | Names the group instead of its own "N people here" summary. |
 | `announce` | `boolean` |  | `true` | Say joins and leaves to a screen reader. |
 | `labels` | `Partial<PresenceLabels>` |  |  | The words used, any subset replaced (see [`PresenceLabels`](#presencelabels)). |

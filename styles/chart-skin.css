@@ -12,7 +12,7 @@
   --apx-menu-bg: var(--color-surface);
   --apx-menu-fg: var(--color-text);
   --apx-menu-border: var(--color-border);
-  --apx-menu-hover: var(--color-surface-sunken);
+  --apx-menu-hover: var(--color-hover, var(--color-surface-sunken));
 }
 
 .chart .apexcharts-tooltip:not(.apexcharts-tooltip-fill-series) {
@@ -55,5 +55,5 @@
 
 .chart .apexcharts-canvas .apexcharts-menu-item:hover,
 .chart .apexcharts-canvas .apexcharts-menu-item:focus-visible {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }

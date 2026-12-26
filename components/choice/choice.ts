@@ -7,6 +7,7 @@ import type { InputSize } from "../input/input.ts";
 export type ChoiceType = "checkbox" | "radio";
 
 export type ChoiceProps = {
+  /** The native input it renders: a checkbox or a radio. */
   type: ChoiceType;
   /**
    * The input's id. `hint` and `error` need it: their ids (`<id>-hint`,
@@ -18,7 +19,9 @@ export type ChoiceProps = {
   name?: string;
   /** What is submitted while checked. @default "on" (the browser's) */
   value?: string;
+  /** Renders the input checked. */
   checked?: boolean;
+  /** Disables the input: it cannot be changed and is not posted. */
   disabled?: boolean;
   /** The native rule: this box must be ticked, or one radio of the set picked. */
   required?: boolean;

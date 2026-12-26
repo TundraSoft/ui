@@ -95,7 +95,7 @@
 
 .breadcrumb__more-button:hover {
   color: var(--color-text);
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .breadcrumb__more-button:focus-visible {
@@ -135,7 +135,7 @@
 }
 
 .breadcrumb__menu-link:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 /* High contrast: every colour is the system's, so the current crumb keeps

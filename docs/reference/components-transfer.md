@@ -60,7 +60,7 @@ The height of each list, from the kit's `maxHeight` scale: 15 / 24 / 36rem.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | `string` | yes |  | What the form posts for this item. |
-| `label` | `string \| Html` | yes |  |  |
+| `label` | `string \| Html` | yes |  | What the item shows in its list and, as text only, in the native select. |
 | `selected` | `boolean` |  |  | Starts in the chosen list (`selected` on the native option). |
 | `disabled` | `boolean` |  |  | Cannot be moved; still posted when it starts chosen. |
 
@@ -70,7 +70,7 @@ The height of each list, from the kit's `maxHeight` scale: 15 / 24 / 36rem.
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required: the native select is `<id>-native`, the lists `<id>-source` / `<id>-target`. |
 | `name` | `string` | yes |  | Posted once per chosen item (`<select multiple>`). |
-| `options` | `TransferOption[]` | yes |  |  |
+| `options` | `TransferOption[]` | yes |  | The items; each starts in the chosen list when `selected`, else in the available one. |
 | `sourceTitle` | `string` |  | `labels.sourceTitle` ("Available") | Heading of the available list. |
 | `targetTitle` | `string` |  | `labels.targetTitle` ("Chosen") | Heading of the chosen list. |
 | `searchable` | `boolean` |  | `true` | A search box above each list that filters its items. |
@@ -80,7 +80,7 @@ The height of each list, from the kit's `maxHeight` scale: 15 / 24 / 36rem.
 | `disabled` | `boolean` |  |  | Nothing can be moved, searched or focused, and nothing is posted. |
 | `ariaLabel` | `string` |  |  | Accessible name of the pair of lists when no visible label names it; wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names it (a FormField passes it): on the group and the native select, and before each list's own title ("Reviewers Chosen"). |
-| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge on the chosen list. |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): the danger frame on both lists, `aria-invalid` on the chosen one. |
 | `describedBy` | `string` |  |  | Id(s) of the text that describes it (a FormField's help or error) → `aria-describedby` on the chosen list. |
 | `labels` | `Partial<TransferLabels>` |  |  | Built-in text; see `TransferLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -267,13 +267,13 @@ Transfer({
 
 Classes defined by `components/transfer/transfer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.transfer`, `.transfer--lg`, `.transfer--md`, `.transfer__check`, `.transfer__controls`, `.transfer__count`, `.transfer__empty`, `.transfer__head`, `.transfer__item`, `.transfer__items`, `.transfer__label`, `.transfer__list`, `.transfer__move`, `.transfer__native`, `.transfer__search`, `.transfer__title`, `.transfer__ui`
+`.js`, `.transfer`, `.transfer--disabled`, `.transfer--lg`, `.transfer--md`, `.transfer__check`, `.transfer__controls`, `.transfer__count`, `.transfer__empty`, `.transfer__head`, `.transfer__item`, `.transfer__items`, `.transfer__label`, `.transfer__list`, `.transfer__move`, `.transfer__native`, `.transfer__search`, `.transfer__title`, `.transfer__ui`
 
 ## Behaviour
 
 `components/transfer/transfer.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-index`, `data-label-empty`, `data-label-moved`, `data-label-moved-one`, `data-label-no-match`, `data-transfer`, `data-transfer-count`, `data-transfer-disabled`, `data-transfer-empty`, `data-transfer-list`, `data-transfer-move`, `data-transfer-ready`, `data-transfer-search`, `data-value`.
+Attributes it reads or writes: `data-index`, `data-label-empty`, `data-label-moved`, `data-label-moved-one`, `data-label-no-match`, `data-transfer`, `data-transfer-count`, `data-transfer-empty`, `data-transfer-list`, `data-transfer-move`, `data-transfer-ready`, `data-transfer-search`, `data-value`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

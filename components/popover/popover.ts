@@ -34,7 +34,8 @@ export type PopoverProps = {
 /**
  * A small panel of rich content (`role="dialog"`) beside the control that
  * opens it. It flips and shifts to stay on screen, and closes on Escape or a
- * press outside.
+ * press outside. `popover:open` and `popover:close` (`detail.trigger`)
+ * bubble from its root.
  */
 export function Popover(props: PopoverProps): Html {
   const { class: panelClass, ...panelRest } = props.panelAttrs ?? {};
@@ -68,9 +69,9 @@ export type PopoverTriggerProps = {
   label: string;
   /** The panel is rendered open: `aria-expanded` starts true. @default false */
   open?: boolean;
-  /** @default "outline" */
+  /** The button's look. @default "outline" */
   variant?: ButtonVariant;
-  /** @default "sm" */
+  /** The button's size. @default "sm" */
   size?: ButtonSize;
   /** Attributes on the button; a `class` merges with the button's own. */
   attrs?: Attrs;

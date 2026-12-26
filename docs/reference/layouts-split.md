@@ -25,12 +25,12 @@ list; where only the list shows, the script takes it there instead.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `header` | `Html` |  |  |  |
+| `header` | `Html` |  |  | The header across the top of the frame; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. |
 | `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
 | `pane` | `Html` | yes |  | The master pane (a list). Gets a stable id so it can be swapped. |
-| `paneId` | `string` |  |  |  |
+| `paneId` | `string` |  | `"pane"` | The id of the master pane, for swapping the list. |
 | `content` | `Html` | yes |  | The detail. |
-| `contentId` | `string` |  |  |  |
+| `contentId` | `string` |  | `"main-content"` | The id of the detail pane, for skip links and swaps. |
 | `mobileView` | `"pane" \| "detail"` |  |  | Which pane a phone shows — a route decision (e.g. `/inbox` → list, `/inbox/42` → detail). The detail should carry its own back link. |
 | `footer` | `Html` |  |  | Under both panes, the full width: a status line, legal links. The page scrolls to it past the panes. |
 | `stickyHeader` | `boolean` |  |  | Header is sticky by default. |

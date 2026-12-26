@@ -24,7 +24,7 @@
   const isMarked = (li) => li.getAttribute("aria-selected") === "true";
   const listAt = (root, side) => root.querySelector(`[data-transfer-list="${side}"]`);
   const ul = (list) => list.querySelector(".transfer__items");
-  const off = (root) => root.hasAttribute("data-transfer-disabled");
+  const off = (root) => root.classList.contains("transfer--disabled");
   /** What a `[data-transfer-move]` button moves: the marked items, or every visible one. */
   const fromOf = (root, kind) => listAt(root, kind.endsWith("to-target") ? "source" : "target");
   const poolOf = (list, kind) => kind.startsWith("all") ? visible(list).filter(movable) : marked(list);

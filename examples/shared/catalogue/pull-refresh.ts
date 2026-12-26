@@ -9,13 +9,13 @@ import type { DemoRoutes } from "../data.ts";
 export const PULL_REFRESH_ROUTE = "?inbox-refresh";
 
 const INBOX: ListGroupItem[] = [
-  { label: "Brevily", text: "Your weekly link report is ready", meta: "9:41" },
+  { label: "Acme", text: "Your weekly link report is ready", meta: "9:41" },
   { label: "GitHub", text: "CI passed on #169", meta: "9:12" },
   { label: "Mina", text: "Can we ship the board on Friday?", meta: "8:50" },
   { label: "Billing", text: "Invoice INV-2041 paid", meta: "Yesterday" },
   { label: "Jordan", text: "Left a comment on Pricing", meta: "Yesterday" },
   { label: "Security", text: "New sign-in from Safari on Mac", meta: "Mon" },
-  { label: "Brevily", text: "12 links expire this week", meta: "Mon" },
+  { label: "Acme", text: "12 links expire this week", meta: "Mon" },
   { label: "Team", text: "Standup notes posted", meta: "Sun" },
 ];
 
