@@ -36,9 +36,9 @@ The words a `Timeline` says of its own: an item's status, read before its title.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `done` | `string` | yes | `"Done:"` |  |
-| `current` | `string` | yes | `"Current step:"` |  |
-| `pending` | `string` | yes | `"Upcoming:"` |  |
+| `done` | `string` | yes | `"Done:"` | Read before the title of a `done` item. |
+| `current` | `string` | yes | `"Current step:"` | Read before the title of the `current` item. |
+| `pending` | `string` | yes | `"Upcoming:"` | Read before the title of a `pending` item. |
 
 ### `TimelineTone`
 
@@ -52,8 +52,8 @@ type TimelineTone = Tone
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `title` | `string \| Html` | yes |  |  |
-| `meta` | `string \| Html` |  |  |  |
+| `title` | `string \| Html` | yes |  | The item's heading. |
+| `meta` | `string \| Html` |  |  | A short line under the title, such as a time or an author. |
 | `text` | `string \| Html` |  |  | A line or two under the title — what happened, what happens next. |
 | `status` | `TimelineStatus` |  |  | The item's place in a sequence (a status timeline). Leave it unset in an activity feed: the item then reads as plain history, a solid neutral marker and no status words. A step that is not done yet is `"pending"`. |
 | `icon` | `IconSlot` |  |  | The marker's glyph, over the status's own (a check when done): a kit icon by name, or markup (12–14px). |
@@ -64,8 +64,8 @@ type TimelineTone = Tone
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `items` | `TimelineItem[]` | yes |  |  |
+| `id` | `string` |  |  | The list's id. |
+| `items` | `TimelineItem[]` | yes |  | The events or steps, in the order shown. |
 | `labels` | `Partial<TimelineLabels>` |  |  | Built-in text, any subset replaced (see [`TimelineLabels`](#timelinelabels)). |
 | `attrs` | `Attrs` |  |  | Attributes on the `<ol>` (a class merges). |
 

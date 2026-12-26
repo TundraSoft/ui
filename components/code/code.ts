@@ -28,6 +28,7 @@ export const CODE_BLOCK_LABELS: CodeBlockLabels = {
 };
 
 export type CodeBlockProps = {
+  /** The block's `id`, on its root `<figure>`. */
   id?: string;
   /**
    * The source, escaped like any text. Give this *or* `highlighted`. With

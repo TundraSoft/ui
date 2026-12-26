@@ -17,7 +17,7 @@ RollingNumber(props: RollingNumberProps): Html
 A number whose digits roll to a new value instead of snapping: each
 changed digit turns over in its own column, up when the number grows,
 down when it shrinks. It changes when its `data-value` attribute does,
-when `uiRolling.set(el, n)` is called, when a push arrives on its
+when `uiRollingNumber.set(el, n)` is called, when a push arrives on its
 `channel`, or when a swap replaces it with one of the same `id` (it rolls
 from the value the old one showed). Screen readers read the plain
 number; the columns are decoration. Without the script, or under
@@ -42,14 +42,14 @@ the thousands tick once.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The element's id: a swap that brings in a number with the same id rolls from the value shown before. |
 | `value` | `number` | yes |  | The number. What the markup prints is this, formatted. |
 | `format` | `Intl.NumberFormatOptions` |  | grouping, no fraction digits | How it is printed, as `Intl.NumberFormat` options (the script formats new values with the same options and locale). |
 | `locale` | `string` |  | `"en"` | The locale it is formatted in, on the server and (as `data-locale`, always written) by the script, so a new value reads like the one it replaces. |
 | `channel` | `string` |  |  | Follow a live channel: a `rapid:push` on it whose data carries `key` (default `"value"`) as a number sets the new value. |
 | `key` | `string` |  | `"value"` | With `channel`: the field of the push's data that holds the number. |
-| `effect` | `RollingNumberEffect` |  | `"roll"` |  |
-| `attrs` | `Attrs` |  |  |  |
+| `effect` | `RollingNumberEffect` |  | `"roll"` | How a changed number moves; see [`RollingNumberEffect`](#rollingnumbereffect). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the number's `<span>`; a `class` merges, and the component's own attributes win. |
 
 ## Usage
 

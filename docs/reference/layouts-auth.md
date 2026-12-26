@@ -32,13 +32,13 @@ type AuthSequence = Omit<UnlockSequenceProps, "content" | "brand">
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `brand` | `string \| Html` |  |  |  |
+| `brand` | `string \| Html` |  |  | A name or mark above the card. |
 | `content` | `Html` | yes |  | The card / form. |
 | `narrative` | `Html` |  |  | Marketing copy, testimonial, checklist — shown beside the form on laptop+ when `split` is set; hidden on smaller screens. |
-| `split` | `boolean` |  |  |  |
+| `split` | `boolean` |  |  | Splits the frame from 992px, with `narrative` beside the form; below that the narrative is hidden. |
 | `sequence` | `AuthSequence` |  |  | Play an unlock sequence around the card (`UnlockSequence`): doors, vanish, disintegrate or fold, driven by the form's rAPId post and its reply. The frame fills the content region (the form half with `split`); the brand sits above it. Off by default: the card stands still. |
-| `contentId` | `string` |  |  |  |
-| `attrs` | `Attrs` |  |  |  |
+| `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 

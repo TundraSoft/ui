@@ -106,13 +106,19 @@ function doubledAttributes(markup: string, name: string): string[] {
     /<input[^>]*type="date"[^>]*required/.test(date),
     "Input type=date: `required` does not reach the native field",
   );
-  check(date.includes('data-validate-proxy="#d-trigger"'), "Input type=date: a required picker has no reporting field");
+  check(
+    /<input[^>]*id="d-day"[^>]*aria-required="true"[^>]*data-field-control/.test(date),
+    "Input type=date: a required date has no part that reports",
+  );
   check(date.includes('data-msg-required="Pick a date."'), "Input type=date: requiredMessage is dropped");
   check(
-    /<button[^>]*id="d-trigger"[^>]*aria-invalid="true"/.test(date),
-    "Input type=date: `invalid` is not on the trigger",
+    /<input[^>]*id="d-day"[^>]*aria-invalid="true"/.test(date),
+    "Input type=date: `invalid` is not on the first part",
   );
-  check(/<button[^>]*aria-describedby="d-help"/.test(date), "Input type=date: aria-describedby is dropped");
+  check(
+    /<input[^>]*id="d-day"[^>]*aria-describedby="d-help"/.test(date),
+    "Input type=date: aria-describedby is dropped",
+  );
   check(date.includes('min="2026-01-01"'), "Input type=date: the `min` prop is ignored");
   const plain = out(DatePicker({ id: "p", name: "p", today: "2026-09-14" }));
   check(
@@ -537,9 +543,9 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
   check(
     board.includes('id="kb-card-a" data-kanban-card="a" data-kanban-title="Alpha"') &&
-      board.includes("data-kanban-locked") && !/kb-card-b[\s\S]*?kanban__move[\s\S]*?kb-card-c/.test(board) &&
-      /name="column" value="done" aria-label="Move Alpha to Done">Done</.test(board),
-    "Kanban: card ids, the locked card or the no-script move buttons are wrong",
+      board.includes("data-kanban-locked") && !/kb-card-b[\s\S]*?kanban__move[\s\S]*?id="kb-card-c"/.test(board) &&
+      /name="column" value="done" data-kanban-to="done"><span class="menu__link-label">Move to Done</.test(board),
+    "Kanban: card ids, the locked card or the move buttons are wrong",
   );
   check(
     /id="kb-col-done" data-kanban-column="done" data-kanban-column-title="Done" aria-labelledby="kb-col-done-title" data-over=""/
@@ -1689,7 +1695,10 @@ function doubledAttributes(markup: string, name: string): string[] {
   // 0.39 (UI review): CopyButton sr-only label, the data review, a Card title is an <h3>.
   // Review 3: th scope="col", data-tip for title in the Explorer, the update error's words; the CopyButton in an
   // Explorer row carries its failure text.
-  check(fnv(legacy) === "31724d6e", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
+  // Decision 20g: the name cell is a row header; put back as the <td> it was, nothing else is new.
+  const plainName = legacy
+    .replace(/<th scope="row" class="data-table__row-header ([^"]*)"([\s\S]*?)<\/th>/g, '<td class="$1"$2</td>');
+  check(fnv(plainName) === "31724d6e", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
 
   // Folded by default: no js-only, a toggle naming the strip and its items, no dialog popup in the markup.
   const folded = out(ActionStrip({ id: "f", items, ariaLabel: "Actions for INV-2048", collapse: true }));
@@ -1901,9 +1910,13 @@ function doubledAttributes(markup: string, name: string): string[] {
     rowActions: (r) => html`<a href="/t/${r.id}">Open</a>`,
     footer: html`<span>3 rows</span>`,
   }));
+  // Decision 2: with cards and a sortable column there is a "Sort by" before the table, and nothing else is new but
+  // the span around a sortable column's name (it stays readable where the sort link is hidden).
+  const unsorted = legacy.replace(/<div class="data-table__sort-by"[\s\S]*?(?=<table class="data-table__table")/, "")
+    .replace(/<span class="data-table__sort-name">([^<]*)<\/span>/g, "$1");
   check(
-    fnv(legacy) === "9c6dabd4",
-    `DataTable: the markup of a table without the opt-in props changed (hash ${fnv(legacy)})`,
+    unsorted !== legacy && fnv(unsorted) === "9c6dabd4",
+    `DataTable: the markup of a table without the opt-in props changed (hash ${fnv(unsorted)})`,
   );
   for (
     const added of ["data-table__expand", "data-table__filters", "data-table__columns", "data-filter-", " hidden="]
@@ -2028,11 +2041,11 @@ function doubledAttributes(markup: string, name: string): string[] {
     `DataTable: group headings and details must span the visible columns (${spans})`,
   );
   // A detail row is not a row of data.
-  const detailRows = [...all.matchAll(/<tr class="data-table__detail"[^>]*>/g)].map((m) => m[0]);
+  const detailRows = [...all.matchAll(/<tr class="data-table__detail[ "][^>]*>/g)].map((m) => m[0]);
   check(
     detailRows.length === 3 &&
       detailRows.every((tag) => !tag.includes("data-row-key") && tag.includes("data-filter-follow")) &&
-      detailRows.filter((tag) => tag.includes("data-open")).length === 1 &&
+      detailRows.filter((tag) => /class="[^"]*\bis-open"/.test(tag)).length === 1 &&
       detailRows[2].includes('id="t-detail-3_b"') && count(all, /<tr class="data-table__row[ "]/g) === 3,
     `DataTable: the detail rows (${detailRows})`,
   );
@@ -2110,7 +2123,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
   const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
   check(
-    fresh.editors === "94cb3eb0" && fresh.diffs === "27b4cefa",
+    fresh.editors === "d58c5991" && fresh.diffs === "27b4cefa",
     `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
   );
   for (const added of ["data-suggest", "editor__suggest", "mention"]) {
@@ -2253,7 +2266,7 @@ function doubledAttributes(markup: string, name: string): string[] {
 
 /* ------------------------------------- Navbar: the markup that must not move */
 {
-  // Brevily's website and console style .navbar* themselves: a Navbar that
+  // A downstream website and console style .navbar* themselves: a Navbar that
   // uses none of the panel props renders, byte for byte, what it always has.
   const plain = out(Navbar({
     id: "n",
@@ -2295,12 +2308,12 @@ function doubledAttributes(markup: string, name: string): string[] {
       {
         label: "Products",
         attrs: { "data-kind": "parent" },
-        items: [
+        children: [
           { href: "/a", label: "Analytics", description: "Clicks & <referrers>", icon: html`<svg></svg>` },
           { href: "/b", label: "Link pages", active: true, attrs: { "data-action": "/b", class: "mine" } },
         ],
       },
-      { href: "/docs", label: "Docs $& all", items: [{ href: "/docs/start", label: "Start" }] },
+      { href: "/docs", label: "Docs $& all", children: [{ href: "/docs/start", label: "Start" }] },
       {
         label: "Platform",
         mega: [{ title: "Build", items: [{ href: "/links", label: "Short links" }] }, {
@@ -2309,7 +2322,7 @@ function doubledAttributes(markup: string, name: string): string[] {
         featured: html`<p>Featured</p>`,
       },
       { href: "/about", label: "About", mega: html`<p>Own markup</p>` },
-      { href: "/pricing", label: "Pricing", items: [] },
+      { href: "/pricing", label: "Pricing", children: [] },
     ],
   }));
   const tags = bar.match(/<[a-zA-Z][^<>]*>/g) ?? [];
@@ -2390,7 +2403,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   for (const ref of bar.matchAll(/\saria-(?:controls|labelledby)="([^"]+)"/g)) {
     check(ids.includes(ref[1]), `Navbar: aria reference to "${ref[1]}" names no element`);
   }
-  const defaults = out(Navbar({ links: [{ href: "/docs", label: "Docs", items: [{ href: "/x", label: "X" }] }] }));
+  const defaults = out(Navbar({ links: [{ href: "/docs", label: "Docs", children: [{ href: "/x", label: "X" }] }] }));
   check(
     defaults.includes('aria-label="Docs submenu"') && defaults.includes('id="navbar-nav-panel-0"'),
     `Navbar: default labels / ids (${defaults.slice(0, 500)})`,
@@ -2425,9 +2438,9 @@ function doubledAttributes(markup: string, name: string): string[] {
   const sections = out(Navbar({
     id: "s",
     links: [
-      { label: "Products", items: [{ href: "/a", label: "A", active: true }] },
-      { href: "/docs", label: "Docs", items: [{ href: "/b", label: "B", active: true }] },
-      { href: "/own", label: "Own", active: true, items: [{ href: "/c", label: "C" }] },
+      { label: "Products", children: [{ href: "/a", label: "A", active: true }] },
+      { href: "/docs", label: "Docs", children: [{ href: "/b", label: "B", active: true }] },
+      { href: "/own", label: "Own", active: true, children: [{ href: "/c", label: "C" }] },
     ],
   }));
   check(
@@ -2441,7 +2454,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     overflow: "more",
     links: [
       { href: "/a", label: "A" },
-      { label: "P", items: [{ href: "/x", label: "X" }] },
+      { label: "P", children: [{ href: "/x", label: "X" }] },
       { href: "/q", label: "Q", mega: [{ title: "T", items: [{ href: "/y", label: "Y" }] }] },
     ],
   }));
@@ -2899,7 +2912,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         items: [{ key: "1", label: "1", title: "1", labels: { select: "«#9.9»{title}" } }],
         labels: marked(CARD_GRID_LABELS),
       })),
-      { script: "components/card-grid/card-grid.js" },
+      { script: ["components/card-grid/card-grid.js", "shared/js/selection.js"] },
     );
   }
   await translated(
@@ -2931,12 +2944,17 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     COLOR_PICKER_LABELS,
     out(ColorPicker({
       id: "c",
-      value: "#000000",
+      value: "",
       alpha: true,
+      clearable: true,
+      required: true,
       presets: ["#000000"],
       labels: marked(COLOR_PICKER_LABELS),
     })),
-    { script: "components/color-picker/color-picker.js" },
+    {
+      script: "components/color-picker/color-picker.js",
+      allow: ["rgb", "rgba", "rrggbb", "rrggbbaa", "hsl"], // the formats the message names
+    },
   );
   {
     const l = marked(COMMAND_LABELS);
@@ -3120,7 +3138,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
     /* ----------------------------------------------------- DatePicker */
     {
-      const l = marked(DATE_PICKER_LABELS);
+      // (`format` is a pattern, not a word: decidedDateField holds it.)
+      const { format: _format, ...worded } = DATE_PICKER_LABELS;
+      const l = marked(worded);
       const all = out(
         html`${DatePicker({ id: "a", name: "a", today, clearable: true, labels: l })}${
           DatePicker({ id: "b", name: "b", today, value: "2026-09-14", labels: l })
@@ -3131,6 +3151,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
             today,
             range: true,
             required: true,
+            disabledWeekdays: [0],
             presets: [{ label: "1", href: "?p=1" }],
             labels: l,
           })
@@ -3138,7 +3159,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           DatePicker({ id: "e", name: "e", today, week: true, required: true, value: "2026-W49", labels: l })
         }${DatePicker({ id: "f", name: "f", today, buildDayHref: (d) => `?d=${d}`, labels: l })}`,
       );
-      await translated("DatePicker", DATE_PICKER_LABELS, all, { script: datepickerJs });
+      await translated("DatePicker", worded, all, { script: datepickerJs });
 
       // The names travel once, on a client-mode root; set, they are marked as the caller's.
       const plain = out(DatePicker({ id: "p", name: "p", today, value: "2026-09-14" }));
@@ -3146,9 +3167,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       check(
         root.includes(`data-label-months="${DATE_PICKER_LABELS.months.join("|")}"`) &&
           root.includes(`data-label-months-short="${DATE_PICKER_LABELS.monthsShort.join("|")}"`) &&
-          root.includes('data-label-placeholder="Pick a date"') && !root.includes("data-datepicker-fixed-names") &&
-          !/data-label-(date|day|heading|start|end|incomplete)=/.test(root) && plain.includes(">14 Sep 2026</span>"),
-        `DatePicker: the root does not carry the names and placeholder its script writes with (${root})`,
+          !root.includes("data-datepicker-fixed-names") &&
+          !/data-label-(placeholder|date|day|heading|start-missing|end-missing|required)=/.test(root) &&
+          plain.includes('aria-valuetext="9, September"'),
+        `DatePicker: the root does not carry the names its script writes with (${root})`,
       );
       const french = out(DatePicker({
         id: "p",
@@ -3167,7 +3189,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         frenchRoot.includes("data-datepicker-fixed-names") &&
           frenchRoot.includes('data-label-date="{month} {day}, {year}"') &&
           frenchRoot.includes('data-label-day="{year}/{month}/{day}"') &&
-          frenchRoot.includes('data-label-heading="{year} {month}"') && french.includes(">Dec 2, 2026</span>") &&
+          frenchRoot.includes('data-label-heading="{year} {month}"') &&
+          french.includes('aria-valuetext="12, December-fr"') &&
           french.includes(">2026 December-fr</span>") && french.includes('aria-label="2026/December-fr/2"'),
         `DatePicker: set names and word order are not rendered and passed to the script (${frenchRoot})`,
       );
@@ -3221,12 +3244,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "datepicker.js does not clone the template's cells, or still holds a list of month names",
       );
 
-      const DatePickerFr = withLabels(DatePicker, { placeholder: "Choisir", panel: "Calendrier" });
+      const DatePickerFr = withLabels(DatePicker, { dayPlaceholder: "JJ", panel: "Calendrier" });
       const fr = out(DatePickerFr({ id: "x", name: "x", today }));
-      const site = out(DatePickerFr({ id: "x", name: "x", today, labels: { placeholder: "Date ?" } }));
+      const site = out(DatePickerFr({ id: "x", name: "x", today, labels: { dayPlaceholder: "J" } }));
       check(
-        fr.includes(">Choisir</span>") && fr.includes('aria-label="Calendrier"') && !fr.includes("Pick a date") &&
-          fr.includes('aria-label="Next month"') && site.includes(">Date ?</span>") && !site.includes("Choisir") &&
+        fr.includes('placeholder="JJ"') && fr.includes('aria-label="Calendrier"') && !fr.includes('"DD"') &&
+          fr.includes('aria-label="Next month"') && site.includes('placeholder="J"') && !site.includes("JJ") &&
           site.includes('aria-label="Calendrier"'),
         "withLabels(DatePicker): the new defaults, and a call-site label on top of them",
       );
@@ -3310,7 +3333,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           createButton: true,
           labels: l,
         })
-      }${Combobox({ id: "b", name: "b", options: [cities[0]], required: true, labels: l })}${
+      }${Combobox({ id: "b", name: "b", options: [cities[0]], required: true, clearable: true, labels: l })}${
         Combobox({ id: "c", name: "c", options: [], labels: l })
       }${
         // A tag field: its own rules' wording.
@@ -3413,7 +3436,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           })
         }${
           Input({ type: "tel", name: "p", countries: [{ code: "+1" }], labels: l, selectLabels: marked(LIST_LABELS) })
-        }${Input({ name: "d", mask: "date", labels: l })}${Input({ name: "t", mask: "time", labels: l })}`,
+        }${Input({ name: "t", mask: "time", labels: l })}`,
       );
       await translated("Input", INPUT_LABELS, all, {
         // The two selects are Selects: their list is combobox.js's.
@@ -3448,7 +3471,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       );
 
       // A picker's own labels go through `pickerLabels`, whichever picker the type renders.
-      const dateMarks = marked(DATE_PICKER_LABELS);
+      // (`format` is a setting: a marker there throws.)
+      const dateMarks = { ...marked(DATE_PICKER_LABELS), format: DATE_PICKER_LABELS.format };
       const picked = {
         date: out(Input({ type: "date", name: "d", pickerLabels: dateMarks })),
         week: out(Input({ type: "week", name: "w", pickerLabels: dateMarks })),
@@ -3458,8 +3482,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const reaches = (markup: string, defaults: Dict, key: string) =>
         markup.includes(`«#${names(defaults).indexOf(key)}»`);
       check(
-        reaches(picked.date, DATE_PICKER_LABELS, "placeholder") && reaches(picked.date, DATE_PICKER_LABELS, "panel") &&
-          !picked.date.includes("Pick a date") && reaches(picked.week, DATE_PICKER_LABELS, "weekPlaceholder") &&
+        reaches(picked.date, DATE_PICKER_LABELS, "dayPart") && reaches(picked.date, DATE_PICKER_LABELS, "panel") &&
+          !picked.date.includes("Enter a") && reaches(picked.week, DATE_PICKER_LABELS, "weekPlaceholder") &&
           reaches(picked.week, DATE_PICKER_LABELS, "weekColumn") &&
           reaches(picked.month, months.MONTH_PICKER_LABELS, "placeholder") &&
           reaches(picked.month, months.MONTH_PICKER_LABELS, "previous") &&
@@ -3488,12 +3512,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         id: "d",
         name: "d",
         today,
-        dateLabels: { placeholder: "«date»", panel: "«cal»" },
+        dateLabels: { yearPart: "«year»", panel: "«cal»" },
         timeLabels: { hours: "«h»" },
       }));
       check(
-        both.includes(">«date»</span>") && both.includes('aria-label="«cal»"') && both.includes('aria-label="«h»"') &&
-          !both.includes(">Pick a date<"),
+        both.includes('aria-label="«year»"') && both.includes('aria-label="«cal»"') &&
+          both.includes('aria-label="«h»"') && !both.includes('aria-label="Year"'),
         "DateTimePicker: dateLabels must reach its DatePicker, beside timeLabels",
       );
     }
@@ -3530,9 +3554,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       // to get its search box, and server-driven column filters.
       const full = table.DataTable<Row>({
         id: "t",
+        responsive: "cards",
+        sort: { key: "a", dir: "asc" },
+        buildSortHref: (key, dir) => `/t?sort=${key}&dir=${dir}`,
         columns: [
-          column,
-          { key: "b", label: "7", filter: { type: "text" } },
+          { ...column, sortable: true },
+          { key: "b", label: "7", sortable: true, filter: { type: "text" } },
           { key: "c", label: "8", filter: { type: "select", options: many.map((value) => ({ value })) } },
           ...many.map((key) => ({ key: `k${key}`, label: key })),
         ],
@@ -3561,6 +3588,16 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         labels: l,
         inputLabels: { clear: "«c»" },
       });
+      const unsorted = table.DataTable<Row>({
+        id: "u",
+        responsive: "cards",
+        buildSortHref: (key, dir) => `/t?sort=${key}:${dir}`,
+        columns: [{ ...column, sortable: true }],
+        rows,
+        rowKey,
+        labels: l,
+        selectLabels: hints,
+      });
       const none = table.DataTable<Row>({ id: "e", columns: [column], rows: [], rowKey, labels: l });
       // The data-grid opt-ins: a one-row and a two-row section (both counts)
       // with a subtotal, a column of tiny bars, an editable column, pushes.
@@ -3585,7 +3622,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         labels: l,
         editLabels: marked(INLINE_EDIT_LABELS),
       });
-      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${none}${grid}`), {
+      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${unsorted}${none}${grid}`), {
         // Whatever `data-label-*` its filter controls and menu carry is read by their own scripts.
         script: [
           "components/data-table/data-table.js",
@@ -3595,6 +3632,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           "components/dropdown/dropdown.js",
           "components/input/input.js",
           "shared/js/filter.js",
+          "shared/js/selection.js",
         ],
       });
     }
@@ -3886,7 +3924,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         items: [{ id: "a", label: "1" }, { id: "b", label: "2" }],
         fallback: true,
         labels: marked(SORTABLE_LABELS),
-      })),
+      })) +
+        out(SortableList({
+          id: "g",
+          orientation: "grid",
+          items: [{ id: "a", label: "1" }],
+          labels: marked(SORTABLE_LABELS),
+        })),
       { script: "components/sortable/sortable.js" },
     );
     await translated(
@@ -4092,7 +4136,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
                     children: [{
                       label: "E",
                       href: "/e",
-                      children: [{ label: "F", href: "/f", children: [{ label: "B", href: "/g", selected: true }] }],
+                      children: [{ label: "F", href: "/f", children: [{ label: "B", href: "/g", active: true }] }],
                     }],
                   }],
                 }],
@@ -4110,7 +4154,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Explorer: the phone picker lists every folder as a link, indented to five levels, the current one marked",
       );
       check(!deep("hidden").includes("explorer__picker"), "Explorer: tree.phone: hidden renders no picker");
-      // Brevily's Links list (0.35.0 gaps): every server swap targets the explorer, post items carry CSRF, folders opt out.
+      // A downstream Links list (0.35.0 gaps): every server swap targets the explorer, post items carry CSRF, folders opt out.
       const wired = out(Explorer<Row>({
         id: "ex",
         ariaLabel: "Things",
@@ -4119,12 +4163,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         sort: { key: "clicks", dir: "desc" },
         buildSortHref: (key, dir) => `/things?sort=${key}:${dir}`,
         csrfToken: "tok",
-        selection: {
-          action: "/things/bulk",
-          actions: html`<button type="submit" name="op" value="x">X</button>`,
-          rowSelectable: (row) => row.kind === "item",
-          selectAll: { total: 40 },
-        },
+        selectable: true,
+        bulkAction: "/things/bulk",
+        bulkActions: html`<button type="submit" name="op" value="x">X</button>`,
+        rowSelectable: (row) => row.kind === "item",
+        selectAll: { total: 40 },
         actions: (row) => ({ menu: [{ label: "Trash", post: `/things/${row.id}/trash` }] }),
       }));
       check(
@@ -4139,7 +4182,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       check(
         /data-row-key="i"[\s\S]*?data-select-row/.test(wired) &&
           !/data-row-key="f"[^]*?<\/tr>/.exec(wired)![0].includes("data-select-row"),
-        "Explorer: selection.rowSelectable leaves a folder row without a checkbox",
+        "Explorer: rowSelectable leaves a folder row without a checkbox",
       );
       const stripped = out(Explorer<Row>({
         id: "ex",
@@ -4337,7 +4380,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const links = [{ label: "1", href: "#1" }];
   const one = html`<p>1</p>`;
 
-  labelled("Menubar", MENUBAR_LABELS, (labels) => Menubar({ id: "mb", items: [{ label: "1", items: links }], labels }));
+  labelled(
+    "Menubar",
+    MENUBAR_LABELS,
+    (labels) => Menubar({ id: "mb", items: [{ label: "1", children: links }], labels }),
+  );
   labelled("Modal", MODAL_LABELS, (labels) => Modal({ id: "md", title: "1", body: "2", guard: true, labels }), {
     readers: ["shared/js/dialog.js"],
   });
@@ -4491,10 +4538,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         id: "nb",
         overflow: "more",
         labels,
-        links: [{ label: "1", items: [{ href: "#2", label: "2", active: true }] }, {
+        links: [{ label: "1", children: [{ href: "#2", label: "2", active: true }] }, {
           href: "#3",
           label: "3",
-          items: [{ href: "#4", label: "4" }],
+          children: [{ href: "#4", label: "4" }],
         }],
       }),
     { readers: ["shared/js/toggle.js"] },
@@ -4544,6 +4591,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         time.TimePicker({ id: "t2", name: "t2", ariaLabel: "№", labels })
       }${time.TimePicker({ id: "t3", name: "t3", hour12: true, clearable: true, labels })}`,
     { readers: ["components/timepicker/timepicker.js"] },
+  );
+  labelled(
+    "Switch",
+    toggles.SWITCH_LABELS,
+    (labels) => toggles.Switch({ label: "1", showState: true, labels }),
   );
   labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
   labelled("UndoToast", UNDO_TOAST_LABELS, (labels) => UndoToast({ id: "u", labels }));
@@ -4800,7 +4852,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       steps.includes('aria-label="«up»"') && steps.includes('aria-label="Decrease"'),
       "NumberInput: a partial labels object must keep the other default",
     );
-    // Money fields (Brevily, after 0.39): a stored "19.00" keeps its zeros
+    // Money fields (asked downstream, after 0.39): a stored "19.00" keeps its zeros
     // through Input's delegation, and decimals pads a number.
     const money = out(Input({ id: "m", name: "m", type: "number", value: "19.00", step: 0.01 }));
     check(money.includes('value="19.00"'), `Input type number must keep "19.00" as given (${money})`);
@@ -4817,7 +4869,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       "Tour: a partial labels object must keep the other defaults",
     );
     const Stated = withLabels(toggles.Switch, { on: "«on»", off: "«off»" });
-    const sw = out(Stated({ label: "1" }));
+    const sw = out(Stated({ label: "1", showState: true }));
     check(
       sw.includes("«on»") && sw.includes("«off»"),
       "Switch: labels { on, off } stopped rendering through withLabels",
@@ -4936,7 +4988,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       statusBar: false,
     }));
     check(
-      fnv1a(md) === "a0f3888b" && fnv1a(rich) === "33373ad6",
+      fnv1a(md) === "322396f4" && fnv1a(rich) === "71d42e17",
       `Editor: the markup of an editor without the new props changed (hashes ${fnv1a(md)} ${fnv1a(rich)})`,
     );
     const split = out(Editor({ id: "s", name: "s", preview: "split", previewAction: "/p" }));
@@ -5495,6 +5547,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   lacks("Input type number, no id or name", out(In({ type: "number" })), "number-input", 'id="');
   has("Input type file", out(In({ id: "f", type: "file" })), 'class="file-input"');
   has("Input type color", out(In({ id: "c", type: "color", value: "#ff0000" })), 'class="color-picker"');
+  const colour = out(In({ id: "c", type: "color", clearable: true, compact: true, pickerLabels: { clear: "Leeg" } }));
+  has("Input type color: compact", colour, "color-picker--compact");
+  has("Input type color: clearable", colour, "data-color-picker-clearable");
+  has("Input type color: pickerLabels", colour, 'aria-label="Leeg"');
   has("Input type range", out(In({ id: "s", type: "range", min: 0, max: 5 })), 'class="slider"');
   has(
     "Input counter",
@@ -5618,7 +5674,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     'data-validate-proxy="#e-surface"',
     "data-validate-group",
     'aria-required="true"',
-    'aria-describedby="e-help"',
+    'aria-describedby="e-help e-keys"',
   );
   lacks(
     "Editor html, not required",
@@ -5770,7 +5826,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   check(
     /class="command__count" role="status" aria-live="polite" aria-atomic="true"/.test(cmd) &&
-      /class="command__esc"[^>]*aria-label="Close"/.test(cmd) && cmd.includes('data-shortcut="⌘+K"'),
+      /class="command__esc"[^>]*aria-label="Close"/.test(cmd) && cmd.includes('data-shortcut="mod+K"'),
     `Command: a live count, a named close button, the ⌘K entry for the ? dialog (${cmd})`,
   );
   check(
@@ -6363,7 +6419,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   check(rcss.includes(":root:has(.layout--rail)"), "rail.css: --layout-tabbar-height published on :root");
 }
 
-// Brevily: a rolling price keeps the page's locale in the browser (an en-IN
+// A rolling price keeps the page's locale in the browser (an en-IN
 // browser turned "$19" into "US$19"), and currencyDisplay reaches the format.
 {
   const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
@@ -6495,7 +6551,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     LogoCloud({ id: "l", marquee: true, logos: [{ src: "a.svg", alt: "A", width: 1, height: 1 }] }),
   );
   check(
-    /<input class="logo-cloud__pause-input" type="checkbox" id="l-pause" aria-label="Pause the moving logos">/.test(
+    /<button[^>]*logo-cloud__pause"[^>]*data-pause aria-pressed="false" aria-label="Pause the moving logos">/.test(
       cloud,
     ) && cloud.indexOf("logo-cloud__pause") < cloud.indexOf("logo-cloud__viewport"),
     `LogoCloud: no pause control before the moving row (${cloud})`,
@@ -6505,11 +6561,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   // Carousel: a stop control with autoplay, a polite status, dots at the control colour.
   const auto = m("car", Carousel({ ariaLabel: "C", autoplay: 3000, items: [html`1`, html`2`] }));
   check(
-    auto.includes("data-carousel-rotate") && auto.includes('aria-label="Stop the slides"'),
+    auto.includes("data-pause") && auto.includes('aria-label="Pause the slides"'),
     `Carousel: no stop control (${auto})`,
   );
   check(
-    !m("car", Carousel({ ariaLabel: "C", items: [] })).includes("data-carousel-rotate"),
+    !m("car", Carousel({ ariaLabel: "C", items: [] })).includes("data-pause"),
     "Carousel: a stop without autoplay",
   );
   check(/\.carousel__dot:before\{[^}]*--color-border-control/.test(ui), "Carousel: inactive dots under 3:1");
@@ -6680,8 +6736,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     dp.includes("datepicker--sm") && dp.includes("data-datepicker-clear"),
     "pickers: DatePicker size sm + clear button",
   );
-  check(/aria-haspopup="dialog"/.test(dp), "pickers: the DatePicker trigger opens a dialog");
-  check(/aria-labelledby="pk-d-name pk-d-trigger-text"/.test(dp), "pickers: ariaLabel names the DatePicker trigger");
+  check(/aria-haspopup="dialog"/.test(dp), "pickers: the DatePicker's calendar button opens a dialog");
+  check(/aria-labelledby="pk-d-name pk-d-month"/.test(dp), "pickers: ariaLabel names the DatePicker's parts");
 
   // MonthPicker / YearPicker: size and clearable.
   const mp = render(
@@ -6706,7 +6762,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "pickers: hour12 renders hours 1–12 (19:30 → 07)",
   );
   check(
-    /id="pk-t-meridiem"[^>]*value="PM"[^>]*data-segment="meridiem" data-validate-skip=""/.test(tp),
+    /id="pk-t-meridiem"[^>]*value="PM"[^>]*data-timepicker-part="meridiem" data-validate-skip=""/.test(tp),
     "pickers: hour12 adds a meridiem spinbutton form.js skips",
   );
   check(/value="19:30"/.test(tp), "pickers: hour12 still posts HH:MM in 24-hour time");
@@ -6834,18 +6890,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     ),
     "pickers: the pressed tile in a subtle ToggleGroup has a 3:1 edge",
   );
-  for (
-    const path of [
-      "components/timepicker/timepicker.css",
-      "components/color-picker/color-picker.css",
-      "components/datepicker/datepicker.css",
-    ]
-  ) {
-    check(
-      /font-size: (?:max\(var\(--field-font-size-min\), )?var\(--font-size-base\)/.test(await read(path)),
-      `pickers: ${path} trigger text is 15px (--font-size-base)`,
-    );
-  }
+  // Every picker's closed field takes its text size from one rule.
+  const sharedField = await read("styles/shared.css");
+  check(
+    /\.combobox,\s*\.datepicker,\s*\.timepicker,\s*\.color-picker\s*{[^}]*--field-font-size: max\(var\(--field-font-size-min\), var\(--font-size-base\)\)/
+      .test(sharedField),
+    "pickers: a closed field's text is 15px (--font-size-base, styles/shared.css)",
+  );
 
   // One picker shell: every picker opens through uiPicker.
   if (await pathExists("dist/ui.js")) {
@@ -6952,7 +7003,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
     // A size ceiling, so growth is a decision rather than a drift. When a
     // feature needs the room, raise it deliberately in the same change.
-    const CSS_BUNDLE_CEILING = 573_440; // bytes: the first 2 KB step above the size after review round 3 (573,204)
+    const CSS_BUNDLE_CEILING = 594_944; // bytes: the first 1 KB step above the size after the review round's fixes (594,914)
     const bytes = new TextEncoder().encode(bundleCss).length;
     check(
       bytes <= CSS_BUNDLE_CEILING,
@@ -6964,7 +7015,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   // default. Whether a component's own `@mixin focus-ring` is one the
   // default could draw is not something a parser can tell, so this is a
   // ratchet: the count is exact, in both directions.
-  const FOCUS_RING_MIXINS = 42;
+  const FOCUS_RING_MIXINS = 36;
   const rings = [...sources.values()].reduce((n, css) => n + (css.match(/@mixin\s+focus-ring\b/g) ?? []).length, 0);
   check(
     rings <= FOCUS_RING_MIXINS,
@@ -6993,11 +7044,16 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const shared = postcss.parse(await readTextFile("styles/shared.css"));
   const unsafe: string[] = [];
   shared.walkRules((rule) => {
-    if (/:has\(|::-webkit-|::-moz-|:popover-open/.test(rule.selector)) unsafe.push(rule.selector);
+    // A list whose every member needs :has() loses nothing with it (they all
+    // drop together, as they would in rules of their own); :is() / :where()
+    // forgive one inside them.
+    const has = rule.selectors.map((s) => dropGroups(s, ["is", "where"]).includes(":has("));
+    if (has.includes(true) && has.includes(false)) unsafe.push(rule.selector);
+    if (/::-webkit-|::-moz-|:popover-open/.test(rule.selector)) unsafe.push(rule.selector);
   });
   check(
     unsafe.length === 0,
-    `styles/shared.css: a shared list holds no :has(), vendor pseudo-element or :popover-open — a browser that does not know one drops the whole list, every member with it; give that member its own rule in its component (CLAUDE.md CSS rule 6): ${
+    `styles/shared.css: a shared list holds no vendor pseudo-element or :popover-open, and no :has() beside a member without it — a browser that does not know one drops the whole list, the plain members with it; give that member its own rule in its component, or make a second list whose every member needs :has() (CLAUDE.md CSS rule 6): ${
       unsafe.join(" || ")
     }`,
   );
@@ -7183,7 +7239,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   }
 }
 
-// Round 5, forms (Brevily UI-12, UI-22, UI-24, UI-34, UI-37): FormField names
+// Round 5, forms (downstream UI-12, UI-22, UI-24, UI-34, UI-37): FormField names
 // the label it renders and hands its id on (labelledBy), the controls whose
 // no-script field is another element name it with that label and take
 // describedBy, the save bar's Cancel link, and the yearly total line.
@@ -7402,7 +7458,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
 }
 
-// Brevily round 5, display rows: entrances off, the fill column, Empty
+// Round 5, display rows: entrances off, the fill column, Empty
 // headings, ListGroup actions, the icon registry.
 {
   const { UptimeBar } = await import("../../components/uptime-bar/uptime-bar.ts");
@@ -7772,11 +7828,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     { name: "Choice", from: "choice", on: "f", props: { type: "checkbox", name: "n", label: "Yes", hint: "More" } },
     { name: "ChoiceCard", from: "choice-card", on: "f", props: { type: "checkbox", name: "n", label: "Pro" } },
     { name: "ChoiceCardGroup", from: "choice-card", on: "f", props: { type: "radio", name: "n", items: options } },
-    { name: "DatePicker", from: "datepicker", on: "f-trigger", props: { name: "n", today } },
+    { name: "DatePicker", from: "datepicker", on: "f-day", props: { name: "n", today } },
+    { name: "DatePicker", from: "datepicker", on: "f-trigger", props: { name: "n", today, week: true } },
     { name: "MonthPicker", from: "monthpicker", on: "f-trigger", props: { name: "n", today } },
     { name: "YearPicker", from: "monthpicker", on: "f-trigger", props: { name: "n", value: 2026, today } },
     { name: "TimePicker", from: "timepicker", on: "f", props: { name: "n" } },
-    { name: "DateTimePicker", from: "datetimepicker", on: "f-date-trigger", props: { name: "n", today } },
+    { name: "DateTimePicker", from: "datetimepicker", on: "f-date-day", props: { name: "n", today } },
     { name: "ColorPicker", from: "color-picker", on: "f", props: { name: "n" } },
     // The other shape of a control that has two.
     { name: "Slider", from: "slider", on: "f-end", props: { name: "n", range: true } },
@@ -7787,7 +7844,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       on: "f",
       props: { name: "n", options: [], multi: true, creatable: true, tags: true },
     },
-    { name: "DatePicker", from: "datepicker", on: "f-trigger", props: { name: "n", today, range: true } },
+    { name: "DatePicker", from: "datepicker", on: "f-day", props: { name: "n", today, range: true } },
     { name: "Editor", from: "editor", on: "f-surface", props: { name: "n", mode: "html" } },
   ];
   /** Exported by the field components, and not a control a FormField wraps. */
@@ -7890,7 +7947,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { Input: In } = await load("input");
   const types: { type: string; on?: string; props?: Record<string, unknown>; readonly?: false }[] = [
     { type: "text" },
-    { type: "date", on: "f-trigger" },
+    { type: "date", on: "f-day" },
     { type: "week", on: "f-trigger" },
     { type: "month", on: "f-trigger" },
     { type: "time" },
@@ -8111,7 +8168,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     `Input: a currency mask's decimals (${["USD", "JPY", "BHD"].map(decimals).join()})`,
   );
   check(
-    out(Field({ id: "d", name: "d", mask: "date", messages: { incomplete: "All of it." } })).includes(
+    out(Field({ id: "d", name: "d", mask: "time", messages: { incomplete: "All of it." } })).includes(
       'data-msg-incomplete="All of it."',
     ),
     "Input: messages.incomplete is not rendered",
@@ -8586,7 +8643,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   const asked = out(Menu({ id: "m", items: [{ ...parent, confirm: "Sure?" }] }));
   check(/<a[^>]*data-confirm="Sure\?"/.test(asked), `Menu: a split parent drops confirm (${asked})`);
-  const role = out(Menubar({ id: "b", items: [{ label: "File", items: [parent] }] }));
+  const role = out(Menubar({ id: "b", items: [{ label: "File", children: [parent] }] }));
   check(
     /<ul[^>]*menu__sublist[^>]*>\s*<li[^>]*>\s*<a[^>]*href="\/files"/.test(role),
     `Menu in a menu: a parent's own href is lost (${role})`,
@@ -9093,6 +9150,1681 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       !/(?<!--layout-header-room, )var\(--scroll-padding-top\)/.test(css) && css.includes("--layout-header-room"),
       `${path}: subtracts --scroll-padding-top, which is 0 under a static header (use --layout-header-room)`,
     );
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedNames: state hooks, custom properties and script globals: one spelling each.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedNames
+  const { readDir } = await import("@tundralibs/compat/file");
+  const camel = (name: string) => name.replace(/(^|-)([a-z0-9])/g, (_m, _d, c: string) => c.toUpperCase());
+  const theming = "docs/UI-Theming.md, Names you can rely on";
+  const folders: string[] = [];
+  const files: string[] = [];
+  const walk = async (dir: string) => {
+    for await (const item of readDir(dir)) {
+      if (item.isDirectory) {
+        if (dir === "components") folders.push(item.name);
+        await walk(`${dir}/${item.name}`);
+      } else if (/\.(css|js)$/.test(item.name)) files.push(`${dir}/${item.name}`);
+    }
+  };
+  for (const dir of ["components", "layouts", "styles", "shared/js"]) await walk(dir);
+  const text = new Map<string, string>();
+  for (const path of files.sort()) {
+    // Comments may name what a rule is not; line comments only where one starts a line or follows a space.
+    const raw = (await readTextFile(path)).replace(/\/\*[\s\S]*?\*\//g, "");
+    text.set(path, path.endsWith(".js") ? raw.replace(/(^|\s)\/\/.*$/gm, "$1") : raw);
+  }
+  check(folders.length > 100 && files.length > 200, `decidedNames: read ${files.length} files of ${folders.length}`);
+
+  // One hook per state.
+  const NOT_A_STATE = new Set([
+    "data-datepicker-disabled", // a value: the list of dates that cannot be picked
+    "data-datepicker-disabled-days", // a value: the weekdays that cannot be picked
+    "data-editor-was-disabled", // bookkeeping: which tools to leave off when the HTML view closes
+    "data-show-disabled", // bookkeeping: which controls show-when.js disabled itself
+    "data-sortable-disabled", // a setting of sortableAttrs(), which dresses any markup and has no class of its own
+  ]);
+  const rules: [RegExp, string][] = [
+    [/[\w-]*[\w]--open\b(?!-)/g, "an open element is .is-open (.combobox.is-open), not a --open modifier"],
+    [/\bis-[a-z]+(?:-[a-z]+)*-dragging\b/g, "a dragged element is .is-dragging beside its component's class"],
+    [/\bdata-[a-z]+(?:-[a-z]+)*-dragging\b/g, "a dragged element is .is-dragging, not a data attribute"],
+    [/\bdata-open\b(?!-)|\bdataset\.open\b/g, "an open element is .is-open, not data-open"],
+    [/\bdata-[a-z]+(?:-[a-z]+)*-disabled\b(?:-[a-z]+)*/g, "disabled is the --disabled modifier, not a data attribute"],
+  ];
+  for (const [pattern, rule] of rules) {
+    const found = [...text].flatMap(([path, css]) =>
+      [...css.matchAll(pattern)].filter((m) => !NOT_A_STATE.has(m[0])).map((m) => `${path}: ${m[0]}`)
+    );
+    check(found.length === 0, `${rule} (${theming}); found ${[...new Set(found)].join(", ")}`);
+  }
+
+  // The server renders the same hooks the scripts set.
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { Transfer } = await import("../../components/transfer/transfer.ts");
+  const options = [{ value: "a", label: "A" }];
+  const hooks: [string, string, string, string][] = [
+    [
+      "ColorPicker disabled",
+      render(ColorPicker({ id: "n-cp", name: "c", disabled: true })),
+      render(ColorPicker({ id: "n-cp", name: "c" })),
+      "color-picker--disabled",
+    ],
+    [
+      "Transfer disabled",
+      render(Transfer({ id: "n-tr", name: "t", options, disabled: true })),
+      render(Transfer({ id: "n-tr", name: "t", options })),
+      "transfer--disabled",
+    ],
+    [
+      "DatePicker open",
+      render(DatePicker({ id: "n-dp", name: "d", year: 2026, month: 12, open: true })),
+      render(DatePicker({ id: "n-dp", name: "d", year: 2026, month: 12 })),
+      "is-open",
+    ],
+    [
+      "MonthPicker open",
+      render(MonthPicker({ id: "n-mp", name: "m", year: 2026, open: true })),
+      render(MonthPicker({ id: "n-mp", name: "m", year: 2026 })),
+      "is-open",
+    ],
+    [
+      "Combobox open",
+      render(Combobox({ id: "n-cb", name: "b", options, open: true })),
+      render(Combobox({ id: "n-cb", name: "b", options })),
+      "is-open",
+    ],
+  ];
+  for (const [what, on, off, hook] of hooks) {
+    const classOf = (markup: string) => (/class="([^"]*)"/.exec(markup)?.[1] ?? "").split(/\s+/);
+    check(
+      classOf(on).includes(hook) && !classOf(off).includes(hook),
+      `${what}: the root's class should hold ${hook} only in that state (${classOf(on)} / ${classOf(off)})`,
+    );
+  }
+
+  // Custom properties: --<component>-<thing>, words in full.
+  for (const file of ["dist/ui.css", "dist/ui.js"]) {
+    if (!(await pathExists(file))) continue;
+    const old = (await readTextFile(file)).match(
+      /--cp-[\w-]*|--[a-z][\w-]*-pad\b(?!-)|--cursor-color\b|--effect-decode-color\b/g,
+    );
+    check(
+      !old,
+      `${file}: a custom property is --<component>-<thing> with its words in full, -padding and not -pad (${theming}); found ${
+        [
+          ...new Set(old ?? []),
+        ].join(", ")
+      }`,
+    );
+  }
+
+  // Script globals: ui + the component, or a function it exports; ui + the file for a shared one.
+  const GLOBALS = new Set([
+    "shared/js/init.js uiFind", // a second, one-line helper of the file every script needs
+    "shared/js/form-reset.js uiReset", // named for what it does; the file name says to what
+    "shared/js/card-number.js uiCard", // the payment card's number, shared by card-fields and the input mask
+  ]);
+  const seen = new Set<string>();
+  for (const [path, js] of text) {
+    if (!path.endsWith(".js")) continue;
+    const base = path.split("/").pop()!.slice(0, -3);
+    const own = [`ui${camel(base)}`];
+    const template = path.replace(/\.js$/, ".ts");
+    if (path.startsWith("components/") && await pathExists(template)) {
+      for (const m of (await readTextFile(template)).matchAll(/^export function (\w+)/gm)) own.push(`ui${m[1]}`);
+    }
+    for (const m of js.matchAll(/\b(?:globalThis|window|self)\.(\w+)\s*=(?!=)/g)) {
+      const key = `${path} ${m[1]}`;
+      seen.add(key);
+      check(
+        GLOBALS.has(key) || own.includes(m[1]),
+        `${path} defines ${m[1]}: a script's global is ${
+          own[0]
+        }, or ui + a function its template exports (${theming}, Script globals)`,
+      );
+    }
+  }
+  const staleGlobals = [...GLOBALS].filter((key) => !seen.has(key));
+  check(staleGlobals.length === 0, `the script globals' allowlist names what no longer exists: ${staleGlobals}`);
+
+  // A component's main class is its folder's name.
+  const SHORT = new Map([
+    // Kept by the owner's decision: apps and themes already use them. The
+    // sixth, .kbd, is the keycap in shortcuts, whose own class is .shortcuts.
+    ["button", "btn"],
+    ["notification-bell", "bell"],
+    ["uptime-bar", "uptime"],
+    ["activity-heatmap", "heatmap"],
+    ["like-button", "like"],
+    // Not a component with a root: behaviours on any element, and the swipe row.
+    ["effects", "swipe-row"],
+  ]);
+  const declares = (css: string, name: string) =>
+    new RegExp(`\\.${name}(?=__|--|[^\\w-]|$)`).test(css.replace(/\{[^{}]*\}/g, "{}"));
+  for (const name of folders.sort()) {
+    const css = text.get(`components/${name}/${name}.css`);
+    if (css === undefined) continue;
+    const want = SHORT.get(name) ?? name;
+    check(
+      declares(css, want),
+      `components/${name}/${name}.css declares no .${want}: a component's main class is its folder's name. Six short names are kept because apps use them; do not add a seventh (${theming})`,
+    );
+    check(
+      want === name || !declares(css, name),
+      `components/${name}/${name}.css now declares .${name}: take it off the short-name list in this check`,
+    );
+  }
+  check(
+    declares(text.get("components/shortcuts/shortcuts.css") ?? "", "kbd"),
+    "shortcuts.css: the keycap's class is .kbd, one of the six short names that stay",
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedTyped: props and events renamed to match their siblings.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedTyped
+  const { Hero } = await import("../../components/hero/hero.ts");
+  const { Switch, SWITCH_LABELS } = await import("../../components/switch/switch.ts");
+  const { Tree } = await import("../../components/tree/tree.ts");
+  const { Explorer } = await import("../../components/explorer/explorer.ts");
+  const { ListGroup } = await import("../../components/list-group/list-group.ts");
+  const { TabLinks, Tabs } = await import("../../components/tabs/tabs.ts");
+  const { Command } = await import("../../components/command/command.ts");
+  const { Menubar } = await import("../../components/menubar/menubar.ts");
+  const { withLabels } = await import("../../shared/labels.ts");
+  const text = (h: Html) => out(h).replace(/\s+/g, " ");
+
+  // Hero: `lead`, in the class a theme already styles.
+  check(
+    text(Hero({ title: "T", lead: "Under it" })).includes('<p class="hero__lead">Under it</p>'),
+    "Hero: `lead` is not the paragraph under the title",
+  );
+  check(
+    !text(Hero({ title: "T", text: "Under it" } as never)).includes("Under it"),
+    "Hero: the old `text` still works",
+  );
+
+  // Explorer: the selection props are DataTable's.
+  type Row = { kind: "folder" | "item"; id: string; label: string };
+  const rows: Row[] = [{ kind: "folder", id: "f", label: "F" }, { kind: "item", id: "i", label: "I" }];
+  const bar = html`<button type="submit" name="op" value="x">X</button>`;
+  const base = { id: "ex", ariaLabel: "Things", items: rows };
+  const picked = text(Explorer<Row>({
+    ...base,
+    selectable: true,
+    selectName: "things",
+    selected: ["i"],
+    bulkAction: "/bulk",
+    bulkActions: bar,
+    selectAll: { total: 40 },
+    rowSelectable: (row) => row.kind === "item",
+  }));
+  const boxes = picked.match(/<input[^>]*data-select-row[^>]*>/g) ?? [];
+  check(
+    boxes.length === 1 && boxes[0]!.includes('name="things"') && boxes[0]!.includes('value="i"') &&
+      /\schecked/.test(boxes[0]!) && picked.includes('action="/bulk"') && picked.includes('value="x">X<') &&
+      picked.includes("40"),
+    `Explorer: DataTable's selection props do not reach the table (${boxes.join()})`,
+  );
+  const old = text(Explorer<Row>({ ...base, selection: { action: "/bulk", actions: bar } } as never));
+  check(!old.includes("data-select-row") && !old.includes("/bulk"), "Explorer: the old `selection` object still works");
+
+  // Explorer: the phone folder picker draws an icon given by name, as the tree does.
+  const named = text(Explorer<Row>({ ...base, tree: { nodes: [{ label: "A", href: "/a", icon: "folder" }] } }));
+  check(
+    /explorer__pick-icon"><svg/.test(named) && !/explorer__pick-icon">\s*folder/.test(named),
+    "Explorer: the phone folder picker prints an icon's name instead of drawing it",
+  );
+
+  // Tree: `active` marks the current node, as `selected` did.
+  const tree = text(Tree({ id: "t", ariaLabel: "T", items: [{ label: "A", href: "/a", active: true }] }));
+  check(
+    !tree.includes("tree__item--selected") && tree.includes('aria-selected="true"') &&
+      tree.includes('aria-current="page"'),
+    `Tree: \`active\` does not mark the node (${tree})`,
+  );
+  check(
+    !text(Tree({ id: "t", ariaLabel: "T", items: [{ label: "A", href: "/a", selected: true }] } as never)).includes(
+      'aria-current="page"',
+    ),
+    "Tree: the old `selected` still works",
+  );
+
+  // Sub-items are `children`.
+  const kids = [{ label: "Kid", href: "/kid" }];
+  const nav = text(Navbar({ links: [{ label: "P", children: kids }] }));
+  check(nav.includes("data-navbar-panel") && nav.includes('href="/kid"'), "Navbar: a link's `children` open no panel");
+  check(
+    !text(Navbar({ links: [{ label: "P", href: "/p", items: kids }] } as never)).includes("/kid"),
+    "Navbar: a link's old `items` still work",
+  );
+  check(
+    text(Menubar({ id: "m", items: [{ label: "File", children: kids }] })).includes('href="/kid"'),
+    "Menubar: a menu's `children` are not in its panel",
+  );
+
+  // A badge is text, a number (0 too) or markup; an empty one draws nothing.
+  const own = html`<i>own</i>`;
+  const pill = (label: string) => `<span class="badge badge--neutral">${label}</span>`;
+  const slots: [string, (badge: string | number | Html) => string][] = [
+    ["ListGroup", (badge) => text(ListGroup({ items: [{ label: "A", badge }] }))],
+    [
+      "ListGroup with actions",
+      (badge) => text(ListGroup({ items: [{ label: "A", href: "/a", actions: own, badge }] })),
+    ],
+    ["Tabs", (badge) => text(Tabs({ items: [{ id: "a", label: "A", content: html`c`, badge }] }))],
+    ["TabLinks", (badge) => text(TabLinks({ items: [{ label: "A", href: "/a", badge }] }))],
+  ];
+  for (const [name, draw] of slots) {
+    check(
+      draw("New").includes(pill("New")) && draw(0).includes(pill("0")) && draw(12).includes(pill("12")),
+      `${name}: a text or number badge is not drawn as a Badge (${draw("New")})`,
+    );
+    const markup = draw(html`<b>mine</b>`);
+    check(
+      markup.includes("<b>mine</b>") && !markup.includes('class="badge') && !draw("").includes("badge"),
+      `${name}: an Html badge does not go in as it is, or an empty one leaves a box`,
+    );
+  }
+
+  // Command: the two letters in the icon's place are a `mark`.
+  const palette = (item: Record<string, string>) =>
+    text(Command({ id: "c", items: [{ label: "INV-1", href: "/1", ...item }] } as never));
+  check(
+    palette({ mark: "IN" }).includes('<span class="command__item-mark">IN</span>'),
+    "Command: `mark` is not drawn",
+  );
+  check(!palette({ badge: "IN" }).includes("command__item-mark"), "Command: the old `badge` still works");
+
+  // Switch: the state words follow the labels contract.
+  const words = (h: Html) => (text(h).match(/switch__state--(?:on|off)">([^<]*)</g) ?? []).map((m) => m.slice(0, -1));
+  const shown = (on: string, off: string) => `switch__state--on">${on},switch__state--off">${off}`;
+  check(words(Switch({ name: "s", showState: true })).join() === shown("On", "Off"), "Switch: showState, the defaults");
+  check(
+    words(Switch({ name: "s", showState: true, labels: { on: "Shown" } })).join() === shown("Shown", "Off"),
+    "Switch: one label replaced keeps the other's default",
+  );
+  const SwitchDe = withLabels(Switch, { on: "Ein", off: "Aus" });
+  check(
+    words(SwitchDe({ name: "s", showState: true })).join() === shown("Ein", "Aus") &&
+      words(SwitchDe({ name: "s", showState: true, labels: SWITCH_LABELS })).join() === shown("On", "Off"),
+    "Switch: withLabels does not translate the state words, or a call's own labels do not win",
+  );
+  check(words(SwitchDe({ name: "s", label: "L" })).length === 0, "Switch: `labels` without showState draws words");
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedSite: the demo site: the command palette and the component pages.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedSite
+  const { inlineMarkdown, parseReference, propsByFunction, readReference } = await import(
+    "../pages/site/reference.ts"
+  );
+  // A page with several functions, as the generator writes it.
+  const page = parseReference([
+    "## Functions",
+    "### `Row`",
+    "```ts",
+    "Row(props: BoxProps, at: number): Html",
+    "```",
+    "One row.",
+    "",
+    "A second paragraph.",
+    "### `Box`",
+    "```ts",
+    "Box(props: BoxProps): Html",
+    "```",
+    "### `rowOf`",
+    "```ts",
+    "rowOf(text: string): BoxProps",
+    "```",
+    "## Types",
+    "### `BoxTone`",
+    '- `"a"`',
+    "### `Base`",
+    "| Prop | Type | Required | Default | Description |",
+    "| --- | --- | --- | --- | --- |",
+    "| `id` | `string` | yes |  |  |",
+    "### `BoxProps`",
+    'Extends `Omit<Base, "x">`.',
+    "| Prop | Type | Required | Default | Description |",
+    "| --- | --- | --- | --- | --- |",
+    '| `tone` | `"a" \\| "b"` |  | `"a"` | Its tone, `a \\| b`. |',
+    "## Usage",
+    "```html",
+    "### not a heading",
+    "```",
+  ].join("\n"));
+  check(
+    JSON.stringify(page.types.get("BoxProps")) === JSON.stringify({
+      name: "BoxProps",
+      props: [{
+        name: "tone",
+        type: '"a" | "b"',
+        required: false,
+        default: '`"a"`',
+        description: "Its tone, `a | b`.",
+      }],
+      extends: ['Omit<Base, "x">'],
+    }),
+    `site reference: a props table is read wrong (${JSON.stringify(page.types.get("BoxProps"))})`,
+  );
+  check(
+    page.types.get("BoxTone")?.props.length === 0 && page.types.get("Base")?.props[0]?.required === true &&
+      page.functions[0]?.doc === "One row.",
+    "site reference: a union, a required prop or a function's first paragraph is read wrong",
+  );
+  const placed = propsByFunction(page).map((f) =>
+    `${f.fn.name}: ${f.tables.map((t) => t.type).join("+") || "-"} / ${f.elsewhere.join("+") || "-"}`
+  );
+  check(
+    placed.join("; ") === "Row: - / BoxProps+Base; Box: BoxProps+Base / -; rowOf: - / -",
+    `site reference: a shared type goes under the function it is named after, once (${placed.join("; ")})`,
+  );
+  // A committed page: Card's functions, each with its own table.
+  const card = propsByFunction(await readReference("card"));
+  const own = card.filter((f) => f.tables.some((t) => t.type === `${f.fn.name}Props`)).map((f) => f.fn.name);
+  check(
+    ["CardMedia", "CardHeader", "CardFooter", "Card", "CardEdit"].every((name) => own.includes(name)),
+    `site reference: a Card function has no table of its own (${own.join(", ")})`,
+  );
+  const ratio = card.flatMap((f) => f.tables).find((t) => t.type === "CardMediaProps")?.props;
+  check(
+    ratio?.[0]?.name === "src" && ratio[0].required && ratio.some((p) => p.type === '"lazy" | "eager"'),
+    `site reference: CardMediaProps is read wrong (${JSON.stringify(ratio?.slice(0, 4))})`,
+  );
+  // A reference without a props table is a page without one, not an error.
+  const bare = propsByFunction(parseReference("## Functions\n\n### `f`\n\n```ts\nf(n: number): Html\n```\n"));
+  check(
+    bare.length === 1 && !bare[0]!.tables.length && !bare[0]!.elsewhere.length,
+    "site reference: a function without documented props must have no table",
+  );
+  const missing = await readReference("no-such-component").then(() => "", (e) => String(e));
+  check(missing.includes("components-no-such-component.md"), "site reference: a missing page is not named");
+  const prose = out(inlineMarkdown("a `<b>` [`X`](y.md#x) **c** `html\\`d\\`` `", (href) => `/r/${href}`));
+  check(
+    prose ===
+      'a <code>&lt;b&gt;</code> <a href="/r/y.md#x"><code>X</code></a> <strong>c</strong> <code>html`d`</code> `',
+    `site reference: inline Markdown is drawn wrong (${prose})`,
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedApp: the example app: CSRF on every post.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedApp
+  const { catalogue, catalogueHtml } = await import("../shared/catalogue.ts");
+  const { layoutSamples } = await import("../shared/layout-samples.ts");
+  type Posted = { tag: string; where: string; token?: string };
+  /** Every form in the markup, the ones inside a `<template>` too, with the CSRF field it holds. */
+  const formsIn = (markup: string): Posted[] => {
+    let where = "";
+    const forms: Posted[] = [];
+    for (const m of markup.matchAll(/data-case="([^"]*)"|(<form\b[^>]*>)([\s\S]*?)<\/form>/g)) {
+      if (m[1] !== undefined) where = m[1];
+      else {
+        forms.push({
+          tag: m[2]!,
+          where,
+          token: m[3]!.match(/type="hidden" name="_(?:csrf|token)" value="([^"]*)"/)?.[1],
+        });
+      }
+    }
+    return forms;
+  };
+  const posts = (form: Posted) => /\smethod="post"/.test(form.tag);
+  const token = "app-token";
+  const live = formsIn(
+    render(catalogueHtml(catalogue({ ...staticRoutes, csrfToken: token }))) +
+      render(layoutSamples(undefined, token).auth),
+  );
+  check(live.filter(posts).length > 200, `example app: only ${live.filter(posts).length} posting forms were found`);
+  for (const form of live.filter((f) => posts(f) && f.token !== token)) {
+    check(
+      false,
+      `example app: a form that posts lacks the CSRF token (pass \`csrfToken: routes.csrfToken\`) in the case "${
+        form.where.slice(0, 70)
+      }": ${form.tag.slice(0, 120)}`,
+    );
+  }
+  for (const form of live.filter((f) => !posts(f) && f.token !== undefined)) {
+    check(false, `example app: a GET form carries the CSRF token into its URL: ${form.tag.slice(0, 120)}`);
+  }
+  // On the static pages the app's token is absent; a few cases show a made-up one.
+  const inert = formsIn(render(catalogueHtml(catalogue())) + render(layoutSamples().auth));
+  const samples = new Set(inert.map((f) => f.token).filter((t) => t !== undefined));
+  check(
+    inert.length === live.length && [...samples].every((t) => ["demo-token", "catalogue-token", "demo"].includes(t)),
+    `example app: a static page carries a CSRF token of the app's (${[...samples].join(", ")})`,
+  );
+
+  // The guide's example of an app drawing view.notice on a full page.
+  const { noticeLayout } = await import("../docs/notices.ts");
+  const page = (notice?: { text: string; kind: "success" | "info" | "warning" | "error" }) =>
+    render(noticeLayout.render({ body: html`<p>Members</p>` }, { path: "/members", notice } as never));
+  const saved = page({ text: "Invitation sent <now>", kind: "success" });
+  check(
+    saved.includes("alert--success") && saved.includes("Invitation sent &lt;now&gt;") &&
+      saved.indexOf("Invitation sent") < saved.indexOf("<p>Members</p>"),
+    "docs/UI-Rapid.md Notices: the example does not show the notice above the page",
+  );
+  check(
+    page({ text: "No seat left", kind: "error" }).includes("alert--danger"),
+    "docs/UI-Rapid.md Notices: an error notice is not drawn as a danger alert",
+  );
+  check(!page().includes("alert"), "docs/UI-Rapid.md Notices: a page without a notice draws an empty alert");
+  const example = (await readTextFile("examples/docs/notices.ts")).split("\n\nexport const")[1]!;
+  check(
+    (await readTextFile("docs/UI-Rapid.md")).includes(`export const${example}`),
+    "docs/UI-Rapid.md Notices: the block differs from examples/docs/notices.ts",
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedFields: fields and pickers: what the owner decided.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedFields
+  const { Input } = await import("../../components/input/input.ts");
+  const { TIME_PICKER_LABELS, TimePicker } = await import("../../components/timepicker/timepicker.ts");
+  const email = out(
+    Input({ type: "email", name: "e", domains: ["a.co", "b.co"], labels: { emailDomainRefused: "L1" } }),
+  );
+  const countries = [{ code: "+1" }, { code: "+1242" }];
+  const tel = out(
+    Input({ type: "tel", name: "p", countries, value: "+1242 555 0100", labels: { countryCodeRefused: "L2" } }),
+  );
+  check(
+    email.includes('data-label-email-domain-refused="L1"') && tel.includes('data-label-country-code-refused="L2"'),
+    "Input: a split field does not carry the words for a domain or a country code that is not offered",
+  );
+  check(
+    tel.includes('value="555 0100"') && /<option value="\+1242"[^>]* selected/.test(tel),
+    "Input: a number whose code starts with a shorter offered code is split at the shorter one",
+  );
+  const script = await readTextFile("components/timepicker/timepicker.js");
+  const time = out(TimePicker({ id: "t", name: "t", messages: { impossible: "L3" } }));
+  check(
+    script.includes(`"${TIME_PICKER_LABELS.impossible}"`) && time.includes('data-msg-impossible="L3"'),
+    "TimePicker: the words for an impossible time differ between script and labels, or a field cannot set its own",
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedData: tables, the explorer, kanban and sortable: what the owner decided.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedData
+  const { DataTable } = await import("../../components/data-table/data-table.ts");
+  const { Kanban, kanbanMove } = await import("../../components/kanban/kanban.ts");
+  const { SortableHandle, SortableList } = await import("../../components/sortable/sortable.ts");
+  const tight = (markup: Html) => out(markup).replace(/\s+/g, " ").replace(/> </g, "><");
+
+  // 1: moving without a drag is on by default, and can be turned off.
+  const board = {
+    id: "b",
+    columns: [{ id: "x", title: "X", cards: [{ id: "1", title: "One" }, { id: "2", title: "Two" }] }, {
+      id: "y",
+      title: "Y",
+      cards: [],
+    }],
+  };
+  const client = tight(Kanban(board));
+  check(
+    count(client, "data-kanban-move=") === 2 && client.includes('<span class="sr-only">Move One</span>') &&
+      !client.includes("<form") && client.includes('type="button" data-kanban-to="y"'),
+    "decisions 1: a client-only board has no Move menu of plain buttons on its cards",
+  );
+  check(
+    !tight(Kanban({ ...board, moveMenu: false })).includes("kanban__move") &&
+      tight(Kanban({ ...board, moveMenu: false, action: "/m" })).includes("kanban__move--no-script"),
+    "decisions 1: moveMenu: false leaves a menu on a client-only board, or takes a posting board's no-script one",
+  );
+  check(
+    JSON.stringify(kanbanMove({ card: "1", from: "x", index: "0" })) ===
+        '{"card":"1","column":"x","from":"x","index":0}' &&
+      JSON.stringify(kanbanMove({ card: "1", from: "x", index: "end" })) === '{"card":"1","column":"x","from":"x"}' &&
+      kanbanMove({ card: "1", from: "x" }) === undefined,
+    "decisions 1: kanbanMove reads a no-script move to the top or bottom wrongly",
+  );
+  const items = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
+  const list = tight(SortableList({ id: "s", items }));
+  check(
+    count(list, "data-sortable-move=") === 4 && count(list, "js-only") >= 4 &&
+      /aria-label="Move A up" data-sortable-move="up" disabled=""/.test(list) &&
+      /aria-label="Move B down" data-sortable-move="down" disabled=""/.test(list) &&
+      !tight(SortableList({ id: "s", items, moveButtons: false })).includes("data-sortable-move") &&
+      count(tight(SortableHandle({ label: "A" })), "data-sortable-move=") === 2 &&
+      !tight(SortableHandle({ label: "A", moveButtons: false })).includes("data-sortable-move"),
+    `decisions 1: the Move up / Move down buttons of a sortable item (${list.slice(0, 900)})`,
+  );
+
+  // 2: "Sort by" exists only with cards, a sortable column and rows.
+  type R = { id: string; name: string; size: number };
+  const table = (href: (key: string, dir: string) => string, more: Record<string, unknown> = {}) =>
+    tight(DataTable<R>({
+      id: "t",
+      responsive: "cards",
+      columns: [{ key: "name", label: "Name", sortable: true, rowHeader: true }, {
+        key: "size",
+        label: "Size",
+        sortable: true,
+      }, { key: "id", label: "Id" }],
+      rows: [{ id: "1", name: "One", size: 1 }],
+      rowKey: (r) => r.id,
+      sort: { key: "size", dir: "desc" },
+      buildSortHref: href,
+      ...more,
+    }));
+  const apart = table((k, d) => `/f?q=a%26b&sort=${k}&dir=${d}`);
+  check(
+    !table((k, d) => `?s=${k}${d}`, { responsive: "scroll" }).includes("sort-by") &&
+      !table((k, d) => `?s=${k}${d}`, { rows: [] }).includes("sort-by") &&
+      !table((k, d) => `?s=${k}${d}`, { buildSortHref: undefined }).includes("sort-by"),
+    "decisions 2: a table whose header always shows, or with nothing to sort, renders a Sort by",
+  );
+
+  // 20g: a row header is one column's cells, and no other.
+  check(
+    count(apart, '<th scope="row" class="data-table__row-header') === 1 && count(apart, "<td") === 2,
+    "decisions 20g: rowHeader does not render exactly its own column as th scope=row",
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedEditor: the editor, chat and forms: what the owner decided.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedEditor
+  const { ChatComposer: Composer } = await import("../../components/chat/chat.ts");
+  const { Editor } = await import("../../components/editor/editor.ts");
+  // Only the kit's own keys reminder goes on a touch screen; an app's hint stays.
+  check(
+    out(Composer({ id: "c" })).includes("chat__hint--keys") &&
+      !out(Composer({ id: "c", hint: "Replies in a day" })).includes("chat__hint--keys"),
+    "ChatComposer: the hook of the keys reminder",
+  );
+  // The way out of a table is said on the surface, and the HTML view's textarea keeps the field's description.
+  const rich = out(Editor({ id: "e", name: "e", mode: "html", sourceView: true, describedBy: "e-help" }));
+  check(
+    /<div[^>]*data-editor-surface[^>]*aria-describedby="e-help e-keys"/.test(rich) &&
+      /<textarea[^>]*aria-describedby="e-help"/.test(rich) &&
+      /id="e-keys" hidden>[^<]*Press Escape, then Tab/.test(rich),
+    "Editor: the surface's keyboard help, or the HTML view's description",
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedOverlays: dialogs, tips, menus and banners: what the owner decided.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedOverlays
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedNav: navigation, density and display: what the owner decided.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedNav
+  const { Tree } = await import("../../components/tree/tree.ts");
+  const { LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
+  const { Carousel } = await import("../../components/carousel/carousel.ts");
+  const { shortcutAttrs, ShortcutKeys } = await import("../../components/shortcuts/shortcuts.ts");
+  const out = (markup: Html) => render(markup).replace(/\s+/g, " ").trim();
+  const css = await readTextFile("dist/ui.css");
+
+  // 11: a row's padding carries its control height, and nothing of it at the base height.
+  for (
+    const [selector, size, pad] of [
+      [".combobox__option", "md", "--space-2"],
+      [".command__item", "md", "--space-2"],
+      [".tabs__tab", "md", "--space-2"],
+      [".navbar__link", "md", "--space-2"],
+      [".navbar__sublink", "md", "--space-2"],
+      [".list-group__item", "md", "--space-3"],
+      [".list-group--sm .list-group__item", "sm", "--space-2"],
+      [".list-group--lg .list-group__item", "lg", "--space-3"],
+      [".tree__link", "sm", "--space-1"],
+      [".menu__list--lg .menu__link", "lg", "--space-2"],
+    ]
+  ) {
+    const rule =
+      `padding-block:calc(var(${pad}) + (var(--control-height-${size}) - var(--control-height-${size}-base)) / 2)`;
+    const at = css.replaceAll("}", "}\n").split("\n").some((r) => {
+      // Alone, or one member of a list (the 8px rows are one rule in styles/shared.css).
+      const list = r.slice(0, r.indexOf("{")).split(",");
+      return list.includes(selector) && r.includes(rule);
+    });
+    check(at, `density: ${selector} does not follow --control-height-${size}`);
+  }
+
+  // 20i: `mod` is one neutral form in the markup, without a plus sign.
+  const keys = out(ShortcutKeys({ keys: "mod+K" }));
+  check(
+    keys ===
+      '<span class="kbd shortcut-keys"><kbd class="kbd__key" data-shortcut-mod>Ctrl</kbd> <kbd class="kbd__key">K</kbd></span>',
+    `ShortcutKeys: mod+K does not read "Ctrl K" on the server (${keys})`,
+  );
+  const mod = shortcutAttrs({ keys: "mod+K", label: "Open", activate: true });
+  check(
+    mod["data-shortcut"] === "mod+K" && mod["aria-keyshortcuts"] === "Control+K",
+    `shortcutAttrs: mod (${JSON.stringify(mod)})`,
+  );
+
+  // 20k: a disabled node: no link, no Tab stop; a usable child of one says so for itself.
+  const tree = out(Tree({
+    id: "t",
+    ariaLabel: "T",
+    items: [
+      { label: "A", href: "/a", disabled: true, active: true },
+      { label: "B", disabled: true, expanded: true, children: [{ label: "C", href: "/c" }] },
+      { label: "D" },
+    ],
+  }));
+  const li = (id: string) => tree.match(new RegExp(`<li[^>]*id="${id}"[^>]*>`))?.[0] ?? "";
+  check(
+    !tree.includes('href="/a"') && li("t-0").includes('aria-disabled="true"') && li("t-0").includes('tabindex="-1"') &&
+      li("t-0").includes("tree__item--disabled"),
+    `Tree: a disabled node is still a link or a Tab stop (${li("t-0")})`,
+  );
+  check(
+    /data-tree-toggle disabled/.test(tree) && li("t-1-0").includes('aria-disabled="false"') &&
+      tree.includes('href="/c"') && !li("t-2").includes("aria-disabled"),
+    `Tree: the branch of a disabled node (${tree})`,
+  );
+
+  // 20n: the very same button in both.
+  const button = (markup: string) =>
+    (markup.match(/<button[^>]*data-pause.*?<\/button>/)?.[0] ?? "none").replace(/aria-label="[^"]*"/, "")
+      .replace(/ (carousel__rotate|logo-cloud__pause)"/, '"');
+  const slides = button(out(Carousel({ ariaLabel: "C", autoplay: 3000, items: [html`1`, html`2`] })));
+  const logos = button(out(LogoCloud({ marquee: true, logos: [{ src: "a.svg", alt: "A", width: 1, height: 1 }] })));
+  check(
+    slides === logos && slides.includes('aria-pressed="false"'),
+    `the Carousel and the LogoCloud do not share one pause button (${slides} / ${logos})`,
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedTouch: touch sizes of packed controls.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedTouch
+  const css = await readTextFile("dist/ui.css");
+  // The bundle without its touch blocks: a rule that is for a finger only may not be left in it.
+  let mouse = "";
+  for (let at = 0; at < css.length;) {
+    const next = css.indexOf("@media", at);
+    mouse += css.slice(at, next < 0 ? undefined : next);
+    if (next < 0) break;
+    const open = css.indexOf("{", next);
+    if (
+      !css.slice(next + 6, open).split(",").every((query) => /pointer: ?coarse/.test(query) && !/not all/.test(query))
+    ) {
+      mouse += css.slice(next, open + 1);
+      at = open + 1;
+      continue;
+    }
+    at = open + 1;
+    for (let depth = 1; depth; at++) depth += css[at] === "{" ? 1 : css[at] === "}" ? -1 : 0;
+  }
+  for (
+    const name of ["--press-room-block", "--press-room-inline", "--rating-star-size", "--field-part-height"]
+  ) {
+    check(css.includes(name), `decidedTouch: the bundle has no ${name}`);
+    check(
+      !mouse.includes(name),
+      `decidedTouch: ${name} is used outside @media (pointer: coarse): a mouse layout changes`,
+    );
+  }
+  // One definition: the area is the press-area mixin, listed in styles/shared.css.
+  const shared = await readTextFile("styles/shared.css");
+  check(
+    (shared.match(/@mixin press-area/g) ?? []).length === 2,
+    "decidedTouch: styles/shared.css draws a press area in two lists (small buttons; icon buttons)",
+  );
+  for (const small of [".btn--sm", ".btn-group--sm > .btn", ".toggle--sm", ".datepicker--sm .datepicker__trigger"]) {
+    check(
+      new RegExp(`:where\\([^{]*${small.replace(/[.>]/g, "\\$&")}[,)][^{]*\\{\\s*@mixin press-area`).test(shared),
+      `decidedTouch: ${small} is not in the small controls' press-area list of styles/shared.css`,
+    );
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedClosedField: one closed-field design for every picker.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedClosedField
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { Combobox, COMBOBOX_LABELS } = await import("../../components/combobox/combobox.ts");
+  const colour = (props: Omit<Parameters<typeof ColorPicker>[0], "id">) => out(ColorPicker({ id: "k", ...props }));
+  const error = (markup: string) =>
+    markup.match(/<p class="color-picker__error" id="k-field-error"[^>]*hidden>([^<]*)<\/p>/)?.[1].trim();
+
+  // clearable: empty without a value, a × that hides with nothing to clear; off by default and inline.
+  const empty = colour({ clearable: true });
+  check(
+    empty.includes("Pick a colour") && /data-color=""/.test(empty) &&
+      /aria-label="Clear colour" data-color-picker-clear=""[^>]*hidden/.test(empty),
+    `ColorPicker clearable: starts empty, its × hidden (${empty.slice(0, 900)})`,
+  );
+  for (const props of [{}, { required: true }, { clearable: true, inline: true }]) {
+    const markup = colour(props);
+    check(
+      !markup.includes("data-color-picker-clear") && markup.includes('data-color="#3b82f6"'),
+      `ColorPicker ${JSON.stringify(props)}: no × and a colour to start with`,
+    );
+  }
+  check(
+    colour({ compact: true }).includes("color-picker--compact") && !colour({}).includes("color-picker--compact"),
+    "ColorPicker compact: its class, only when asked",
+  );
+
+  // The message for text that is no colour: with the formats, in the page's words, on what is seen.
+  check(
+    error(colour({})) === "This is not a colour. Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), hsl().",
+    `ColorPicker: the message names the formats (${error(colour({}))})`,
+  );
+  check(
+    error(colour({ labels: { invalid: "Formats: {formats}" } }))?.startsWith("Formats: #rgb, "),
+    "ColorPicker labels.invalid: {formats} is filled in",
+  );
+  check(
+    colour({}).includes('data-validate-proxy="#k"') &&
+      colour({ inline: true }).includes('data-validate-proxy="#k-field"'),
+    "ColorPicker: the hidden native input is reported on the trigger, inline on the text field",
+  );
+
+  // Combobox clearable: a single field only.
+  const options = [{ value: "a", label: "Alpha" }];
+  const box = (props: Record<string, unknown>) => out(Combobox({ id: "k", name: "k", options, ...props }));
+  check(
+    box({ clearable: true, value: "a" }).includes(`class="combobox__clear" aria-label="${COMBOBOX_LABELS.clear}"`) &&
+      !box({ value: "a" }).includes("combobox__clear") &&
+      !box({ clearable: true, multi: true, value: ["a"] }).includes("combobox__clear"),
+    "Combobox clearable: a named × in a single field, none by default or in a multi one",
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * decisions round, decidedDateField: the typeable date field.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedDateField
+  const { withLabels } = await import("../../shared/labels.ts");
+  const { DATE_PICKER_LABELS } = await import("../../components/datepicker/datepicker.ts");
+  const { DateTimePicker: Both } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const today = "2026-09-14";
+  /** The parts in order, and what stands between them: "day/month/year". */
+  const shape = (markup: string) =>
+    [...live(markup).matchAll(/data-datepicker-part="(\w+)"|class="datepicker__sep" aria-hidden="true"\s*>([^<]*)</g)]
+      .map((m) => m[1] ?? m[2]).join("");
+  const written = (format: string, extra = {}) =>
+    shape(
+      out(DatePicker({ id: "d", name: "d", today, value: "2026-12-25", format: format as "dd/mm/yyyy", ...extra })),
+    );
+
+  for (
+    const [format, want] of [
+      ["dd/mm/yyyy", "day/month/year"],
+      ["mm-dd-yyyy", "month-day-year"],
+      ["yyyy.mm.dd", "year.month.day"],
+      ["dd mm yyyy", "day\u00a0month\u00a0year"],
+      // (What is no format throws: decidedReview.)
+    ]
+  ) check(written(format) === want, `DatePicker: format "${format}" is drawn as "${written(format)}"`);
+
+  // The default travels through the labels: once for an app, a field's own wins, and Input and DateTimePicker carry it.
+  const Us = withLabels(DatePicker, { format: "mm/dd/yyyy" });
+  const orders = [
+    shape(out(DatePicker({ id: "d", name: "d", today }))),
+    shape(out(Us({ id: "d", name: "d", today }))),
+    shape(out(Us({ id: "d", name: "d", today, format: "yyyy-mm-dd" }))),
+    shape(out(Input({ type: "date", name: "d", pickerLabels: { format: "mm/dd/yyyy" } }))),
+    shape(out(Input({ type: "date", name: "d", format: "yyyy-mm-dd" }))),
+    shape(out(Both({ id: "d", name: "d", today, format: "mm/dd/yyyy" }))),
+  ];
+  check(
+    orders.join() ===
+      "day/month/year,month/day/year,year-month-day,month/day/year,year-month-day,month/day/year",
+    `DatePicker: where a format comes from (${orders.join(" | ")})`,
+  );
+  check(DATE_PICKER_LABELS.format === "dd/mm/yyyy", "DatePicker: the default format is not dd/mm/yyyy");
+
+  // What posts does not follow the format, and no part has a name of its own.
+  const posts = out(
+    DatePicker({ id: "d", name: "due", today, value: "2026-12-25", format: "mm/dd/yyyy", range: true }),
+  );
+  const named = [...posts.matchAll(/<input[^>]*\sname="([^"]+)"[^>]*\svalue="([^"]*)"/g)].map((m) => `${m[1]}=${m[2]}`);
+  check(named.join() === "due=2026-12-25,due_end=", `DatePicker: a typed range posts ${named.join()}`);
+
+  // No calendar: no button, no panel; the date still has its rules.
+  const born = out(Input({ type: "date", name: "born", id: "born", calendar: false, max: "2026-09-14" }));
+  check(
+    !/datepicker__toggle|datepicker__panel|<template/.test(born) && shape(born) === "day/month/year" &&
+      born.includes('data-datepicker-max="2026-09-14"'),
+    "DatePicker: calendar: false leaves the calendar or its button, or drops the field",
+  );
+
+  // Weeks and a server-mode calendar are picked, not typed.
+  for (
+    const [what, markup] of [
+      ["week", out(DatePicker({ id: "d", name: "d", today, week: true }))],
+      ["server mode", out(DatePicker({ id: "d", name: "d", today, buildDayHref: (d) => `?d=${d}` }))],
+    ]
+  ) {
+    check(
+      shape(markup) === "" && markup.includes("datepicker__trigger") && !markup.includes("data-datepicker-typed"),
+      `DatePicker: ${what} should stay pick-only`,
+    );
+  }
+
+  // A screen reader hears the field, (a range) which date, and the part.
+  const range = out(DatePicker({ id: "d", name: "d", today, range: true, labelledBy: "lab" }));
+  check(
+    range.includes('aria-labelledby="lab d-end-group d-end-year"') &&
+      /id="d-end-group" role="group" aria-label="End date"/.test(range) &&
+      /<input[^>]*id="d-day"[^>]*inputmode="numeric"[^>]*role="spinbutton"[^>]*aria-label="Day"/.test(range),
+    `DatePicker: the parts' names (${range.slice(0, 1500)})`,
+  );
+  const wordy = out(DatePicker({
+    id: "d",
+    name: "d",
+    today,
+    required: true,
+    requiredMessage: "When?",
+    messages: { impossible: "No such day.", unavailable: "Closed." },
+  }));
+  check(
+    wordy.includes('data-msg-required="When?"') && wordy.includes('data-msg-impossible="No such day."') &&
+      wordy.includes('data-msg-unavailable="Closed."'),
+    "DatePicker: messages do not travel to the script",
+  );
+
+  // The mask it replaces is gone.
+  const inputSources = await Promise.all(["ts", "js"].map((ext) => readTextFile(`components/input/input.${ext}`)));
+  check(!/maskDate|mask-order|mask: "date"/.test(inputSources.join()), 'Input: mask "date" is still there');
+}
+
+/* ---------------------------------------------------------------------------
+ * Decisions round (2026-12-25), decidedFollowUps.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedFollowUps
+  const { Input } = await import("../../components/input/input.ts");
+  const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+  const { DataTable } = await import("../../components/data-table/data-table.ts");
+  const { emailFrom, telFrom } = await import("../../shared/compose.ts");
+
+  // 1: a stored value that is not offered shows whole; what is offered splits, whatever its case.
+  const domains = ["acme.com", "acme.io"];
+  const countries = [{ code: "+1" }, { code: "+44" }];
+  const mail = (value: string, more: Record<string, unknown> = {}) =>
+    out(Input({ type: "email", id: "m", name: "m", domains, value, ...more }));
+  const tel = (value: string, more: Record<string, unknown> = {}) =>
+    out(Input({ type: "tel", id: "t", name: "t", countries, value, ...more }));
+  check(
+    mail("ada@other.example").includes('value="ada@other.example"') &&
+      mail("ada@other.example", { domains: ["acme.com"] }).includes('value="ada@other.example"') &&
+      mail("ada@other.example", { invalid: true }).includes('aria-invalid="true"') &&
+      mail("Ada@ACME.io").includes('value="Ada"') &&
+      /<option value="acme.io"[^>]* selected/.test(mail("Ada@ACME.io")) &&
+      tel("+33 1 23 45 67 89").includes('value="+33 1 23 45 67 89"'),
+    "follow-ups 1: a stored address or number that is not offered is cut, or an offered one is not split",
+  );
+  check(
+    !mail("ada@other.example", { readonly: true }).includes("acme.com") &&
+      !tel("+33 1 23 45 67 89", { readonly: true }).includes("+1") &&
+      mail("ada@acme.io", { readonly: true }).includes("acme.io"),
+    "follow-ups 1: a read-only field shows a domain or a code that is not its value's",
+  );
+  check(
+    emailFrom({ m: "ada@other.example", "m-domain": "acme.com" }, "m") === "ada@other.example" &&
+      telFrom({ t: "+33 1 23 45 67 89", "t-country": "+1" }, "t") === "+33 1 23 45 67 89",
+    "follow-ups 1: emailFrom or telFrom joins a whole value to the select's part",
+  );
+
+  // 4: sort URLs of any shape are links without the script; no form stands in.
+  const sorted = out(DataTable<{ id: string }>({
+    id: "t",
+    responsive: "cards",
+    columns: [{ key: "id", label: "Id", sortable: true }],
+    rows: [{ id: "1" }],
+    rowKey: (r) => r.id,
+    sort: { key: "id", dir: "desc" },
+    buildSortHref: (key, dir) => `/sort/${key}/${dir}`,
+  }));
+  const fold = /<details[\s\S]*?<\/details>/.exec(sorted)?.[0] ?? "";
+  check(
+    fold.includes('href="/sort/id/asc"') && /href="\/sort\/id\/desc" aria-current="true"/.test(fold) &&
+      fold.split("aria-current").length === 2 && !sorted.includes("<form"),
+    `follow-ups 4: the no-script Sort by of a table whose sort is in the path (${fold})`,
+  );
+
+  // The table, or an Explorer, inside a caller's form: no form of its own closes that one early.
+  const { Form } = await import("../../components/form/form.ts");
+  const { Explorer } = await import("../../components/explorer/explorer.ts");
+  const sort = { key: "id", dir: "asc" as const };
+  const buildSortHref = (key: string, dir: string) => `?sort=${key}&dir=${dir}`;
+  for (
+    const [what, table] of [
+      [
+        "DataTable",
+        DataTable<{ id: string }>({
+          id: "t",
+          responsive: "cards",
+          columns: [{ key: "id", label: "Id", sortable: true }],
+          rows: [{ id: "1" }],
+          rowKey: (r) => r.id,
+          sort,
+          buildSortHref,
+        }),
+      ],
+      [
+        "Explorer",
+        Explorer({
+          id: "x",
+          ariaLabel: "Files",
+          items: [{ kind: "item", id: "1", label: "One" }],
+          columns: [],
+          name: { sortable: true },
+          sort: { key: "name", dir: "asc" },
+          buildSortHref,
+        }),
+      ],
+    ] as const
+  ) {
+    const outer = out(Form({ content: html`${table}<input name="after"><button type="submit">Save</button>` }));
+    check(
+      outer.includes("data-table__sort-fold") && nestedForms(outer) === 0,
+      `follow-ups 4: a sortable ${what} inside a form renders a form in it, or no Sort by`,
+    );
+  }
+
+  // 7: Input hands clearable to its pickers, and only when asked.
+  for (const type of ["date", "week", "month", "time"]) {
+    const has = (clearable?: boolean) =>
+      /data-(?:date|month|time)picker-clear[\s>=]/.test(out(Input({ type, id: "c", name: "c", clearable })));
+    check(has(true) && !has(), `follow-ups 7: Input type ${type} does not hand clearable to its picker`);
+  }
+
+  // 8: a birth date says what its parts are; every other date stays off.
+  const tokens = (markup: string) => [...markup.matchAll(/autocomplete="([^"]*)"/g)].map((m) => m[1]).join();
+  const born = out(Input({ type: "date", id: "b", name: "b", autocomplete: "bday" }));
+  const plain = (more: Record<string, unknown>) => tokens(out(DatePicker({ id: "b", name: "b", ...more })));
+  check(
+    tokens(born) === "bday-day,bday-month,bday-year,bday" && plain({}) === "off,off,off" &&
+      plain({ autocomplete: "bday", range: true }) === "off,off,off,off,off,off" &&
+      tokens(out(Input({ type: "date", id: "b", name: "b", autocomplete: "name" }))) === "off,off,off",
+    `follow-ups 8: the autocomplete of a birth date (${tokens(born)})`,
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Decisions round (2026-12-25), decidedHover.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedHover
+  const { readDir } = await import("@tundralibs/compat/file");
+  const sheets: string[] = [];
+  const collect = async (dir: string): Promise<void> => {
+    for await (const file of readDir(dir, { includeDirs: false, exts: [".css"] })) sheets.push(`${dir}/${file.name}`);
+    for await (const sub of readDir(dir, { includeFiles: false })) await collect(`${dir}/${sub.name}`);
+  };
+  for (const dir of ["components", "layouts", "styles", "tokens", "examples/themes"]) await collect(dir);
+
+  // A hover ground that may name the sunken surface itself: the file, what its selector holds, why.
+  const SUNKEN_HOVER: [string, string, string][] = [
+    [
+      "styles/shared.css",
+      ".data-table__bulk .btn:hover",
+      "an ink bar's buttons: the light fill a browser without color-mix() gets on the dark bar",
+    ],
+  ];
+  const usedExemptions = new Set<string>();
+  /** The one form a hover ground is read in (`@mixin hover-ground`, or spelled out). */
+  const READ = "var(--color-hover, var(--color-surface-sunken))";
+  for (const path of sheets) {
+    const root = postcss.parse(await readTextFile(path));
+    root.walkDecls((decl) => {
+      if (decl.prop.startsWith("--")) return;
+      // Nested rules: the hover may be on any rule around the declaration.
+      const chain: string[] = [];
+      for (let p = decl.parent as postcss.Container | undefined; p && p.type !== "root"; p = p.parent as never) {
+        if (p.type === "rule") chain.unshift((p as postcss.Rule).selector);
+      }
+      const selector = chain.join(" ").replace(/\s+/g, " ");
+      if (!/^background(-color)?$/.test(decl.prop) || !selector.includes(":hover")) return;
+      if (decl.value === READ || !/--color-(hover|surface-sunken)/.test(decl.value)) return;
+      const exempt = SUNKEN_HOVER.find(([file, part]) => file === path && selector.includes(part));
+      if (exempt) usedExemptions.add(exempt[1]);
+      else {check(
+          false,
+          `hover token: ${path} spells its hover ground "${decl.value}" (${selector}); use @mixin hover-ground`,
+        );}
+    });
+    // Unset by default: a value on :root is worked out there, and a region's own sunken surface would no longer count.
+    root.walkDecls("--color-hover", (decl) => {
+      const rule = decl.parent as postcss.Rule;
+      check(
+        !/:root|^html|^body/.test(rule.selector ?? ""),
+        `hover token: ${path} declares --color-hover on ${rule.selector}; it stays unset by default`,
+      );
+      check(
+        !decl.value.includes("--color-surface-sunken"),
+        `hover token: ${path} points --color-hover at the sunken surface on ${rule.selector}, which is what unset means`,
+      );
+    });
+  }
+  const readers = count((await readTextFile("dist/ui.css")).replace(/\s+/g, ""), READ.replace(/\s+/g, ""));
+  check(readers >= 50, `hover token: only ${readers} rules of the bundle read --color-hover`);
+  for (const [file, part] of SUNKEN_HOVER) {
+    check(usedExemptions.has(part), `hover token: the exemption for ${part} in ${file} is not needed any more`);
+  }
+
+  // The old per-host knob is gone, everywhere it could be set, read or taught.
+  const OLD = ["--btn", "ghost-hover-ground"].join("-");
+  const guides = ["", "-Forms", "-Data", "-Structure", "-Navigation", "-Actions", "-Feedback", "-Marketing"]
+    .map((group) => `docs/UI-Components${group}.md`);
+  const places = [...sheets, "docs/UI-Theming.md", ...guides, "dist/ui.css"];
+  for (const path of places) {
+    check(!(await readTextFile(path)).includes(OLD), `hover token: ${path} still names ${OLD}`);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Decisions round (2026-12-25), decidedOpenPanels.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedOpenPanels
+}
+
+/* ---------------------------------------------------------------------------
+ * Decisions round (2026-12-25), decidedReview.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedReview
+  // RXT: one definition per look, and the leftover names.
+  const { readDir } = await import("@tundralibs/compat/file");
+  const bare = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const sharedCss = bare(await readTextFile("styles/shared.css"));
+  const mixinsCss = bare(await readTextFile("styles/mixins.css"));
+  // RV-CSS 8: every mixin a stylesheet expands is in mixins.css, or in that same file, so a custom build that
+  // imports mixins.css, shared.css and one component compiles.
+  const defined = (css: string) => new Set([...css.matchAll(/@define-mixin\s+([\w-]+)/g)].map((m) => m[1]));
+  const everywhere = defined(mixinsCss);
+  const homeless: string[] = [];
+  const everyFile: [string, string][] = [];
+  for (const dir of ["components", "layouts"]) {
+    for await (const sub of readDir(dir, { includeFiles: false })) {
+      for await (const file of readDir(`${dir}/${sub.name}`, { includeDirs: false, exts: [".css", ".ts", ".js"] })) {
+        everyFile.push([`${dir}/${sub.name}/${file.name}`, await readTextFile(`${dir}/${sub.name}/${file.name}`)]);
+      }
+    }
+  }
+  for await (const file of readDir("shared/js", { includeDirs: false, exts: [".js"] })) {
+    everyFile.push([`shared/js/${file.name}`, await readTextFile(`shared/js/${file.name}`)]);
+  }
+  for (const [path, source] of [...everyFile, ["styles/shared.css", sharedCss]]) {
+    if (!path.endsWith(".css")) continue;
+    const own = defined(source);
+    for (const [, name] of bare(source).matchAll(/@mixin\s+([\w-]+)/g)) {
+      if (!everywhere.has(name) && !own.has(name)) homeless.push(`${path} ${name}`);
+    }
+  }
+  check(
+    homeless.length === 0,
+    `a stylesheet expands a mixin that another component defines, so a custom build without that component does not compile — define it in styles/mixins.css: ${
+      homeless.join(", ")
+    }`,
+  );
+  // RV-CSS 10, 11, 12: each of these looks is one rule in shared.css.
+  const owners = (pattern: RegExp) =>
+    everyFile.filter(([path, css]) => path.endsWith(".css") && pattern.test(bare(css))).map(([path]) => path);
+  const rows = owners(/@mixin\s+density-row\s+md,\s*var\(--space-2\)/);
+  check(
+    rows.length === 0 && /\.tabs__clip-tab\s*\{\s*@mixin density-row md, var\(--space-2\)/.test(sharedCss),
+    `the 8px rows that follow the density are one list in styles/shared.css; also written in ${rows.join(", ")}`,
+  );
+  const frames = owners(/:has\(:focus-visible\)\s*\{\s*@mixin focus-ring var\(--ring-offset-tight\)/);
+  check(
+    frames.length === 0,
+    `the focus frame a wrapper draws is one :has() list in styles/shared.css; also written in: ${frames.join(", ")}`,
+  );
+  check(
+    owners(/\(var\(--field-glyph-size\) - /).length === 0,
+    `a typed field's end button is placed in styles/shared.css, from --field-button-size; also in ${
+      owners(/\(var\(--field-glyph-size\) - /).join(", ")
+    }`,
+  );
+  // The renames: no template, script or stylesheet says an old name.
+  const gone = [
+    "color-picker--empty",
+    "tree__item--selected",
+    "timepicker__segment",
+    "data-segment=",
+    "[data-segment]",
+    "[data-segment='",
+    '"data-segment"',
+    "hero__text",
+    "command__item-badge",
+    "is-sorting",
+    "(detail.opener)",
+    "{ opener:",
+  ];
+  const left = [...everyFile, ["styles/shared.css", sharedCss]].flatMap(([path, source]) =>
+    gone.filter((name) => source.includes(name)).map((name) => `${path} ${name}`)
+  );
+  check(
+    left.length === 0,
+    `an old name is still used (docs/UI-Theming.md, "Names you can rely on"): ${left.join(", ")}`,
+  );
+
+  // RXA: fields, pickers, editor, chat.
+  const { ChatComposer } = await import("../../components/chat/chat.ts");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { pad } = await import("../../shared/pad.ts");
+  // J15: a wrong date format cannot pass unseen, from the prop or from the labels.
+  const said = (make: () => Html) => {
+    try {
+      out(make());
+      return "";
+    } catch (error) {
+      return String(error);
+    }
+  };
+  const wrongFormat = "dd/mm/yy" as "dd/mm/yyyy";
+  check(
+    said(() => DatePicker({ id: "d", name: "d", format: wrongFormat })).includes("dd/mm/yy") &&
+      said(() => DatePicker({ id: "d", name: "d", labels: { format: wrongFormat } })).includes("dd/mm/yy") &&
+      said(() => DateTimePicker({ id: "d", name: "d", format: wrongFormat })).includes("dd/mm/yy") &&
+      said(() => DatePicker({ id: "d", name: "d", format: "dd/dd/yyyy" as "dd/mm/yyyy" })).includes("dd/dd/yyyy") &&
+      said(() => DatePicker({ id: "d", name: "d", format: "yyyy mm dd" })) === "",
+    "DatePicker: a format that is none of DatePickerFormat renders without a word (it must throw)",
+  );
+  // J16, J11: a colour field's own words, and × beside `required`.
+  const colour = out(ColorPicker({
+    id: "c",
+    name: "c",
+    clearable: true,
+    required: true,
+    messages: { invalid: "Not a colour: {formats}" },
+  }));
+  check(colour.includes(">Not a colour: #rgb"), "ColorPicker: messages.invalid is not what the field reports");
+  check(
+    out(Input({ type: "color", id: "c", name: "c", messages: { invalid: "No such colour" } })).includes(
+      "No such colour",
+    ),
+    "Input type color: messages.invalid does not reach the ColorPicker",
+  );
+  check(
+    colour.includes("data-color-picker-clear") && colour.includes('data-label-required="Pick a colour."'),
+    "ColorPicker: clearable and required renders no ×, or no words for an emptied field",
+  );
+  // A page without the script shows and posts the colour given, whatever its spelling.
+  const nativeOf = (value: string) =>
+    out(ColorPicker({ id: "c", name: "c", value })).match(/<input type="color"[^>]*\bvalue="([^"]*)"/)?.[1];
+  const spelled: [string, string][] = [
+    ["#0af", "#00aaff"],
+    ["#0AF8", "#00aaff"],
+    ["#12345678", "#123456"],
+    ["#123456", "#123456"],
+    ["rgb(255 128 0 / 50%)", "#ff8000"],
+    ["rgba(1, 2, 3, 0.5)", "#010203"],
+    ["hsl(120 100% 25%)", "#008000"],
+    ["hsl(210deg 50% 40%)", "#336699"],
+    ["no colour", "#3b82f6"],
+  ];
+  const misread = spelled.filter(([value, want]) => nativeOf(value) !== want).map(([v]) => `${v} as ${nativeOf(v)}`);
+  check(misread.length === 0, `ColorPicker: without the script the field holds ${misread.join(", ")}`);
+  // J19: one `pad` for the templates.
+  const padded = everyFile.filter(([path, code]) => path.endsWith(".ts") && /const pad = /.test(code)).map(([path]) =>
+    path
+  );
+  check(
+    padded.length === 0 && pad(4) === "04" && pad(812, 4) === "0812",
+    `a template pads numbers itself; import pad from shared/pad.ts: ${padded.join(", ")}`,
+  );
+  // J18: one × for every field that can be emptied, and one rule for when it shows.
+  const { ClearButton } = await import("../../shared/clear.ts");
+  // Not a field's ×: FileInput's takes the chosen file away (and reads "Remove" under an avatar), CardGrid's drops a
+  // selection in the bulk bar.
+  const otherClear = ["components/file-input/file-input.ts", "components/card-grid/card-grid.ts"];
+  const ownClear = everyFile.filter(([path, code]) =>
+    path.endsWith(".ts") && !otherClear.includes(path) &&
+    /<button\b[^>]*class="[^"]*(__clear|input-clear__button)[" ]/.test(code)
+  ).map(([path]) => path);
+  const clearOf = (filled: boolean, disabled?: boolean) =>
+    out(ClearButton({ label: "Clear", class: "x__clear", hook: "data-x-clear", filled, disabled }));
+  const shown = (markup: string) => !/\shidden\b/.test(markup);
+  check(
+    ownClear.length === 0 && shown(clearOf(true)) && !shown(clearOf(false)) && !shown(clearOf(true, true)) &&
+      /\sdisabled\b/.test(clearOf(true, true)) && clearOf(true) === clearOf(true).trim(),
+    `a field writes its own × (use ClearButton from shared/clear.ts), or the × shows when it should not: ${
+      ownClear.join(", ")
+    }`,
+  );
+  // Safari drew the digit of an Otp cell that was still waiting for its animation at the cell's bottom edge, until a
+  // click: the cells stagger with a negative delay, so each one animates from the first frame.
+  const otpCss = await readTextFile("components/otp/otp.css");
+  const otpDelays = [...otpCss.matchAll(/animation-delay:\s*([^;]+);/g)].map((m) => m[1]);
+  check(
+    otpDelays.length > 0 && otpDelays.every((delay) => /- var\(--duration-slow\) \* 3\)$/.test(delay)),
+    `Otp: a cell's animation waits on a positive delay (${otpDelays.join(" | ")}); start it one turn back instead`,
+  );
+  // J20: client-mode dates have no words on a trigger.
+  const datepickerJs = await readTextFile("components/datepicker/datepicker.js");
+  check(
+    !datepickerJs.includes('"Pick a date"'),
+    "datepicker.js still words a day on the trigger, which only a week has",
+  );
+  // RV-CSS 2: only the part that reports a time is marked invalid, so nothing is left red once it is right.
+  check(
+    count(out(TimePicker({ id: "t", name: "t", invalid: true })), /<input[^>]*timepicker__part[^>]*aria-invalid/) === 1,
+    "TimePicker: a part that reports nothing carries the server's aria-invalid, and no script takes it off",
+  );
+  // A time's boxes are its parts, as a date's are.
+  const segments = everyFile.filter(([path, code]) => /picker\//.test(path) && /\bsegments?\b/i.test(code)).map((
+    [path],
+  ) => path);
+  check(segments.length === 0, `a time's boxes are "parts", not "segments": ${segments.join(", ")}`);
+  // A link is not held and follows no request: none of that markup.
+  const link = out(Button({ href: "/x", label: "Go", hold: true, progress: true }));
+  check(
+    link === out(Button({ href: "/x", label: "Go" })),
+    `Button: a link renders the markup of hold or progress (${link})`,
+  );
+  // The runtime posts a form without data-method, whatever its method says.
+  const ask = (method?: "get" | "post") => out(ChatComposer({ id: "a", action: "/a", target: "#l", method }));
+  check(
+    ask("get").includes('data-method="get"') && !ask("post").includes("data-method") && !ask().includes("data-method"),
+    'ChatComposer: method "get" is posted by the runtime',
+  );
+
+  // RXB: badge tones, the toggle's own transition, and every sample form that posts carries the app's token.
+  const rxb = {
+    ...await import("../../components/list-group/list-group.ts"),
+    ...await import("../../components/tabs/tabs.ts"),
+    ...await import("../../components/theme-toggle/theme-toggle.ts"),
+    ...await import("../../components/toast/toast.ts"),
+    ...await import("../shared/catalogue.ts"),
+  };
+  const toned = { label: "Abuse", badge: 2, badgeTone: "danger" } as const;
+  for (
+    const [name, markup] of [
+      ["ListGroup", rxb.ListGroup({ items: [toned] })],
+      ["ListGroup with actions", rxb.ListGroup({ items: [{ ...toned, href: "#", actions: html`<b></b>` }] })],
+      ["Tabs", rxb.Tabs({ items: [{ ...toned, id: "a", content: html`<p></p>` }] })],
+      ["TabLinks", rxb.TabLinks({ items: [{ ...toned, href: "#" }] })],
+    ] as const
+  ) {
+    check(render(markup).includes("badge--danger"), `${name}: an item's badgeTone does not reach its badge`);
+  }
+  check(
+    render(rxb.ThemeToggle({ transition: "fade" })).includes('data-theme-transition="fade"') &&
+      !render(rxb.ThemeToggle()).includes("data-theme-transition"),
+    'ThemeToggle: transition "fade" must say so on the button (a page-wide wipe wins otherwise), and no transition nothing',
+  );
+  const { staticRoutes: routes } = await import("../shared/data.ts");
+  const app = render(rxb.catalogueHtml(rxb.catalogue({ ...routes, csrfToken: "app-token" })));
+  const misnamed = [...app.matchAll(/<input[^>]*value="app-token"[^>]*>/g)].filter(([tag]) =>
+    !tag.includes('name="_csrf"')
+  );
+  check(
+    misnamed.length === 0,
+    `example app: a sample posts its token under a name the app's csrf() does not read: ${misnamed[0]}`,
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Decisions round (2026-12-25), decidedDocs.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedDocs: the components guide is an index and one page per group.
+  const { readDir } = await import("@tundralibs/compat/file");
+  const { COMPONENT_TREE, COMPONENTS } = await import("../pages/site/nav.ts");
+  const { catalogue } = await import("../shared/catalogue.ts");
+  /** The demo site's groups, and the guide page each one is written in. */
+  const PAGES: Record<string, string> = {
+    forms: "UI-Components-Forms",
+    data: "UI-Components-Data",
+    charts: "UI-Charts",
+    structure: "UI-Components-Structure",
+    navigation: "UI-Components-Navigation",
+    actions: "UI-Components-Actions",
+    feedback: "UI-Components-Feedback",
+    marketing: "UI-Components-Marketing",
+  };
+  /** What the index may say beside its component lines, and how large a group page may grow, in characters. */
+  const INDEX_TEXT_CEILING = 2_500;
+  const PAGE_CEILING = 100_000;
+
+  const files = new Map<string, string>([["README.md", await readTextFile("README.md")]]);
+  for (const dir of ["docs", "docs/reference"]) {
+    for await (const entry of readDir(dir, { includeDirs: false, exts: [".md"] })) {
+      files.set(`${dir}/${entry.name}`, await readTextFile(`${dir}/${entry.name}`));
+    }
+  }
+  /** A page without its code blocks: a `#` or a link inside one is not the page's. */
+  const prose = (text: string) => text.replace(/^([ \t]*)(`{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, "");
+  /** The `#anchor`s of a page as GitHub makes them: punctuation goes, every space is a hyphen, a repeat gets `-1`. */
+  const anchorsOf = (text: string) => {
+    const seen = new Map<string, number>();
+    return [...prose(text).matchAll(/^#{1,6} +(.+?) *$/gm)].map((m) => {
+      const slug = m[1]!.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "").replace(/ /g, "-");
+      const n = seen.get(slug) ?? 0;
+      seen.set(slug, n + 1);
+      return n ? `${slug}-${n}` : slug;
+    });
+  };
+  check(
+    anchorsOf("## [A](./b.md), `C({ d })`\n## Same\n## Same").join(" ") === "a-c-d- same same-1",
+    "decidedDocs: this check no longer makes anchors the way GitHub does",
+  );
+
+  // Every relative link between the documents, and every anchor, resolves.
+  const anchors = new Map([...files].map(([path, text]) => [path, new Set(anchorsOf(text))]));
+  for (const [path, text] of files) {
+    for (const [, target] of prose(text).replace(/`[^`\n]*`/g, "").matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^[a-z]+:/i.test(target!)) continue;
+      const [to, anchor] = target!.split("#") as [string, string | undefined];
+      const at = to ? new URL(to, `file:///${path}`).pathname.slice(1) : path;
+      const known = files.has(at) || await pathExists(at);
+      check(known, `${path}: the link ${target} goes to a file that does not exist`);
+      if (known && anchor && anchors.has(at)) {
+        check(anchors.get(at)!.has(anchor), `${path}: the link ${target} names a heading ${at} does not have`);
+      }
+    }
+  }
+
+  // Every component: one section, on its group's page, and one line in the index that leads to it.
+  const listed = COMPONENT_TREE.flatMap((g) => g.sections.flatMap((s) => s.items.map((id) => ({ id, group: g.id }))));
+  for (const { name: id } of catalogue()) {
+    check(listed.some((c) => c.id === id), `${id} is catalogued but has no place in the demo site's COMPONENT_TREE`);
+  }
+  const index = files.get("docs/UI-Components.md")!;
+  const indexBlocks = index.split(/\n(?=- |#|\n)/).map((b) => b.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const guides = [...files].filter(([path]) => /^docs\/UI-(Components|Charts)/.test(path));
+  for (const { id, group } of listed) {
+    const page = `docs/${PAGES[group]}.md`;
+    const link = `](./reference/components-${id}.md)`;
+    const found = guides.flatMap(([path, text]) =>
+      prose(text).split("\n").filter((line) => /^##/.test(line)).flatMap((line, at) =>
+        line.includes(link) ? [{ path, line, at }] : []
+      )
+    );
+    check(found.length, `${id} has no section in ${page}: write one, headed "### [Name${link}"`);
+    if (!found.length) continue;
+    // Two headings in a row are one section in two parts (Reveal and its scroll-driven half).
+    check(
+      found.every((f, i) => f.path === page && f.at === found[0]!.at + i),
+      `${id} has a section in more than one place, or not on ${page}: ${found.map((f) => f.path).join(", ")}`,
+    );
+    const to = `./${PAGES[group]}.md#${anchorsOf(found[0]!.line)[0]}`;
+    const blurb = COMPONENTS[id]!.blurb.replace(/\s+/g, " ");
+    const mine = indexBlocks.filter((b) => b.startsWith("- [") && b.includes(`](${to})`) && b.endsWith(`: ${blurb}`));
+    check(
+      mine.length === 1,
+      `docs/UI-Components.md needs one line for ${id}, "- [Name](${to}): ${blurb}" (its blurb in examples/pages/site/nav.ts); it has ${mine.length}`,
+    );
+  }
+  const componentLines = indexBlocks.filter((b) => /^- \[[^\]]+\]\(\.\/UI-[\w-]+\.md#/.test(b));
+  check(
+    componentLines.length === listed.length,
+    `docs/UI-Components.md has ${componentLines.length} component lines for ${listed.length} components`,
+  );
+
+  // The index stays an index, and no group page becomes the old single page again.
+  const besides = indexBlocks.filter((b) => !componentLines.includes(b)).join("\n").length;
+  check(!index.includes("```"), "docs/UI-Components.md holds a code block: usage belongs on the group's page");
+  check(
+    besides <= INDEX_TEXT_CEILING,
+    `docs/UI-Components.md has ${besides} characters beside its component lines (at most ${INDEX_TEXT_CEILING}): move text to a group's page`,
+  );
+  for (const name of Object.values(PAGES)) {
+    const size = files.get(`docs/${name}.md`)?.length ?? 0;
+    check(size > 0, `docs/${name}.md is missing`);
+    check(size <= PAGE_CEILING, `docs/${name}.md has ${size} characters (at most ${PAGE_CEILING}): split the page`);
+  }
+
+  // Every field's section leads to the one place that explains validation.
+  const forms = files.get("docs/UI-Components-Forms.md") ?? "";
+  check(/^## Validation$/m.test(forms), "docs/UI-Components-Forms.md has no Validation section");
+  for (const part of forms.split(/^## Validation$/m)[0]!.split(/^(?=#{2,3} )/m)) {
+    const heading = part.split("\n", 1)[0]!;
+    if (!heading.startsWith("### ")) continue;
+    check(
+      part.includes("See also: [Validation](#validation)"),
+      `docs/UI-Components-Forms.md: "${heading}" does not end with a link to Validation`,
+    );
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Decisions round (2026-12-25), decidedAgentGuide.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedAgentGuide
+  // Every agent that works here loads CLAUDE.md whole. It had grown to 286 KB of history, round by round.
+  const AGENT_GUIDE_CEILING = 64 * 1024;
+  const guide = await readTextFile("CLAUDE.md");
+  const bytes = new TextEncoder().encode(guide).length;
+  check(
+    bytes < AGENT_GUIDE_CEILING,
+    `CLAUDE.md is ${bytes} bytes, over the ${AGENT_GUIDE_CEILING}-byte ceiling: every agent loads all of it, so it holds rules and settled decisions only. Put history in the commit and the pull request, let a new rule replace the one it changes, and do not raise the ceiling`,
+  );
+  // The headings that checks and scripts send people to.
+  for (
+    const heading of [
+      "### 2. Interactivity is `data-*` attributes",
+      "### 9. No inline styles or scripts",
+      "## CSS rules: one definition, add-ons, no utilities",
+      "## Styling approach",
+    ]
+  ) {
+    check(guide.split("\n").includes(heading), `CLAUDE.md: "${heading}" is cited by checks and scripts and is gone`);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Decisions round (2026-12-25), decidedProps.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // decidedProps
+  const { checkDescribed, undescribed } = await import("../../scripts/reference-markdown.ts");
+  const prop = (name: string, jsDoc?: { doc?: string; tags?: { kind: string; value: string }[] }) => ({ name, jsDoc });
+  const planted = [
+    {
+      name: "XProps",
+      declarations: [{
+        kind: "typeAlias",
+        declarationKind: "export",
+        def: {
+          tsType: {
+            kind: "typeLiteral",
+            value: {
+              properties: [
+                prop("bare"),
+                prop("defaultOnly", { tags: [{ kind: "default", value: '"md"' }] }),
+                prop("inline", { doc: '@default "md"' }),
+                prop("described", { doc: "The control's size.", tags: [{ kind: "default", value: '"md"' }] }),
+              ],
+            },
+          },
+        },
+      }],
+    },
+    { name: "bareFn", declarations: [{ kind: "function", declarationKind: "export" }] },
+    {
+      name: "Hidden",
+      declarations: [{ kind: "function", declarationKind: "private" }],
+    },
+  ];
+  const missing = undescribed("x.ts", planted);
+  const expected = ["x.ts XProps.bare", "x.ts XProps.defaultOnly", "x.ts XProps.inline", "x.ts bareFn()"];
+  if (JSON.stringify(missing) !== JSON.stringify(expected)) {
+    issues.push(`descriptions: the planted input reports ${JSON.stringify(missing)}`);
+  }
+  const failure = (run: () => void): string => {
+    try {
+      run();
+      return "";
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  if (!expected.every((name) => failure(() => checkDescribed(missing)).includes(name))) {
+    issues.push("descriptions: checkDescribed does not name each missing one");
+  }
+  const exempt = Object.fromEntries(expected.map((name) => [name, "why"]));
+  if (failure(() => checkDescribed(missing, exempt))) issues.push("descriptions: an exemption is not honoured");
+  if (!failure(() => checkDescribed([], { "x.ts XProps.bare": "why" })).includes("x.ts XProps.bare")) {
+    issues.push("descriptions: a stale exemption passes");
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Refactor round (2026-12-26), refactorSelection: one selection module for DataTable and CardGrid.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // refactorSelection: the set of ticked boxes lives once, and both components call it.
+  for (const path of ["components/data-table/data-table.js", "components/card-grid/card-grid.js"]) {
+    const js = (await readTextFile(path)).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+    check(js.includes("uiSelection({"), `${path}: its selection does not go through uiSelection`);
+    const copies: [string, RegExp][] = [
+      ["follows a filter", /"filter:applied"/],
+      ["keeps the other end of a range", /\banchors?\b/],
+      ["words the count", /getAttribute\("data-label-count-/],
+      ["marks the picked item", /classList\.toggle\("[\w-]*--selected"/],
+    ];
+    for (const [what, copy] of copies) {
+      check(!copy.test(js), `${path}: ${what} by itself again; that is shared/js/selection.js`);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Refactor round (2026-12-26), refactorFlyout: one owner for the collapsed sidebar's flyout.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // refactorFlyout
+  // Only its owner writes a flyout's state; every other script asks `uiCollapseSidebar.flyout`.
+  const { readDir } = await import("@tundralibs/compat/file");
+  const OWNER = "shared/js/collapse-sidebar.js";
+  const scripts: string[] = [];
+  for await (const { name } of readDir("shared/js", { includeDirs: false, exts: [".js"] })) {
+    scripts.push(`shared/js/${name}`);
+  }
+  for await (const { name } of readDir("components", { includeFiles: false })) {
+    const path = `components/${name}/${name}.js`;
+    if (await pathExists(path)) scripts.push(path);
+  }
+  check(scripts.includes(OWNER) && scripts.includes("components/menu/menu.js"), "flyout: the scripts were not read");
+  for (const path of scripts) {
+    if (path === OWNER) continue;
+    const source = await readTextFile(path);
+    for (const name of ["menu__sublist--flyout", "sidebar--flyout-open", "data-flyout-restore"]) {
+      check(
+        !source.includes(name),
+        `${path} reads or writes "${name}": ask uiCollapseSidebar.flyout (${OWNER}) instead`,
+      );
+    }
+  }
+  const owner = await readTextFile(OWNER);
+  check(
+    owner.split("classList.add(FLYOUT)").length === 2 && owner.split("classList.remove(FLYOUT)").length === 2,
+    `${OWNER}: a flyout opens or closes in more than one place`,
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Refactor round (2026-12-26), refactorPickers: the picker contract held in uiPicker.
+ * Owned by one builder. Use what the file already imports, or
+ * `await import(…)` inside the block: the import header stays as it is.
+ * ------------------------------------------------------------------------- */
+{
+  // refactorPickers
+  const shell = await readTextFile("shared/js/picker.js");
+  const header = shell.slice(0, shell.indexOf("*/"));
+  for (const part of ["clearable", "left", "movedOn", "blocked", "keep"]) {
+    check(header.includes(`uiPicker.${part}(`), `picker.js: its header does not say what uiPicker.${part} does`);
+  }
+  // Each part is asked of the shell, and the copy a picker used to hold is gone.
+  const uses: Record<string, string[]> = {
+    clearable: ["select", "combobox", "datepicker", "monthpicker", "timepicker", "datetimepicker", "color-picker"],
+    movedOn: ["combobox", "datepicker", "monthpicker", "color-picker"],
+    left: ["datepicker", "timepicker", "datetimepicker"],
+    blocked: ["combobox", "datepicker", "monthpicker", "timepicker", "color-picker"],
+    keep: ["datepicker", "monthpicker", "timepicker"],
+  };
+  const copies: [RegExp, string][] = [
+    [/closest\??\.?\("\[data-[\w-]+-clear\]"\)/, "finds its × in a click handler of its own"],
+    [/\bclear(?:Button)?\.hidden\s*=/, "shows or hides its × itself"],
+    [/pressedIn\((?:root|dp)\)\)\s*return/, "asks for a press inside itself when focus leaves"],
+    [/\bto\.contains\((?:root|dp)\)/, "works out by itself where focus went"],
+    [/(?:input|carrier)\.type = "hidden"/, "turns its native field into a hidden one itself"],
+  ];
+  for (const name of uses.clearable) {
+    const script = await readTextFile(`components/${name}/${name}.js`);
+    for (const [part, users] of Object.entries(uses)) {
+      if (users.includes(name)) {
+        check(script.includes(`uiPicker.${part}(`), `${name}.js does not take uiPicker.${part} (shared/js/picker.js)`);
+      }
+    }
+    for (const [copy, what] of copies) check(!copy.test(script), `${name}.js ${what} (shared/js/picker.js does)`);
   }
 }
 

@@ -52,11 +52,11 @@ The words `CardFields` prints of its own.
 | `expired` | `string` | yes | `"This card has expired."` | The message for an expiry date in the past. |
 | `expiryFormat` | `string` | yes | `"Enter MM/YY."` | The message for an expiry month outside 01–12, when `messages.expiry` gives none. |
 | `amex` | `string` | yes | `"Amex"` | Brand shown beside the number for an Amex prefix. |
-| `visa` | `string` | yes | `"Visa"` |  |
-| `mastercard` | `string` | yes | `"Mastercard"` |  |
-| `discover` | `string` | yes | `"Discover"` |  |
-| `diners` | `string` | yes | `"Diners"` |  |
-| `jcb` | `string` | yes | `"JCB"` |  |
+| `visa` | `string` | yes | `"Visa"` | Brand shown beside the number for a Visa prefix. |
+| `mastercard` | `string` | yes | `"Mastercard"` | Brand shown beside the number for a Mastercard prefix. |
+| `discover` | `string` | yes | `"Discover"` | Brand shown beside the number for a Discover prefix. |
+| `diners` | `string` | yes | `"Diners"` | Brand shown beside the number for a Diners prefix. |
+| `jcb` | `string` | yes | `"JCB"` | Brand shown beside the number for a JCB prefix. |
 
 ### `CardFieldsProps`
 
@@ -71,7 +71,7 @@ The words `CardFields` prints of its own.
 | `messages` | `Partial<Record<CardFieldPart, string>>` |  |  | Validator messages per part, shown for a malformed value. The checksum and expired messages are `labels.luhn` / `labels.expired`. |
 | `errors` | `Partial<Record<CardFieldPart, string>>` |  |  | Server-side errors per part (`RapidFormError.fields[<name>-number]` etc.), rendered like any FormField error. |
 | `values` | `Partial<Record<"name" \| "expiry", string>>` |  |  | Values to re-render — name and expiry only. The number and CVC are never echoed back into markup, whatever is passed. |
-| `disabled` | `boolean` |  |  |  |
+| `disabled` | `boolean` |  |  | Disables every field of the group, so none of them is posted. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants

@@ -4,6 +4,7 @@ import { Icon } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import type { Tone } from "../../shared/vocabulary.ts";
 import type { InputSize } from "../input/input.ts";
+import { ClearButton } from "../../shared/clear.ts";
 
 export type ComboboxOption = {
   /** What is submitted when the option is picked. */
@@ -79,6 +80,8 @@ export type ComboboxLabels = {
   createSave: string;
   /** The create form's cancel button. @default "Cancel" */
   createCancel: string;
+  /** Accessible name of the × that empties the field (`clearable`). @default "Clear selection" */
+  clear: string;
   /** Accessible name of the + button that opens the create form (`createButton`). @default "Create new" */
   createOpen: string;
   /** Shown in the create form when saving failed and the reply said nothing more. @default "Could not create it. Try again." */
@@ -120,6 +123,7 @@ export const COMBOBOX_LABELS: ComboboxLabels = {
   createTitle: "New item",
   createSave: "Create",
   createCancel: "Cancel",
+  clear: "Clear selection",
   createOpen: "Create new",
   createFailed: "Could not create it. Try again.",
   searching: "Searching…",
@@ -300,6 +304,12 @@ export type ComboboxProps = {
   requiredMessage?: string;
   /** Nothing can be typed, picked or removed, and nothing is submitted. */
   disabled?: boolean;
+  /**
+   * A × in a single field while it holds a pick: it empties the field and
+   * fires `combobox:change` with no value. Not shown while the field is
+   * disabled or empty; a `multi` field's tokens have a × each. @default false
+   */
+  clearable?: boolean;
   /** The field is in error (`aria-invalid` and the danger border). Implied by `error`. */
   invalid?: boolean;
   /**
@@ -683,7 +693,7 @@ export function Combobox(props: ComboboxProps): Html {
       "combobox",
       rootAttrs,
       props.multi && "combobox--multi",
-      props.open && "combobox--open",
+      props.open && "is-open",
       props.hints === false && "combobox--no-hints",
       props.size === "sm" && "combobox--sm",
       props.size === "lg" && "combobox--lg",
@@ -724,7 +734,15 @@ export function Combobox(props: ComboboxProps): Html {
           "data-combobox-required": props.required
             ? props.requiredMessage ?? (props.multi ? labels.requiredMulti : labels.required)
             : undefined,
-        })}>${props.createForm && props.createButton
+        })}>${props.clearable && !props.multi
+        ? ClearButton({
+          label: labels.clear,
+          class: "combobox__clear",
+          hook: "data-combobox-clear",
+          filled: Boolean(current || createdText),
+          disabled: props.disabled,
+        })
+        : ""}${props.createForm && props.createButton
         ? html`
           <button type="button" class="combobox__create-open" aria-label="${labels
             .createOpen}"

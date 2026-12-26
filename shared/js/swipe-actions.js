@@ -145,7 +145,7 @@
       d.rowWidth = d.row.offsetWidth || 1;
       d.full = d.row.hasAttribute("data-swipe-full");
       d.row.classList.remove("is-swipe-settling");
-      d.row.classList.add("is-swipe-dragging");
+      d.row.classList.add("is-dragging");
       if (open && open !== d.row) close(open);
       try {
         d.card.setPointerCapture(event.pointerId);
@@ -172,7 +172,7 @@
     const d = drag;
     if (!d || event.pointerId !== d.id) return;
     drag = null;
-    d.row.classList.remove("is-swipe-dragging");
+    d.row.classList.remove("is-dragging");
     if (!d.moved) return;
     globalThis.uiSwipe.swallow(d.row); // the click that ends a drag is not a click on the row
     const x = d.last ?? 0;

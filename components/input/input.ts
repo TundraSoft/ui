@@ -1,18 +1,19 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { DatePicker, type DatePickerLabels } from "../datepicker/datepicker.ts";
+import { DatePicker, type DatePickerFormat, type DatePickerLabels } from "../datepicker/datepicker.ts";
 import { MonthPicker, type MonthPickerLabels } from "../monthpicker/monthpicker.ts";
 import { TimePicker, type TimePickerLabels } from "../timepicker/timepicker.ts";
 import { Select, type SelectLabels } from "../select/select.ts";
 import { NumberInput } from "../number-input/number-input.ts";
 import { FileInput } from "../file-input/file-input.ts";
-import { ColorPicker } from "../color-picker/color-picker.ts";
+import { ColorPicker, type ColorPickerLabels } from "../color-picker/color-picker.ts";
 import { Slider } from "../slider/slider.ts";
 import { Icon, iconOf } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
 import { nameAttrs } from "../form-field/form-field.ts";
+import { ClearButton } from "../../shared/clear.ts";
 
 export type InputSize = "sm" | "md" | "lg";
 
@@ -23,22 +24,28 @@ export type InputSize = "sm" | "md" | "lg";
  * artwork (it is multicolour, heavy, and changes), so bring a set:
  * `flag: raw(flags.gb)` over any package that gives you SVG strings.
  */
-export type CountryCode = { code: string; label?: string; flag?: Html };
+export type CountryCode = {
+  /** The dialling code with its `+` (`"+44"`): what `<name>-country` posts. */
+  code: string;
+  /** Text after the code, such as the country's name or its letters. */
+  label?: string;
+  /** Markup shown before the code, usually a flag. */
+  flag?: Html;
+};
 
 /**
  * Input masks (`Input({ mask })`): the value is formatted as it is typed.
  * `phone` is lenient — digits grouped 3-3-4 (then fours), an optional
  * leading `+` country code kept in front; it is a readability aid, not a
- * validator, and every country's local grouping is not modelled. `date`
- * follows the locale's day/month order (`maskLocale`, via `Intl`) and
- * refuses an impossible month or day; `time` is `HH:MM`; `currency` groups
+ * validator, and every country's local grouping is not modelled. `time`
+ * is `HH:MM`; `currency` groups
  * thousands and keeps the currency's own decimals (two for USD, none for
  * JPY, three for BHD), with the symbol as a fixed addon and
  * the raw number submitted; `card` groups a card number 4-4-4-4 (Amex
  * 4-6-5); `postcode` upper-cases letters and digits with one space;
  * `custom` follows `maskPattern`.
  */
-export type InputMask = "phone" | "date" | "time" | "currency" | "card" | "postcode" | "custom";
+export type InputMask = "phone" | "time" | "currency" | "card" | "postcode" | "custom";
 
 /** The text an `Input` prints of its own (a password field's is `PasswordLabels`, a picker's its picker's). */
 export type InputLabels = {
@@ -48,13 +55,22 @@ export type InputLabels = {
   counter: string;
   /** Accessible name of the domain select of an email field with `domains`. @default "Email domain" */
   emailDomain: string;
+  /**
+   * Reported (by input.js) for a whole address whose domain is not one of
+   * `domains`; `{list}` is filled with the ones that are.
+   * @default "Use an address at one of these domains: {list}."
+   */
+  emailDomainRefused: string;
   /** Accessible name of the country-code select of a tel field with `countries`. @default "Country code" */
   countryCode: string;
-  /** Reported (by input.js) for an impossible date in a `date` mask, unless `messages.mask` words it. @default "Enter a real date." */
-  maskDate: string;
-  /** The same for a `time` mask. @default "Enter a time between 00:00 and 23:59." */
+  /**
+   * Reported (by input.js) for a whole number whose code is not one of `countries`.
+   * @default "This country code is not in the list. Enter the number without it."
+   */
+  countryCodeRefused: string;
+  /** Reported (by input.js) for an impossible time in a `time` mask, unless `messages.mask` words it. @default "Enter a time between 00:00 and 23:59." */
   maskTime: string;
-  /** Reported for a value a `date`, `time` or `custom` mask is only part way through, unless `messages.incomplete` words it. @default "Complete this field." */
+  /** Reported for a value a `time` or `custom` mask is only part way through, unless `messages.incomplete` words it. @default "Complete this field." */
   maskIncomplete: string;
   /** Accessible name of the button that opens a search field with `expand`. @default "Search" */
   expand: string;
@@ -65,8 +81,9 @@ export const INPUT_LABELS: InputLabels = {
   clear: "Clear",
   counter: "{n} / {max}",
   emailDomain: "Email domain",
+  emailDomainRefused: "Use an address at one of these domains: {list}.",
   countryCode: "Country code",
-  maskDate: "Enter a real date.",
+  countryCodeRefused: "This country code is not in the list. Enter the number without it.",
   maskTime: "Enter a time between 00:00 and 23:59.",
   maskIncomplete: "Complete this field.",
   expand: "Search",
@@ -75,9 +92,14 @@ export const INPUT_LABELS: InputLabels = {
 /**
  * The labels of the picker an `Input` renders in place of the native
  * control: `DatePickerLabels` for `type: "date"` and `"week"`,
- * `MonthPickerLabels` for `"month"`, `TimePickerLabels` for `"time"`.
+ * `MonthPickerLabels` for `"month"`, `TimePickerLabels` for `"time"`,
+ * `ColorPickerLabels` for `"color"`.
  */
-export type InputPickerLabels = Partial<DatePickerLabels> | Partial<MonthPickerLabels> | Partial<TimePickerLabels>;
+export type InputPickerLabels =
+  | Partial<DatePickerLabels>
+  | Partial<MonthPickerLabels>
+  | Partial<TimePickerLabels>
+  | Partial<ColorPickerLabels>;
 
 /** `Input({ type: "search", expand })` as an object: the expanding search with a page shortcut. */
 export type InputExpand = {
@@ -104,9 +126,9 @@ export type InputProps = {
    * controls need an `id` or a `name` to derive their parts' ids; without
    * either, `number`, `file`, `color` and `range` stay the native field.
    *
-   * Dates and times: the pickers are the default. A `mask` ("date",
-   * "time") is the other model — typed entry with no calendar, for a
-   * birth date or a card expiry where a calendar only slows the person.
+   * Dates and times are typed or picked in the same field. `calendar:
+   * false` leaves a date's calendar out (a birth date); `mask: "time"` is
+   * a time typed into a plain text field, with no list of slots.
    */
   type?: string;
   /** The value it is rendered with. */
@@ -167,7 +189,7 @@ export type InputProps = {
   max?: number | string;
   /** The step between values. For `type: "time"` it is in seconds, as in HTML. */
   step?: number | "any";
-  /** The native `autocomplete` token (`email`, `new-password`), so the browser can fill it. */
+  /** The native `autocomplete` token (`email`, `new-password`), so the browser can fill it. `type: "date"` takes `"bday"` (see `DatePicker({ autocomplete })`). */
   autocomplete?: string;
   /**
    * The on-screen keyboard to offer (`inputmode`): `numeric` for a code or
@@ -202,11 +224,19 @@ export type InputProps = {
    * local part (`name`), a fixed `@`, and the domain — a select named
    * `<name>-domain`, or fixed text with one domain. The form submits the
    * two parts; join them with `emailFrom()` (`@tundralibs/ui/shared/compose`).
+   * A whole address pasted or typed into it is split; one at another
+   * domain, a stored `value` included, shows whole and is reported
+   * (`labels.emailDomainRefused`). Without the script a whole address posts
+   * as it is, so the server checks the domain.
    */
   domains?: string[];
   /**
    * `type: "tel"`: a country-code select named `<name>-country` before the
-   * number. Two parts, joined with `telFrom()`.
+   * number. Two parts, joined with `telFrom()`. A whole number
+   * ("+44 20 …") pasted or typed into it is split; one with a code that is
+   * not offered, a stored `value` included, shows whole and is reported
+   * (`labels.countryCodeRefused`). Without the script a whole number posts
+   * as it is, so the server checks the code.
    */
   countries?: CountryCode[];
   /**
@@ -215,7 +245,7 @@ export type InputProps = {
    * `urlFrom()`.
    */
   scheme?: string;
-  /** `type: "search"`: a clear button inside the field (default on for search). Clearing fires `input`, so a `filter.js` scope resets too. */
+  /** `type: "search"`: a clear button inside the field (default on for search). Clearing fires `input`, so a `filter.js` scope resets too. `type: "date"`, `"week"`, `"month"`, `"time"` and `"color"`: a × that empties the picker (its own `clearable`; off by default). */
   clearable?: boolean;
   /**
    * `type: "search"`: the field rests as a search button and grows into a
@@ -251,11 +281,17 @@ export type InputProps = {
   /** Built-in text of the field itself, any subset replaced (see {@link InputLabels}). */
   labels?: Partial<InputLabels>;
   /**
-   * `type: "date"`, `"week"`, `"month"` or `"time"`: the text of the
+   * `type: "date"`, `"week"`, `"month"`, `"time"` or `"color"`: the text of the
    * picker that is rendered, passed on as its `labels` (see
    * {@link InputPickerLabels}).
    */
   pickerLabels?: InputPickerLabels;
+  /** `type: "date"`: how the date is written (see `DatePicker({ format })`); what posts stays ISO. @default `pickerLabels.format`, "dd/mm/yyyy" */
+  format?: DatePickerFormat;
+  /** `type: "date"`: `false` leaves out the calendar and its button, for a date that is quicker typed (a birth date). @default true */
+  calendar?: boolean;
+  /** `type: "color"`: a button as small as its swatch and chevron (see `ColorPicker({ compact })`). @default false */
+  compact?: boolean;
   /**
    * `domains` / `countries`: the text of the select in the field (its
    * search box, the list's notes), passed on as its `labels`.
@@ -265,9 +301,9 @@ export type InputProps = {
    * Format the value as it is typed — see {@link InputMask}. The control
    * stays a plain text input: without the script whatever was typed is
    * submitted as is, so the server must parse leniently (it must anyway).
-   * `mask: "date"` / `"time"` are for typed entry with no calendar or
-   * slot list (a birth date, a card's expiry); `type: "date"` / `"time"`
-   * render the pickers and are the default choice. `mask: "card"` groups
+   * `mask: "time"` is for typed entry with no slot list; `type: "time"`
+   * renders the picker and is the default choice, and a typed date is
+   * `type: "date"`. `mask: "card"` groups
    * a lone number field the way `CardFields` does (one shared rule); use
    * CardFields for a payment form.
    */
@@ -278,7 +314,7 @@ export type InputProps = {
    * inserted for the person (`"AA-####"`, `"(###) ###-####"`).
    */
   maskPattern?: string;
-  /** BCP 47 locale for `date` (day/month order) and `currency` (separators, symbol). @default "en-US" */
+  /** BCP 47 locale for `currency` (separators, symbol). @default "en-US" */
   maskLocale?: string;
   /** `mask: "currency"`: the ISO 4217 code the symbol and decimals come from. @default "USD" */
   maskCurrency?: string;
@@ -293,7 +329,7 @@ export type InputProps = {
   maskRaw?: boolean;
   /**
    * With no `placeholder`: show the mask's shape with this character in
-   * every slot (`"_"` → `__/__/____`).
+   * every slot (`"_"` → `__:__`).
    */
   maskPlaceholderChar?: string;
   /** Extra classes, e.g. `input-group__control` when nested in an InputGroup. */
@@ -306,11 +342,17 @@ export type InputProps = {
 export type ValidationMessages = {
   /** Wrong shape for the type (email, url, number). */
   type?: string;
+  /** A value that does not match `pattern`. */
   pattern?: string;
+  /** A value shorter than `minLength`. */
   minLength?: string;
+  /** A value longer than `maxLength`. */
   maxLength?: string;
+  /** A value below `min`. */
   min?: string;
+  /** A value above `max`. */
   max?: string;
+  /** A value off the `step` grid. */
   step?: string;
   /** For `match`. */
   match?: string;
@@ -318,7 +360,9 @@ export type ValidationMessages = {
   strength?: string;
   /** For a `mask` that refuses an impossible value (a 13th month). */
   mask?: string;
-  /** For a `mask` with a fixed shape (`date`, `time`, `custom`) left half typed. */
+  /** For `type: "color"`: text that is no colour (see `ColorPickerMessages`). */
+  invalid?: string;
+  /** For a date or a time, or a `mask` with a fixed shape (`time`, `custom`), left half typed. */
   incomplete?: string;
   /**
    * With `validateAction`: shown under the field once the server's check
@@ -469,9 +513,14 @@ const groupControl = (props: InputProps): string =>
 function ClearableField(control: Html, id: string | undefined, label: string): Html {
   return html`
     <span class="input-clear"
-      data-input-clear>${control}<button type="button" class="input-clear__button js-only" data-input-clear-button${renderAttrs(
-        { "aria-controls": id },
-      )} aria-label="${label}" hidden>${Icon("x", { size: 14 })}</button></span>
+      data-input-clear>${control}${// Hidden until input.js sees a value: without the script the button does nothing.
+      ClearButton({
+        label,
+        class: "input-clear__button js-only",
+        hook: "data-input-clear-button",
+        filled: false,
+        controls: id,
+      })}</span>
   `;
 }
 
@@ -566,7 +615,8 @@ const fieldProps = (props: InputProps) => ({
 const isoBound = (v: number | string | undefined) => (typeof v === "string" ? v : undefined);
 
 /**
- * `type: "date"` renders the DatePicker (client mode). `min`/`max` are ISO
+ * `type: "date"` renders the DatePicker (client mode): a date to type,
+ * with a calendar unless `calendar` is false. `min`/`max` are ISO
  * `yyyy-mm-dd` (the props, or `attrs.min` / `attrs.max`); the
  * field's state and names carry over to it (`fieldProps`).
  */
@@ -579,6 +629,10 @@ function DateInput(props: InputProps): Html {
     value: props.value,
     min: isoBound(props.min) ?? props.attrs?.min,
     max: isoBound(props.max) ?? props.attrs?.max,
+    format: props.format,
+    calendar: props.calendar,
+    autocomplete: props.autocomplete === "bday" ? "bday" : undefined,
+    clearable: props.clearable,
     labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
@@ -597,6 +651,7 @@ function MonthInput(props: InputProps): Html {
     value: props.value,
     min: isoBound(props.min) ?? props.attrs?.min,
     max: isoBound(props.max) ?? props.attrs?.max,
+    clearable: props.clearable,
     labels: props.pickerLabels as Partial<MonthPickerLabels> | undefined,
   });
 }
@@ -616,6 +671,7 @@ function WeekInput(props: InputProps): Html {
     value: props.value,
     min: isoBound(props.min) ?? props.attrs?.min,
     max: isoBound(props.max) ?? props.attrs?.max,
+    clearable: props.clearable,
     labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
@@ -637,6 +693,7 @@ function TimeInput(props: InputProps): Html {
     step: typeof props.step === "number" && props.step >= 300 ? Math.round(props.step / 60) : undefined,
     min: isoBound(props.min) ?? props.attrs?.min,
     max: isoBound(props.max) ?? props.attrs?.max,
+    clearable: props.clearable,
     labels: props.pickerLabels as Partial<TimePickerLabels> | undefined,
   });
 }
@@ -696,6 +753,9 @@ function ColorField(props: InputProps): Html {
     id: props.id ?? props.name ?? "",
     name: props.name ?? props.id,
     value: props.value,
+    clearable: props.clearable,
+    compact: props.compact,
+    labels: props.pickerLabels as Partial<ColorPickerLabels> | undefined,
   });
 }
 
@@ -713,23 +773,41 @@ function RangeField(props: InputProps): Html {
   });
 }
 
-/** `type: "email"` + `domains`: local part, a fixed `@`, the domain. */
+/**
+ * `type: "email"` + `domains`: local part, a fixed `@`, the domain. A value
+ * at a domain that is not offered stays whole in the text field, where
+ * input.js reports it; the pattern takes a whole address too, which
+ * `emailFrom()` passes through (a page without the script).
+ */
 function EmailDomainsField(props: InputProps, domains: string[]): Html {
   const name = props.name ?? props.id ?? "email";
   const id = props.id ?? name;
   const at = props.value?.indexOf("@") ?? -1;
-  const local = at >= 0 ? props.value!.slice(0, at) : props.value;
-  const chosen = at >= 0 ? props.value!.slice(at + 1) : undefined;
+  const l = resolveLabels(INPUT_LABELS, props.labels);
+  const chosen = at >= 0 ? props.value!.slice(at + 1).trim().toLowerCase() : "";
+  const offered = domains.find((d) => d.toLowerCase() === chosen);
+  const refused = Boolean(chosen) && offered === undefined;
   const control = nativeInput(props, {
     id,
     name,
     type: "text",
-    value: local,
-    pattern: props.pattern ?? "[^@\\s]+",
+    value: at >= 0 && !refused ? props.value!.slice(0, at) : props.value,
+    pattern: props.pattern ?? "[^@\\s]+(@[^@\\s]+)?",
     autocomplete: props.autocomplete ?? "off",
     extraClass: groupControl(props),
-  }, { ...VERBATIM, inputmode: "email", "data-email-local": "" });
-  const picked = chosen && domains.includes(chosen) ? chosen : domains[0];
+  }, {
+    ...VERBATIM,
+    inputmode: "email",
+    "data-email-local": "",
+    ...labelAttrs({ emailDomainRefused: l.emailDomainRefused }),
+  });
+  // Read-only and whole: no domain beside it that is not its own.
+  if (refused && props.readonly) {
+    return html`
+      <div class="input-group input-group--email" data-email-domains>${control}</div>
+    `;
+  }
+  const picked = offered ?? domains[0];
   // One domain, or a read-only field: nothing to choose, so fixed text.
   const domain = domains.length === 1 || props.readonly
     ? html`<span class="input-group__addon">${picked}<input ${
@@ -743,7 +821,7 @@ function EmailDomainsField(props: InputProps, domains: string[]): Html {
         options: domains.map((d) => ({ value: d, label: d })),
         disabled: props.disabled,
         size: props.size,
-        attrs: { "aria-label": resolveLabels(INPUT_LABELS, props.labels).emailDomain },
+        attrs: { "aria-label": l.emailDomain },
         labels: props.selectLabels,
       })
     }</span>`;
@@ -753,21 +831,37 @@ function EmailDomainsField(props: InputProps, domains: string[]): Html {
   `;
 }
 
-/** `type: "tel"` + `countries`: a country-code select, then the number. */
+/**
+ * `type: "tel"` + `countries`: a country-code select, then the number. A
+ * whole number whose code is not offered, or typed without the script,
+ * stays whole, as in the email field (`telFrom()`).
+ */
 function TelCountriesField(props: InputProps, countries: CountryCode[]): Html {
   const name = props.name ?? props.id ?? "phone";
   const id = props.id ?? name;
-  const match = props.value ? countries.find((c) => props.value!.startsWith(c.code)) : undefined;
+  const l = resolveLabels(INPUT_LABELS, props.labels);
+  // The longest code that fits, as input.js splits it: "+1242" before "+1".
+  const match = countries.filter((c) => props.value?.startsWith(c.code))
+    .sort((a, b) => b.code.length - a.code.length)[0];
   const number = match ? props.value!.slice(match.code.length).trim() : props.value;
   const control = nativeInput(props, {
     id,
     name,
     type: "tel",
     value: number,
-    pattern: props.pattern ?? "[0-9 \\(\\)\\-]{4,20}",
+    pattern: props.pattern ?? "(\\+[0-9 \\(\\)\\-]{1,5})?[0-9 \\(\\)\\-]{4,20}",
     autocomplete: props.autocomplete ?? "tel-national",
     extraClass: groupControl(props),
-  }, { inputmode: "tel" });
+  }, {
+    inputmode: "tel",
+    "data-tel-national": "",
+    ...labelAttrs({ countryCodeRefused: l.countryCodeRefused }),
+  });
+  if (props.readonly && !match && props.value?.trim().startsWith("+")) {
+    return html`
+      <div class="input-group input-group--tel" data-tel-countries>${control}</div>
+    `;
+  }
   const country = match ?? countries[0];
   // A read-only number keeps its country: fixed text, posted the same way.
   if (props.readonly) {
@@ -795,7 +889,7 @@ function TelCountriesField(props: InputProps, countries: CountryCode[]): Html {
         disabled: props.disabled,
         size: props.size,
         attrs: {
-          "aria-label": resolveLabels(INPUT_LABELS, props.labels).countryCode,
+          "aria-label": l.countryCode,
           autocomplete: "tel-country-code",
         },
         labels: props.selectLabels,
@@ -828,19 +922,6 @@ function UrlSchemeField(props: InputProps, scheme: string): Html {
   `;
 }
 
-/** The locale's day/month/year order, from Intl — `"dmy"`, `"mdy"` or `"ymd"`. */
-function dateOrder(locale: string): string {
-  try {
-    const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" })
-      .formatToParts(new Date(2024, 10, 25));
-    const order = parts.filter((p) => p.type === "day" || p.type === "month" || p.type === "year")
-      .map((p) => p.type[0]).join("");
-    return order.length === 3 ? order : "mdy";
-  } catch {
-    return "mdy";
-  }
-}
-
 /** The currency symbol a locale prints for a code, from Intl. */
 function currencySymbol(locale: string, currency: string): string {
   try {
@@ -865,8 +946,6 @@ function maskPattern(props: InputProps): string | undefined {
   switch (props.mask) {
     case "custom":
       return props.maskPattern;
-    case "date":
-      return dateOrder(props.maskLocale ?? "en-US").split("").map((p) => (p === "y" ? "####" : "##")).join("/");
     case "time":
       return "##:##";
     default:
@@ -887,7 +966,7 @@ function MaskedField(props: InputProps): Html {
   const locale = props.maskLocale ?? "en-US";
   const pattern = maskPattern(props);
   const raw = props.maskRaw ?? mask === "currency";
-  const numeric = mask === "phone" || mask === "date" || mask === "time" || mask === "card" ||
+  const numeric = mask === "phone" || mask === "time" || mask === "card" ||
     (mask === "custom" && !!pattern && !/[A*]/.test(pattern));
   const placeholder = props.placeholder ??
     (props.maskPlaceholderChar && pattern ? pattern.replace(/[#A*]/g, props.maskPlaceholderChar) : undefined);
@@ -902,13 +981,12 @@ function MaskedField(props: InputProps): Html {
       "data-mask": mask,
       "data-mask-pattern": pattern,
       "data-mask-locale": locale,
-      "data-mask-order": mask === "date" ? dateOrder(locale) : undefined,
       "data-mask-currency": mask === "currency" ? props.maskCurrency ?? "USD" : undefined,
       "data-mask-decimals": mask === "currency" ? String(currencyDecimals(props.maskCurrency ?? "USD")) : undefined,
       "data-mask-raw": raw ? "" : undefined,
       "data-mask-placeholder": props.maskPlaceholderChar,
       // What input.js reports for an impossible value when `messages.mask` has no word.
-      "data-label-mask": mask === "date" ? l.maskDate : mask === "time" ? l.maskTime : undefined,
+      "data-label-mask": mask === "time" ? l.maskTime : undefined,
       "data-label-mask-incomplete": pattern ? l.maskIncomplete : undefined,
     });
   if (mask === "currency") {

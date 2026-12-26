@@ -158,24 +158,24 @@ The element the reveal renders as.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `content` | `Html` | yes |  |  |
-| `effect` | `RevealEffect` |  | `"rise"` |  |
+| `content` | `Html` | yes |  | What arrives. |
+| `effect` | `RevealEffect` |  | `"rise"` | How it arrives (see [`RevealEffect`](#revealeffect)). |
 | `from` | `RevealFrom` |  | `"bottom"` | Where a `clip` reveal uncovers from; ignored by the other effects. |
-| `delay` | `RevealDelay` |  | `"0"` |  |
+| `delay` | `RevealDelay` |  | `"0"` | How long it waits after it comes into view, in steps of 80 ms. Inside a staggered group its place in the group decides instead. |
 | `once` | `boolean` |  |  | Reveal once and stay (default). `false` hides it again when it scrolls out, so it replays on the way back. |
-| `tag` | `RevealTag` |  | `"div"` |  |
+| `tag` | `RevealTag` |  | `"div"` | The element it renders as. |
 | `hide` | `boolean` |  | `false` | Start the block transparent until it is in view. Off by default, so text wrapped in a reveal is always readable — a fast scroll can pass a heading before it arrives; `rise` and `scale` only move it. Turn it on for media and decoration. (`fade` and `blur` always hide: that is all they do.) |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the element; a `class` merges. |
 
 ### `RevealGroupProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `items` | `Html[]` | yes |  | Each item becomes its own `Reveal`. |
-| `effect` | `RevealEffect` |  | `"rise"` |  |
+| `effect` | `RevealEffect` |  | `"rise"` | How each item arrives. |
 | `from` | `RevealFrom` |  | `"bottom"` | Where each item of a `clip` group uncovers from. |
 | `stagger` | `boolean` |  | `true` | Stagger the items: reveal.js numbers each child (`--reveal-index`, through the CSSOM) and the stylesheet delays it by that many steps. |
-| `once` | `boolean` |  |  |  |
+| `once` | `boolean` |  | `true` | Reveals each item once and keeps it; `false` hides it again when it scrolls out, so it replays. |
 | `hide` | `boolean` |  | `false` | Each item starts transparent (see `RevealProps.hide`). |
 | `tag` | `"div" \| "ul"` |  | `"div"` | The group element. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -200,11 +200,11 @@ where it rests (it never rises over what sits above it).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `content` | `Html` | yes |  |  |
-| `speed` | `ParallaxSpeed` |  | `"medium"` |  |
+| `content` | `Html` | yes |  | What drifts. |
+| `speed` | `ParallaxSpeed` |  | `"medium"` | How far it drifts against the scroll (see [`ParallaxSpeed`](#parallaxspeed)). |
 | `minWidth` | `number` |  |  | The narrowest viewport, in px, the block drifts at; below it it rests (a picture that sits beside text only from 992px, say). |
-| `direction` | `ParallaxDirection` |  | `"both"` |  |
-| `attrs` | `Attrs` |  |  |  |
+| `direction` | `ParallaxDirection` |  | `"both"` | Which way it may drift (see [`ParallaxDirection`](#parallaxdirection)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `LazySectionProps`
 
@@ -227,10 +227,10 @@ Which edge of the viewport the reading-progress bar sits on.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `position` | `ScrollProgressPosition` |  | `"top"` |  |
+| `id` | `string` |  |  | The bar's id. |
+| `position` | `ScrollProgressPosition` |  | `"top"` | Which edge of the screen the bar sits on. |
 | `target` | `string` |  |  | A selector for the element whose reading the bar tracks — an article. Without it the bar tracks the whole page, and a browser with scroll-driven animations draws it with no script at all. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `CountUpDuration`
 
@@ -267,12 +267,12 @@ The element a counted number renders as.
 | --- | --- | --- | --- | --- |
 | `value` | `number` | yes |  | The figure the number arrives at — rendered in full in the markup. |
 | `from` | `number` |  | `0` | Where the count starts. |
-| `duration` | `CountUpDuration` |  | `"base"` |  |
-| `format` | `CountUpFormat` |  | `"number"` |  |
+| `duration` | `CountUpDuration` |  | `"base"` | How long the count runs once the number is first seen: `fast` 0.6 s, `base` 1.2 s, `slow` 2 s. |
+| `format` | `CountUpFormat` |  | `"number"` | How the number is written (see [`CountUpFormat`](#countupformat)). |
 | `locale` | `string` |  | `"en"` | `Intl` locale for grouping and currency, in the markup and (as `data-count-locale`) while it counts. |
 | `decimals` | `number` |  |  | Decimal places. Unset, the figure shows the ones it has, two at most: 4.8 as "4.8", a percent of 0.42 as "42%", and money that is not whole with its cents. |
-| `tag` | `CountUpTag` |  | `"span"` |  |
-| `attrs` | `Attrs` |  |  |  |
+| `tag` | `CountUpTag` |  | `"span"` | The element it renders as. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the element; a `class` merges. |
 
 ### `ScrollStepsHeight`
 
@@ -312,8 +312,8 @@ The text `ScrollSteps` prints of its own.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required: the step ids derive from it. |
-| `steps` | `ScrollStep[]` | yes |  |  |
-| `height` | `ScrollStepsHeight` |  | `"md"` |  |
+| `steps` | `ScrollStep[]` | yes |  | The steps, in reading order; the first is current to begin with. |
+| `height` | `ScrollStepsHeight` |  | `"md"` | How tall each step's scroll band is from 768px: 60, 80 or 100 vh for `sm`, `md`, `lg`. |
 | `stage` | `"start" \| "end"` |  | `"end"` | Which side the stage sits on at ≥ 768. |
 | `ariaLabel` | `string` |  | `labels.name` ("Steps") | Accessible name of the step list. |
 | `labels` | `Partial<ScrollStepsLabels>` |  |  | Built-in text; see `ScrollStepsLabels`. |

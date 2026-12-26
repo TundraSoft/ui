@@ -25,6 +25,8 @@
  * target from another script the way its trigger would (the navbar and
  * the sidebar close theirs on an outside press or a link pick);
  * `uiToggle.isOpen(target)` says whether a trigger has it open.
+ * `uiToggle.leave(event)`, from a click listener below `document`, says
+ * that script has answered the click itself: nothing is toggled for it.
  *
  * A drawer — a class-only target that is a `.sidebar` (or carries
  * `data-toggle-modal`, on it or its trigger) shown as an overlay (fixed
@@ -43,6 +45,7 @@
 (() => {
   const opened = new WeakMap(); // class-only target → { at, trigger }: which was opened last, and by what
   let count = 0;
+  let left = null; // the click another script answered
   const classOnly = (trigger) => trigger.hasAttribute("data-toggle-class");
 
   /** The trigger's state, and its name where that follows the state. */
@@ -53,7 +56,7 @@
   }
 
   document.addEventListener("click", (event) => {
-    const trigger = event.target.closest?.("[data-toggle]");
+    const trigger = event !== left && event.target.closest?.("[data-toggle]");
     if (!trigger) return;
     const selector = trigger.getAttribute("data-toggle");
     const target = selector !== "#" && globalThis.uiFind(selector);
@@ -224,6 +227,7 @@
       return true;
     },
     isOpen: (target) => Boolean(openerOf(target)),
+    leave: (event) => (left = event),
   };
 
   /** The open triggers of `target`. */

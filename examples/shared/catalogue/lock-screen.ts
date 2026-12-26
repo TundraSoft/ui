@@ -9,8 +9,13 @@ import type { DemoRoutes } from "../data.ts";
 import { UNLOCK_PASSWORD, unlockDemoAction, unlockDemoForm, unlockDemoTemplates } from "../unlock-demo.ts";
 
 export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
-  const frame = { id: "cat-lockpw", effect: "doors" as const, action: routes.unlock };
-  const idle = { id: "cat-lockidle", effect: "disintegrate" as const, action: routes.unlock };
+  const frame = { id: "cat-lockpw", effect: "doors" as const, action: routes.unlock, csrfToken: routes.csrfToken };
+  const idle = {
+    id: "cat-lockidle",
+    effect: "disintegrate" as const,
+    action: routes.unlock,
+    csrfToken: routes.csrfToken,
+  };
   return {
     name: "lock-screen",
     cases: [
@@ -30,8 +35,12 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           LockScreen({
             id: "cat-lock",
             user: { name: "Ada Lovelace", detail: "ada@example.com" },
-            content: unlockDemoForm({ id: "cat-lockpw-form", action: unlockDemoAction(frame) }),
-            signOut: { action: "?sign-out" },
+            content: unlockDemoForm({
+              id: "cat-lockpw-form",
+              action: unlockDemoAction(frame),
+              csrfToken: routes.csrfToken,
+            }),
+            signOut: { action: "?sign-out", csrfToken: routes.csrfToken },
             effect: "vanish",
           })
         }${unlockDemoTemplates(frame)}</div>`,
@@ -44,7 +53,11 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           LockScreen({
             id: "cat-lock-idle",
             user: { name: "Grace Hopper", detail: "Navy Research", avatar: { initials: "GH", status: "away" } },
-            content: unlockDemoForm({ id: "cat-lockidle-form", action: unlockDemoAction(idle) }),
+            content: unlockDemoForm({
+              id: "cat-lockidle-form",
+              action: unlockDemoAction(idle),
+              csrfToken: routes.csrfToken,
+            }),
             idle: 15,
             lockAction: routes.lock || undefined,
             sync: true,

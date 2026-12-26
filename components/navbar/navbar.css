@@ -43,7 +43,6 @@
 .navbar__link {
   color: var(--color-text-muted);
   font-weight: var(--font-weight-medium);
-  padding-block: var(--space-2);
   /* "How it works" stays one link, not three stacked words, when the bar
      is tight; the collapsed phone menu below lets it wrap again. */
   white-space: nowrap;
@@ -163,13 +162,13 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding-inline: var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--color-text);
 }
 
 .navbar__sublink:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .navbar__sublink:focus-visible {
@@ -376,8 +375,9 @@
   }
 
   .navbar__link {
-    padding-block: var(--space-3);
     white-space: normal;
+
+    @mixin density-row md, var(--space-3);
   }
 
   .navbar__toggle {
@@ -744,5 +744,21 @@
   .navbar__disclosure {
     min-width: var(--control-height-lg-base);
     min-height: var(--control-height-lg-base);
+  }
+}
+
+/* The links too, at any density: one line of text in 44px, a little more in
+   the phone menu. Padding, not min-height, so the text stays centred without
+   the link becoming a flex box (a folded one is display: none). */
+@media (pointer: coarse) {
+  .navbar__link,
+  .navbar__sublink {
+    padding-block: calc((var(--control-height-lg-base) - 1em * var(--line-height-base)) / 2);
+  }
+}
+
+@media screen and (pointer: coarse) and (max-width: 767.98px) {
+  .navbar__link {
+    padding-block: var(--space-3);
   }
 }

@@ -267,17 +267,18 @@ arrow keys that follow the reading direction, type-ahead), `focus` (`uiFocus`: w
 when its place disappears), `scroll-lock` (`uiScrollLock`: the page held still behind a dialog or the drawer), `layer`
 (`uiLayer`, outside click and Escape for Dropdown, Popover, the date, time and colour pickers and the context menu),
 `listbox` (`uiListbox`: Combobox, Select, the command palette, the time picker), `picker` (`uiPicker`: the one
-open/close/placement shell of Select, Combobox and the date, month, time and colour pickers), `dialog` (`uiDialog`:
-Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or MonthPicker), `live` (`uiLive`:
-`live-feed`, `presence`, `load-more`), `net` (`uiNet`: the CSRF and swap headers of a script's own request — Editor,
-Combobox, Form, LockScreen), `drag` (`uiDrag`: Kanban, Sortable), `form-reset` (`uiReset`: the date, month, time,
-date-time pickers and Slider), `swipe` (`uiSwipe`: Sheet, Toast, swipe rows, the sidebar drawer), `files` (`uiFiles`:
-Dropzone, FileInput) `requests` (`uiRequests`, following the request a click starts: Button, Form, Otp, Dropzone, Toast,
-LikeButton, Inbox, the effects), `scroll` (`uiScroll`, "more this way" fades and scroll boxes: Tabs, Segmented,
-DataTable, Editor, the command palette, `dialog`, `toggle`), `clip` (`uiClip`: Tabs and Segmented with
-`indicator: "clip"`), `suggest` (`uiSuggest`: the Editor's `/`, `@` and `:` lists), `card-number` (`uiCard`: Input and
-CardFields), `liquid` (`uiLiquid`: LiquidGauge) and `format` (`uiFormat`: number formats, `{key}` filling of labels and
-URLs).
+open/close/placement shell of Select, Combobox, the date, month, time and colour pickers, Form), `dialog` (`uiDialog`:
+Modal, Sheet, Lightbox), `unsaved` (`uiUnsaved`: what a guarded form or dialog counts as an edit), `label-control` (a
+field label naming a DatePicker or MonthPicker), `live` (`uiLive`: `live-feed`, `presence`, `load-more`), `net`
+(`uiNet`: the CSRF and swap headers of a script's own request — Editor, Combobox, Form, LockScreen), `drag` (`uiDrag`:
+Kanban, Sortable), `form-reset` (`uiReset`: the date, month, time, date-time pickers and Slider), `swipe` (`uiSwipe`:
+Sheet, Toast, swipe rows, the sidebar drawer), `files` (`uiFiles`: Dropzone, FileInput) `requests` (`uiRequests`,
+following the request a click starts: Button, Form, Otp, Dropzone, Toast, LikeButton, Inbox, the effects), `scroll`
+(`uiScroll`, "more this way" fades and scroll boxes: Tabs, Segmented, DataTable, Editor, the command palette, `dialog`,
+`toggle`), `clip` (`uiClip`: Tabs and Segmented with `indicator: "clip"`), `suggest` (`uiSuggest`: the Editor's `/`, `@`
+and `:` lists), `selection` (`uiSelection`: the ticked rows of a DataTable and cards of a CardGrid), `card-number`
+(`uiCard`: Input and CardFields), `liquid` (`uiLiquid`: LiquidGauge) and `format` (`uiFormat`: number formats, `{key}`
+filling of labels and URLs).
 
 The rest of `shared/js/` is behaviour that markup asks for, with no component script behind it: `header-offset` (every
 layout with a sticky header: it writes the header's real height to `--scroll-padding-top`), `toggle` and `dismiss`,
@@ -287,9 +288,9 @@ Breadcrumb's folded menu) and `swipe-actions` (`SwipeRow({ actions })`).
 
 The simplest correct build takes all of `shared/js/` with `init.js` first (about 28 KB gzipped once minified). Then add
 each chosen component's `.js`, after every helper: some components take a helper when they load (Lightbox and Sheet
-`uiDialog`, Combobox `uiListbox`), so a component placed before its helper fails to start. Among the components order
-does not matter, and setup runs in the order the scripts registered — the rules `scripts/build-js.ts` follows. Serve it
-`defer`.
+`uiDialog`, Combobox `uiListbox`, every picker `uiPicker`, DataTable and CardGrid `uiSelection`), so a component placed
+before its helper fails to start. Among the components order does not matter, and setup runs in the order the scripts
+registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
 build only trims the shipped CSS and JS, so do it when the ~85 KB gzipped of styles and ~165 KB of scripts the full
@@ -329,7 +330,7 @@ never its function:
 | Popover API                    | Chrome 114, Safari 17, Firefox 125               | Toasts stay under an open modal; a Tooltip inside a table can paint under a sticky cell or the next row.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Container queries              | Chrome 105, Safari 16, Firefox 110               | Firefox 108–109: a `Breadcrumb({ collapse })` never folds its middle crumbs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Animating `grid-template-rows` | Chrome 107, Safari 16, Firefox 66                | Chrome and Edge 105–106: Collapsible and Accordion open and close without the slide.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@media (scripting: none)`     | Chrome 120, Safari 17, Firefox 113               | Only with JavaScript turned off: Menubar and Navbar menus stay shut instead of showing in the page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@media (scripting: none)`     | Chrome 120, Safari 17, Firefox 113               | Only with JavaScript turned off: Menubar and Navbar menus stay shut instead of showing in the page; a Kanban card's ⋮ opens nothing, so its Move form is out of reach; a LogoCloud marquee cannot be stopped.                                                                                                                                                                                                                                                                                                                                                                         |
 | `color-mix()`, `svh`           | Chrome 111 (`svh` 108), Safari 16.2, Firefox 113 | Inside `@supports`: the plain token colour and `vh` are used instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### High contrast
@@ -527,7 +528,8 @@ reference generator, which need Deno.
 
 - [Recipes](./UI-Recipes.md) — real pages, each as a rAPId route and as plain HTML: shell, sign-in, dashboard, invoices,
   uploads, search, notifications, an international contact form.
-- [Components](./UI-Components.md) — a tour by group, with usage.
+- [Components](./UI-Components.md) — every component in a line, and a page per group with usage;
+  [validation](./UI-Components-Forms.md#validation) is on the forms page.
 - [Layouts](./UI-Layouts.md) — the page frames and how they respond.
 - [rAPId integration](./UI-Rapid.md) — the shell, swaps, forms, history.
 - [Theming](./UI-Theming.md) — tokens, dark mode, custom partials.

@@ -66,6 +66,11 @@
     /* The header row holds a sort link's 44px target. */
     --data-table-header-height: var(--control-height-lg-base);
   }
+
+  /* The ⋮ menu's items are rows of a menu, not buttons in a row. */
+  .data-table__row-menu .data-table__row-menu-item {
+    height: var(--control-height-lg-base);
+  }
 }
 
 /* density: "compact" — 28px rows, tighter cells and toolbar. */
@@ -82,7 +87,7 @@
   }
 
   /* A small control in a cell (row actions, a switch) fits the row. */
-  td {
+  :is(td, th:where(.data-table__row-header)) {
     --control-height-sm: calc(var(--data-table-row-height) - var(--space-1));
   }
 }
@@ -257,7 +262,7 @@
   font-size: var(--font-size-sm);
 }
 
-.data-table__table th {
+.data-table__table th:where(:not(.data-table__row-header)) {
   position: sticky;
   top: 0;
   z-index: 3;
@@ -276,7 +281,14 @@
   color: var(--color-text-subtle);
 }
 
-.data-table__table td {
+/* A row header (`rowHeader`) is a <th> that looks like the <td> it stands
+   in for: every cell rule below names both, at a <td>'s weight. */
+:where(.data-table__row-header) {
+  font-weight: inherit;
+  text-align: start;
+}
+
+.data-table__table :is(td, th:where(.data-table__row-header)) {
   height: var(--data-table-row-height);
   padding-inline: var(--data-table-cell-padding);
   white-space: nowrap;
@@ -287,7 +299,7 @@
 }
 
 .data-table__table td.data-table__select,
-.data-table__table td.data-table__cell--pinned {
+.data-table__table :is(td, th:where(.data-table__row-header)).data-table__cell--pinned {
   background: var(--color-surface);
 }
 
@@ -297,7 +309,7 @@
    its floor keeps a few words in view on a narrow table. Inline content
    (text, a link, a badge) ellipsizes with it. */
 @media screen and (min-width: 768px) {
-  .data-table__table td.data-table__cell--fill {
+  .data-table__table :is(td, th:where(.data-table__row-header)).data-table__cell--fill {
     width: 100%;
     max-width: 0;
     min-width: var(--data-table-fill-min-width, 8rem);
@@ -309,17 +321,15 @@
 /* Not a detail row: its one cell keeps its own ground, and whatever it
    holds (a nested table) is not this table's row. :where() keeps the
    selector's weight what it always was. */
-.data-table__table tbody tr:where(:not(.data-table__detail)):hover td {
-  background: var(--color-surface-sunken);
-  /* A ghost button in the row still answers the pointer (button.css). */
-  --btn-ghost-hover-ground: var(--color-border);
+.data-table__table tbody tr:where(:not(.data-table__detail)):hover :is(td, th:where(.data-table__row-header)) {
+  @mixin hover-ground;
 }
 
 /* Selected rows get a tint derived from the accent so it reads as
    "acted on" rather than just "hovered". The table class lifts it over
    the sticky select, pinned and actions cells' own ground, so the whole
    row takes the tint. The row hover above is heavier and still wins. */
-.data-table__table .data-table__row--selected td {
+.data-table__table .data-table__row--selected :is(td, th:where(.data-table__row-header)) {
   background: var(--color-surface-sunken);
   @supports (color: color-mix(in oklab, red, blue)) {
     background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
@@ -432,7 +442,7 @@ td.data-table__actions {
 }
 
 td.data-table__select,
-td.data-table__cell--pinned {
+:is(td, th:where(.data-table__row-header)).data-table__cell--pinned {
   z-index: 2;
 }
 
@@ -454,7 +464,7 @@ td.data-table__cell--pinned {
     z-index: 4;
   }
 
-  .data-table--pin-end .data-table__row > td:last-child {
+  .data-table--pin-end tr.data-table__row > :last-child {
     position: sticky;
     inset-inline-end: 0;
     background: var(--color-surface);
@@ -463,19 +473,19 @@ td.data-table__cell--pinned {
   /* The edge marks what scrolls under the cell, so it goes while the table
      fits (data-table.js decides; without the script it stays). */
   .data-table--pin-end .data-table__scroll:not([data-pin-fits]) thead th:last-child,
-  .data-table--pin-end .data-table__scroll:not([data-pin-fits]) .data-table__row > td:last-child {
+  .data-table--pin-end .data-table__scroll:not([data-pin-fits]) tr.data-table__row > :last-child {
     border-inline-start: var(--border-width) solid var(--color-border-strong);
   }
 
-  .data-table--pin-end .data-table__row--selected > td:last-child {
+  .data-table--pin-end tr.data-table__row--selected > :last-child {
     background: var(--color-surface-sunken);
     @supports (color: color-mix(in oklab, red, blue)) {
       background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
     }
   }
 
-  .data-table--pin-end .data-table__row:hover > td:last-child {
-    background: var(--color-surface-sunken);
+  .data-table--pin-end tr.data-table__row:hover > :last-child {
+    @mixin hover-ground;
   }
 }
 
@@ -563,7 +573,7 @@ td.data-table__cell--pinned {
   z-index: 7;
 }
 
-.data-table__table td:has(.dropdown__panel.is-open) {
+.data-table__table :is(td, th:where(.data-table__row-header)):has(.dropdown__panel.is-open) {
   z-index: 7;
 }
 
@@ -572,7 +582,7 @@ td.data-table__cell--pinned {
   z-index: 7;
 }
 
-.data-table__table td:has(.float-escaped) {
+.data-table__table :is(td, th:where(.data-table__row-header)):has(.float-escaped) {
   z-index: 7;
 }
 
@@ -855,6 +865,58 @@ th[aria-sort] .data-table__sort {
   white-space: normal;
 }
 
+/* "Sort by": the sort links as a Select, only where the header row that
+   holds them is out of sight. */
+.data-table__sort-by {
+  display: none;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.data-table__sort-pick {
+  --select-min-width: 9rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+
+.data-table__sort-label {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media screen and (max-width: 575.98px) {
+  .data-table__sort-by {
+    width: auto;
+  }
+
+  .data-table__sort-pick > .select {
+    flex: 1 1 auto;
+  }
+}
+
+/* What a page without the script sorts with: a Dropdown's look over a
+   `<details>` of links. */
+.data-table__sort-by > .data-table__sort-fold {
+  display: none;
+  width: fit-content;
+  margin-block-end: var(--space-3);
+  margin-inline-start: auto;
+
+  > summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  .data-table__sort-by > .data-table__sort-fold {
+    display: block;
+  }
+}
+
 /*
  * DataTable({ responsive: "cards" }): below 768px every row is a card.
  * Each cell carries its column heading in `data-label` (the template
@@ -904,14 +966,22 @@ th[aria-sort] .data-table__sort {
     width: 100%;
   }
 
-  .data-table--cards .data-table__table thead {
+  .data-table--cards:where(:not(.data-table--selectable, .data-table--filters)) .data-table__table thead {
     @mixin visually-hidden;
   }
 
+  .data-table--cards .data-table__sort-by {
+    display: block;
+  }
+
   /* Out of sight, so out of the tab order too: a sort link nobody can
-     see must not take focus. */
+     see must not take focus. Its column's name stays for a screen reader. */
   .data-table--cards .data-table__table thead .data-table__sort {
     visibility: hidden;
+  }
+
+  .data-table--cards .data-table__table thead .data-table__sort-name {
+    visibility: visible;
   }
 
   .data-table--cards .data-table__row {
@@ -943,7 +1013,7 @@ th[aria-sort] .data-table__sort {
     }
   }
 
-  .data-table--cards .data-table__table td {
+  .data-table--cards .data-table__table :is(td, th:where(.data-table__row-header)) {
     position: static;
     display: grid;
     grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
@@ -959,7 +1029,7 @@ th[aria-sort] .data-table__sort {
     text-align: start;
   }
 
-  .data-table--cards .data-table__table td::before {
+  .data-table--cards .data-table__table :is(td, th:where(.data-table__row-header))::before {
     content: attr(data-label);
     font-family: var(--font-family-mono);
     font-size: var(--font-size-2xs);
@@ -972,25 +1042,25 @@ th[aria-sort] .data-table__sort {
   /* Every value starts at the same line, numbers too (in tabular
      figures): a card is read down its labels, not compared across cards,
      and a right-aligned number beside a left-aligned date read ragged. */
-  .data-table--cards .data-table__table td.data-table__num {
+  .data-table--cards .data-table__table :is(td, th:where(.data-table__row-header)).data-table__num {
     text-align: start;
   }
 
   /* A value that is an element (a badge, a link) keeps its own width
      instead of stretching across the card. */
-  .data-table--cards .data-table__table td:not(.data-table__num) {
+  .data-table--cards .data-table__table :is(td, th:where(.data-table__row-header)):not(.data-table__num) {
     justify-items: start;
   }
 
   /* Its label stays with the other labels. */
-  .data-table--cards .data-table__table td.data-table__num::before {
+  .data-table--cards .data-table__table :is(td, th:where(.data-table__row-header)).data-table__num::before {
     text-align: start;
   }
 
   /* The first column titles the card: no label, bigger, beside the
      checkbox (column 1) and before the actions (column 3). */
-  .data-table--cards .data-table__row > td:first-child:not(.data-table__select),
-  .data-table--cards .data-table__row > td.data-table__select + td {
+  .data-table--cards tr.data-table__row > :first-child:not(.data-table__select),
+  .data-table--cards .data-table__row > td.data-table__select + :is(td, th:where(.data-table__row-header)) {
     display: block;
     grid-area: 1 / 2;
     font-size: var(--font-size-base);
@@ -999,8 +1069,8 @@ th[aria-sort] .data-table__sort {
     border-inline-end: none;
   }
 
-  .data-table--cards .data-table__row > td:first-child:not(.data-table__select)::before,
-  .data-table--cards .data-table__row > td.data-table__select + td::before {
+  .data-table--cards tr.data-table__row > :first-child:not(.data-table__select)::before,
+  .data-table--cards .data-table__row > td.data-table__select + :is(td, th:where(.data-table__row-header))::before {
     content: none;
   }
 
@@ -1024,68 +1094,13 @@ th[aria-sort] .data-table__sort {
     display: none;
   }
 
-  .data-table--cards .data-table__row > td.data-table__select:empty + td,
-  .data-table--cards .data-table__row > td:first-child:not(.data-table__select) {
+  .data-table--cards .data-table__row > td.data-table__select:empty + :is(td, th:where(.data-table__row-header)),
+  .data-table--cards tr.data-table__row > :first-child:not(.data-table__select) {
     grid-column: 1 / 3;
   }
 
-  /* Select all, above the cards: the header row stays out of sight for
-     assistive technology's sake, but its selection cell is shown, with
-     its words, so a phone has a visible (and focus-visible) select-all. */
-  .data-table--cards.data-table--selectable .data-table__table thead {
-    position: static;
-    display: block;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip: auto;
-    white-space: normal;
-  }
-
-  .data-table--cards.data-table--selectable .data-table__table thead > tr:first-child {
-    position: static;
-    display: flex;
-    width: auto;
-    height: auto;
-    margin: 0 0 var(--space-3);
-    overflow: visible;
-    clip: auto;
-  }
-
-  .data-table--cards.data-table--selectable .data-table__table thead > tr:first-child > th:not(.data-table__select) {
-    @mixin visually-hidden;
-  }
-
-  .data-table--cards.data-table--selectable .data-table__table thead th.data-table__select {
-    position: static;
-    width: auto;
-    min-width: 0;
-    height: auto;
-    padding: 0 var(--space-1);
-    border: 0;
-    background: transparent;
-  }
-
-  .data-table--cards .data-table__table thead .data-table__select-hit {
-    gap: var(--space-2);
-    margin: 0;
-    padding-inline: calc((var(--data-table-select-hit) - var(--data-table-check-size)) / 2) var(--space-2);
-    border-radius: var(--radius-sm);
-    font-family: var(--font-family-base);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-    letter-spacing: normal;
-    text-transform: none;
-    color: var(--color-text);
-  }
-
-  .data-table--cards .data-table__table thead .data-table__select-all-text {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip: auto;
+  .data-table--cards.data-table--selectable {
+    @mixin data-table-select-all;
   }
 
   /* The foot (totals): a line of label–value pairs under the cards. */
@@ -1140,9 +1155,15 @@ th[aria-sort] .data-table__sort {
     border-radius: var(--radius-md);
   }
 
-  .data-table--cards .data-table__table tbody tr:hover td {
+  .data-table--cards .data-table__table tbody tr:hover :is(td, th:where(.data-table__row-header)) {
     background: transparent;
-    --btn-ghost-hover-ground: var(--color-surface-sunken);
+  }
+
+  /* So a ghost button on it needs no further step (styles/shared.css); an
+     Explorer tile does take the hover ground. `inherit` undoes the step: the
+     token is whatever the table's surroundings set, or unset again. */
+  .data-table--cards:where(:not(.explorer[data-view="grid"] *)) .data-table__table tbody tr:hover .btn--ghost {
+    --color-hover: inherit;
   }
 
   .data-table--cards .data-table__bulk {
@@ -1200,7 +1221,7 @@ th[aria-sort] .data-table__sort {
 }
 
 .data-table__row-menu .data-table__row-menu-item--danger:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .data-table__row-menu-sep {
@@ -1265,7 +1286,7 @@ th[aria-sort] .data-table__sort {
 }
 
 .data-table__expand-toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 
@@ -1292,18 +1313,18 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-/* Shut unless data-open: the script sets it, and the server for a row it
+/* Shut unless .is-open: the script sets it, and the server for a row it
    renders open. With scripting off every detail shows (and the toggle, a
    js-only control, is not there). Keyed off the scripting media feature,
    not the .js class: that class arrives with the deferred bundle, and a
    rule waiting for it would flash every detail open on each load. A row
    filter.js hid carries `hidden`, which beats both. */
-.data-table__detail:not([data-open]) {
+.data-table__detail:not(.is-open) {
   display: none;
 }
 
 @media (scripting: none) {
-  .data-table__detail:not([data-open]) {
+  .data-table__detail:not(.is-open) {
     display: table-row;
   }
 }
@@ -1449,7 +1470,7 @@ th[aria-sort] .data-table__sort {
   }
 
   /* The title is then the cell after the toggle. */
-  .data-table--cards .data-table__row > td.data-table__expand + td {
+  .data-table--cards .data-table__row > td.data-table__expand + :is(td, th:where(.data-table__row-header)) {
     display: block;
     grid-area: 1 / 2;
     font-size: var(--font-size-base);
@@ -1458,7 +1479,7 @@ th[aria-sort] .data-table__sort {
     border-inline-end: none;
   }
 
-  .data-table--cards .data-table__row > td.data-table__expand + td::before {
+  .data-table--cards .data-table__row > td.data-table__expand + :is(td, th:where(.data-table__row-header))::before {
     content: none;
   }
 
@@ -1471,7 +1492,7 @@ th[aria-sort] .data-table__sort {
     display: block;
   }
 
-  .data-table--cards .data-table__detail:not([data-open]) {
+  .data-table--cards .data-table__detail:not(.is-open) {
     display: none;
   }
 
@@ -1501,7 +1522,7 @@ th[aria-sort] .data-table__sort {
 }
 
 @media screen and (scripting: none) and (max-width: 767.98px) {
-  .data-table--cards .data-table__detail:not([data-open]) {
+  .data-table--cards .data-table__detail:not(.is-open) {
     display: block;
   }
 
@@ -1540,7 +1561,7 @@ th[aria-sort] .data-table__sort {
 }
 
 .data-table__columns-list .choice:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .data-table__columns-list .choice__label {
@@ -1681,32 +1702,14 @@ th[aria-sort] .data-table__sort {
    row lays its controls out above the cards. */
 @media screen and (max-width: 767.98px) {
   .data-table--cards.data-table--filters .data-table__table thead {
-    position: static;
     display: block;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip: auto;
     white-space: normal;
-  }
-
-  .data-table--cards.data-table--filters .data-table__table thead > tr:first-child {
-    @mixin visually-hidden;
   }
 
   /* A selectable table keeps that row in sight for its select-all (the
-     cards block above): hidden here, it would be a 1px tab stop. Its
-     heading cells stay hidden by the selectable rule. */
-  .data-table--cards.data-table--filters.data-table--selectable .data-table__table thead > tr:first-child {
-    position: static;
-    display: flex;
-    width: auto;
-    height: auto;
-    margin: 0 0 var(--space-3);
-    overflow: visible;
-    clip: auto;
-    white-space: normal;
+     cards block above): hidden here, it would be a 1px tab stop. */
+  .data-table--cards.data-table--filters:where(:not(.data-table--selectable)) .data-table__table thead > tr:first-child {
+    @mixin visually-hidden;
   }
 
   .data-table--cards.data-table--filters .data-table__filters {
@@ -1914,7 +1917,7 @@ th[aria-sort] .data-table__sort {
 /* ------------------------------------------------------ editable cells
    DataTableColumn.edit: an InlineEdit in the cell. Its text button pulls
    itself back by its own padding, so the value lines up with the column. */
-.data-table__table td.data-table__cell--edit {
+.data-table__table :is(td, th:where(.data-table__row-header)).data-table__cell--edit {
   padding-block: 0;
 }
 
@@ -1929,19 +1932,19 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-.data-table__table .data-table__row--arrived > td {
+.data-table__table tr.data-table__row--arrived > * {
   animation: data-table-glow var(--data-table-glow-duration) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .data-table__table .data-table__row--arrived > td {
+  .data-table__table tr.data-table__row--arrived > * {
     animation: none;
     background-color: var(--data-table-glow-color);
   }
 }
 
 @media (forced-colors: active) {
-  .data-table__table .data-table__row--arrived > td {
+  .data-table__table tr.data-table__row--arrived > * {
     animation: none;
     border-block-end-color: Highlight;
   }
@@ -1959,7 +1962,7 @@ th[aria-sort] .data-table__sort {
 
   /* The editor takes the card's width, not the shrink-wrap an element
      value gets (it grows into a field when it opens). */
-  .data-table--cards .data-table__table td.data-table__cell--edit {
+  .data-table--cards .data-table__table :is(td, th:where(.data-table__row-header)).data-table__cell--edit {
     justify-items: stretch;
   }
 
@@ -2017,16 +2020,7 @@ th[aria-sort] .data-table__sort {
    targets never overlap. */
 @media (pointer: coarse) {
   .data-table__expand-toggle {
-    position: relative;
-  }
-
-  .data-table__expand-toggle::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: var(--data-table-expand-width);
-    height: var(--data-table-row-height);
-    translate: -50% -50%;
+    --press-room-block: calc((var(--data-table-row-height) - var(--data-table-toggle-size)) / 2);
+    --press-room-inline: calc((var(--data-table-expand-width) - var(--data-table-toggle-size)) / 2);
   }
 }

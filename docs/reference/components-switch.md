@@ -22,13 +22,12 @@ something in a form.
 
 ### `SwitchLabels`
 
-The words that follow a switch's state. The library has no default for
-them — a switch without `labels` shows none — so both are given.
+The state words of a `Switch`, shown with `showState`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `on` | `string \| Html` | yes |  | Shown while the switch is checked ("On", "Shown"). |
-| `off` | `string \| Html` | yes |  | Shown while it is not ("Off", "Hidden"). |
+| `on` | `string` | yes | `"On"` | Shown while the switch is checked. |
+| `off` | `string` | yes | `"Off"` | Shown while it is not. |
 
 ### `SwitchProps`
 
@@ -40,7 +39,8 @@ them — a switch without `labels` shows none — so both are given.
 | `checked` | `boolean` |  | `false` | Rendered on. |
 | `disabled` | `boolean` |  |  | Cannot be used, and is left out of the submit. |
 | `label` | `string \| Html` |  |  | The words beside the track; they name the switch. |
-| `labels` | `SwitchLabels` |  |  | Words that follow the checked state ("On" / "Off", "Shown" / "Hidden"): both are rendered and CSS shows the one that matches, so the word agrees with the control at every moment with no script and no re-render. Alone, the word is the switch's label. Beside a `label`, the label stays the switch's name and the word is a visual echo of the state (hidden from assistive tech, which announces checked/unchecked). |
+| `showState` | `boolean` |  | `false` | Show a word that follows the checked state (`labels`: "On" / "Off" unless replaced): both are rendered and CSS shows the one that matches, so the word agrees with the control at every moment with no script and no re-render. Alone, the word is the switch's label. Beside a `label`, the label stays the switch's name and the word is a visual echo of the state (hidden from assistive tech, which announces checked/unchecked). |
+| `labels` | `Partial<SwitchLabels>` |  |  | The state words `showState` shows ("Shown" / "Hidden"), any subset replaced; without `showState` none are drawn. |
 | `hint` | `string \| Html` |  |  | Secondary line under the label explaining the consequence; the switch's description, not part of its name. |
 | `size` | `InputSize` |  | `"md"` | The track's size and the label's type, from `--control-height-<size>`. |
 | `required` | `boolean` |  |  | The switch must be on to submit (a consent): the checkbox carries `required`. |
@@ -50,6 +50,10 @@ them — a switch without `labels` shows none — so both are given.
 | `ariaLabel` | `string` |  |  | Accessible name when there is no visible label (a table cell); wins over `label` and `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of a visible label outside the switch (a FormField passes it) → `aria-labelledby`. The switch's own `label` follows it in the name. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. |
+
+## Constants
+
+- `SWITCH_LABELS`: `SwitchLabels` — English defaults of [`SwitchLabels`](#switchlabels).
 
 ## Usage
 
@@ -81,10 +85,10 @@ Switch({
 
 ### A word that follows the state
 
-Both words are rendered; CSS shows the one matching the checkbox, so no script swaps the text.
+Both words are rendered (`labels` replaces On and Off); CSS shows the one matching the checkbox, so no script swaps the text.
 
 ```ts
-Switch({ name: "analytics", checked: true, labels: { on: "On", off: "Off" } })
+Switch({ name: "analytics", checked: true, showState: true })
 ```
 
 ```html

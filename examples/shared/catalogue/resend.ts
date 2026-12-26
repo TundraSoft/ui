@@ -2,10 +2,11 @@
 import { html } from "@tundralibs/rapid/ui";
 import { Otp } from "../../../components/otp/otp.ts";
 import { Resend } from "../../../components/resend/resend.ts";
+import { CsrfField } from "../../../components/form/form.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "resend",
     cases: [
@@ -31,7 +32,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf(
         "Otp({ resend }) — under the cells, posting the surrounding form to its own route (#cat-otp-resend)",
-        html`<form method="post" action="?verify">${
+        html`<form method="post" action="?verify">${CsrfField({ token: routes.csrfToken })}${
           Otp({
             id: "cat-otp-resend",
             name: "code",

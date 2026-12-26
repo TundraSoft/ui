@@ -39,15 +39,18 @@ export type CardStackChoice = "keep" | "skip";
 export type CardStackCard = {
   /** Posted as `card` with the choice; also the card's id suffix (`<stack id>-card-<id>`). */
   id: string;
+  /** The card's body. */
   content: Html;
   /** Plain text the announcements name the card by. @default the card's first heading, else "Card n" */
   label?: string;
 };
 
 export type CardStackProps = {
+  /** The root's id, and the base of the deck's inner ids (`<id>-label`, `<id>-result`, `<id>-card-<card id>`). */
   id: string;
   /** Visible name of the deck: "Review expiring links". */
   label: string;
+  /** The cards in deck order, the first on top; without any the deck shows as done. */
   cards: CardStackCard[];
   /**
    * Where each card's choice posts: every card holds a small POST form with
@@ -66,8 +69,12 @@ export type CardStackProps = {
   target?: string;
   /** How the reply replaces the target (`data-swap`). */
   swap?: "outer" | "append" | "prepend";
+  /**
+   * With `action`: the CSRF token each card's form posts as a hidden field, for
+   * a post without the runtime's header.
+   */
   csrfToken?: string;
-  /** @default "_csrf" */
+  /** The name of the hidden field that carries `csrfToken`. @default "_csrf" */
   csrfField?: string;
   /** Shown with "All done" once every card is decided: a "Start over" link, a summary. */
   reset?: Html;

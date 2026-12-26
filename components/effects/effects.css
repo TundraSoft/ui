@@ -619,7 +619,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .swipe-row__card:hover {
-    background: var(--color-surface-sunken);
+    @mixin hover-ground;
   }
 }
 
@@ -700,7 +700,7 @@
 }
 
 .effect-decode__glyphs {
-  color: var(--effect-decode-color, var(--color-accent));
+  color: var(--decode-color, var(--color-accent));
 }
 
 .effect-decode__rest {
@@ -730,7 +730,7 @@
   user-select: none;
 }
 
-.swipe-row--actions.is-swipe-dragging .swipe-row__card {
+.swipe-row--actions.is-dragging .swipe-row__card {
   cursor: grabbing;
 }
 

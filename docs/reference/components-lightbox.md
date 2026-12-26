@@ -42,8 +42,8 @@ A thumbnail that opens its `Lightbox` — and is a plain link to the image witho
 | `src` | `string` | yes |  | The full-size image. |
 | `srcset` | `string` |  |  | Larger and smaller files of the same image (`srcset`); the browser picks one for the screen. |
 | `sizes` | `string` |  | `"100vw"` with a `srcset` | How wide the image shows (`sizes`), for `srcset`. |
-| `alt` | `string` | yes |  |  |
-| `caption` | `string \| Html` |  |  |  |
+| `alt` | `string` | yes |  | The image's alternative text, also read out when the image changes. |
+| `caption` | `string \| Html` |  |  | Text or markup under the image; without it there is none. |
 
 ### `LightboxLabels`
 
@@ -63,8 +63,8 @@ The words a `Lightbox` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
-| `items` | `LightboxItem[]` | yes |  |  |
+| `id` | `string` | yes |  | The `<dialog>`'s id, which `LightboxLink`'s `controls` names. |
+| `items` | `LightboxItem[]` | yes |  | The images, in the order previous and next walk them. |
 | `ariaLabel` | `string` |  | `labels.label`, "Image viewer" | Accessible name of the dialog. |
 | `labels` | `Partial<LightboxLabels>` |  |  | Built-in text, any subset replaced (see [`LightboxLabels`](#lightboxlabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -152,4 +152,4 @@ Events it fires (all bubble; `preventDefault()` on one that can be cancelled sto
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
 | `lightbox:close` |  |  | on the dialog once it has closed |
-| `lightbox:open` |  | `opener` | on the dialog once it is open |
+| `lightbox:open` |  | `trigger` | on the dialog once it is open |

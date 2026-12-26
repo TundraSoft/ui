@@ -10,6 +10,7 @@ export type AvatarSize = "sm" | "md" | "lg";
 export type AvatarStatus = "online" | "away" | "busy" | "offline";
 
 export type AvatarProps = {
+  /** The picture's URL; without it `initials` show. */
   src?: string;
   /** Whose picture it is; with initials it is what a screen reader hears instead of the letters. */
   alt?: string;
@@ -18,23 +19,25 @@ export type AvatarProps = {
    * initials, or markup (an icon for a pending invite, a removed person).
    */
   initials?: string | Html;
+  /** The circle's diameter: `sm` 2rem, `md` 2.5rem, `lg` 3.5rem. @default "md" */
   size?: AvatarSize;
   /** A presence dot — green, amber, red or grey — with its name for screen readers. */
   status?: AvatarStatus;
   /** Built-in text, any subset replaced (see {@link AvatarLabels}). */
   labels?: Partial<AvatarLabels>;
+  /** Extra attributes on the avatar's `<span>`; a `class` merges. */
   attrs?: Attrs;
 };
 
 /** The words an `Avatar` prints of its own: what a screen reader hears for each presence dot. */
 export type AvatarLabels = {
-  /** @default "Online" */
+  /** What a screen reader hears for the `online` dot. @default "Online" */
   online: string;
-  /** @default "Away" */
+  /** What a screen reader hears for the `away` dot. @default "Away" */
   away: string;
-  /** @default "Busy" */
+  /** What a screen reader hears for the `busy` dot. @default "Busy" */
   busy: string;
-  /** @default "Offline" */
+  /** What a screen reader hears for the `offline` dot. @default "Offline" */
   offline: string;
 };
 

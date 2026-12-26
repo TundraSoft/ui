@@ -46,9 +46,9 @@ prints none: its readout is the number, `format`'s words or `unit`.)
 | `ariaLabel` | `string` |  |  | Accessible name when nothing visible names the slider: of the input, or of the pair of thumbs when `range` is set. Wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names the slider (a FormField passes it). A range takes it on the pair, and each thumb is that label followed by its own word ("Price From"). |
 | `showValue` | `boolean` |  | `true` when `label` is set | Show the live value without a label of the slider's own — for a Slider inside a `FormField`, whose label already names it. The value sits at the end of the row above the track. |
-| `min` | `number` |  | `0` |  |
-| `max` | `number` |  | `100` |  |
-| `step` | `number` |  | `1` |  |
+| `min` | `number` |  | `0` | The lowest value of the track. |
+| `max` | `number` |  | `100` | The highest value of the track. |
+| `step` | `number` |  | `1` | The distance between the values a thumb can take. |
 | `value` | `number` |  | min | The value; the lower one of a range. |
 | `range` | `boolean` |  |  | Two thumbs on one track: a second native range input (`<id>-end`, posted as `<name>_end`) holds the upper value, and the fill is painted between the two. Each thumb is a real input, so keyboard, touch and form submission are the browser's own. Without the script the page shows the two inputs as labelled rows. |
 | `valueEnd` | `number` |  | max | The upper value of a range. |

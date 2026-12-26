@@ -8,12 +8,15 @@ import type { InputSize } from "../input/input.ts";
 import { Count } from "../badge/badge.ts";
 
 export type SegmentedOption = {
+  /** What the form posts when this option is checked. */
   value: string;
   /** Text, or markup (an icon and words); escaped like any `Html`. */
   label?: string | Html;
   /** A kit icon's name, or any markup. Alone (no `label`) it needs an `ariaLabel`. */
   icon?: IconSlot;
+  /** Accessible name of the option's radio; an option with an `icon` and no `label` needs it. */
   ariaLabel?: string;
+  /** This option cannot be picked. */
   disabled?: boolean;
   /** A number after the label (how many rows the option would show): plain, or markup (a compact figure). */
   count?: number | string | Html;
@@ -33,12 +36,17 @@ export type SegmentedOption = {
 export type SegmentedIndicator = "glide" | "clip";
 
 export type SegmentedProps = {
+  /** The group's id; the radios are `<id>-0`, `<id>-1`, … */
   id: string;
+  /** The field name the checked option is posted under. */
   name: string;
+  /** The options, in order. */
   options: SegmentedOption[];
+  /** The `value` of the checked option; without it none is checked. */
   value?: string;
   /** The control's height, as `Input({ size })`: exactly `--control-height-<size>`. @default "md" */
   size?: InputSize;
+  /** Fills the container's width, the options sharing it equally; without it the control is as wide as its options. */
   block?: boolean;
   /**
    * One option must be picked: every radio carries `required`, so the
@@ -52,7 +60,7 @@ export type SegmentedProps = {
   invalid?: boolean;
   /** Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. */
   describedBy?: string;
-  /** @default "glide" */
+  /** How the checked option is shown changing (see {@link SegmentedIndicator}). @default "glide" */
   indicator?: SegmentedIndicator;
   /** The group's accessible name when no visible label names it; wins over `labelledBy`. */
   ariaLabel?: string;
@@ -63,6 +71,7 @@ export type SegmentedProps = {
   /** Extra attributes on every radio, e.g. `data-table-filter` for filter.js
    * or `data-view-target` for view-switch.js. */
   inputAttrs?: Attrs;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

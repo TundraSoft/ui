@@ -31,6 +31,7 @@ export type GridGap = "sm" | "md" | "lg";
 export type GridItemSize = "sm" | "md" | "lg";
 
 export type GridProps = {
+  /** The cells, in order, usually one `GridCol` each. */
   items: Html[];
   /**
    * Below 768px the grid is one column (every item full width) unless
@@ -47,6 +48,7 @@ export type GridProps = {
    * are not cards (stats, links, logos); a set of cards is a `CardGrid`.
    */
   minItem?: GridItemSize;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -77,6 +79,7 @@ export type GridColProps = {
    * (`col-xs-N` … `col-xxl-N`): `{ xs: 6, md: 4, xl: 3 }`.
    */
   span?: GridColSpan | GridColSpans;
+  /** What the cell holds. */
   content: Html;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;

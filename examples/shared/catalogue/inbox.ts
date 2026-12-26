@@ -37,7 +37,7 @@ export const inboxSamples: InboxEntry[] = [
   {
     id: "n3",
     href: "#cat-inbox",
-    text: html`<b>Brevily</b> reported a checkbox tick that shrinks`,
+    text: html`<b>Acme</b> reported a checkbox tick that shrinks`,
     time: "1 h ago",
     unread: true,
     avatar: avatar("BR"),
@@ -100,6 +100,7 @@ export function inboxReadRows(inbox: string): Html {
 const inboxActions = (routes: DemoRoutes, inbox: string) => ({
   action: routes.inboxRead(inbox),
   markAllAction: routes.inboxReadAll(inbox),
+  csrfToken: routes.csrfToken,
 });
 
 /** The stand-in replies of a static page: one per row it can mark read, plus mark all. */
@@ -189,7 +190,12 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
       caseOf(
         "InboxItem — the fragment a route answers with: unread (with its mark-as-read form) and read",
         html`<div class="cat-inbox-width inbox inbox--inline" data-view="all">${
-          InboxItem({ ...inboxSamples[0], inbox: "cat-inbox-items", action: routes.inboxRead("cat-inbox-items") })
+          InboxItem({
+            csrfToken: routes.csrfToken,
+            ...inboxSamples[0],
+            inbox: "cat-inbox-items",
+            action: routes.inboxRead("cat-inbox-items"),
+          })
         }${InboxItem({ ...inboxSamples[3], inbox: "cat-inbox-items" })}</div>`,
       ),
     ],

@@ -30,6 +30,7 @@ export function bannerDismissed(cookieHeader: string | null | undefined, storage
 }
 
 export type BannerProps = {
+  /** The strip's `id`, on its root. */
   id?: string;
   /** Colour. `accent` is the brand strip — a launch, a promotion. @default "neutral" */
   tone?: BannerTone;

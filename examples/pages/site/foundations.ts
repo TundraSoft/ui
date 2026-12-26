@@ -266,7 +266,7 @@ export async function typographyPage(page: SitePage, tokens: Token[]): Promise<H
               <li>Nested <em>inline</em> styles stay readable.</li>
             </ul>
             <blockquote>A quote sits on the accent rule.</blockquote>
-            <p>Press ${ShortcutKeys({ keys: "⌘+K" })} to open a palette.</p>
+            <p>Press ${ShortcutKeys({ keys: "mod+K" })} to open a palette.</p>
           `,
         }),
       }),

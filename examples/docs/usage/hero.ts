@@ -13,7 +13,7 @@ export const usage: Record<string, UsageExample[]> = {
         Hero({
           eyebrow: "Invoicing for small teams",
           title: "Get paid on time, every time.",
-          text: "Send invoices your customers can pay in one click, and let the reminders chase the late ones.",
+          lead: "Send invoices your customers can pay in one click, and let the reminders chase the late ones.",
           actions: html`
             ${Button({ label: "Start free", size: "lg", href: "/signup" })}${Button({
               label: "See a demo",
@@ -34,7 +34,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Hero({
           title: "One place for every invoice",
-          text: "A calmer month end.",
+          lead: "A calmer month end.",
           align: "center",
           ground: "inverse",
           size: "md",
@@ -47,7 +47,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Hero({
           title: "Short links your customers trust",
-          text: "Branded domains, live analytics and a team plan that grows with you.",
+          lead: "Branded domains, live analytics and a team plan that grows with you.",
           align: "center",
           fill: true,
           actions: Button({ label: "Start free", size: "lg", href: "/signup" }),

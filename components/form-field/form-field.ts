@@ -12,6 +12,7 @@ import { resolveLabels } from "../../shared/labels.ts";
  * own props, spelled the same on every control that takes them.)
  */
 export type FieldA11y = {
+  /** The control's id, which the field's `<label for>` points at; empty when the field has no `id`. */
   id: string;
   /** Goes on the control's `aria-describedby`: the error or help id. */
   describedBy?: string;
@@ -61,7 +62,9 @@ export const FORM_FIELD_LABELS: FormFieldLabels = { optional: "(optional)" };
 export type FormFieldLayout = "stacked" | "horizontal";
 
 export type FormFieldProps = {
+  /** The control's id: the label's `for`, and the base of the `<id>-label`, `<id>-help` and `<id>-error` ids. Without it none of them are wired. */
   id?: string;
+  /** The field's visible label; without it the field has none. */
   label?: string | Html;
   /**
    * Marks the label with "*" and, when `control` is a function, hands
@@ -74,6 +77,7 @@ export type FormFieldProps = {
    * ("(optional)", `labels.optional`) and leave the required ones plain.
    */
   optional?: boolean;
+  /** Text under the control that describes it; an `error` takes its place. */
   help?: string | Html;
   /** Set this from `RapidFormError.fields[name]` (§6) to show a field error
    * instead of the help text. */
@@ -86,10 +90,11 @@ export type FormFieldProps = {
   control: Html | ((a11y: FieldA11y) => Html);
   /** Span at the `md` breakpoint inside a `.form-grid`: 12 (default), 6, 4, 3. */
   span?: 12 | 6 | 4 | 3;
-  /** @default "stacked" */
+  /** Where the label sits: above the control, or beside it from 768px (see {@link FormFieldLayout}). @default "stacked" */
   layout?: FormFieldLayout;
   /** Built-in text, any subset replaced (see {@link FormFieldLabels}). */
   labels?: Partial<FormFieldLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

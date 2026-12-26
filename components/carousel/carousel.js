@@ -8,9 +8,10 @@
  * end-state of the buttons stay right however it got there.
  * `data-carousel-loop` wraps at the ends; `data-carousel-autoplay="<ms>"`
  * advances on a timer that pauses while the region is hovered or holds
- * focus, and while it is off screen. Its `[data-carousel-rotate]` button
- * stops it for good (the root gets `data-carousel-stopped`; the button is
- * renamed `data-label-start`) and starts it again: that start holds, with
+ * focus, and while it is off screen. Its `[data-pause]` button (the kit's
+ * pause control, shared/js/pause.js: `aria-pressed="true"` is paused) stops
+ * it for good (the root gets `data-carousel-stopped`) and starts it again:
+ * that start holds, with
  * the pointer and focus still on the button, until either next enters the
  * slides. A slide change is announced once the track settles (`uiLive`, in
  * the words of `data-label-position`) — never while the slides rotate by
@@ -373,7 +374,7 @@
       focused: false,
       visible: true,
       stopped: false,
-      started: false, // by hand, on the start button
+      started: false, // by hand, the pause button pressed again
       asked: false, // the move under way was asked for
       first: 0,
       timer: 0,
@@ -456,25 +457,21 @@
     ask(root, (row ? state.get(root).first : current(root)) + by);
   }
 
-  /** The stop / start button: a person's stop holds whatever the pointer does next. */
+  /** The pause button (pause.js has just flipped it): a person's stop holds whatever the pointer does next. */
   function toggleRotation(root, button) {
     const s = state.get(root);
     if (!s) return;
-    s.stopped = !s.stopped;
+    s.stopped = button.getAttribute("aria-pressed") === "true";
     s.started = !s.stopped;
     root.toggleAttribute("data-carousel-stopped", s.stopped);
-    const name = root.getAttribute(s.stopped ? "data-label-start" : "data-label-stop");
-    if (name) button.setAttribute("aria-label", name);
     schedule(root);
   }
 
   document.addEventListener("click", (event) => {
-    const rotate = event.target.closest?.("[data-carousel-rotate]");
-    if (rotate) {
-      const root = rotate.closest("[data-carousel]");
-      if (root) toggleRotation(root, rotate);
-      return;
-    }
+    const rotate = event.target.closest?.("[data-pause]");
+    const turning = rotate?.closest("[data-carousel]");
+    // Not a marquee's own button on a slide.
+    if (turning && !rotate.closest("[data-carousel-track]")) return toggleRotation(turning, rotate);
     const prev = event.target.closest?.("[data-carousel-prev]");
     const next = event.target.closest?.("[data-carousel-next]");
     const dot = event.target.closest?.("[data-carousel-to]");
@@ -485,7 +482,7 @@
   });
 
   const OWN = "[data-carousel-track], [data-carousel-prev], [data-carousel-next], [data-carousel-to], " +
-    "[data-carousel-rotate]";
+    ".carousel__rotate";
   document.addEventListener("keydown", (event) => {
     if (!event.target.matches?.(OWN)) return;
     const root = event.target.closest("[data-carousel]");

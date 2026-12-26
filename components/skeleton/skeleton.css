@@ -38,6 +38,11 @@
   animation: skeleton-shimmer 1.3s linear infinite;
 }
 
+/* A heading's own width; a step, below, replaces it. */
+.skeleton--title {
+  width: 60%;
+}
+
 /* Width steps — the template picks one of these instead of emitting an
    inline width (CSP). */
 .skeleton--w-xs {
@@ -74,7 +79,6 @@
 
 .skeleton--title {
   height: 12px;
-  width: 60%;
 }
 
 .skeleton--block {

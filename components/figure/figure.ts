@@ -9,8 +9,14 @@ export type FigureSize = "sm" | "md" | "lg";
 export type FigureProps = {
   /** An image, a video, a chart. */
   media: Html;
+  /** Text under the media, in a `<figcaption>`. Without it there is none. */
   caption?: string | Html;
+  /**
+   * Where the figure sits in its container, see {@link FigureAlign}; `center` also centres the caption.
+   * @default "start"
+   */
   align?: FigureAlign;
+  /** The figure's widest: `sm` 20rem, `md` 32rem, `lg` 48rem. Without it the figure may be as wide as its container. */
   size?: FigureSize;
   /**
    * Clip the media to the figure's rounded box (and paint the sunken
@@ -19,6 +25,7 @@ export type FigureProps = {
    * mockup, a rounded card), which the clip would cut square. @default true
    */
   clip?: boolean;
+  /** Extra attributes on the `<figure>`; a `class` merges. */
   attrs?: Attrs;
 };
 

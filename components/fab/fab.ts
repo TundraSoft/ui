@@ -13,6 +13,7 @@ export type FabSize = ControlSize;
 export type FabAction = {
   /** Shown beside the action's round button, and its accessible name. */
   label: string;
+  /** The glyph in the action's round button, a kit icon name or your own `Html`. */
   icon: IconSlot;
   /** A link; otherwise a button (hook it up through `attrs`). */
   href?: string;
@@ -23,7 +24,9 @@ export type FabAction = {
 };
 
 export type FabProps = {
+  /** The button's id; with `actions` the menu (`<id>-menu`) and wrapper (`<id>-dial`) take theirs from it. */
   id?: string;
+  /** The glyph in the button, a kit icon name or your own `Html`. */
   icon: IconSlot;
   /** The accessible name; shown beside the icon when `extended`. */
   label: string;
@@ -31,9 +34,14 @@ export type FabProps = {
   extended?: boolean;
   /** Makes it a link. Ignored with `actions`. */
   href?: string;
+  /**
+   * Where along the bottom of the screen the button sits; `start` and `end` swap
+   * sides in a right-to-left page. @default "end"
+   */
   position?: FabPosition;
+  /** The button's colour. @default "primary" */
   variant?: FabVariant;
-  /** @default "md" */
+  /** The button's diameter (see {@link FabSize}). @default "md" */
   size?: FabSize;
   /** fab.js hides it while the page scrolls down and shows it on the way up; keyboard focus brings it back. */
   hideOnScroll?: boolean;

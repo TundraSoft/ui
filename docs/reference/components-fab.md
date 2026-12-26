@@ -50,7 +50,7 @@ One action of a speed dial (`Fab({ actions })`).
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `label` | `string` | yes |  | Shown beside the action's round button, and its accessible name. |
-| `icon` | `IconSlot` | yes |  |  |
+| `icon` | `IconSlot` | yes |  | The glyph in the action's round button, a kit icon name or your own `Html`. |
 | `href` | `string` |  |  | A link; otherwise a button (hook it up through `attrs`). |
 | `disabled` | `boolean` |  |  | Off: announced as unavailable, dimmed, a press does nothing. |
 | `attrs` | `Attrs` |  |  | Attributes on the action's link or button. |
@@ -59,14 +59,14 @@ One action of a speed dial (`Fab({ actions })`).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `icon` | `IconSlot` | yes |  |  |
+| `id` | `string` |  |  | The button's id; with `actions` the menu (`<id>-menu`) and wrapper (`<id>-dial`) take theirs from it. |
+| `icon` | `IconSlot` | yes |  | The glyph in the button, a kit icon name or your own `Html`. |
 | `label` | `string` | yes |  | The accessible name; shown beside the icon when `extended`. |
 | `extended` | `boolean` |  |  | A pill with the label visible. |
 | `href` | `string` |  |  | Makes it a link. Ignored with `actions`. |
-| `position` | `FabPosition` |  |  |  |
-| `variant` | `FabVariant` |  |  |  |
-| `size` | `FabSize` |  | `"md"` |  |
+| `position` | `FabPosition` |  | `"end"` | Where along the bottom of the screen the button sits; `start` and `end` swap sides in a right-to-left page. |
+| `variant` | `FabVariant` |  | `"primary"` | The button's colour. |
+| `size` | `FabSize` |  | `"md"` | The button's diameter (see [`FabSize`](#fabsize)). |
 | `hideOnScroll` | `boolean` |  |  | fab.js hides it while the page scrolls down and shows it on the way up; keyboard focus brings it back. |
 | `actions` | `FabAction[]` |  |  | A speed dial: two to five secondary actions the button opens, stacked above it, each a labelled round button (`actions[0]` nearest the FAB). The FAB is then a menu button (`aria-haspopup="menu"`, `aria-expanded`): a click, Enter, Space or ↑/↓ opens the menu with focus on the first action; ↑/↓ walk it (wrapping), Home/End jump, Escape or a press outside closes it and focus returns to the FAB, Tab closes it and moves on. Its icon turns 45° while open (a plus becomes a ×; `--fab-dial-turn` retunes it). Without the script the actions are shown as a plain list of links and buttons. `attrs` (and `fab--static`) then go on the `.fab-dial` wrapper, which is what sits in the corner. Give it an `id`; without one it is made from the label, so two dials with the same label need their own. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |

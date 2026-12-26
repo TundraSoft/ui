@@ -45,6 +45,17 @@
   box-shadow: var(--shadow-inset-top), var(--shadow-lg);
 }
 
+/* The ground of anything plain under the pointer: a row, an option, a menu
+   link, a ghost button. `--color-hover` is unset by default, on purpose, and
+   this is the one token read with a fallback: a value on :root would be
+   worked out there, and a region that sets --color-surface-sunken for itself
+   (a dark sidebar, an inverse band) would hover in the page's colour. Unset,
+   a hover is the sunken surface of where the element is; set on :root or on
+   a region, it is the hover ground there. */
+@define-mixin hover-ground {
+  background: var(--color-hover, var(--color-surface-sunken));
+}
+
 /* Press feedback for a small control: it gives a little under the finger.
    `scale` (not transform) so it composes with a translate or a mirrored
    icon the control already has. The element still declares the transition
@@ -54,6 +65,16 @@
   &:active:where(:not(:disabled, [aria-disabled="true"])) {
     scale: $scale;
   }
+}
+
+/* A row read as a control (a list option, a tab, a navbar link): its block
+   padding moves with the control height of its size, so the row grows and
+   shrinks by what a field beside it does ([data-density], or a theme that
+   sets the height outright). At the base height the padding is $pad. Write
+   it after a `padding` shorthand. The sum is here, on the row, and not a
+   token: a custom property resolves where it is declared. */
+@define-mixin density-row $size, $pad {
+  padding-block: calc($pad + (var(--control-height-$(size)) - var(--control-height-$(size)-base)) / 2);
 }
 
 /* An icon-only close button: a 24px target (WCAG 2.5.8) around a smaller
@@ -94,7 +115,7 @@
   transition: scale var(--duration-fast) var(--ease-out);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--color-surface-sunken);
+    @mixin hover-ground;
     color: var(--color-text);
   }
 
@@ -110,6 +131,25 @@
   }
 }
 
+/* A 44px target around a small control on a touch screen (styles/shared.css
+   lists them): an empty ::before centred on it. `$inline` is how far it may
+   reach sideways where the row does not say (`--press-room-inline`). */
+@define-mixin press-area $inline {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    /* Physical on purpose: centred either way, no right-to-left rule. */
+    top: 50%;
+    left: 50%;
+    width: max(100%, min(var(--control-height-lg-base), 100% + 2 * var(--press-room-inline, $inline)));
+    height: max(100%, min(var(--control-height-lg-base), 100% + 2 * var(--press-room-block,
+      var(--control-height-lg-base))));
+    translate: -50% -50%;
+  }
+}
+
 /* Hidden from sight, read by screen readers (`.sr-only` and every
    component's own visually hidden text). */
 @define-mixin visually-hidden {
@@ -122,6 +162,70 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Select all, above the rows where the header row is out of sight (phone
+   cards here, an Explorer's tiles in explorer.css): that row stays there
+   for assistive technology's sake, but its selection cell is shown, with
+   its words, so there is a visible (and focus-visible) select-all. */
+@define-mixin data-table-select-all {
+  .data-table__table thead {
+    display: block;
+    white-space: normal;
+  }
+
+  .data-table__table thead > tr:first-child {
+    display: flex;
+    margin: 0 0 var(--space-3);
+  }
+
+  .data-table__table thead > tr:first-child > th:not(.data-table__select) {
+    @mixin visually-hidden;
+  }
+
+  .data-table__table thead th.data-table__select {
+    position: static;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: transparent;
+  }
+
+  .data-table__table thead .data-table__select-hit {
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline: calc((var(--data-table-select-hit) - var(--data-table-check-size)) / 2) var(--space-2);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--color-text);
+  }
+
+  .data-table__table thead .data-table__select-all-text {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  /* On one line with "Sort by", which keeps to the line's end. Not on a
+     phone: the two do not fit side by side in every language. */
+  @media screen and (min-width: 576px) {
+    .data-table__sort-by > :is(.data-table__sort-pick, .data-table__sort-fold) {
+      margin-block-end: calc(-1 * var(--control-height-md));
+    }
+
+    .data-table__sort-by ~ .data-table__table thead > tr:first-child {
+      align-items: center;
+      min-height: var(--control-height-md);
+    }
+  }
 }
 
 /* The current page in a navigation list (Menu, Tree, ListGroup): an

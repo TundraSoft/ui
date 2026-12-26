@@ -59,12 +59,12 @@ The text a `LikeButton` prints of its own.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Needed for the liquid's clip path to be unique, and for the count to roll across a swap. |
-| `pressed` | `boolean` |  |  |  |
+| `pressed` | `boolean` |  |  | Whether it starts pressed (`aria-pressed`); with `name` it also sets the value the next post asks for. |
 | `count` | `number` |  |  | A count beside the shape; it rolls up or down with a press. |
 | `showLabel` | `boolean` |  |  | Show `labels.like` as visible text too (otherwise it is the hidden name). |
-| `effect` | `LikeButtonEffect` |  | `"liquid"` |  |
-| `shape` | `LikeButtonShape` |  | `"heart"` |  |
-| `size` | `LikeButtonSize` |  | `"md"` |  |
+| `effect` | `LikeButtonEffect` |  | `"liquid"` | How a press shows (see [`LikeButtonEffect`](#likebuttoneffect)). |
+| `shape` | `LikeButtonShape` |  | `"heart"` | The shape the button draws. |
+| `size` | `LikeButtonSize` |  | `"md"` | The button's height and the shape's size. |
 | `disabled` | `boolean` |  |  | Off: dimmed, no hover, a press does nothing (it is a disabled `<button>`). |
 | `name` | `string` |  |  | Make it a submit button of the form around it: it posts `name` with "1" to like and "0" to unlike (the value is the change it asks for). Inside a `form[data-action]` rAPId posts it without a reload; the button flips at once and the server's reply has the last word. |
 | `labels` | `Partial<LikeButtonLabels>` |  |  | Built-in text; see `LikeButtonLabels`. |

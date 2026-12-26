@@ -3,8 +3,10 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { pad } from "../../shared/pad.ts";
 import { nameAttrs } from "../form-field/form-field.ts";
 import type { InputSize } from "../input/input.ts";
+import { ClearButton } from "../../shared/clear.ts";
 
 /**
  * What this one picker reports (through the validator, or the browser's
@@ -17,6 +19,8 @@ import type { InputSize } from "../input/input.ts";
 export type TimePickerMessages = {
   /** Hours without minutes, or the other way round. Default `labels.incomplete`. */
   incomplete?: string;
+  /** Digits that are no time ("25:75"). Default `labels.impossible`. */
+  impossible?: string;
   /** Before `min`; `{min}` is filled. Default `labels.min`. */
   min?: string;
   /** After `max`; `{max}` is filled. Default `labels.max`. */
@@ -25,11 +29,11 @@ export type TimePickerMessages = {
 
 /** The text `TimePicker` prints of its own. */
 export type TimePickerLabels = {
-  /** Accessible name of the hours segment. Default "Hours". */
+  /** Accessible name of the hours part. Default "Hours". */
   hours: string;
-  /** Accessible name of the minutes segment. Default "Minutes". */
+  /** Accessible name of the minutes part. Default "Minutes". */
   minutes: string;
-  /** Placeholder of an empty segment. Default "--". */
+  /** Placeholder of an empty part. Default "--". */
   placeholder: string;
   /** Accessible name of the button that opens the slot list. Default "Choose a time". */
   toggle: string;
@@ -41,11 +45,13 @@ export type TimePickerLabels = {
   required: string;
   /** Reported for hours without minutes, or the other way round. Default "Enter hours and minutes." */
   incomplete: string;
+  /** Reported for digits that are no time ("25:75"); they stay as typed and nothing is posted. Default "That time does not exist." */
+  impossible: string;
   /** Reported for a time before `min`; `{min}` is filled. Default "Pick {min} or later." */
   min: string;
   /** Reported for a time after `max`; `{max}` is filled. Default "Pick {max} or earlier." */
   max: string;
-  /** `hour12`: accessible name of the AM/PM segment. Default "AM or PM". */
+  /** `hour12`: accessible name of the AM/PM part. Default "AM or PM". */
   meridiem: string;
   /** `hour12`: the morning half. Default "AM". */
   am: string;
@@ -65,6 +71,7 @@ export const TIME_PICKER_LABELS: TimePickerLabels = {
   listOf: "{name}: times",
   required: "Enter a time.",
   incomplete: "Enter hours and minutes.",
+  impossible: "That time does not exist.",
   min: "Pick {min} or later.",
   max: "Pick {max} or earlier.",
   meridiem: "AM or PM",
@@ -75,8 +82,8 @@ export const TIME_PICKER_LABELS: TimePickerLabels = {
 
 export type TimePickerProps = {
   /**
-   * Required: goes on the hours segment (so a label's `for` reaches it);
-   * the minutes segment, the slot list and the value input derive theirs
+   * Required: goes on the hours part (so a label's `for` reaches it);
+   * the minutes part, the slot list and the value input derive theirs
    * from it (`<id>-minute`, `<id>-list`, `<id>-value`).
    */
   id: string;
@@ -95,22 +102,24 @@ export type TimePickerProps = {
   min?: string;
   /** Latest time accepted, ISO `HH:MM`. */
   max?: string;
+  /** A time must be entered; `requiredMessage` words the report. */
   required?: boolean;
   /** This field's wording for an empty required time. @default `labels.required` */
   requiredMessage?: string;
+  /** Disables the parts, the slot button and the value input; nothing is posted. */
   disabled?: boolean;
   /**
-   * The time shows and posts but cannot be changed: the segments are
+   * The time shows and posts but cannot be changed: the parts are
    * read-only and there is no slot list and no clear button.
    */
   readonly?: boolean;
   /** Paint the error state (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
-  /** Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment (and the no-script time field). */
+  /** Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours part (and the no-script time field). */
   describedBy?: string;
   /**
    * Id of the visible label that names the field (a FormField passes it):
-   * the group's `aria-labelledby`, each segment's before its own name
+   * the group's `aria-labelledby`, each part's before its own name
    * ("Start time Minutes"), and that of the native field a page without
    * the script shows.
    */
@@ -122,7 +131,7 @@ export type TimePickerProps = {
   /** Which edge of the field the slot list aligns to. */
   align?: "start" | "end";
   /**
-   * A 12-hour clock: the hours segment runs 1–12 and an AM/PM segment
+   * A 12-hour clock: the hours part runs 1–12 and an AM/PM part
    * follows the minutes (A or P, ↑/↓ or a click switch it); the slots
    * read "9:30 AM". The value still posts as 24-hour ISO `HH:MM`, so the
    * server reads the same field either way. @default false
@@ -131,7 +140,7 @@ export type TimePickerProps = {
   /** The field's height and type, as `Input({ size })`. @default "md" */
   size?: InputSize;
   /**
-   * A × in the field while it holds a time: it empties both segments,
+   * A × in the field while it holds a time: it empties both parts,
    * fires `change` and returns focus to the hours. @default false
    */
   clearable?: boolean;
@@ -150,8 +159,6 @@ export function timeToMinutes(value?: string): number | undefined {
   const m = value ? TIME_RE.exec(value) : null;
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
 }
-
-const pad = (n: number) => String(n).padStart(2, "0");
 
 /** 570 → `"09:30"` (wraps into one day). */
 export function minutesToTime(total: number): string {
@@ -181,8 +188,8 @@ export function formatTime12(value: string, am = "AM", pm = "PM"): string {
 const MIN_SLOT_STEP = 5;
 
 /**
- * A time: two typeable segments (hours, minutes; `hour12` adds AM/PM) and a popover of
- * slots every `step` minutes. Keyboard first — digits fill a segment and
+ * A time: two typeable parts (hours, minutes; `hour12` adds AM/PM) and a popover of
+ * slots every `step` minutes. Keyboard first — digits fill a part and
  * jump to the next, ↑/↓ step it, PageUp/PageDown move by `step`, `:`
  * jumps to minutes, Alt+↓ opens the slots (where ↑/↓, Home/End and typed
  * digits move, Enter picks). The value posts as ISO `HH:MM` under `name`.
@@ -190,8 +197,8 @@ const MIN_SLOT_STEP = 5;
  * Progressive: the markup's value input is a native `<input type="time">`
  * carrying `name`, `min`, `max` and `required`, which is what a no-JS page
  * shows and submits; timepicker.js turns it into a hidden input and keeps
- * it in step with the segments, and reports `required` / `min` / `max`
- * as a custom validity on the hours segment so `Form({ validate: true })`
+ * it in step with the parts, and reports `required` / `min` / `max`
+ * as a custom validity on the hours part so `Form({ validate: true })`
  * shows it in the field's error slot. The server must check them too.
  * `timepicker:change` (`detail.value`) fires on the root for every change a
  * person makes.
@@ -203,7 +210,7 @@ export function TimePicker(props: TimePickerProps): Html {
   const value = minutes === undefined ? "" : minutesToTime(minutes);
   const [h24, mm] = value ? value.split(":") : ["", ""];
   const twelve = Boolean(props.hour12);
-  // On a 12-hour clock the hours segment shows 1–12 and the half is its own segment.
+  // On a 12-hour clock the hours part shows 1–12 and the half is its own part.
   const hh = twelve && h24 ? pad(Number(h24) % 12 || 12) : h24;
   const half = twelve && h24 ? (Number(h24) >= 12 ? "pm" : "am") : "";
   const step = props.step ?? 15;
@@ -237,13 +244,13 @@ export function TimePicker(props: TimePickerProps): Html {
     `;
   });
 
-  /** A segment is named by the field's label, then by which part it is (its own `aria-label`). */
+  /** A part is named by the field's label, then by which one it is (its own `aria-label`). */
   const partName = (part: string) => !name && props.labelledBy ? `${props.labelledBy} ${part}` : undefined;
-  const segment = (part: "hour" | "minute", segValue: string) =>
+  const numberPart = (part: "hour" | "minute", segValue: string) =>
     html`
       <input ${renderAttrs({
         id: part === "hour" ? id : `${id}-minute`,
-        class: "timepicker__segment",
+        class: "timepicker__part",
         type: "text",
         inputmode: "numeric",
         autocomplete: "off",
@@ -259,20 +266,27 @@ export function TimePicker(props: TimePickerProps): Html {
         "aria-valuemin": part === "hour" && twelve ? "1" : "0",
         "aria-valuemax": part === "hour" ? (twelve ? "12" : "23") : "59",
         "aria-valuenow": segValue ? String(Number(segValue)) : undefined,
-        "aria-invalid": props.invalid ? "true" : undefined,
+        "aria-invalid": part === "hour" && props.invalid ? "true" : undefined,
         "aria-describedby": part === "hour" ? props.describedBy : undefined,
         disabled: props.disabled ? "" : undefined,
-        "data-segment": part,
-        // The minutes segment never reports: the hours segment carries the
+        "data-timepicker-part": part,
+        // The minutes part never reports: the hours part carries the
         // whole control's validity, and one error slot has one owner.
         "data-validate-skip": part === "minute" ? "" : undefined,
         "data-msg-required": part === "hour" ? props.requiredMessage : undefined,
         "data-msg-incomplete": part === "hour" ? msg.incomplete : undefined,
+        "data-msg-impossible": part === "hour" ? msg.impossible : undefined,
         "data-msg-min": part === "hour" ? msg.min : undefined,
         "data-msg-max": part === "hour" ? msg.max : undefined,
         // The defaults timepicker.js reports when `messages` has no word.
         ...(part === "hour"
-          ? labelAttrs({ required: l.required, incomplete: l.incomplete, min: l.min, max: l.max })
+          ? labelAttrs({
+            required: l.required,
+            incomplete: l.incomplete,
+            impossible: l.impossible,
+            min: l.min,
+            max: l.max,
+          })
           : {}),
       })}>
     `;
@@ -287,12 +301,12 @@ export function TimePicker(props: TimePickerProps): Html {
     "data-timepicker-readonly": props.readonly ? "" : undefined,
   });
 
-  // `hour12`: the AM/PM segment — a spinbutton of two values that never reports (the hours do).
+  // `hour12`: the AM/PM part — a spinbutton of two values that never reports (the hours do).
   const meridiem = twelve
     ? html`<input ${
       renderAttrs({
         id: `${id}-meridiem`,
-        class: "timepicker__segment timepicker__meridiem",
+        class: "timepicker__part timepicker__meridiem",
         type: "text",
         autocomplete: "off",
         maxlength: "2",
@@ -308,23 +322,24 @@ export function TimePicker(props: TimePickerProps): Html {
         "aria-valuenow": half ? (half === "pm" ? "1" : "0") : undefined,
         "aria-valuetext": half ? (half === "pm" ? l.pm : l.am) : undefined,
         disabled: props.disabled ? "" : undefined,
-        "data-segment": "meridiem",
+        "data-timepicker-part": "meridiem",
         "data-validate-skip": "",
         ...labelAttrs({ am: l.am, pm: l.pm }),
       })
     }>`
     : "";
   const clearButton = props.clearable && !props.readonly
-    ? html`
-      <button type="button" class="timepicker__clear" aria-label="${l.clear}"
-        data-timepicker-clear${renderAttrs({
-          hidden: value && !props.disabled ? undefined : "",
-          disabled: props.disabled ? "" : undefined,
-        })}>${Icon("x", { size: 14 })}</button>
-    `
+    ? ClearButton({
+      label: l.clear,
+      class: "timepicker__clear",
+      hook: "data-timepicker-clear",
+      filled: Boolean(value),
+      disabled: props.disabled,
+    })
     : "";
 
-  const toggle = props.readonly ? "" : html`
+  const glyph = Icon("clock", { size: 15 });
+  const toggle = props.readonly ? html`<span class="timepicker__icon" aria-hidden="true">${glyph}</span>` : html`
     <button
       type="button"
       class="timepicker__toggle"
@@ -338,9 +353,7 @@ export function TimePicker(props: TimePickerProps): Html {
         `
         : ""}
     >
-          ${Icon("chevronDown", {
-            size: 15,
-          })}
+          ${glyph}
         </button>
   `;
 
@@ -377,15 +390,13 @@ export function TimePicker(props: TimePickerProps): Html {
         "aria-describedby": props.describedBy,
         "data-timepicker-value": "",
       })}><div class="timepicker__field" role="group" ${renderAttrs(nameAttrs(props))}>
-        <span class="timepicker__icon" aria-hidden="true">${Icon("clock", {
-          size: 15,
-        })}</span>${segment("hour", hh)}<span
+        <span class="timepicker__parts">${numberPart("hour", hh)}<span
           class="timepicker__sep"
           aria-hidden="true"
-        >:</span>${segment(
+        >:</span>${numberPart(
           "minute",
           mm,
-        )}${meridiem}${props.zone
+        )}${meridiem}</span>${props.zone
           ? html`
             <span class="timepicker__zone">${props.zone}</span>
           `

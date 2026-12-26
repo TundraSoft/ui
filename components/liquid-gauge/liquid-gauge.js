@@ -1,5 +1,5 @@
 /*
- * LiquidGauge ([data-liquid-gauge]): uiGauge.set(el, value, valueText?), a
+ * LiquidGauge ([data-liquid-gauge]): uiLiquidGauge.set(el, value, valueText?), a
  * change of `data-value`, a `rapid:push` on `data-live-channel`
  * ({ value, detail?, valueText? }),
  * or a swap that brings in a gauge with the same id — the liquid pours or
@@ -29,7 +29,7 @@
     const svg = gauge.querySelector("[data-liquid]");
     globalThis.uiLiquid.level(svg, fraction);
     const number = gauge.querySelector("[data-rolling-number]");
-    if (number) globalThis.uiRolling?.set(number, fraction);
+    if (number) globalThis.uiRollingNumber?.set(number, fraction);
     if (gauge.id) last.set(gauge.id, v);
   }
 
@@ -69,5 +69,5 @@
     });
   });
 
-  globalThis.uiGauge = { set };
+  globalThis.uiLiquidGauge = { set };
 })();

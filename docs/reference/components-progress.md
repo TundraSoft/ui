@@ -93,9 +93,9 @@ The text `Spinner` carries of its own.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | `number` |  |  | How far along, from 0 to `max`. Leave it out for an indeterminate bar. |
-| `max` | `number` |  | `100` |  |
+| `max` | `number` |  | `100` | The `value` at which the work is complete. |
 | `tone` | `ProgressTone` |  |  | Status colour of the fill. |
-| `size` | `ProgressSize` |  | `"md"` |  |
+| `size` | `ProgressSize` |  | `"md"` | The bar's thickness. |
 | `label` | `string` |  |  | Visible label, above the bar (beside it with `inline`). It names the bar. |
 | `ariaLabel` | `string` |  |  | Accessible name when there is no visible `label`. |
 | `showValue` | `boolean` |  |  | Show the value as text: the percentage, or what `format` returns. |
@@ -112,7 +112,7 @@ The text `Spinner` carries of its own.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | `number` |  |  | How far along, from 0 to `max`. Leave it out for an indeterminate ring. |
-| `max` | `number` |  | `100` |  |
+| `max` | `number` |  | `100` | The `value` at which the work is complete. |
 | `tone` | `ProgressTone` |  |  | Status colour of the arc. |
 | `size` | `ProgressSize` |  | `"md"` | Diameter. |
 | `label` | `string` |  |  | Visible label beside the ring. It names the ring. |
@@ -130,12 +130,12 @@ The text `Spinner` carries of its own.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | `number` | yes |  | The measurement, from `min` to `max`. |
-| `min` | `number` |  | `0` |  |
-| `max` | `number` |  | `100` |  |
+| `min` | `number` |  | `0` | The lowest end of the range. |
+| `max` | `number` |  | `100` | The highest end of the range. |
 | `low` | `number` |  |  | Below this the value is in the low part of the range. |
 | `high` | `number` |  |  | Above this the value is in the high part of the range. |
 | `optimum` | `number` |  |  | The best value. The part of the range it lies in is the good one (drawn in the success colour); the part next to it is the warning colour and the part beyond that the danger colour. Without `low`, `high` and `optimum` every value is good. |
-| `size` | `ProgressSize` |  | `"md"` |  |
+| `size` | `ProgressSize` |  | `"md"` | The gauge's thickness. |
 | `label` | `string` |  |  | Visible label, above the gauge (beside it with `inline`). It names the gauge. |
 | `ariaLabel` | `string` |  |  | Accessible name when there is no visible `label`. |
 | `showValue` | `boolean` |  |  | Show the value as text: the number, or what `format` returns. |
@@ -156,7 +156,7 @@ type SpinnerSize = ControlSize
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `size` | `SpinnerSize` |  | `"md"` |  |
+| `size` | `SpinnerSize` |  | `"md"` | The ring's diameter: `sm` 1rem, `md` 1.5rem, `lg` 2.5rem. |
 | `ariaLabel` | `string` |  | `labels.loading` | The spinner's accessible name (it has no visible text) — say what is loading. |
 | `labels` | `Partial<SpinnerLabels>` |  |  | Built-in text — see [`SpinnerLabels`](#spinnerlabels). |
 | `attrs` | `Attrs` |  |  | Attributes for the element; `class` merges. |

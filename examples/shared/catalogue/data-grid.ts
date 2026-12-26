@@ -37,7 +37,7 @@ export const gridLinks: GridLink[] = [
   {
     id: "spring",
     name: "Spring launch",
-    short: "brv.ly/spring",
+    short: "lnk.test/spring",
     team: "Marketing",
     clicks: 4812,
     week: [3, 5, 4, 8, 9, 7, 10],
@@ -45,16 +45,37 @@ export const gridLinks: GridLink[] = [
   {
     id: "n42",
     name: "Newsletter #42",
-    short: "brv.ly/n42",
+    short: "lnk.test/n42",
     team: "Marketing",
     clicks: 1930,
     week: [9, 7, 6, 4, 3, 3, 2],
   },
-  { id: "web26", name: "Webinar", short: "brv.ly/web26", team: "Marketing", clicks: 1204, week: [1, 2, 2, 5, 8, 6, 4] },
-  { id: "docs", name: "Docs home", short: "brv.ly/docs", team: "Product", clicks: 6105, week: [6, 6, 7, 7, 8, 8, 9] },
-  { id: "log", name: "Changelog", short: "brv.ly/log", team: "Product", clicks: 842, week: [2, 4, 3, 5, 4, 6, 5] },
-  { id: "pkit", name: "Partner kit", short: "brv.ly/pkit", team: "Partners", clicks: 377, week: [1, 1, 2, 2, 3, 4, 6] },
-  { id: "ref", name: "Referral form", short: "brv.ly/ref", team: "Partners", clicks: 129, week: [1, 2, 1, 3, 2, 2, 4] },
+  {
+    id: "web26",
+    name: "Webinar",
+    short: "lnk.test/web26",
+    team: "Marketing",
+    clicks: 1204,
+    week: [1, 2, 2, 5, 8, 6, 4],
+  },
+  { id: "docs", name: "Docs home", short: "lnk.test/docs", team: "Product", clicks: 6105, week: [6, 6, 7, 7, 8, 8, 9] },
+  { id: "log", name: "Changelog", short: "lnk.test/log", team: "Product", clicks: 842, week: [2, 4, 3, 5, 4, 6, 5] },
+  {
+    id: "pkit",
+    name: "Partner kit",
+    short: "lnk.test/pkit",
+    team: "Partners",
+    clicks: 377,
+    week: [1, 1, 2, 2, 3, 4, 6],
+  },
+  {
+    id: "ref",
+    name: "Referral form",
+    short: "lnk.test/ref",
+    team: "Partners",
+    clicks: 129,
+    week: [1, 2, 1, 3, 2, 2, 4],
+  },
 ];
 
 /** The channels the live cases listen on — the example app declares each (`app.channel`). */
@@ -78,6 +99,7 @@ const withNames = (names: CatalogueState["gridNames"]) =>
 export function gridEditProps(routes: DemoRoutes, names?: CatalogueState["gridNames"]): DataTableProps<GridLink> {
   return {
     id: "cat-grid-edit",
+    csrfToken: routes.csrfToken,
     title: "Links — click a name, or focus it and press F2",
     responsive: "cards",
     columns: [
@@ -127,7 +149,7 @@ export function gridRowFor(key: string, bump = 1): GridLink {
   return {
     id: key,
     name: `New link ${n}`,
-    short: `brv.ly/new${n}`,
+    short: `lnk.test/new${n}`,
     team: "Marketing",
     clicks: 40 * n,
     week: [0, 0, 0, 0, 0, 1, n],
@@ -141,8 +163,8 @@ export function gridRowFragment(routes: DemoRoutes, key: string, bump = 1): Html
 
 type LogEvent = Record<string, unknown> & { id: string; kind: string; link: string; when: string };
 const logEvents: LogEvent[] = [
-  { id: "e0", kind: "Click", link: "brv.ly/docs", when: "2 min ago" },
-  { id: "e-1", kind: "QR scan", link: "brv.ly/spring", when: "5 min ago" },
+  { id: "e0", kind: "Click", link: "lnk.test/docs", when: "2 min ago" },
+  { id: "e-1", kind: "QR scan", link: "lnk.test/spring", when: "5 min ago" },
 ];
 const logProps = (routes: DemoRoutes): DataTableProps<LogEvent> => ({
   id: "cat-grid-log",
@@ -166,7 +188,7 @@ const logProps = (routes: DemoRoutes): DataTableProps<LogEvent> => ({
 export function gridLogFragment(routes: DemoRoutes, id: string): Html {
   const n = Number(id.replace(/\D/g, "")) || 1;
   const kinds = ["Click", "QR scan", "Signup"];
-  return DataTableRows(logProps(routes), [{ id, kind: kinds[n % 3], link: "brv.ly/spring", when: "just now" }]);
+  return DataTableRows(logProps(routes), [{ id, kind: kinds[n % 3], link: "lnk.test/spring", when: "just now" }]);
 }
 
 /** Stand-in replies for the static page (the demo harness's `data-demo-fragment`). */
@@ -250,6 +272,7 @@ export function gridCases(routes: DemoRoutes, state: CatalogueState): CatalogueC
         flush: true,
         body: DataTable<GridLink>({
           id: "cat-grid-compact",
+          csrfToken: routes.csrfToken,
           density: "compact",
           responsive: "cards",
           columns: [

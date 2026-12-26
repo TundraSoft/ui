@@ -10,7 +10,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { Alert, FormErrorAlert } from "../../components/alert/alert.ts";
 import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
-import { Badge, Chip, Count } from "../../components/badge/badge.ts";
+import { Badge, badgeOf, Chip, Count } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
 import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
 import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../components/card/card.ts";
@@ -25,6 +25,8 @@ import { DataTable, type DataTableColumn, type RowAction, RowActions } from "../
 import { cases as dataTableCases } from "./catalogue/data-table.ts";
 import type { KanbanColumnData } from "../../components/kanban/kanban.ts";
 import { DatePicker, DatePickerPanel } from "../../components/datepicker/datepicker.ts";
+import { ColorPicker } from "../../components/color-picker/color-picker.ts";
+import { MonthPicker } from "../../components/monthpicker/monthpicker.ts";
 import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker/datetimepicker.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
@@ -162,6 +164,7 @@ import {
   tagKinds,
   tagOptions,
 } from "./data.ts";
+import { picture, portrait } from "./pictures.ts";
 
 /** Server-side state of the server-driven cases (the app threads the URL's through). */
 export type CatalogueState = {
@@ -568,9 +571,10 @@ const statusTones: { value: string; label: string; tone: Tone }[] = [
 const cityOptions = cities.map((label) => ({ value: label.toLowerCase().replace(/[^a-z]+/g, "-"), label }));
 
 /** One required-field form: plain (the browser checks) or Form({ validate }). */
-const requiredForm = (id: string, validate: boolean, fields: Html) =>
+const requiredForm = (routes: DemoRoutes, id: string, validate: boolean, fields: Html) =>
   Form({
     id,
+    csrfToken: routes.csrfToken,
     action: "?required",
     validate,
     content: html`
@@ -578,9 +582,10 @@ const requiredForm = (id: string, validate: boolean, fields: Html) =>
     `,
   });
 /** A form around token fields, with Save and Reset: plain (the browser checks) or Form({ validate }). */
-const tokenForm = (id: string, validate: boolean, fields: Html) =>
+const tokenForm = (routes: DemoRoutes, id: string, validate: boolean, fields: Html) =>
   Form({
     id,
+    csrfToken: routes.csrfToken,
     action: "?tokens",
     validate,
     content: html`
@@ -594,7 +599,7 @@ const tokenForm = (id: string, validate: boolean, fields: Html) =>
 const lorem = html`
   <p>Body copy for the case, long enough to wrap onto a second line inside a card-sized box.</p>
 `;
-const img = (seed: number, w = 600, h = 338) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
+const img = (seed: number, w = 600, h = 338) => w === h ? portrait(seed, w) : picture(seed, w, h);
 
 const alertTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
 const avatarSizes = ["sm", "md", "lg"] as const;
@@ -653,7 +658,7 @@ function panelInCell(kind: string): Html {
     case "datepicker":
       return DatePicker({ id, name: id, today: "2026-10-31" });
     case "timepicker":
-      return TimePicker({ id, name: id, attrs: { "aria-label": "A time in a cell" } });
+      return TimePicker({ id, name: id, ariaLabel: "A time in a cell" });
     default:
       return Popover({
         id,
@@ -685,7 +690,7 @@ const longStripActions: RowAction[] = [
 const foldItems = (name: string): RowAction[] => [
   { label: "Open", icon: "externalLink", href: "#" },
   { label: "Edit", icon: "edit", href: "#" },
-  { label: "Copy link", icon: "copy", attrs: { "data-copy": `https://brv.ly/${name.toLowerCase()}` } },
+  { label: "Copy link", icon: "copy", attrs: { "data-copy": `https://lnk.test/${name.toLowerCase()}` } },
   { label: "Delete", icon: "trash", danger: true, post: "?delete", confirm: `Delete ${name}?` },
 ];
 const rows: Row[] = [
@@ -912,6 +917,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c("Badge sizes", row(...badgeSizes.map((size) => Badge({ label: size, size, tone: "info" })))),
         c("Badge mono", row(Badge({ label: "v0.39.0", mono: true }), Badge({ label: "req_01J8ZK", mono: true }))),
         c(
+          "badgeOf — an item's badge slot: text, a number (0 too) or markup",
+          html`<div class="cat-row">${
+            ["New", 0, Badge({ label: "Beta", tone: "info" })].map((b) => badgeOf(b, "accent"))
+          }</div>`,
+        ),
+        c(
           "Count — the one count pill (#cat-count)",
           html`<div class="cluster" id="cat-count">${[
             Count({ value: 12 }),
@@ -1088,8 +1099,8 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "CopyButton — the copy icon turns into a tick that draws itself, the label says Copied, then both ease back (#cat-copy)",
           row(
             CopyButton({ id: "cat-copy", value: "https://go.acme.com/spring" }),
-            CopyButton({ value: "brv_ak_7f2c", label: "Copy key", icon: false, variant: "ghost" }),
-            CopyButton({ id: "cat-copy-icon", value: "brv_ak_7f2c", iconOnly: true, label: "Copy key id" }),
+            CopyButton({ value: "acme_ak_7f2c", label: "Copy key", icon: false, variant: "ghost" }),
+            CopyButton({ id: "cat-copy-icon", value: "acme_ak_7f2c", iconOnly: true, label: "Copy key id" }),
           ),
         ),
         c(
@@ -1564,6 +1575,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "required — single needs a pick (typed text alone does not count), multi at least one token; in Form({ validate }) (#cat-req-cb) and a plain form (#cat-req-cb-plain)",
           row(
             requiredForm(
+              routes,
               "cat-req-cb",
               true,
               html`
@@ -1585,6 +1597,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               `,
             ),
             requiredForm(
+              routes,
               "cat-req-cb-plain",
               false,
               Combobox({
@@ -1597,6 +1610,18 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               }),
             ),
           ),
+        ),
+        c(
+          "clearable — a × while the field holds a pick (#cat-cb-clear)",
+          Combobox({
+            id: "cat-cb-clear",
+            name: "city",
+            label: "City",
+            placeholder: "Any city",
+            clearable: true,
+            value: "accra",
+            options: cityOptions.slice(0, 6),
+          }),
         ),
         c(
           "loadOnFocus — with an action, the first focus fetches the list once (#cat-cb-focus)",
@@ -1832,6 +1857,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           'creatable + required, single and multi (openOn: "type"), in Form({ validate }) with Reset (#cat-cb-new-form)',
           tokenForm(
+            routes,
             "cat-cb-new-form",
             true,
             html`
@@ -1914,6 +1940,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "Combobox({ tags }) — required, max: 4, maxLength: 12, pattern — in Form({ validate }) (#cat-tags-form) and in a plain form (#cat-tags-plain); a refused tag stays in the box with the reason",
           html`
             <div class="stack">${tokenForm(
+              routes,
               "cat-tags-form",
               true,
               Combobox({
@@ -1930,6 +1957,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 hint: "Lowercase letters, digits and dashes; four at most.",
               }),
             )}${tokenForm(
+              routes,
               "cat-tags-plain",
               false,
               Combobox({
@@ -2107,12 +2135,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           Command({
             id: "cat-cmd-1",
             inline: true,
-            items: [{ label: "New invoice", group: "Actions", icon: "invoice", shortcut: "⌘N" }, {
+            items: [{ label: "New invoice", group: "Actions", icon: "invoice", shortcut: "mod+N" }, {
               label: "Open table",
               group: "Actions",
               icon: "table",
               href: "#",
-            }, { label: "INV-1", group: "Recent", badge: "IN", meta: "$1" }],
+            }, { label: "INV-1", group: "Recent", mark: "IN", meta: "$1" }],
           }),
         ),
         c(
@@ -2201,6 +2229,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 rowActions: (r) =>
                   RowActions({
                     id: `cat-dt-card-${r.id}`,
+                    csrfToken: routes.csrfToken,
                     display: "icons",
                     ariaLabel: `Actions for ${r.name}`,
                     items: [
@@ -2230,6 +2259,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-fold-${r.id}`,
+                csrfToken: routes.csrfToken,
                 display: "icons",
                 collapse: true,
                 ariaLabel: `Actions for ${r.name}`,
@@ -2250,6 +2280,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-fold-pin-${r.id}`,
+                csrfToken: routes.csrfToken,
                 display: "icons",
                 collapse: { open: "hover" },
                 ariaLabel: `Actions for ${r.name}`,
@@ -2267,6 +2298,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-fold-open-${r.id}`,
+                csrfToken: routes.csrfToken,
                 display: "icons",
                 collapse: { start: "expanded" },
                 ariaLabel: `Actions for ${r.name}`,
@@ -2278,6 +2310,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "selectable, sortable, pinned/mono/numeric, bulk bar, row actions, footer",
           DataTable<Row>({
             id: "cat-dt-1",
+            csrfToken: routes.csrfToken,
             title: "Accounts",
             selectable: true,
             selected: ["2"],
@@ -2304,6 +2337,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-row-${r.id}`,
+                csrfToken: routes.csrfToken,
                 ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
                   label: "Remove",
@@ -2351,6 +2385,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-pin-row-${r.id}`,
+                csrfToken: routes.csrfToken,
                 ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, {
                   label: "Remove",
@@ -2373,6 +2408,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-strip-row-${r.id}`,
+                csrfToken: routes.csrfToken,
                 ariaLabel: `Actions for ${r.name}`,
                 items: longStripActions,
               }),
@@ -2392,6 +2428,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-menu-${r.id}`,
+                csrfToken: routes.csrfToken,
                 display: "menu",
                 ariaLabel: `Actions for ${r.name}`,
                 items: [
@@ -2414,6 +2451,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-strip-card-${r.id}`,
+                csrfToken: routes.csrfToken,
                 ariaLabel: `Actions for ${r.name}`,
                 items: longStripActions,
               }),
@@ -2555,6 +2593,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "cellAttrs / headAttrs, rowSelectable, selectAll, countLabels, POST row actions with confirm (#cat-dt-adv)",
           DataTable<Row>({
             id: "cat-dt-adv",
+            csrfToken: routes.csrfToken,
             selectable: true,
             rowSelectable: (r) => r.status !== "Paused",
             selectAll: { total: 240, fields: { status: "active" } },
@@ -2582,7 +2621,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               RowActions({
                 id: `cat-dt-adv-${r.id}`,
                 ariaLabel: `Actions for ${r.name}`,
-                csrfToken: "demo-token",
+                csrfToken: routes.csrfToken ?? "demo-token",
                 items: [
                   { label: "Open", href: "#" },
                   { label: "Lock", post: "?lock", fields: { id: r.id }, target: "#cat-dt-adv" },
@@ -2696,13 +2735,109 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           DatePicker(periodPicker(routes, state.period)),
         ),
         c(
-          "single, closed (client mode)",
+          "single: type it, or pick from the calendar (client mode)",
           DatePicker({ id: "cat-dp-1", name: "d1", value: "2026-09-14", today: "2026-09-14" }),
         ),
         c(
-          "required, in a validated form (#cat-dp-req) — Save with no date shows the message on the picker; a pick clears it",
+          "format, per field: mm/dd/yyyy, dd.mm.yyyy and yyyy-mm-dd (#cat-dp-us, #cat-dp-de, #cat-dp-iso); each posts yyyy-mm-dd",
+          caseRow(
+            DatePicker({
+              id: "cat-dp-us",
+              name: "us",
+              format: "mm/dd/yyyy",
+              value: "2026-12-25",
+              today: "2026-09-14",
+              ariaLabel: "Ships on",
+            }),
+            DatePicker({
+              id: "cat-dp-de",
+              name: "de",
+              format: "dd.mm.yyyy",
+              today: "2026-09-14",
+              ariaLabel: "Liefertermin",
+              labels: { dayPlaceholder: "TT", yearPlaceholder: "JJJJ" },
+            }),
+            DatePicker({
+              id: "cat-dp-iso",
+              name: "iso",
+              format: "yyyy-mm-dd",
+              value: "2026-12-25",
+              today: "2026-09-14",
+              ariaLabel: "Released",
+            }),
+          ),
+        ),
+        c(
+          "calendar: false — a birth date is typed, there is nothing to open (#cat-dp-born)",
+          FormField({
+            id: "cat-dp-born",
+            label: "Date of birth",
+            control: (a) =>
+              Input({
+                ...a,
+                type: "date",
+                name: "born",
+                calendar: false,
+                autocomplete: "bday",
+                max: "2026-09-14",
+                attrs: { min: "1900-01-01" },
+              }),
+          }),
+        ),
+        c(
+          "a typed range in a validated form: before 2 September, after 30 October, a Sunday or 17 September, or an end before its start is said under the field (#cat-dp-range)",
+          Form({
+            id: "cat-dp-range-form",
+            action: "#",
+            csrfToken: routes.csrfToken,
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-dp-range",
+                label: "Holiday",
+                required: true,
+                control: (a) =>
+                  DatePicker({
+                    ...a,
+                    name: "holiday",
+                    range: true,
+                    min: "2026-09-02",
+                    max: "2026-10-30",
+                    disabledWeekdays: [0],
+                    disabledDates: ["2026-09-17"],
+                    clearable: true,
+                    today: "2026-09-14",
+                  }),
+              })}${FormActions({ content: Button({ label: "Request", type: "submit" }) })}
+            `,
+          }),
+        ),
+        c(
+          "disabled, readonly (#cat-dp-off, #cat-dp-ro)",
+          caseRow(
+            DatePicker({
+              id: "cat-dp-off",
+              name: "off",
+              value: "2026-09-14",
+              today: "2026-09-14",
+              disabled: true,
+              ariaLabel: "Closed on",
+            }),
+            DatePicker({
+              id: "cat-dp-ro",
+              name: "ro",
+              value: "2026-09-14",
+              today: "2026-09-14",
+              readonly: true,
+              ariaLabel: "Opened on",
+            }),
+          ),
+        ),
+        c(
+          "required, in a validated form (#cat-dp-req) — Save with no date shows the message under the field; a typed or picked date clears it",
           Form({
             id: "cat-dp-form",
+            csrfToken: routes.csrfToken,
             action: "#",
             validate: true,
             content: html`
@@ -2725,7 +2860,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
-          "required range in a plain form (#cat-dp-req-range) — the browser's own check is shown on the picker",
+          "required range in a plain form (#cat-dp-req-range) — the browser's own message, on the first part",
           html`
             <form id="cat-dp-plain" action="#" method="get">${FormField({
               id: "cat-dp-req-range",
@@ -2825,6 +2960,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "week mode, required, in a validated form (#cat-dp-week-req) — Save with no week shows the message on the picker",
           Form({
             id: "cat-dp-week-form",
+            csrfToken: routes.csrfToken,
             action: "#",
             validate: true,
             content: html`
@@ -2895,6 +3031,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "required, in a validated form (#tp-form)",
           Form({
             id: "tp-form",
+            csrfToken: routes.csrfToken,
             action: "?time",
             validate: true,
             content: html`
@@ -2954,6 +3091,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "empty, required, in a validated form (#dtp-form)",
           Form({
             id: "dtp-form",
+            csrfToken: routes.csrfToken,
             action: "?expiry",
             validate: true,
             content: html`
@@ -3026,7 +3164,13 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "items — a menu button: ↓/↑ open on the first/last item, Home/End, type-ahead, → into a submenu, Tab out closes; buttons, a shortcut, a choice, a separator, a danger POST (#cat-dd-items)",
           html`<div class="cat-room">${
-            Dropdown({ id: "cat-dd-items", trigger: "File", size: "sm", items: dropdownModelItems })
+            Dropdown({
+              id: "cat-dd-items",
+              csrfToken: routes.csrfToken,
+              trigger: "File",
+              size: "sm",
+              items: dropdownModelItems,
+            })
           }</div>`,
         ),
       ].concat(
@@ -3095,6 +3239,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "in an upload form (#cat-dz-1) — pick files and Upload: pending rows with progress, then the server's rows",
           Form({
             id: "cat-dz-form",
+            csrfToken: routes.csrfToken,
             action: routes.upload,
             attrs: { "data-action": routes.upload, "data-target": "#cat-dz-1", "data-swap": "outer" },
             content: html`
@@ -3109,7 +3254,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           Form({
             id: "cat-dz-form-3",
             action: routes.upload,
-            csrfToken: "demo-token",
+            csrfToken: routes.csrfToken ?? "demo-token",
             attrs: { "data-action": routes.upload, "data-target": "#cat-dz-3", "data-swap": "outer" },
             content: html`
               ${Dropzone(storedDropzone(routes))}${FormActions({
@@ -3137,6 +3282,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           html`${
             Form({
               id: "cat-dz-req-form",
+              csrfToken: routes.csrfToken,
               action: "?dropzone",
               validate: true,
               content: html`${
@@ -3291,6 +3437,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "html mode, required, in a FormField of a validated form (#cat-ed-req) — the label names and focuses the surface; an empty submit reports on it; the toolbar is one tab stop (← / → between tools)",
           Form({
             id: "cat-ed-req-form",
+            csrfToken: routes.csrfToken,
             action: "?editor",
             validate: true,
             content: html`${
@@ -3425,6 +3572,87 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   span: 6,
                   control: (a) =>
                     DateTimePicker({ ...a, name: "publish", value: "2026-12-01T09:00:00Z", today: "2026-12-01" }),
+                }),
+              ],
+            })
+          }</div>`,
+        ),
+        c(
+          "one closed field for every picker — a lead, the value, its × and a glyph, in an Input's frame (#cat-ff-closed)",
+          html`<div id="cat-ff-closed">${
+            FormGrid({
+              fields: [
+                FormField({
+                  id: "cat-ff-cl-input",
+                  label: "Input",
+                  span: 4,
+                  control: (a) => Input({ ...a, name: "title", value: "Spring sale" }),
+                }),
+                FormField({
+                  id: "cat-ff-cl-select",
+                  label: "Select",
+                  span: 4,
+                  control: (a) =>
+                    Select({
+                      ...a,
+                      name: "state",
+                      value: "live",
+                      clearable: true,
+                      placeholder: "Any state",
+                      options: [{ value: "live", label: "Live", tone: "success" }, { value: "off", label: "Off" }],
+                    }),
+                }),
+                FormField({
+                  id: "cat-ff-cl-combobox",
+                  label: "Combobox",
+                  span: 4,
+                  control: (a) =>
+                    Combobox({
+                      ...a,
+                      name: "city",
+                      value: "accra",
+                      clearable: true,
+                      placeholder: "Any city",
+                      options: [{ value: "accra", label: "Accra" }, { value: "lagos", label: "Lagos" }],
+                    }),
+                }),
+                FormField({
+                  id: "cat-ff-cl-date",
+                  label: "DatePicker",
+                  span: 4,
+                  control: (a) =>
+                    DatePicker({ ...a, name: "day", value: "2026-12-01", today: "2026-12-01", clearable: true }),
+                }),
+                FormField({
+                  id: "cat-ff-cl-month",
+                  label: "MonthPicker",
+                  span: 4,
+                  control: (a) => MonthPicker({ ...a, name: "month", value: "2026-12", clearable: true }),
+                }),
+                FormField({
+                  id: "cat-ff-cl-time",
+                  label: "TimePicker",
+                  span: 4,
+                  control: (a) => TimePicker({ ...a, name: "time", value: "09:30", clearable: true }),
+                }),
+                FormField({
+                  id: "cat-ff-cl-color",
+                  label: "ColorPicker",
+                  span: 4,
+                  control: (a) => ColorPicker({ ...a, name: "colour", value: "#10b981", clearable: true }),
+                }),
+                FormField({
+                  id: "cat-ff-cl-dt",
+                  label: "DateTimePicker",
+                  span: 12,
+                  control: (a) =>
+                    DateTimePicker({
+                      ...a,
+                      name: "at",
+                      value: "2026-12-01T09:00:00Z",
+                      today: "2026-12-01",
+                      clearable: true,
+                    }),
                 }),
               ],
             })
@@ -3582,6 +3810,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "plain",
           Form({
             id: "cat-form-1",
+            csrfToken: routes.csrfToken,
             action: "#",
             content: FormField({ id: "cat-form-1-name", label: "Name", control: Input({ id: "cat-form-1-name" }) }),
           }),
@@ -3592,13 +3821,15 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             ${Form({
               id: "cat-form-csrf",
               action: "?save",
-              csrfToken: "demo-token",
+              csrfToken: routes.csrfToken ?? "demo-token",
               content: FormField({
                 id: "cat-form-csrf-name",
                 label: "Name",
                 control: Input({ id: "cat-form-csrf-name", name: "name" }),
               }),
-            })}<form method="post" action="?revoke">${CsrfField({ token: "demo-token" })}${Button({
+            })}<form class="cat-followup" method="post" action="?revoke">${CsrfField({
+              token: routes.csrfToken ?? "demo-token",
+            })}${Button({
               label: "Revoke",
               size: "sm",
               variant: "danger",
@@ -3672,7 +3903,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             <div class="cat-followup">Signed in as Ada. ${Form({
               id: "cat-form-bare-out",
               action: "?signout",
-              csrfToken: "demo-token",
+              csrfToken: routes.csrfToken ?? "demo-token",
               layout: false,
               attrs: { class: "cat-inline-form" },
               content: Button({ label: "Sign out", size: "sm", variant: "outline", type: "submit" }),
@@ -3683,6 +3914,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "saveBar — Unsaved changes · Discard · Save, sticky at the bottom while the form holds edits (#cat-form-savebar; edit a field)",
           Form({
             id: "cat-form-savebar",
+            csrfToken: routes.csrfToken,
             action: "?save",
             saveBar: true,
             content: FormGrid({
@@ -3713,6 +3945,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "saveBar: { cancelHref } — a Cancel link in place of Discard; leaving through it does not ask about the edits (#cat-form-savebar-cancel)",
           Form({
             id: "cat-form-savebar-cancel",
+            csrfToken: routes.csrfToken,
             action: "?save",
             saveBar: { cancelHref: "#cat-form" },
             content: FormField({
@@ -3726,6 +3959,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "data-show-when — a part of the form shown only while another control holds a value: radios, a kit Select, a checkbox, a switch; a hidden part's fields are disabled, so they neither validate nor post (#cat-show-when)",
           Form({
             id: "cat-show-when",
+            csrfToken: routes.csrfToken,
             action: "?save",
             validate: true,
             content: html`
@@ -3810,6 +4044,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "error summary — fieldLabels / fieldIds: each problem names its field and links to it; without fieldIds a link finds the control by name, a hidden value input (Owner, a Combobox) links to the field a person uses (#cat-form-summary)",
           Form({
             id: "cat-form-summary",
+            csrfToken: routes.csrfToken,
             action: "#",
             error: {
               message: "There is a problem",
@@ -3857,6 +4092,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "validate: true — inline client-side validation (required, email, pattern, min/max, password strength + confirm)",
           Form({
             id: "cat-validate",
+            csrfToken: routes.csrfToken,
             action: "?validate",
             validate: true,
             content: html`
@@ -4144,6 +4380,26 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               type: "email",
               domains: ["acme.com"],
               attrs: { "aria-label": "Email (one domain)" },
+            })}</div>
+          `,
+        ),
+        c(
+          "a stored address or number that is not offered shows whole, and is reported (#cat-em-3, #cat-tel-3)",
+          html`
+            <div class="stack stack--sm">${Input({
+              id: "cat-em-3",
+              name: "email",
+              type: "email",
+              domains: ["acme.com", "acme.io"],
+              value: "ada@other.example",
+              attrs: { "aria-label": "Email (stored at another domain)" },
+            })}${Input({
+              id: "cat-tel-3",
+              name: "phone",
+              type: "tel",
+              countries: [{ code: "+1", label: "US" }, { code: "+44", label: "UK" }],
+              value: "+33 1 23 45 67 89",
+              attrs: { "aria-label": "Phone (stored with another code)" },
             })}</div>
           `,
         ),
@@ -4522,22 +4778,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
-          "mask: 'date' / 'time' — slot order from maskLocale (en-GB here: dd/mm/yyyy); an impossible date or time is a validity error",
+          "mask: 'time' — an impossible time is a validity error",
           html`
             <div class="stack stack--sm">${Input({
-              id: "cat-mask-date",
-              attrs: { "aria-label": "Date of birth" },
-              name: "born",
-              mask: "date",
-              maskLocale: "en-GB",
-              messages: { mask: "That date does not exist." },
-            })}${Input({
-              id: "cat-mask-date-us",
-              attrs: { "aria-label": "Due date" },
-              name: "due",
-              mask: "date",
-              value: "12/31/2026",
-            })}${Input({
               id: "cat-mask-time",
               attrs: { "aria-label": "Time" },
               name: "at",
@@ -4588,7 +4831,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "the item model — a button (no href), a POST, a disabled link, danger, a separator, a shortcut hint, checkbox and radio choices (#cat-menu-model)",
           html`<div class="cat-narrow">${
-            Menu({ id: "cat-menu-model", items: menuModelItems, attrs: { id: "cat-menu-model" } })
+            Menu({
+              id: "cat-menu-model",
+              csrfToken: routes.csrfToken,
+              items: menuModelItems,
+              attrs: { id: "cat-menu-model" },
+            })
           }</div>`,
         ),
         c(
@@ -4684,6 +4932,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               resetOnClose: true,
               body: Form({
                 id: "cat-modal-reset-form",
+                csrfToken: routes.csrfToken,
                 action: "#",
                 validate: true,
                 content: html`
@@ -4991,6 +5240,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "all four parts, luhn on, in a validating form — type 4242 4242 4242 4242 / 34 (Amex → 4-6-5, CVC 4)",
           Form({
             id: "cat-card-form",
+            csrfToken: routes.csrfToken,
             action: "?card",
             validate: true,
             content: html`
@@ -5119,6 +5369,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "autosubmit, re-rendered after a wrong code (#cat-otp-refill) — the code that is already there is not submitted again; changing a digit submits",
           Form({
             id: "cat-otp-form",
+            csrfToken: routes.csrfToken,
             action: "#",
             content: html`
               ${Otp({
@@ -5139,6 +5390,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           html`${
             Form({
               id: "cat-otp-req-form",
+              csrfToken: routes.csrfToken,
               action: "?otp",
               validate: true,
               content: html`${
@@ -5496,6 +5748,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "required in a validated form (#cat-seg-req), and invalid from the server (#cat-seg-invalid)",
           Form({
             id: "cat-seg-form",
+            csrfToken: routes.csrfToken,
             action: "#",
             validate: true,
             content: html`
@@ -5618,6 +5871,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "required — nothing picked is reported on the visible field, in a plain form (#cat-req-plain: the browser cannot point at the hidden native control) and in Form({ validate }) (#cat-req-val)",
           row(
             requiredForm(
+              routes,
               "cat-req-plain",
               false,
               FormField({
@@ -5633,6 +5887,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               }),
             ),
             requiredForm(
+              routes,
               "cat-req-val",
               true,
               FormField({
@@ -5773,7 +6028,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             Sidebar({
               id: "cat-sb-full",
               brand: html`
-                <span class="sidebar__brand-mark">B</span><span class="sidebar__brand-label">Brevily</span>
+                <span class="sidebar__brand-mark">A</span><span class="sidebar__brand-label">Acme</span>
               `,
               head: html`${
                 Button({
@@ -5847,8 +6102,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ariaLabel: "Library",
               collapsible: true,
               collapsed: true,
-              csrfToken: "demo",
-              csrfField: "_token",
+              csrfToken: routes.csrfToken ?? "demo",
               menuLabels: { submenu: "More under {label}" },
               items: [
                 { label: "Home", href: "#", icon: Icon("home", { size: 16 }), active: true },
@@ -6039,14 +6293,15 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           ),
         ),
         c(
-          "labels — a word that follows the state, alone (#cat-sw-state) and beside a label (#cat-sw-state-label)",
+          "showState — a word that follows the state (On / Off, or labels), alone (#cat-sw-state) and beside a label (#cat-sw-state-label)",
           row(
-            Switch({ id: "cat-sw-state", name: "analytics", labels: { on: "On", off: "Off" } }),
+            Switch({ id: "cat-sw-state", name: "analytics", showState: true }),
             Switch({
               id: "cat-sw-state-label",
               name: "visible",
               checked: true,
               label: "Profile",
+              showState: true,
               labels: { on: "Shown", off: "Hidden" },
               hint: "Others can find you by name.",
             }),
@@ -6068,6 +6323,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "required (a consent) in a validated form (#cat-sw-req), invalid from the server (#cat-sw-invalid)",
           Form({
             id: "cat-sw-form",
+            csrfToken: routes.csrfToken,
             action: "#",
             validate: true,
             content: html`
@@ -6125,6 +6381,17 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             id: "cat-tabs-2",
             active: "s-b",
             items: [{ id: "s-a", label: "First", content: lorem }, { id: "s-b", label: "Second", content: lorem }],
+          }),
+        ),
+        c(
+          "badge — text or a number is drawn as a Badge, markup goes in as it is (#cat-tabs-badge)",
+          Tabs({
+            id: "cat-tabs-badge",
+            items: [
+              { id: "badge-text", label: "Exports", badge: "New", content: lorem },
+              { id: "badge-number", label: "Alerts", badge: 3, badgeTone: "danger", content: lorem },
+              { id: "badge-html", label: "Plans", badge: Badge({ label: "Pro", tone: "accent" }), content: lorem },
+            ],
           }),
         ),
         c(
@@ -6381,7 +6648,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                       "data-swap": "outer",
                       ...undoAttrs({ toast: "#cat-undo-toast", message: `“${file}” deleted` }),
                     })
-                  }>${
+                  }>${CsrfField({ token: routes.csrfToken })}${
                     Button({
                       type: "submit",
                       iconOnly: true,
@@ -6745,6 +7012,7 @@ export const catalogueCss =
 .cat-case__label { margin: 0; font-size: var(--font-size-xs); color: var(--color-text-muted); font-family: var(--font-family-mono, monospace); }
 .cat-case__body { padding: var(--space-4); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-md); }
 .cat-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
+@media (pointer: coarse) { .cat-row { row-gap: var(--space-4); } } /* room for the small buttons' press areas */
 .cat-narrow { max-width: 320px; }
 .cat-sidebar-frame { display: flex; height: 34rem; padding-inline-end: var(--space-6); }
 .cat-room { padding-bottom: 9rem; }
@@ -6787,7 +7055,7 @@ export const catalogueCss =
 /* A case's own layout, written with tokens (the kit's utility layer is closed at ten helpers). */
 .cat-filter-bar { display: flex; align-items: center; gap: var(--space-2); } /* Form({ layout: false }) laid out by its own class */
 .cat-inline-form { display: inline; } /* a one-button form inside a line of text */
-.cat-followup { margin-block-start: var(--space-2); } /* a line under a case's main sample */
+.cat-followup { margin-block-start: var(--space-4); } /* a line under a case's main sample */
 .cat-usage-card { padding: var(--space-3); } /* the plan-usage card in a sidebar foot */
 .cat-review-title { margin-block-start: var(--space-1); }
 .cat-frame-fill { flex: 1 1 0; min-width: 0; } /* the component that fills a .cat-sidebar-frame */

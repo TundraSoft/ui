@@ -131,7 +131,7 @@ Extends `InboxEntry`.
 | `markAllAction` | `string` |  |  | The mark-all-read route (POST). With rAPId the reply replaces the list's rows (`data-target="#<id>-feed-list"`): answer with every row, read. Without an action the button needs the script and fires `inbox:read` with `all: true`. |
 | `csrfToken` | `string` |  |  | The CSRF token for every form. |
 | `csrfField` | `string` |  | `"_csrf"` | The CSRF field's name. |
-| `panel` | `InboxPanel` |  | `"popover"` |  |
+| `panel` | `InboxPanel` |  | `"popover"` | Whether the inbox opens from a bell or sits in the page, see [`InboxPanel`](#inboxpanel). |
 | `open` | `boolean` |  |  | Popover: render it open. |
 | `align` | `"start" \| "center" \| "end"` |  | `"end"` | Popover: which edge of the bell the panel lines up with. |
 | `href` | `string` |  |  | Popover: where the bell goes without the script — the notifications page. Without it a page with no script shows the panel in the flow. |

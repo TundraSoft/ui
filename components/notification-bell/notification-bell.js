@@ -1,5 +1,5 @@
 /*
- * NotificationBell ([data-bell]): uiBell.set(el, n), a push on
+ * NotificationBell ([data-bell]): uiNotificationBell.set(el, n), a push on
  * `data-live-channel` whose data has a numeric `count`, or a swap that
  * brings in a bell with the same id and a higher count — the count rolls
  * (RollingNumber), the badge shows or hides, the name is re-worded from
@@ -17,7 +17,7 @@
     const more = bell.querySelector(".bell__more");
     if (more) more.hidden = count <= max;
     const number = bell.querySelector("[data-rolling-number]");
-    if (number && count > 0) globalThis.uiRolling?.set(number, Math.min(count, max));
+    if (number && count > 0) globalThis.uiRollingNumber?.set(number, Math.min(count, max));
     const name = bell.querySelector("[data-bell-name]");
     if (name) {
       const shown = count > max ? `${max}+` : String(count);
@@ -56,5 +56,5 @@
     });
   });
 
-  globalThis.uiBell = { set };
+  globalThis.uiNotificationBell = { set };
 })();

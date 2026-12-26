@@ -47,18 +47,25 @@ export type StatTrendTone = "positive" | "negative" | "neutral";
  * an up arrow in the danger colour.
  */
 export type StatTrend = {
+  /** The change as text (`+12.4%`). */
   label: string;
-  /** @default "flat" */
+  /** Which way it went: the arrow, and the word read before `label`. @default "flat" */
   direction?: StatTrendDirection;
-  /** @default `positive` for up, `negative` for down, `neutral` for flat */
+  /**
+   * Whether it is good news: the colour of the badge.
+   * @default `positive` for up, `negative` for down, `neutral` for flat
+   */
   tone?: StatTrendTone;
 };
 
 export type StatProps = {
+  /** The figure's name, at the top of the tile; with `href` it is the link's text. */
   label: string | Html;
+  /** The figure, set large. */
   value: string | Html;
   /** In the chip at the tile's top end: a kit icon by name, or your own markup. */
   icon?: IconSlot;
+  /** The colour of the icon and sparkline. @default "neutral" */
   tone?: StatTone;
   /** A change beside the value, as a badge with an arrow — see {@link StatTrend}. */
   trend?: StatTrend;

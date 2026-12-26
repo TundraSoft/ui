@@ -41,6 +41,7 @@ export type LockScreenProps = {
    * @default "lock-screen"
    */
   id?: string;
+  /** Who is signed in: the avatar, name and detail shown on the card. */
   user: LockScreenUser;
   /**
    * The ways to unlock: the form (a password field, a passkey button).
@@ -57,7 +58,7 @@ export type LockScreenProps = {
   signOut?: { action: string; csrfToken?: string; csrfField?: string };
   /** The seal above the card; `false` for none. @default the padlock */
   mark?: Html | false;
-  /** @default "doors" */
+  /** The motion that plays as it unlocks, see {@link UnlockEffect}. @default "doors" */
   effect?: UnlockEffect;
   /** Render it locked: the server knows the session is locked (a reload while locked). */
   locked?: boolean;

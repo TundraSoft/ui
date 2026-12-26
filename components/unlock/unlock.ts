@@ -71,7 +71,7 @@ export type UnlockSequenceProps = {
    * the reply contract.
    */
   content: Html;
-  /** @default "doors" */
+  /** What happens to the card on a submit and its reply, see {@link UnlockEffect}. @default "doors" */
   effect?: UnlockEffect;
   /**
    * The seal above the card. Strokes marked `pathLength="1"` draw

@@ -26,10 +26,11 @@ export const usage: Record<string, UsageExample[]> = {
     },
     {
       title: "Keys drawn the dialog's way, anywhere",
+      note: "`mod` is the platform's command key: ⌘ on Apple's platforms, Ctrl elsewhere (and without the script).",
       render: () =>
         html`<button type="button" class="btn btn--ghost" data-shortcuts-open>Shortcuts ${
           ShortcutKeys({ keys: "?" })
-        }</button> ${ShortcutKeys({ keys: "⌘+K" })} ${ShortcutKeys({ keys: "j / k" })}`,
+        }</button> ${ShortcutKeys({ keys: "mod+K" })} ${ShortcutKeys({ keys: "j / k" })}`,
     },
   ],
 };

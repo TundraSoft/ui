@@ -45,7 +45,11 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
                 label,
                 size: "sm",
                 variant: "outline",
-                attrs: { "data-demo-call": "uiRolling.set", "data-demo-target": "#cat-odometer", "data-demo-add": add },
+                attrs: {
+                  "data-demo-call": "uiRollingNumber.set",
+                  "data-demo-target": "#cat-odometer",
+                  "data-demo-add": add,
+                },
               })
             ),
           )

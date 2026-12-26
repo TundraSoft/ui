@@ -203,10 +203,10 @@ FormField({
   </label>
   <div class="monthpicker monthpicker--month datepicker datepicker--client" id="billing" data-monthpicker="month" data-monthpicker-view="2026" data-monthpicker-min="2026-01" data-monthpicker-today="2026-09" data-label-placeholder="Pick a month" data-validate-group="">
     <button type="button" id="billing-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="billing-panel" data-monthpicker-trigger="" data-field-control="">
+      <span class="datepicker__text" id="billing-trigger-text" data-monthpicker-label>September 2026</span>
       <span class="datepicker__trigger-icon">
         <svg width="15" height="15" …>…</svg>
       </span>
-      <span id="billing-trigger-text" data-monthpicker-label>September 2026</span>
     </button>
     <input class="input datepicker__native" required="" data-validate-proxy="#billing-trigger" data-msg-required="Pick a billing month." type="month" min="2026-01" pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM" id="billing-value" name="billing" value="2026-09" aria-label="Month" data-monthpicker-value="">
     <div class="datepicker__panel monthpicker__panel" id="billing-panel" role="group" aria-label="Months" data-monthpicker-panel="" hidden="">
@@ -266,10 +266,10 @@ MonthPicker({
 ```html
 <div class="monthpicker monthpicker--month datepicker datepicker--client datepicker--end" id="period" data-monthpicker="month" data-monthpicker-view="2026" data-monthpicker-range="" data-monthpicker-today="2026-09" data-label-start="From" data-label-end="To" data-label-placeholder="Pick a month">
   <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-monthpicker-trigger="" data-field-control="">
+    <span class="datepicker__text" id="period-trigger-text" data-monthpicker-label>Apr 2026 – Jun 2026</span>
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" …>…</svg>
     </span>
-    <span id="period-trigger-text" data-monthpicker-label>Apr 2026 – Jun 2026</span>
   </button>
   <input class="input datepicker__native" type="month" pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM" id="period-value" name="period" value="2026-04" aria-label="From" data-monthpicker-value="">
   <input class="input datepicker__native" type="month" pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM" id="period-value-end" name="period_end" value="2026-06" aria-label="To" data-monthpicker-end="">
@@ -320,10 +320,10 @@ YearPicker({ id: "tax-year", name: "tax_year", value: 2025, min: 2015, max: 2026
 ```html
 <div class="monthpicker monthpicker--year datepicker datepicker--client" id="tax-year" data-monthpicker="year" data-monthpicker-view="2016" data-monthpicker-min="2015" data-monthpicker-max="2026" data-monthpicker-today="2026" data-label-placeholder="Pick a year">
   <button type="button" id="tax-year-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="tax-year-panel" data-monthpicker-trigger="" data-field-control="">
+    <span class="datepicker__text" id="tax-year-trigger-text" data-monthpicker-label>2025</span>
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" …>…</svg>
     </span>
-    <span id="tax-year-trigger-text" data-monthpicker-label>2025</span>
   </button>
   <input class="input datepicker__native" type="number" id="tax-year-value" name="tax_year" value="2025" min="2015" max="2026" step="1" inputmode="numeric" placeholder="YYYY" aria-label="Year" data-monthpicker-value="">
   <div class="datepicker__panel monthpicker__panel" id="tax-year-panel" role="group" aria-label="Years" data-monthpicker-panel="" hidden="">
@@ -372,7 +372,7 @@ Classes defined by `components/monthpicker/monthpicker.css` — structural, toke
 
 `components/monthpicker/monthpicker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-clear`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-readonly`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
+Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-clear`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

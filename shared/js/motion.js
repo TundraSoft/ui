@@ -104,7 +104,7 @@
   /** The visible frame of a control: its group, its field, else itself. */
   const frameOf = (control) =>
     control?.closest?.(
-      ".input-group, .input-icon, .input-float, .combobox__field, .number-input, .datepicker__trigger, .timepicker__field, .otp, .editor, .choice, .switch",
+      ".input-group, .input-icon, .input-float, .combobox__field, .number-input, .datepicker__trigger, .datepicker__field, .timepicker__field, .otp, .editor, .choice, .switch",
     ) ?? control;
 
   /** A field the form refused shakes once (form.js, and any app's own check). */

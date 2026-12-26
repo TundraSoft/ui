@@ -17,7 +17,9 @@ export type EmptyTone = "neutral" | "danger";
 export type EmptyHeadingLevel = HeadingLevel;
 
 export type EmptyProps = {
+  /** The root's id. */
   id?: string;
+  /** Names what is missing. */
   title: string;
   /**
    * Render the title as `<h2>`…`<h6>` so heading navigation finds the empty
@@ -27,17 +29,23 @@ export type EmptyProps = {
    * default heading would add one to every page that shows one.
    */
   headingLevel?: EmptyHeadingLevel;
+  /** The explanation under the title. */
   text?: string | Html;
   /** Between the text and the actions: a plan line, a note, a small list. */
   details?: Html;
   /** One of the library's icons by name, or your own markup (another icon set). */
   icon?: IconSlot;
+  /** The buttons or links that put it right, after the text. */
   actions?: Html;
-  /** @default "card" */
+  /**
+   * `card` is a bordered panel, `inline` a compact one for inside a list or
+   * table, `page` a tall one without a border for a route with nothing to show.
+   * @default "card"
+   */
   variant?: EmptyVariant;
-  /** @default "neutral" */
+  /** `danger` colours the border and icon for something that failed. @default "neutral" */
   tone?: EmptyTone;
-  /** Request id / status, shown monospaced. Danger tone only. */
+  /** A request id or a status, shown monospaced under the text; most useful with the `danger` tone. */
   code?: string;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;

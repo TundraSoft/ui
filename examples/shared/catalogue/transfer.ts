@@ -47,6 +47,10 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "disabled",
         Transfer({ id: "cat-transfer-disabled", name: "members-off", options: people.slice(0, 3), disabled: true }),
       ),
+      caseOf(
+        "invalid — the danger frame on both lists",
+        Transfer({ id: "cat-transfer-invalid", name: "members-bad", options: people.slice(0, 3), invalid: true }),
+      ),
     ],
   };
 }

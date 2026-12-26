@@ -50,14 +50,18 @@ export async function launch(): Promise<Browser> {
   return browser;
 }
 
-/** A console error that is only the hermetic block at work, not a page bug. */
+/** A demo URL on a reserved `.test` host exists nowhere: a case that shows what a script does with a failed picture. */
+const reserved = (url: string): boolean => /^https?:\/\/[^/]*\.test(\/|$)/.test(url);
+
+/** A console error that is only the hermetic block at work (or a reserved host failing), not a page bug. */
 export function isNetworkNoise(msg: ConsoleMessage): boolean {
-  return HERMETIC && /net::ERR_NAME_NOT_RESOLVED|Failed to load resource/.test(msg.text());
+  return (HERMETIC || reserved(msg.location()?.url ?? "")) &&
+    /net::ERR_NAME_NOT_RESOLVED|Failed to load resource/.test(msg.text());
 }
 
-/** A failed request that is only the hermetic block at work. */
+/** A failed request that is only the hermetic block at work (or a reserved host failing). */
 export function isBlockedRequest(req: HTTPRequest): boolean {
-  return HERMETIC && /ERR_NAME_NOT_RESOLVED|ERR_BLOCKED/.test(req.failure()?.errorText ?? "");
+  return (HERMETIC || reserved(req.url())) && /ERR_NAME_NOT_RESOLVED|ERR_BLOCKED/.test(req.failure()?.errorText ?? "");
 }
 
 /** How many pages a suite drives at once (`TEST_CONCURRENCY`, default 4; 1 runs everything in order). */

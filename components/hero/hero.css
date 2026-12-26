@@ -55,7 +55,7 @@
   font-size: clamp(var(--font-size-3xl), 4.5vw, var(--font-size-4xl));
 }
 
-.hero__text {
+.hero__lead {
   margin: 0;
   max-width: 34rem;
   font-size: var(--font-size-lg);

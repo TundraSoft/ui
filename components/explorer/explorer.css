@@ -150,7 +150,7 @@
 
 /* ------------------------------------------------------------- the rows */
 /* A name wraps rather than running under its marks. */
-.explorer .data-table td.explorer__name-cell {
+.explorer .data-table .explorer__name-cell {
   min-width: 12rem;
   white-space: normal;
 }
@@ -376,7 +376,7 @@
 }
 
 a.explorer__pick-link:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 a.explorer__pick-link:focus-visible {
@@ -471,7 +471,8 @@ a.explorer__pick-link:focus-visible {
 }
 
 /* ------------------------------------------------------------ grid view
-   The header stays for assistive technology; the bulk bar becomes a block
+   The header stays for assistive technology, its select-all in sight above
+   the tiles beside "Sort by" (data-table.css); the bulk bar becomes a block
    above the tiles; the checkbox and the ⋮ menu sit at a tile's top
    corners; the name's link or button is stretched over the whole tile. */
 .explorer[data-view="grid"] .data-table .data-table__scroll {
@@ -486,13 +487,25 @@ a.explorer__pick-link:focus-visible {
   width: 100%;
 }
 
-.explorer[data-view="grid"] .data-table .data-table__table thead {
+.explorer[data-view="grid"] .data-table:where(:not(.data-table--selectable)) .data-table__table thead {
   @mixin visually-hidden;
+}
+
+.explorer[data-view="grid"] .data-table.data-table--selectable {
+  @mixin data-table-select-all;
+}
+
+.explorer[data-view="grid"] .data-table__sort-by {
+  display: block;
 }
 
 /* Out of sight, so out of the tab order too. */
 .explorer[data-view="grid"] .data-table .data-table__table thead .data-table__sort {
   visibility: hidden;
+}
+
+.explorer[data-view="grid"] .data-table .data-table__table thead .data-table__sort-name {
+  visibility: visible;
 }
 
 .explorer[data-view="grid"] .data-table .data-table__table tbody {
@@ -519,18 +532,14 @@ a.explorer__pick-link:focus-visible {
 
 .explorer[data-view="grid"] .data-table .data-table__row:hover {
   border-color: var(--color-border-control);
-  background: var(--color-surface-sunken);
-}
-
-.explorer[data-view="grid"] .data-table .data-table__row:hover > td {
-  --btn-ghost-hover-ground: var(--color-border);
+  @mixin hover-ground;
 }
 
 .explorer[data-view="grid"] .data-table .data-table__row--selected {
   border-color: var(--color-accent);
 }
 
-.explorer[data-view="grid"] .data-table .data-table__row > td {
+.explorer[data-view="grid"] .data-table tr.data-table__row > * {
   position: static;
   display: block;
   width: auto;
@@ -546,7 +555,7 @@ a.explorer__pick-link:focus-visible {
   text-align: center;
 }
 
-.explorer[data-view="grid"] .data-table .data-table__row > td::before {
+.explorer[data-view="grid"] .data-table tr.data-table__row > *::before {
   content: none;
 }
 

@@ -17,6 +17,7 @@
   /* A range slider's native thumbs: invisible, and the part a finger or
      pointer lands on, so larger than the painted thumb above each. */
   --slider-hit-size: var(--space-5);
+  --slider-hit-height: var(--slider-hit-size);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -254,10 +255,10 @@ html:not(.js) .slider--range .slider__scale-item--active {
 
 .js .slider--range .slider__input {
   position: absolute;
-  inset-block: calc((100% - var(--slider-hit-size)) / 2) auto;
+  inset-block: calc((100% - var(--slider-hit-height)) / 2) auto;
   inset-inline: calc(var(--slider-hit-size) / -2) auto;
   width: calc(100% + var(--slider-hit-size));
-  height: var(--slider-hit-size);
+  height: var(--slider-hit-height);
   appearance: none;
   background: none;
   pointer-events: none;
@@ -268,7 +269,7 @@ html:not(.js) .slider--range .slider__scale-item--active {
 .js .slider--range .slider__input::-webkit-slider-thumb {
   appearance: none;
   width: var(--slider-hit-size);
-  height: var(--slider-hit-size);
+  height: var(--slider-hit-height);
   border-radius: var(--radius-full);
   pointer-events: auto;
   cursor: pointer;
@@ -276,7 +277,7 @@ html:not(.js) .slider--range .slider__scale-item--active {
 
 .js .slider--range .slider__input::-moz-range-thumb {
   width: var(--slider-hit-size);
-  height: var(--slider-hit-size);
+  height: var(--slider-hit-height);
   border: none;
   border-radius: var(--radius-full);
   pointer-events: auto;
@@ -327,6 +328,22 @@ html:not(.js) .slider--range .slider__scale-item--active {
 .slider__input--from:focus-visible ~ .slider__thumb--to,
 .slider__input--to:focus-visible ~ .slider__thumb--from {
   outline: none;
+}
+
+/* A touch screen: a thumb a finger can hold, on a track that answers
+   anywhere in 44px of height. Half of the extra height reaches into the
+   space around the control, where the head and the scale take no press. */
+@media (pointer: coarse) {
+  .slider {
+    --slider-control-height: var(--control-height-lg-base);
+    --slider-thumb-size: calc(var(--space-5) + var(--space-1));
+    --slider-hit-size: var(--space-6);
+    --slider-hit-height: var(--control-height-lg-base);
+  }
+
+  .js .slider__control {
+    margin-block: calc(-1 * var(--space-2));
+  }
 }
 
 /* Forced colours drop author backgrounds: paint the track, the fill and

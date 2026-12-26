@@ -6,17 +6,29 @@ import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
 
 export type TreeNode = {
+  /** The row's text. */
   label: string | Html;
   /** A link — the row navigates. Without one the row only selects / toggles. */
   href?: string;
   /** Leading icon: a kit icon by name (`"folder"`), or any `Html`. */
   icon?: IconSlot;
+  /** The nodes under this one, which makes it a parent. */
   children?: TreeNode[];
   /** Render this parent open. Without JS every parent is open. */
   expanded?: boolean;
   /** The current item (`aria-selected`, `aria-current` on a link). */
-  selected?: boolean;
-  /** At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). */
+  active?: boolean;
+  /**
+   * A node that cannot be used: listed (`aria-disabled`), but a click does
+   * nothing, the arrow keys and type-ahead pass it, and its `href` is not
+   * rendered. Its branch cannot be opened or closed; render it `expanded`
+   * and the children stay usable, each unless it is `disabled` itself.
+   */
+  disabled?: boolean;
+  /**
+   * At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). Text or a number is plain small text here, not
+   * the pill other components draw; pass a `Badge` as `Html` for one.
+   */
   badge?: string | number | Html;
   /**
    * A lazy branch: a parent whose children the server sends on first
@@ -67,11 +79,22 @@ export type TreeProps = {
   attrs?: Attrs;
 };
 
-function node(item: TreeNode, path: string, level: number, index: number, count: number, l: TreeLabels): Html {
+function node(
+  item: TreeNode,
+  path: string,
+  level: number,
+  index: number,
+  count: number,
+  l: TreeLabels,
+  under = false,
+): Html {
   const id = `${path}`;
   const lazy = !item.children?.length && Boolean(item.action);
   const hasChildren = Boolean(item.children?.length) || lazy;
   const open = Boolean(item.expanded);
+  // aria-disabled reaches everything inside the element: a usable node under
+  // a disabled one says "false" for itself.
+  const inert = under || Boolean(item.disabled);
   const groupId = `${id}-group`;
   const { class: extraClass, ...extra } = item.attrs ?? {};
   const row = html`<span class="tree__label">${
@@ -82,7 +105,12 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
   }`;
   return html`
     <li ${classAttrs(
-      cx("tree__item", hasChildren && "tree__item--parent", item.selected && "tree__item--selected", extraClass),
+      cx(
+        "tree__item",
+        hasChildren && "tree__item--parent",
+        item.disabled && "tree__item--disabled",
+        extraClass,
+      ),
       {
         ...extra,
         id,
@@ -90,9 +118,10 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
         "aria-level": String(level),
         "aria-setsize": String(count),
         "aria-posinset": String(index + 1),
-        "aria-selected": item.selected ? "true" : "false",
+        "aria-selected": item.active ? "true" : "false",
+        "aria-disabled": item.disabled ? "true" : under ? "false" : undefined,
         "aria-expanded": hasChildren ? (open ? "true" : "false") : undefined,
-        tabindex: item.selected ? "0" : "-1",
+        tabindex: item.active && !item.disabled ? "0" : "-1",
         "data-tree-expanded": hasChildren && open ? "" : undefined,
         "data-tree-action": lazy ? item.action : undefined,
       },
@@ -100,15 +129,15 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
       <div class="tree__row">${hasChildren
         ? html`
           <button type="button" class="tree__toggle" tabindex="-1" aria-hidden="true" aria-controls="${groupId}"
-            data-tree-toggle>${Icon(
+            data-tree-toggle ${renderAttrs({ disabled: item.disabled ? "" : undefined })}>${Icon(
               "chevronRight",
               { size: 14 },
             )}</button>
         `
-        : html`<span class="tree__spacer"></span>`}${item.href
+        : html`<span class="tree__spacer"></span>`}${item.href && !item.disabled
         ? html`
           <a class="tree__link" href="${item.href}" tabindex="-1" ${renderAttrs({
-            "aria-current": item.selected ? "page" : undefined,
+            "aria-current": item.active ? "page" : undefined,
           })}>${row}</a>
         `
         : html`<span class="tree__link">${row}</span>`}</div>${lazy
@@ -119,7 +148,7 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
         `
         : hasChildren
         ? html`<ul class="tree__group" role="group" id="${groupId}">${
-          item.children!.map((child, i) => node(child, `${id}-${i}`, level + 1, i, item.children!.length, l))
+          item.children!.map((child, i) => node(child, `${id}-${i}`, level + 1, i, item.children!.length, l, inert))
         }</ul>`
         : ""}
     </li>

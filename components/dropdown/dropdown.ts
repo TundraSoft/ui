@@ -24,7 +24,15 @@ export const DROPDOWN_LABELS: DropdownLabels = {
 };
 
 export type DropdownProps = {
+  /**
+   * The root's id; the panel, menu and search box take theirs from it
+   * (`<id>-panel`, `<id>-menu`, `<id>-search`).
+   */
   id: string;
+  /**
+   * What the trigger button holds: a string becomes an outline button with a
+   * chevron, `Html` is used as it is (style it with `triggerClass`).
+   */
   trigger: string | Html;
   /** The panel's content: any markup. Give `items` instead for a menu of actions. */
   content?: Html;
@@ -43,6 +51,10 @@ export type DropdownProps = {
   csrfField?: string;
   /** Size of a plain-text trigger (`btn--sm` / `btn--lg`). @default "md" */
   size?: ButtonSize;
+  /**
+   * Which edge of the trigger the panel lines up with; `"end"` is the right, or
+   * the left in a right-to-left page. @default "start"
+   */
   align?: "start" | "end";
   /** Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to
    * make it the caret half of a split button inside a `ButtonGroup`. */
@@ -86,7 +98,8 @@ export type DropdownProps = {
  * End jump, a letter jumps to the next item starting with it (or goes to
  * the search box), → / ← open and close a submenu, Escape closes with
  * focus back on the trigger, and the panel closes once focus moves out of
- * the dropdown.
+ * the dropdown. `dropdown:open` and `dropdown:close` (`detail.trigger`)
+ * bubble from its root.
  */
 export function Dropdown(props: DropdownProps): Html {
   const l = resolveLabels(DROPDOWN_LABELS, props.labels);

@@ -27,8 +27,11 @@ export type LayoutPage = {
 
 /** What a frame receives: the page's markup, its title, and the route's `layoutData`. */
 export type LayoutData<P = LayoutPage> = {
+  /** The page's rendered markup, for the frame's content slot. */
   body: Html;
+  /** The route's page title. */
   title?: string;
+  /** The route's `layoutData`; its `crumbs` are what `PageCrumbs` draws. */
   page?: P;
 };
 
@@ -72,8 +75,11 @@ export function PageCrumbs(page?: LayoutPage): Html {
 export type LayoutLabels = SidebarLabels & SidebarLayoutLabels;
 
 export type LayoutConfig = {
+  /** The brand at the start of the `Navbar`. */
   brand?: string | Html;
+  /** The `Navbar`'s links. */
   navLinks?: NavbarLink[];
+  /** Controls in the `Navbar`'s actions slot, after the links. */
   navActions?: Html;
   /** The sidebar's links. One that posts (`post`) carries the request's CSRF token. */
   sidebarItems?: MenuItem[];

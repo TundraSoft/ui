@@ -17,6 +17,13 @@
  * dropped or pasted image file is POSTed as multipart `file` to the upload
  * route (CSRF header from `<body data-*>`), which answers with the URL.
  *
+ * In a table Tab moves to the next cell and Shift+Tab to the previous one,
+ * in both modes; Tab in the last cell adds a row, Shift+Tab in the first
+ * leaves the text, and so does Tab after Escape anywhere.
+ *
+ * The HTML view (`sourceView`) keeps the field's rules: `required` and the
+ * limit are checked there, on the text its markup makes, as the count is.
+ *
  * Events: `editor:upload` (`detail: { file, url }`) on the root after a
  * stored image was inserted.
  *
@@ -30,7 +37,8 @@
  *
  * @event editor:upload { file, url }: on the root when an image is stored and
  *   in the text
- * @event editor:saved { value }: on the root when an autosave is stored
+ * @event editor:saved { value }: on the root when an autosave is stored, and
+ *   when an edit was taken back to the text already stored
  * @event editor:save-error { status }: on the root when an autosave fails;
  *   `status` is 0 for no answer
  * @event editor:caret { start, end }: on the root as the caret or selection
@@ -212,10 +220,66 @@
   }
 
   /* -------------------------------------------------------- keyboard */
+  /** The line under a Markdown table's headings: what makes lines with pipes a table. */
+  const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
   /**
-   * Enter continues a list item, Tab indents one (or hops table cells).
-   * Neither holds the keyboard: Shift+Tab with nothing left to outdent
-   * leaves the field, and so does Tab after Escape.
+   * The Markdown table around the caret, or null: `cells` is where each
+   * cell's text starts, `at` the one the caret is in (-1 before the first),
+   * `end` the table's end and `columns` its width.
+   */
+  function tableAt(v, caret) {
+    let start = 0;
+    const lines = v.split("\n").map((text) => {
+      const line = { text, start };
+      start += text.length + 1;
+      return line;
+    });
+    const row = (i) => !!lines[i]?.text.includes("|");
+    const here = lines.findIndex((line) => caret <= line.start + line.text.length);
+    if (!row(here)) return null;
+    let first = here;
+    let last = here;
+    while (row(first - 1)) first--;
+    while (row(last + 1)) last++;
+    const block = lines.slice(first, last + 1);
+    if (!block.some((line) => TABLE_RULE.test(line.text))) return null;
+    const cells = [];
+    let at = -1;
+    let columns = 0;
+    for (const line of block) {
+      if (TABLE_RULE.test(line.text)) continue;
+      // A cell opens after a pipe (or at the line's start without one); the pipe that ends the line opens none.
+      const opens = line.text.trimStart().startsWith("|") ? [] : [-1];
+      for (let i = 0; i < line.text.length; i++) if (line.text[i] === "|" && line.text[i - 1] !== "\\") opens.push(i);
+      if (!line.text.slice(opens[opens.length - 1] + 1).trim()) opens.pop();
+      columns ||= opens.length;
+      for (const open of opens) {
+        if (caret > line.start + open) at = cells.length;
+        cells.push(line.start + open + (open >= 0 && line.text[open + 1] === " " ? 2 : 1));
+      }
+    }
+    const end = lines[last].start + lines[last].text.length;
+    return { cells, at, columns: columns || 1, end };
+  }
+
+  /** Tab in a Markdown table; false when there is no cell that way (the key leaves the text). */
+  function tableTab(root, ta, table, back) {
+    const next = table.at + (back ? -1 : 1);
+    if (next < 0) return false;
+    if (next < table.cells.length) ta.setSelectionRange(table.cells[next], table.cells[next]);
+    else {
+      const row = `\n|${"  |".repeat(table.columns)}`;
+      step(root, ta, () => replace(ta, table.end, table.end, row, 3, 3));
+    }
+    return true;
+  }
+
+  /**
+   * Enter continues a list item, Tab indents one (or moves between table
+   * cells). Neither holds the keyboard: Shift+Tab with nothing left to
+   * outdent, or no cell before, leaves the field, and so does Tab after
+   * Escape.
    */
   function markdownKey(root, ta, ev) {
     const v = ta.value;
@@ -240,15 +304,9 @@
     if (ev.key !== "Tab" || root._edTabLeaves) return;
     const [ls, le] = lineRange(ta);
     const line = v.slice(ls, le);
-    if (line.includes("|") && s === ta.selectionEnd) {
-      // Hop between table cells (a pipe that ends a line is not a cell).
-      const pipes = [];
-      for (let i = 0; i < v.length; i++) if (v[i] === "|" && v[i + 1] !== "\n" && i + 1 < v.length) pipes.push(i);
-      const next = ev.shiftKey ? pipes.filter((p) => p < s - 1).slice(-2)[0] : pipes.find((p) => p >= s);
-      if (next === undefined) return;
-      ev.preventDefault();
-      const at = next + (v[next + 1] === " " ? 2 : 1);
-      ta.setSelectionRange(at, at);
+    const table = s === ta.selectionEnd && tableAt(v, s);
+    if (table) {
+      if (tableTab(root, ta, table, ev.shiftKey)) ev.preventDefault();
       return;
     }
     const lines = line.split("\n");
@@ -423,7 +481,11 @@
     }
     sync(root); // the textarea is current before it is shown
     showSource(root, true);
-    sourceOf(root)?.focus();
+    count(root);
+    const ta = sourceOf(root);
+    ta?.focus();
+    // An error the surface showed moves to the textarea (form.js).
+    if (ta?.dataset.validated === "invalid") ta.dispatchEvent(new Event("validate:check", { bubbles: true }));
   }
 
   /* ------------------------------------------------------------ html */
@@ -477,6 +539,9 @@
     if (!el.classList.length) el.removeAttribute("class");
   };
 
+  /** Empty paragraphs and line breaks are no text. */
+  const blank = (el) => !el.textContent.trim() && !el.querySelector("img, table, hr, input, video, iframe");
+
   function sync(root) {
     const ta = sourceOf(root);
     const surface = surfaceOf(root);
@@ -490,10 +555,8 @@
       copy.querySelectorAll(".is-arriving").forEach(arrived);
       copy.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
       lift(copy);
-      // Empty paragraphs and line breaks are no text: a required editor
-      // that holds only them is empty, as its textarea must say.
-      const blank = !copy.textContent.trim() && !copy.querySelector("img, table, hr, input, video, iframe");
-      ta.value = blank ? "" : copy.innerHTML;
+      // A required editor that holds no text is empty, as its textarea must say.
+      ta.value = blank(copy) ? "" : copy.innerHTML;
       ta.dispatchEvent(new Event("input", { bubbles: true }));
     }
   }
@@ -658,6 +721,45 @@
     }
     sync(root);
     reflect(root);
+  }
+
+  /** The table cell the caret is in, on the surface. */
+  function caretCell(root) {
+    const node = document.getSelection()?.focusNode;
+    const cell = (node?.nodeType === 3 ? node.parentElement : node)?.closest?.("td, th");
+    return cell && surfaceOf(root)?.contains(cell) ? cell : null;
+  }
+
+  /** The caret at the end of a cell's text. */
+  function caretIn(cell) {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    range.collapse(!cell.textContent.trim());
+    const sel = document.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  /** Tab in a table of the surface: the next cell, the previous, or a new row. */
+  function cellTab(root, ev) {
+    const cell = !root._edTabLeaves && caretCell(root);
+    if (!cell) return;
+    const cells = () => [...cell.closest("table").rows].flatMap((row) => [...row.cells]);
+    const next = cells().indexOf(cell) + (ev.shiftKey ? -1 : 1);
+    if (next < 0) return; // before the first cell: the key leaves the text
+    ev.preventDefault();
+    if (!cells()[next]) {
+      caretIn(cell); // tableOp works from the selection
+      tableOp(root, "row-add");
+    }
+    caretIn(cells()[next]);
+  }
+
+  /** Is Tab the table's where the caret is? */
+  function inTable(root, target) {
+    if (target.matches("[data-editor-surface]")) return !!caretCell(root);
+    return target.matches(".editor__source") && !isHtml(root) && !!tableAt(target.value, target.selectionStart);
   }
 
   /* --- task lists */
@@ -1130,27 +1232,55 @@
     return true;
   }
 
+  /** What a required field without a message of its own says, in the browser's words. */
+  function requiredWords() {
+    const probe = document.createElement("textarea");
+    probe.required = true;
+    return probe.validationMessage;
+  }
+
   /**
    * `maxlength` stops typing, not a tool or a link that adds text, and the
    * html surface has none: over the limit the field that submits is
    * invalid, so the form says so. Crossing the limit is announced once.
+   * `empty`: markup in the HTML view that makes no text, which a required
+   * editor refuses as it does an empty surface.
    */
-  function limit(root, max, chars) {
+  function limit(root, max, chars, empty) {
+    const ta = sourceOf(root);
     const over = !!max && chars > max;
-    if (over === !!root._edOver) return;
+    const text = over
+      ? fill(say(root, "data-label-too-long", "Use {max} characters or fewer."), { max })
+      : empty && ta?.required
+      ? ta.getAttribute("data-msg-required") || ta.getAttribute("data-msg") || requiredWords()
+      : "";
+    if (text !== (root._edFault ?? "")) {
+      root._edFault = text;
+      ta?.setCustomValidity(text);
+    }
+    if (over && !root._edOver && root.contains(document.activeElement)) uiLive.announce(text);
     root._edOver = over;
-    const text = over ? fill(say(root, "data-label-too-long", "Use {max} characters or fewer."), { max }) : "";
-    sourceOf(root)?.setCustomValidity(text);
-    if (over && root.contains(document.activeElement)) uiLive.announce(text);
+  }
+
+  /** What the HTML view's markup would show: parsed apart from the page, never live. */
+  function sourceBody(root) {
+    const { body } = new DOMParser().parseFromString(sourceOf(root)?.value ?? "", "text/html");
+    body.querySelectorAll([...DROP].join(",")).forEach((el) => el.remove());
+    return body;
   }
 
   /* ------------------------------------------------------- status bar */
   function count(root) {
-    const text = isHtml(root) ? surfaceOf(root)?.textContent ?? "" : sourceOf(root)?.value ?? "";
+    const body = isHtml(root) && inSource(root) ? sourceBody(root) : null;
+    const text = body
+      ? body.textContent
+      : isHtml(root)
+      ? surfaceOf(root)?.textContent ?? ""
+      : sourceOf(root)?.value ?? "";
     const words = text.trim() ? text.trim().split(/\s+/).length : 0;
     const chars = text.length;
     const max = Number(root.getAttribute("data-editor-max") || 0);
-    limit(root, max, chars);
+    limit(root, max, chars, !!body && blank(body));
     const slot = root.querySelector("[data-editor-count]");
     if (!slot) return;
     const wordsText = words === 1
@@ -1791,7 +1921,10 @@
     }
     const value = ta.value;
     if (value === st.saved) {
+      // The edit was taken back: what is stored is what is here.
+      unsaved(root, false);
       saveState(root, "saved");
+      root.dispatchEvent(new CustomEvent("editor:saved", { bubbles: true, detail: { value } }));
       return;
     }
     st.inflight = true;
@@ -2122,6 +2255,11 @@
     root.setAttribute("data-editor-ready", "");
     const ta = sourceOf(root);
     const surface = surfaceOf(root);
+    // A text field nothing names takes the fallback name the surface is rendered with.
+    const name = root.getAttribute("data-label-name");
+    if (name && ta && !ta.labels.length && !ta.matches("[aria-label], [aria-labelledby]")) {
+      ta.setAttribute("aria-label", name);
+    }
     if (isHtml(root) && surface && ta) {
       fillSurface(root, surface, ta.value);
       surface.setAttribute("contenteditable", ta.disabled ? "false" : "true");
@@ -2158,6 +2296,7 @@
     if (st) {
       clearTimeout(st.timer);
       saves.delete(root);
+      saveOf(root); // from the text as it is now, not as the next keystroke leaves it
       unsaved(root, false);
       saveState(root, "idle");
     }
@@ -2298,6 +2437,7 @@
     // An open Select list in the toolbar or the dialog took the key first (it closed, or it picked).
     if ((ev.key === "Escape" || ev.key === "Enter") && ev.defaultPrevented) return;
     // Escape in the text lets the next Tab leave it; any other key takes that back.
+    const free = root._edTabLeaves;
     if (!["Tab", "Shift"].includes(ev.key)) root._edTabLeaves = false;
     if (ev.key === "Escape") {
       if (root._edDialog) {
@@ -2308,7 +2448,14 @@
         ev.preventDefault();
         ev.stopPropagation();
         fullscreen(root, false);
-      } else root._edTabLeaves = target.matches(".editor__source");
+      } else {
+        root._edTabLeaves = target.matches(".editor__source, [data-editor-surface]");
+        // In a dialog the first Escape only frees Tab from the table; the next one closes the dialog.
+        const bubble = bubbleOf(root);
+        if (!free && (!bubble || bubble.hidden) && target.closest("dialog[open]") && inTable(root, target)) {
+          ev.preventDefault();
+        }
+      }
       return;
     }
     if (ev.key === "Enter" && root._edDialog && target.closest("[data-editor-dialog]")) {
@@ -2349,7 +2496,9 @@
         return;
       }
     }
-    if (inSource && !mod) markdownKey(root, target, ev);
+    if (mod || ev.defaultPrevented) return;
+    if (inSource) markdownKey(root, target, ev);
+    else if (ev.key === "Tab" && !ev.altKey) cellTab(root, ev);
   });
 
   document.addEventListener("paste", (ev) => {

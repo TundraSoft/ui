@@ -50,9 +50,10 @@ const detail = (row: Account, id: string): Html =>
     </div>
   `;
 
-const rowActions = (table: string) => (row: Account) =>
+const rowActions = (routes: DemoRoutes, table: string) => (row: Account) =>
   RowActions({
     id: `${table}-row-${row.id}`,
+    csrfToken: routes.csrfToken,
     ariaLabel: `Actions for ${row.name}`,
     items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
       label: "Remove",
@@ -99,6 +100,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
       "rowDetail with selection, the bulk bar, row actions, a pinned column and group headings (#cat-dt-detail-all)",
       DataTable<Account>({
         id: "cat-dt-detail-all",
+        csrfToken: routes.csrfToken,
         title: "Accounts",
         selectable: true,
         selected: ["a2"],
@@ -122,7 +124,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         rowGroup: (r) => (r.status === "Active" ? "Active" : "Everything else"),
         rowDetail: (r) => detail(r, "cat-dt-detail-all"),
         expanded: (r) => r.id === "a2",
-        rowActions: rowActions("cat-dt-detail-all"),
+        rowActions: rowActions(routes, "cat-dt-detail-all"),
       }),
     ),
     caseOf(
@@ -156,7 +158,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         rowLabel: (r) => r.name,
         rowDetail: (r) => detail(r, "cat-dt-detail-wide"),
         expanded: (r) => r.id === "a1",
-        rowActions: rowActions("cat-dt-detail-wide"),
+        rowActions: rowActions(routes, "cat-dt-detail-wide"),
       }),
     ),
     caseOf(
@@ -196,7 +198,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         rowLabel: (r) => r.name,
         rowDetail: (r) => detail(r, "cat-dt-detail-cards"),
         expanded: (r) => r.id === "a1",
-        rowActions: rowActions("cat-dt-detail-cards"),
+        rowActions: rowActions(routes, "cat-dt-detail-cards"),
       }),
     ),
     caseOf(
@@ -266,6 +268,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
       "filters, the Columns menu, detail rows, selection + bulk bar and row actions together, with a search box (#cat-dt-all)",
       DataTable<Account>({
         id: "cat-dt-all",
+        csrfToken: routes.csrfToken,
         title: "Accounts",
         selectable: true,
         bulkAction: "?bulk",
@@ -299,7 +302,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         rowKey: (r) => r.id,
         rowLabel: (r) => r.name,
         rowDetail: (r) => detail(r, "cat-dt-all"),
-        rowActions: rowActions("cat-dt-all"),
+        rowActions: rowActions(routes, "cat-dt-all"),
         toolbar: Input({
           type: "search",
           placeholder: "Search",
@@ -333,6 +336,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
       "filterAction + columnToggle.action — the forms a page without the script submits; a filter value and a column choice from the request (#cat-dt-server)",
       DataTable<Account>({
         id: "cat-dt-server",
+        csrfToken: routes.csrfToken,
         title: "Server-driven",
         selectable: true,
         bulkAction: "?bulk",
@@ -357,7 +361,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
           RowActions({
             id: `cat-dt-server-row-${row.id}`,
             ariaLabel: `Actions for ${row.name}`,
-            csrfToken: "demo-token",
+            csrfToken: routes.csrfToken ?? "demo-token",
             items: [{ label: "Open", href: "#" }, { label: "Lock", post: "?lock", fields: { id: row.id } }],
           }),
       }),
@@ -366,6 +370,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
       "UI review — a titled table (its name), rowHref (the whole row opens it), totals in the foot, shift-click range selection, sortable hints, a failed swap's notice (#cat-dt-review)",
       DataTable<Account>({
         id: "cat-dt-review",
+        csrfToken: routes.csrfToken,
         title: "Accounts",
         selectable: true,
         bulkAction: "?bulk",
@@ -399,12 +404,12 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         rows: [
           {
             id: "l1",
-            slug: "brv.ly/spring",
+            slug: "lnk.test/spring",
             destination:
               "https://example.com/campaigns/2026/spring-launch/landing-page?utm_source=newsletter&utm_medium=email&utm_campaign=spring",
             clicks: 1240,
           },
-          { id: "l2", slug: "brv.ly/docs", destination: "https://example.com/docs", clicks: 87 },
+          { id: "l2", slug: "lnk.test/docs", destination: "https://example.com/docs", clicks: 87 },
         ],
         rowKey: (r) => String(r.id),
       }),

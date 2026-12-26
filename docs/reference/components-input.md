@@ -109,18 +109,17 @@ artwork (it is multicolour, heavy, and changes), so bring a set:
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `code` | `string` | yes |  |  |
-| `label` | `string` |  |  |  |
-| `flag` | `Html` |  |  |  |
+| `code` | `string` | yes |  | The dialling code with its `+` (`"+44"`): what `<name>-country` posts. |
+| `label` | `string` |  |  | Text after the code, such as the country's name or its letters. |
+| `flag` | `Html` |  |  | Markup shown before the code, usually a flag. |
 
 ### `InputMask`
 
 Input masks (`Input({ mask })`): the value is formatted as it is typed.
 `phone` is lenient — digits grouped 3-3-4 (then fours), an optional
 leading `+` country code kept in front; it is a readability aid, not a
-validator, and every country's local grouping is not modelled. `date`
-follows the locale's day/month order (`maskLocale`, via `Intl`) and
-refuses an impossible month or day; `time` is `HH:MM`; `currency` groups
+validator, and every country's local grouping is not modelled. `time`
+is `HH:MM`; `currency` groups
 thousands and keeps the currency's own decimals (two for USD, none for
 JPY, three for BHD), with the symbol as a fixed addon and
 the raw number submitted; `card` groups a card number 4-4-4-4 (Amex
@@ -128,7 +127,6 @@ the raw number submitted; `card` groups a card number 4-4-4-4 (Amex
 `custom` follows `maskPattern`.
 
 - `"phone"`
-- `"date"`
 - `"time"`
 - `"currency"`
 - `"card"`
@@ -144,21 +142,24 @@ The text an `Input` prints of its own (a password field's is `PasswordLabels`, a
 | `clear` | `string` | yes | `"Clear"` | Accessible name of a search field's clear button. |
 | `counter` | `string` | yes | `"{n} / {max}"` | The live counter under a field with `counter`: `{n}` characters typed, `{max}` allowed. |
 | `emailDomain` | `string` | yes | `"Email domain"` | Accessible name of the domain select of an email field with `domains`. |
+| `emailDomainRefused` | `string` | yes | `"Use an address at one of these domains: {list}."` | Reported (by input.js) for a whole address whose domain is not one of `domains`; `{list}` is filled with the ones that are. |
 | `countryCode` | `string` | yes | `"Country code"` | Accessible name of the country-code select of a tel field with `countries`. |
-| `maskDate` | `string` | yes | `"Enter a real date."` | Reported (by input.js) for an impossible date in a `date` mask, unless `messages.mask` words it. |
-| `maskTime` | `string` | yes | `"Enter a time between 00:00 and 23:59."` | The same for a `time` mask. |
-| `maskIncomplete` | `string` | yes | `"Complete this field."` | Reported for a value a `date`, `time` or `custom` mask is only part way through, unless `messages.incomplete` words it. |
+| `countryCodeRefused` | `string` | yes | `"This country code is not in the list. Enter the number without it."` | Reported (by input.js) for a whole number whose code is not one of `countries`. |
+| `maskTime` | `string` | yes | `"Enter a time between 00:00 and 23:59."` | Reported (by input.js) for an impossible time in a `time` mask, unless `messages.mask` words it. |
+| `maskIncomplete` | `string` | yes | `"Complete this field."` | Reported for a value a `time` or `custom` mask is only part way through, unless `messages.incomplete` words it. |
 | `expand` | `string` | yes | `"Search"` | Accessible name of the button that opens a search field with `expand`. |
 
 ### `InputPickerLabels`
 
 The labels of the picker an `Input` renders in place of the native
 control: `DatePickerLabels` for `type: "date"` and `"week"`,
-`MonthPickerLabels` for `"month"`, `TimePickerLabels` for `"time"`.
+`MonthPickerLabels` for `"month"`, `TimePickerLabels` for `"time"`,
+`ColorPickerLabels` for `"color"`.
 
 - `Partial<DatePickerLabels>`
 - `Partial<MonthPickerLabels>`
 - `Partial<TimePickerLabels>`
+- `Partial<ColorPickerLabels>`
 
 ### `InputExpand`
 
@@ -174,7 +175,7 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  |  | The control's id: a label's `for`, and what its parts' ids derive from. |
 | `name` | `string` |  |  | The form field it submits as. |
-| `type` | `string` |  |  | The native `type`. Some render a kit control in place of the browser's own: `date` the DatePicker, `week` the DatePicker in week mode (the value is `YYYY-Www`), `month` the MonthPicker (`YYYY-MM`), `time` the TimePicker — each over the same native field, which is what a page without the script shows; `number` the NumberInput (steppers; `stepper: false` keeps the bare field), `file` the FileInput, `color` the ColorPicker, `range` the Slider. A delegated control takes this field's id, name, value, bounds and state; `attrs` go on its native input where it has a hook for them (`NumberInput`), otherwise use the component itself for anything more. The kit controls need an `id` or a `name` to derive their parts' ids; without either, `number`, `file`, `color` and `range` stay the native field. Dates and times: the pickers are the default. A `mask` ("date", "time") is the other model — typed entry with no calendar, for a birth date or a card expiry where a calendar only slows the person. |
+| `type` | `string` |  |  | The native `type`. Some render a kit control in place of the browser's own: `date` the DatePicker, `week` the DatePicker in week mode (the value is `YYYY-Www`), `month` the MonthPicker (`YYYY-MM`), `time` the TimePicker — each over the same native field, which is what a page without the script shows; `number` the NumberInput (steppers; `stepper: false` keeps the bare field), `file` the FileInput, `color` the ColorPicker, `range` the Slider. A delegated control takes this field's id, name, value, bounds and state; `attrs` go on its native input where it has a hook for them (`NumberInput`), otherwise use the component itself for anything more. The kit controls need an `id` or a `name` to derive their parts' ids; without either, `number`, `file`, `color` and `range` stay the native field. Dates and times are typed or picked in the same field. `calendar: false` leaves a date's calendar out (a birth date); `mask: "time"` is a time typed into a plain text field, with no list of slots. |
 | `value` | `string` |  |  | The value it is rendered with. |
 | `placeholder` | `string` |  |  | Hint text while it is empty; not a replacement for a label. |
 | `size` | `InputSize` |  | `"md"` | Control height and type size. |
@@ -194,7 +195,7 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | `min` | `number \| string` |  |  | The lowest value: a number, or an ISO date or time for the date and time types. |
 | `max` | `number \| string` |  |  | The highest value; as `min`. |
 | `step` | `number \| "any"` |  |  | The step between values. For `type: "time"` it is in seconds, as in HTML. |
-| `autocomplete` | `string` |  |  | The native `autocomplete` token (`email`, `new-password`), so the browser can fill it. |
+| `autocomplete` | `string` |  |  | The native `autocomplete` token (`email`, `new-password`), so the browser can fill it. `type: "date"` takes `"bday"` (see `DatePicker({ autocomplete })`). |
 | `inputmode` | `"none" \| "text" \| "decimal" \| "numeric" \| "tel" \| "search" \| "email" \| "url"` |  |  | The on-screen keyboard to offer (`inputmode`): `numeric` for a code or an id typed as text, `decimal` for an amount. Wins over the keyboard a variant picks for itself (a masked field, an email local part). |
 | `match` | `string` |  |  | Selector of the control this value must equal (a confirm field): `match: "#password"`. Checked by the validator; the server must check it too. |
 | `messages` | `ValidationMessages` |  |  | Per-rule messages for the validator, replacing the browser's wording (`required` has its own prop, `requiredMessage`). |
@@ -202,24 +203,27 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | `counter` | `boolean` |  |  | With `maxLength`: a live "12 / 280" counter under the control (turns warning near the limit). Needs an `id` or `name`. |
 | `prefix` | `string \| Html` |  |  | Text or an icon inside the field's frame before the value (`$`), an `InputGroup` without the ceremony. |
 | `suffix` | `string \| Html` |  |  | Same, after the value (`per seat`, `kg`). |
-| `domains` | `string[]` |  |  | `type: "email"`: only these domains are allowed. The field becomes the local part (`name`), a fixed `@`, and the domain — a select named `<name>-domain`, or fixed text with one domain. The form submits the two parts; join them with `emailFrom()` (`@tundralibs/ui/shared/compose`). |
-| `countries` | `CountryCode[]` |  |  | `type: "tel"`: a country-code select named `<name>-country` before the number. Two parts, joined with `telFrom()`. |
+| `domains` | `string[]` |  |  | `type: "email"`: only these domains are allowed. The field becomes the local part (`name`), a fixed `@`, and the domain — a select named `<name>-domain`, or fixed text with one domain. The form submits the two parts; join them with `emailFrom()` (`@tundralibs/ui/shared/compose`). A whole address pasted or typed into it is split; one at another domain, a stored `value` included, shows whole and is reported (`labels.emailDomainRefused`). Without the script a whole address posts as it is, so the server checks the domain. |
+| `countries` | `CountryCode[]` |  |  | `type: "tel"`: a country-code select named `<name>-country` before the number. Two parts, joined with `telFrom()`. A whole number ("+44 20 …") pasted or typed into it is split; one with a code that is not offered, a stored `value` included, shows whole and is reported (`labels.countryCodeRefused`). Without the script a whole number posts as it is, so the server checks the code. |
 | `scheme` | `string` |  |  | `type: "url"`: a fixed scheme (`https://`) before the field, submitted as a hidden `<name>-scheme`; the field takes the rest. Joined with `urlFrom()`. |
-| `clearable` | `boolean` |  |  | `type: "search"`: a clear button inside the field (default on for search). Clearing fires `input`, so a `filter.js` scope resets too. |
+| `clearable` | `boolean` |  |  | `type: "search"`: a clear button inside the field (default on for search). Clearing fires `input`, so a `filter.js` scope resets too. `type: "date"`, `"week"`, `"month"`, `"time"` and `"color"`: a × that empties the picker (its own `clearable`; off by default). |
 | `expand` | `boolean \| InputExpand` |  |  | `type: "search"`: the field rests as a search button and grows into a field when pressed; it folds back when it loses focus empty, or on Escape. A field rendered with a value starts open. Without the script it is a plain search field. The open width is `--input-expand-width` (16rem). `{ key: "/" }` adds a page shortcut: that key, pressed while focus is not in a field (nor in a dialog the search is outside of), opens the search and puts focus in it. The key is shown as a `<kbd>` hint in the open, empty field and named in `aria-keyshortcuts`. One printable key, no modifiers (Shift is allowed, for layouts where `/` needs it). |
 | `strength` | `boolean` |  |  | `type: "password"` only: show the strength bar (new passwords). The password field has a Show/Hide toggle by default, the bar with `strength`, `strengthMin` as the validator's floor, `match` for a confirm field, and a Caps Lock notice while it is on. |
 | `strengthMin` | `PasswordStrength` |  |  | `type: "password"` only, with `strength`: the lowest level (1–4) the validator accepts. |
 | `reveal` | `boolean` |  |  | `type: "password"` only: `false` renders the bare native control (no toggle, no bar) — inside an `InputGroup`, or when the page must not offer to reveal the value. |
 | `passwordLabels` | `Partial<PasswordLabels>` |  |  | `type: "password"` only: the toggle's, strength levels' and Caps Lock notice's text (see [`PasswordLabels`](#passwordlabels)). |
 | `labels` | `Partial<InputLabels>` |  |  | Built-in text of the field itself, any subset replaced (see [`InputLabels`](#inputlabels)). |
-| `pickerLabels` | `InputPickerLabels` |  |  | `type: "date"`, `"week"`, `"month"` or `"time"`: the text of the picker that is rendered, passed on as its `labels` (see [`InputPickerLabels`](#inputpickerlabels)). |
+| `pickerLabels` | `InputPickerLabels` |  |  | `type: "date"`, `"week"`, `"month"`, `"time"` or `"color"`: the text of the picker that is rendered, passed on as its `labels` (see [`InputPickerLabels`](#inputpickerlabels)). |
+| `format` | `DatePickerFormat` |  | `pickerLabels.format`, "dd/mm/yyyy" | `type: "date"`: how the date is written (see `DatePicker({ format })`); what posts stays ISO. |
+| `calendar` | `boolean` |  | `true` | `type: "date"`: `false` leaves out the calendar and its button, for a date that is quicker typed (a birth date). |
+| `compact` | `boolean` |  | `false` | `type: "color"`: a button as small as its swatch and chevron (see `ColorPicker({ compact })`). |
 | `selectLabels` | `Partial<SelectLabels>` |  |  | `domains` / `countries`: the text of the select in the field (its search box, the list's notes), passed on as its `labels`. |
-| `mask` | `InputMask` |  |  | Format the value as it is typed — see [`InputMask`](#inputmask). The control stays a plain text input: without the script whatever was typed is submitted as is, so the server must parse leniently (it must anyway). `mask: "date"` / `"time"` are for typed entry with no calendar or slot list (a birth date, a card's expiry); `type: "date"` / `"time"` render the pickers and are the default choice. `mask: "card"` groups a lone number field the way `CardFields` does (one shared rule); use CardFields for a payment form. |
+| `mask` | `InputMask` |  |  | Format the value as it is typed — see [`InputMask`](#inputmask). The control stays a plain text input: without the script whatever was typed is submitted as is, so the server must parse leniently (it must anyway). `mask: "time"` is for typed entry with no slot list; `type: "time"` renders the picker and is the default choice, and a typed date is `type: "date"`. `mask: "card"` groups a lone number field the way `CardFields` does (one shared rule); use CardFields for a payment form. |
 | `maskPattern` | `string` |  |  | `mask: "custom"`: the shape, one character per position — `#` a digit, `A` a letter, `*` either, anything else a literal that is inserted for the person (`"AA-####"`, `"(###) ###-####"`). |
-| `maskLocale` | `string` |  | `"en-US"` | BCP 47 locale for `date` (day/month order) and `currency` (separators, symbol). |
+| `maskLocale` | `string` |  | `"en-US"` | BCP 47 locale for `currency` (separators, symbol). |
 | `maskCurrency` | `string` |  | `"USD"` | `mask: "currency"`: the ISO 4217 code the symbol and decimals come from. |
 | `maskRaw` | `boolean` |  | `true` for `currency`, false otherwise | Submit the unformatted value: the script moves `name` to a hidden input it keeps filled with the raw digits (`1234.50`, `5551234567`), the visible field stays unnamed. The hidden input is disabled with the field; a script that turns `disabled` on or off later fires `input` on the field, and the hidden input follows. |
-| `maskPlaceholderChar` | `string` |  |  | With no `placeholder`: show the mask's shape with this character in every slot (`"_"` → `__/__/____`). |
+| `maskPlaceholderChar` | `string` |  |  | With no `placeholder`: show the mask's shape with this character in every slot (`"_"` → `__:__`). |
 | `extraClass` | `string` |  |  | Extra classes, e.g. `input-group__control` when nested in an InputGroup. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. See `type` for the types that render another control. |
 
@@ -230,16 +234,17 @@ Messages the client-side validator shows instead of the browser's, per rule.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `type` | `string` |  |  | Wrong shape for the type (email, url, number). |
-| `pattern` | `string` |  |  |  |
-| `minLength` | `string` |  |  |  |
-| `maxLength` | `string` |  |  |  |
-| `min` | `string` |  |  |  |
-| `max` | `string` |  |  |  |
-| `step` | `string` |  |  |  |
+| `pattern` | `string` |  |  | A value that does not match `pattern`. |
+| `minLength` | `string` |  |  | A value shorter than `minLength`. |
+| `maxLength` | `string` |  |  | A value longer than `maxLength`. |
+| `min` | `string` |  |  | A value below `min`. |
+| `max` | `string` |  |  | A value above `max`. |
+| `step` | `string` |  |  | A value off the `step` grid. |
 | `match` | `string` |  |  | For `match`. |
 | `strength` | `string` |  |  | For a password's `strengthMin`. |
 | `mask` | `string` |  |  | For a `mask` that refuses an impossible value (a 13th month). |
-| `incomplete` | `string` |  |  | For a `mask` with a fixed shape (`date`, `time`, `custom`) left half typed. |
+| `invalid` | `string` |  |  | For `type: "color"`: text that is no colour (see `ColorPickerMessages`). |
+| `incomplete` | `string` |  |  | For a date or a time, or a `mask` with a fixed shape (`time`, `custom`), left half typed. |
 | `valid` | `string` |  |  | With `validateAction`: shown under the field once the server's check passes (an empty reply) — "Available", "Looks good". Without it a pass says nothing. |
 
 ### `PasswordStrength`
@@ -313,7 +318,7 @@ Input({ id: "site-search", name: "q", type: "search", expand: { key: "/" }, plac
   <span class="input-expand__field">
     <span class="input-clear" data-input-clear>
       <input type="search" class="input" id="site-search" name="q" placeholder="Search…">
-      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="site-search" aria-label="Clear" hidden>
+      <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" aria-controls="site-search" hidden="">
         <svg width="14" height="14" …>…</svg>
       </button>
     </span>
@@ -351,7 +356,7 @@ Input({
 
 ```html
 <div class="input-group input-group--email" data-email-domains>
-  <input type="text" class="input input-group__control" autocapitalize="none" spellcheck="false" inputmode="email" data-email-local="" id="work-email" name="email" value="ada" required="" pattern="[^@\s]+" autocomplete="off">
+  <input type="text" class="input input-group__control" autocapitalize="none" spellcheck="false" inputmode="email" data-email-local="" data-label-email-domain-refused="Use an address at one of these domains: {list}." id="work-email" name="email" value="ada" required="" pattern="[^@\s]+(@[^@\s]+)?" autocomplete="off">
   <span class="input-group__addon input-group__at" aria-hidden="true">@</span>
   <span class="input-group__addon">
     <div class="select" data-select data-validate-group>
@@ -467,7 +472,7 @@ Input({
       </template>
     </div>
   </span>
-  <input type="tel" class="input input-group__control" inputmode="tel" id="phone" name="phone" pattern="[0-9 \(\)\-]{4,20}" autocomplete="tel-national">
+  <input type="tel" class="input input-group__control" inputmode="tel" data-tel-national="" data-label-country-code-refused="This country code is not in the list. Enter the number without it." id="phone" name="phone" pattern="(\+[0-9 \(\)\-]{1,5})?[0-9 \(\)\-]{4,20}" autocomplete="tel-national">
 </div>
 ```
 
@@ -562,7 +567,7 @@ Input({ id: "phone-flags", name: "phone", type: "tel", countries: sampleCountrie
       </template>
     </div>
   </span>
-  <input type="tel" class="input input-group__control" inputmode="tel" id="phone-flags" name="phone" pattern="[0-9 \(\)\-]{4,20}" autocomplete="tel-national">
+  <input type="tel" class="input input-group__control" inputmode="tel" data-tel-national="" data-label-country-code-refused="This country code is not in the list. Enter the number without it." id="phone-flags" name="phone" pattern="(\+[0-9 \(\)\-]{1,5})?[0-9 \(\)\-]{4,20}" autocomplete="tel-national">
 </div>
 ```
 
@@ -626,7 +631,7 @@ Input({
 ```html
 <span class="input-clear" data-input-clear>
   <input type="search" class="input" data-table-search="" id="q" name="q" placeholder="Search invoices">
-  <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
+  <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" aria-controls="q" hidden="">
     <svg width="14" height="14" …>…</svg>
   </button>
 </span>
@@ -687,7 +692,7 @@ InputIcon({
   </span>
   <span class="input-clear" data-input-clear>
     <input type="search" class="input" placeholder="Search invoices">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+    <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" hidden="">
       <svg width="14" height="14" …>…</svg>
     </button>
   </span>
@@ -905,4 +910,4 @@ Classes defined by `components/input/input.css` — structural, token-driven; ov
 
 `components/input/input.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-autosize`, `data-autosize-capped`, `data-autosize-max`, `data-counter`, `data-counter-for`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-input-expand`, `data-input-expand-key`, `data-input-expand-open`, `data-input-expand-toggle`, `data-label-counter`, `data-label-hide`, `data-label-level-1`, `data-label-level-2`, `data-label-level-3`, `data-label-level-4`, `data-label-mask`, `data-label-mask-incomplete`, `data-label-show`, `data-label-too-weak`, `data-mask`, `data-mask-decimals`, `data-mask-locale`, `data-mask-order`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-revealed`, `data-strength-level`, `data-strength-min`.
+Attributes it reads or writes: `data-autosize`, `data-autosize-capped`, `data-autosize-max`, `data-counter`, `data-counter-for`, `data-email-domains`, `data-email-local`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-input-expand`, `data-input-expand-key`, `data-input-expand-open`, `data-input-expand-toggle`, `data-label-counter`, `data-label-country-code-refused`, `data-label-email-domain-refused`, `data-label-hide`, `data-label-level-1`, `data-label-level-2`, `data-label-level-3`, `data-label-level-4`, `data-label-mask`, `data-label-mask-incomplete`, `data-label-show`, `data-label-too-weak`, `data-mask`, `data-mask-decimals`, `data-mask-locale`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-revealed`, `data-strength-level`, `data-strength-min`, `data-tel-countries`, `data-tel-national`.

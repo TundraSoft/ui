@@ -56,7 +56,7 @@ export type EditorAutosave = {
  * what editor.js says and inserts. `{…}` marks a value filled in.
  */
 export type EditorLabels = {
-  /** Accessible name of the editing surface when neither `ariaLabel` nor `placeholder` names it. @default "Editor" */
+  /** Accessible name of the text field, in either mode, when no label, `ariaLabel` or `placeholder` names it. @default "Editor" */
   label: string;
   /** Accessible name of the toolbar. @default "Formatting" */
   toolbar: string;
@@ -239,8 +239,10 @@ export type EditorLabels = {
   urlInvalid: string;
   /** The field's error, announced once, when the text passes `maxLength`: `{max}` allowed (editor.js). @default "Use {max} characters or fewer." */
   tooLong: string;
-  /** Read with the markdown textarea's name, for keyboard users: Tab indents a list there. @default "In a list, Tab indents. Press Escape, then Tab, to leave the text." */
+  /** Read with the markdown textarea's name, for keyboard users: Tab indents a list and moves between a table's cells there. @default "In a list, Tab indents. In a table, it moves to the next cell. Press Escape, then Tab, to leave the text." */
   keyboardHelp: string;
+  /** The same for the html surface, where Tab moves between a table's cells. @default "In a table, Tab moves to the next cell. Press Escape, then Tab, to leave the text." */
+  surfaceKeyboardHelp: string;
 };
 
 /** English defaults of {@link EditorLabels}. */
@@ -336,7 +338,9 @@ export const EDITOR_LABELS: EditorLabels = {
   urlMissing: "Enter an address.",
   urlInvalid: "Enter an address that starts with https:// or /.",
   tooLong: "Use {max} characters or fewer.",
-  keyboardHelp: "In a list, Tab indents. Press Escape, then Tab, to leave the text.",
+  keyboardHelp:
+    "In a list, Tab indents. In a table, it moves to the next cell. Press Escape, then Tab, to leave the text.",
+  surfaceKeyboardHelp: "In a table, Tab moves to the next cell. Press Escape, then Tab, to leave the text.",
 };
 
 /* ------------------------------------------------------ suggestions */
@@ -390,7 +394,12 @@ export type EditorMention = {
 };
 
 /** An emoji the `:` list offers: its shortcode (without colons) and the character inserted. */
-export type EditorEmoji = { name: string; char: string };
+export type EditorEmoji = {
+  /** The shortcode, without colons: the list shows it as `:name:`. */
+  name: string;
+  /** The emoji itself, what a pick inserts. */
+  char: string;
+};
 
 /**
  * The shortlist `emoji: true` offers: two dozen of the reactions people
@@ -540,7 +549,8 @@ export type EditorProps = {
    * submits reports on the surface (`data-validate-proxy`): the validator
    * (`Form({ validate })`) and a plain form's own check both show the
    * message and focus the surface; an editor holding only empty paragraphs
-   * counts as empty.
+   * counts as empty. In the HTML view (`sourceView`) the textarea reports
+   * on itself, by the same rules.
    */
   required?: boolean;
   /** Text shown when `required` fails, instead of the browser's wording. */
@@ -637,7 +647,11 @@ export type EditorProps = {
    * toolbar stays the keyboard path to every command. @default false
    */
   bubble?: boolean;
-  /** Save drafts to the server after a pause (see {@link EditorAutosave}). */
+  /**
+   * Save drafts to the server after a pause (see {@link EditorAutosave}).
+   * In a `Form({ guard })` a stored draft clears the unsaved mark when this
+   * text is the only thing changed.
+   */
   autosave?: EditorAutosave;
   /**
    * Other people's carets and selections, as coloured markers with their
@@ -661,7 +675,8 @@ export type EditorProps = {
    * the status bar counts against it and the markdown textarea carries
    * `maxlength`. Text past it (a tool or a link can add some, and the html
    * surface does not stop typing) makes the field invalid, with
-   * `labels.tooLong`, so the form does not submit.
+   * `labels.tooLong`, so the form does not submit. The HTML view counts the
+   * text its markup makes, so both views agree.
    */
   maxLength?: number;
   /** Extra attributes on the root (`<id>-editor`); a `class` merges. */
@@ -872,6 +887,10 @@ const CURSORS = html`
 export function Editor(props: EditorProps): Html {
   const l = resolveLabels(EDITOR_LABELS, props.labels);
   const name = props.ariaLabel;
+  // With no label known here: the placeholder's words, else `labels.label`.
+  // The surface carries it (a page's own <label for> wins, label-control.js);
+  // a textarea would keep it over that label, so editor.js puts it there.
+  const fallback = name || props.labelledBy ? undefined : props.placeholder ?? l.label;
   const mode = props.mode ?? "markdown";
   const preset = props.toolbar ?? "full";
   const shown = TOOLS.filter((t) => (!t.mode || t.mode === mode) && (preset === "full" || t.presets.includes(preset)));
@@ -951,6 +970,7 @@ export function Editor(props: EditorProps): Html {
   // The hidden textarea of html mode reports on the surface.
   const proxied = mode === "html" && Boolean(props.required || props.maxLength);
   const keysId = `${props.id}-keys`;
+  const help = [props.describedBy, keysId].filter(Boolean).join(" ");
   const source = Textarea({
     id: props.id,
     name: props.name,
@@ -967,7 +987,8 @@ export function Editor(props: EditorProps): Html {
         ...(proxied ? { "data-validate-proxy": `#${props.id}-surface` } : {}),
       }
       : undefined,
-    describedBy: mode === "markdown" ? [props.describedBy, keysId].filter(Boolean).join(" ") : undefined,
+    // The HTML view shows this textarea: the field's help and error belong to it there.
+    describedBy: mode === "markdown" ? help : sourceView ? props.describedBy : undefined,
     required: props.required,
     requiredMessage: props.requiredMessage,
     invalid: props.invalid,
@@ -983,12 +1004,10 @@ export function Editor(props: EditorProps): Html {
           // A FormField's <label for="<id>"> names and focuses the surface (label-control.js).
           "data-field-control": props.id,
           "data-field-named": name ? "" : undefined,
-          ...(name || !props.labelledBy
-            ? { "aria-label": name ?? props.placeholder ?? l.label }
-            : { "aria-labelledby": props.labelledBy }),
+          ...(name || fallback ? { "aria-label": name ?? fallback } : { "aria-labelledby": props.labelledBy }),
           "aria-invalid": props.invalid ? "true" : undefined,
           "aria-required": props.required ? "true" : undefined,
-          "aria-describedby": props.describedBy,
+          "aria-describedby": help,
           "data-placeholder": props.placeholder,
           "data-suggest-field": suggest ? "" : undefined,
         })}></div>
@@ -1104,6 +1123,7 @@ export function Editor(props: EditorProps): Html {
         "data-editor-cursors": props.cursors || undefined,
         // What editor.js says and inserts (it holds English only as a fallback).
         ...labelAttrs({
+          name: mode === "markdown" || sourceView ? fallback : undefined,
           fullscreen: l.fullscreen,
           fullscreenLeave: l.fullscreenLeave,
           url: l.url,
@@ -1147,8 +1167,8 @@ export function Editor(props: EditorProps): Html {
               mode === "markdown"
                 ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
                 : ""
-            }`}${status}${saveBar}${mode === "markdown"
-            ? html`<span id="${keysId}" hidden>${l.keyboardHelp}</span>`
-            : ""}</div>
+            }`}${status}${saveBar}<span id="${keysId}" hidden>${mode === "markdown"
+            ? l.keyboardHelp
+            : l.surfaceKeyboardHelp}</span></div>
   `;
 }

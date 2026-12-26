@@ -51,7 +51,7 @@ One day's count. Days missing from the list count as zero.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `date` | `string` | yes |  | ISO date, `YYYY-MM-DD`. |
-| `count` | `number` | yes |  |  |
+| `count` | `number` | yes |  | How many things happened that day; a negative number counts as zero. |
 
 ### `ActivityHeatmapWeekStart`
 
@@ -76,7 +76,7 @@ Which day begins each column.
 | `weekStart` | `ActivityHeatmapWeekStart` |  | `"monday"` | The first day of each column. |
 | `entrance` | `boolean` |  | `true` | `false` keeps the squares still: a grid below the fold does not grow in when it comes into view (`data-heatmap-still`). |
 | `labels` | `Partial<ActivityHeatmapLabels>` |  |  | Built-in text; see `ActivityHeatmapLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and the component's own attributes win. |
 
 ## Constants
 

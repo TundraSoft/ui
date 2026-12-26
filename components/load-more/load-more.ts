@@ -44,7 +44,7 @@ export type LoadMoreProps = {
   href: string;
   /** What a swap fetches, when that is not `href` (a route that only renders fragments). @default `href` */
   action?: string;
-  /** @default "div" */
+  /** The root element: `li` in a list, `tr` in a table body (see `colspan`), `div` otherwise. @default "div" */
   tag?: LoadMoreTag;
   /** For `tag: "tr"`: how many columns the row spans. */
   colspan?: number;

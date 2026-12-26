@@ -100,7 +100,7 @@ The text an `UnlockSequence` prints of its own (the status pill, the fallback er
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  | `"unlock"` | The frame's id; the card is `<id>-card`, the status pill `<id>-status`. |
 | `content` | `Html` | yes |  | The card: the sign-in or unlock form, usually in a `Card`. Its form posts through rAPId (`unlockFormAttrs()`): see the component docs for the reply contract. |
-| `effect` | `UnlockEffect` |  | `"doors"` |  |
+| `effect` | `UnlockEffect` |  | `"doors"` | What happens to the card on a submit and its reply, see [`UnlockEffect`](#unlockeffect). |
 | `mark` | `Html \| false` |  | a padlock drawn from primitives | The seal above the card. Strokes marked `pathLength="1"` draw themselves on arrival. `false` leaves only the pill. |
 | `brand` | `Html` |  |  | A brand above the frame (a logo and name). Over the doors it reads on their ground. |
 | `foot` | `Html` |  |  | Under the card: fine print, a sign-out form. |

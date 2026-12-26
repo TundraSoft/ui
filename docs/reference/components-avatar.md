@@ -48,13 +48,13 @@ Presence, shown as a dot on the avatar's corner.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `src` | `string` |  |  |  |
+| `src` | `string` |  |  | The picture's URL; without it `initials` show. |
 | `alt` | `string` |  |  | Whose picture it is; with initials it is what a screen reader hears instead of the letters. |
 | `initials` | `string \| Html` |  |  | Shown without `src`, and in place of a picture that does not load: initials, or markup (an icon for a pending invite, a removed person). |
-| `size` | `AvatarSize` |  |  |  |
+| `size` | `AvatarSize` |  | `"md"` | The circle's diameter: `sm` 2rem, `md` 2.5rem, `lg` 3.5rem. |
 | `status` | `AvatarStatus` |  |  | A presence dot — green, amber, red or grey — with its name for screen readers. |
 | `labels` | `Partial<AvatarLabels>` |  |  | Built-in text, any subset replaced (see [`AvatarLabels`](#avatarlabels)). |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the avatar's `<span>`; a `class` merges. |
 
 ### `AvatarLabels`
 
@@ -62,10 +62,10 @@ The words an `Avatar` prints of its own: what a screen reader hears for each pre
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `online` | `string` | yes | `"Online"` |  |
-| `away` | `string` | yes | `"Away"` |  |
-| `busy` | `string` | yes | `"Busy"` |  |
-| `offline` | `string` | yes | `"Offline"` |  |
+| `online` | `string` | yes | `"Online"` | What a screen reader hears for the `online` dot. |
+| `away` | `string` | yes | `"Away"` | What a screen reader hears for the `away` dot. |
+| `busy` | `string` | yes | `"Busy"` | What a screen reader hears for the `busy` dot. |
+| `offline` | `string` | yes | `"Offline"` | What a screen reader hears for the `offline` dot. |
 
 ### `AvatarGroupProps`
 

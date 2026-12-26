@@ -15,7 +15,7 @@ NotificationBell(props: NotificationBellProps): Html
 ```
 
 A bell with an unread count. When the count goes up (a new `count` in a
-swap that keeps its `id`, a push on `channel`, `uiBell.set(el, n)`) the
+swap that keeps its `id`, a push on `channel`, `uiNotificationBell.set(el, n)`) the
 bell rings and the count rolls to the new number; going down it only
 rolls. The accessible name says how many are unread (the visible badge
 is hidden from it, so the count is said once), and a rise is announced

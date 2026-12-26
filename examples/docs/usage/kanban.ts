@@ -34,13 +34,13 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "A board that saves each move",
       note:
-        "A drop posts `card`, `from`, `column` and `index` to `action`; with rAPId the reply (the board re-rendered) is swapped in. Read the post with `kanbanMove(ctx.payload)`; answer a non-swap with a redirect back.",
+        "A drop, or a pick in a card's ⋮ menu, posts `card`, `from`, `column` and `index` to `action`; with rAPId the reply (the board re-rendered) is swapped in. Read the post with `kanbanMove(ctx.payload)`; answer a non-swap with a redirect back.",
       render: () => Kanban(board),
     },
     {
       title: "A client-only board",
       note:
-        "No `action`: a move stays in the page. Listen for `kanban:move` (cancelable, `detail: { card, from, to, index, fromIndex }`) to save it your own way, or to refuse it.",
+        "No `action`: a move stays in the page. Listen for `kanban:move` (cancelable, `detail: { id, from, to, fromIndex, toIndex }`) to save it your own way, or to refuse it.",
       render: () =>
         Kanban({
           id: "ideas",

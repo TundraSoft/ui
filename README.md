@@ -76,7 +76,11 @@ Also browsable on the [wiki](https://github.com/TundraSoft/ui/wiki), synced from
 - [Getting started](docs/UI-Getting-Started.md) — install (CDN, self-host, JSR), a first page, how the bundle is built.
 - [Recipes](docs/UI-Recipes.md) — real pages as rAPId routes and as plain HTML: app shell, sign-in, dashboard, invoices
   with bulk actions, uploads with progress, search, notifications, an international contact form with flags.
-- [Components](docs/UI-Components.md) — a tour of every component with usage.
+- [Components](docs/UI-Components.md) — every component in a line, and a page per group with usage:
+  [Forms](docs/UI-Components-Forms.md) (with [validation](docs/UI-Components-Forms.md#validation)),
+  [Data](docs/UI-Components-Data.md), [Structure](docs/UI-Components-Structure.md),
+  [Navigation](docs/UI-Components-Navigation.md), [Actions](docs/UI-Components-Actions.md),
+  [Feedback](docs/UI-Components-Feedback.md), [Marketing & media](docs/UI-Components-Marketing.md).
 - [Layouts](docs/UI-Layouts.md) — the eight page frames and how they respond.
 - [rAPId integration](docs/UI-Rapid.md) — the shell, swaps, forms, history, the example app.
 - [Theming](docs/UI-Theming.md) — tokens, dark mode, cascade layers, custom partials.
@@ -95,11 +99,12 @@ deno task check        # types, including every TypeScript example in docs/
 deno task docs         # docs/reference/ and the HTML in docs/UI-Recipes.md
 ```
 
-`demo/` is a site built from the library itself. Its collapsible sidebar is the only navigation: groups → sections →
-pages, collapsing to an icon rail with flyouts. It holds the foundations (tokens, typography, icons, grid and utilities,
-motion, themes and dark mode, the theme builder), one page per component (every declared variant, size, tone and state,
-plus usage code and its CSS/JS hooks; CI fails if a component or variant is missing), the eight layouts previewed at
-phone, tablet and desktop widths, the rAPId integration and error pages, and the admin example app.
+`demo/` is a site built from the library itself. Its navigation is the collapsible sidebar (groups → sections → pages,
+collapsing to an icon rail with flyouts) and one ⌘K palette per page that lists the same pages. It holds the foundations
+(tokens, typography, icons, grid and utilities, motion, themes and dark mode, the theme builder), one page per component
+(every declared variant, size, tone and state, plus usage code and its CSS/JS hooks; CI fails if a component or variant
+is missing), the eight layouts previewed at phone, tablet and desktop widths, the rAPId integration and error pages, and
+the admin example app.
 
 The same tooling runs on Node (`npm run …` via tsx) and Bun (`bun run bun:…`); `fmt`, `lint`, `check` and `docs` need
 Deno. See `CLAUDE.md` for the full contract and conventions.

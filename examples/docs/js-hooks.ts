@@ -9,7 +9,7 @@
  *
  *   * @event card-stack:choose (can be cancelled) { card, choice, element }: on the
  *   *   root, before the card leaves
- *   * @event modal:open, sheet:open { opener }: on the dialog, once it is open
+ *   * @event modal:open, sheet:open { trigger }: on the dialog, once it is open
  *   * @listens datepicker:refresh { value? }: puts a new value in and repaints
  *
  * `@event` is one the script fires, `@listens` one a page sends to it. The

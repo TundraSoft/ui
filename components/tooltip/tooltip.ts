@@ -21,7 +21,7 @@ export type InfoTipProps = {
   id: string;
   /** What the (i) explains: a sentence or two. */
   content: string | Html;
-  /** @default "top" */
+  /** Which side of the button the bubble opens on; it flips where there is no room. @default "top" */
   side?: TooltipSide;
   /** Hover delay before it shows, in ms (focus shows at once). @default 0 */
   delay?: number;
@@ -40,8 +40,8 @@ export type InfoTipProps = {
 /**
  * An (i) beside a label or a figure that explains it: a small icon button
  * with its own bubble (`role="tooltip"`, rich `Html` allowed). Hover or
- * keyboard focus shows the bubble, a tap toggles it (a phone has no
- * hover); the pointer can move onto the bubble to read it, and Escape
+ * keyboard focus shows the bubble, a mouse click keeps it, a tap toggles
+ * it (a phone has no hover); the pointer can move onto the bubble to read it, and Escape
  * hides it (WCAG 1.4.13). The button is a real `<button type="button">`,
  * so it never submits a form around it, and it is described by the
  * bubble, so a screen reader reads the explanation with its name. Without

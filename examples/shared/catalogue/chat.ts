@@ -127,6 +127,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
               typing: ChatTyping({ label: "Ana is typing…", avatar: ana() }),
               composer: ChatComposer({
                 id: "cat-chat-support-composer",
+                csrfToken: routes.csrfToken,
                 target: "#cat-chat-support-log",
                 mode: "event",
                 echo: ChatMessage({ direction: "out", content: "", status: "sent" }),
@@ -165,6 +166,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
               }),
               composer: ChatComposer({
                 id: "cat-chat-form-composer",
+                csrfToken: routes.csrfToken,
                 action: "?chat",
                 target: "#cat-chat-form-log",
                 mode: "form",
@@ -272,6 +274,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         "ChatComposer disabled · error shown · hint false · a value sent back (#cat-chat-closed)",
         ChatComposer({
           id: "cat-chat-closed",
+          csrfToken: routes.csrfToken,
           action: "?chat",
           value: "Is anyone there?",
           disabled: true,

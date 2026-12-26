@@ -61,6 +61,7 @@ export type TransferMaxHeight = "sm" | "md" | "lg";
 export type TransferOption = {
   /** What the form posts for this item. */
   value: string;
+  /** What the item shows in its list and, as text only, in the native select. */
   label: string | Html;
   /** Starts in the chosen list (`selected` on the native option). */
   selected?: boolean;
@@ -73,6 +74,7 @@ export type TransferProps = {
   id: string;
   /** Posted once per chosen item (`<select multiple>`). */
   name: string;
+  /** The items; each starts in the chosen list when `selected`, else in the available one. */
   options: TransferOption[];
   /** Heading of the available list. @default `labels.sourceTitle` ("Available") */
   sourceTitle?: string;
@@ -96,7 +98,7 @@ export type TransferProps = {
    * ("Reviewers Chosen").
    */
   labelledBy?: string;
-  /** Paint the error state (a server-side `RapidFormError` for this field): a danger edge on the chosen list. */
+  /** Paint the error state (a server-side `RapidFormError` for this field): the danger frame on both lists, `aria-invalid` on the chosen one. */
   invalid?: boolean;
   /** Id(s) of the text that describes it (a FormField's help or error) → `aria-describedby` on the chosen list. */
   describedBy?: string;
@@ -146,10 +148,10 @@ export function Transfer(props: TransferProps): Html {
       ...named,
       "data-transfer": "",
       "data-validate-group": "",
-      "data-transfer-disabled": props.disabled ? "" : undefined,
       ...labelAttrs({ moved: l.moved, movedOne: l.movedOne }),
     }),
     `transfer--${props.maxHeight ?? "sm"}`,
+    props.disabled && "transfer--disabled",
   );
   const native = html`<select ${
     classAttrs("transfer__native", {

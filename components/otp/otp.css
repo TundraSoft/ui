@@ -155,10 +155,14 @@
   }
 }
 
+/* Each cell starts one whole turn back, less its place in the row: the turns
+   are staggered as before, and every cell is animating from the first frame.
+   A cell still waiting for a positive delay had its digit drawn at the bottom
+   edge in Safari until it was clicked. */
 @media (prefers-reduced-motion: no-preference) {
   [data-otp-state="checking"] .otp__cell {
     animation: otp-bob calc(var(--duration-slow) * 3) var(--ease-in-out) infinite;
-    animation-delay: calc(var(--i, 0) * 70ms);
+    animation-delay: calc(var(--i, 0) * 70ms - var(--duration-slow) * 3);
   }
 }
 

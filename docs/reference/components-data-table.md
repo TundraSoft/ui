@@ -106,7 +106,7 @@ column's heading (sticky with it).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `type` | `DataTableFilterType` | yes |  |  |
+| `type` | `DataTableFilterType` | yes |  | The control: `text` is a search box, `select` a list of `options`. |
 | `options` | `DataTableFilterOption[]` |  |  | `select`: the choices. A first "all" choice with an empty value is added for you. |
 | `value` | `string` |  |  | The current value: what the request carried (server mode), or a filter applied on load (client mode). |
 | `name` | `string` |  | the column key | Field name. |
@@ -178,6 +178,11 @@ the column filters.
 | `total` | `string` | yes | `"Total"` | `totals`: the footer row's heading, in the first column. |
 | `error` | `string` | yes | `"Could not update the table. Try again."` | Shown in the table when one of its swaps fails (a sort, a page, a bulk operation, a filter: rAPId's `rapid:error` on the region). |
 | `retry` | `string` | yes | `"Try again"` | The button beside that message: sends the failed request again. |
+| `sortBy` | `string` | yes | `"Sort by"` | The label of the sort control that stands in for a header row out of sight (phone cards, an Explorer's tiles). |
+| `sortOption` | `string` | yes | `"{column}, {direction}"` | One choice of it; `{column}` is the column's label, `{direction}` one of the next two. |
+| `ascending` | `string` | yes | `"ascending"` | The word for an ascending sort, in `sortOption` and in the no-script direction control. |
+| `descending` | `string` | yes | `"descending"` | The word for a descending sort, in `sortOption` and in the no-script direction control. |
+| `sortNone` | `string` | yes | `"Default order"` | What it shows while no sortable column is the sorted one. |
 
 ### `DataTableChartType`
 
@@ -201,7 +206,7 @@ is in the cell as text.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `type` | `DataTableChartType` | yes |  |  |
+| `type` | `DataTableChartType` | yes |  | `bar` draws one horizontal bar from a number, `bars` small columns from a series. |
 | `value` | `(row: T) => number \| readonly number[]` |  | the row's value for the column key | The number (`bar`) or the series (`bars`). |
 | `max` | `number` |  | `bar`: the largest value in the column on this page; `bars`: the largest value of the row's own series | What a full bar stands for. |
 | `format` | `(value: number) => string` |  | the number with en-US grouping | A value as text: beside a `bar`, read out for `bars`. |
@@ -237,14 +242,15 @@ POST — answer that with a redirect (PRG). The CSRF field is the table's
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `key` | `string` | yes |  |  |
-| `label` | `string` | yes |  |  |
-| `sortable` | `boolean` |  |  |  |
+| `key` | `string` | yes |  | Identifies the column, unique in the table: without `render`, `chart` or `edit` its cells show the row's property of this name. |
+| `label` | `string` | yes |  | The column's heading, also its name in the Columns menu, the "Sort by" control and a phone's cards. |
+| `sortable` | `boolean` |  |  | Makes the heading a sort link. It needs `DataTableProps.buildSortHref`. |
 | `numeric` | `boolean` |  |  | Right-aligns and applies tabular figures. |
 | `mono` | `boolean` |  |  | Monospace + smaller: use for ids, shas, codes. |
 | `pinned` | `boolean` |  |  | Sticky first column. Only set this on one column. |
+| `rowHeader` | `boolean` |  | `false` | The column names its row: its cells are `<th scope="row">`, so a screen reader says the name as it moves down another column. They look like the `<td>`s they replace. One column per table. |
 | `fill` | `boolean` |  |  | From 768px, the column takes the row's spare width and cuts its text short with an ellipsis instead of widening the table (a long URL, a description). A plain string value carries the whole text as the cell's `title`; with `render`, pass a `title` (or `tipAttrs()` on an element inside) through `cellAttrs`. One fill column per table; the phone layouts (sideways scroll, `cards`) are unchanged. |
-| `render` | `(row: T) => Html \| string` |  |  |  |
+| `render` | `(row: T) => Html \| string` |  |  | The cell's content for a row. Without it the cell shows `row[key]` as text (an object as JSON). |
 | `headAttrs` | `Attrs` |  |  | Extra attributes on this column's header cell (`data-*`, `title`…); a `class` merges with the cell's own. |
 | `cellAttrs` | `Attrs \| ((row: T) => Attrs)` |  |  | Extra attributes on every body cell of this column — fixed, or worked out from the row (a responsive role, a tooltip, a state hook). A `class` merges with the cell's own. This is the hook for re-laying a table out at another width (cards on a phone) from CSS alone. |
 | `hideable` | `boolean` |  | `true`, except for the first column (the row's identity) and the column `pinEnd` pins when there are no row actions | With `columnToggle`: whether the Columns menu lists this column. |
@@ -274,7 +280,8 @@ scrolls it sideways, edge fades showing there is more; `cards` re-lays
 every row out as a card below 768px — each cell labelled with its column
 heading (`data-label`, CSS only), the first column as the card's title,
 every value at the start edge, the checkbox and the actions at the
-corners. The
+corners. "Select all rows" and, when columns sort, a "Sort by" `Select`
+stand above the cards in the header row's place. The
 table's own frame goes, so the cards are not a box inside a box: they
 line up with the column and the toolbar and footer are plain rows. A
 flush table, a table in a flush `Card` body and a table in an `Explorer`
@@ -351,30 +358,30 @@ Row height and padding of a [`DataTable`](#datatable): `default` 34px rows, `com
 | `id` | `string` | yes |  | Required: history push refuses a region with no id. |
 | `responsive` | `DataTableResponsive` |  | `"scroll"` | Phone layout — see [`DataTableResponsive`](#datatableresponsive). |
 | `title` | `string` |  |  | The visible heading in the toolbar. It also names the `<table>` for assistive technology (`aria-labelledby`), so a screen reader's list of tables says "Invoices", not "table"; `ariaLabel` overrides the name. |
-| `columns` | `DataTableColumn<T>[]` | yes |  |  |
-| `rows` | `T[]` | yes |  |  |
-| `rowKey` | `(row: T) => string` | yes |  |  |
-| `selectable` | `boolean` |  |  |  |
+| `columns` | `DataTableColumn<T>[]` | yes |  | The columns, in order. |
+| `rows` | `T[]` | yes |  | The rows, drawn in the order given; when there are none, `empty` shows. |
+| `rowKey` | `(row: T) => string` | yes |  | A key for each row, unique in the table: its `data-row-key`, and the value its checkbox posts. |
+| `selectable` | `boolean` |  |  | Adds a checkbox to each row and one in the header that ticks them all; `bulkActions` then act on the ticked rows. |
 | `rowSelectable` | `(row: T) => boolean` |  |  | With `selectable`: whether this row gets a checkbox (default every row). A row no bulk operation can act on keeps an empty cell, so the columns stay aligned; when no row on the page is selectable the table draws no selection column and no bulk bar at all. |
 | `rowAttrs` | `(row: T) => Attrs` |  |  | Extra attributes on a row's `<tr>` (a class merges; `data-row-key` stays the table's). |
 | `rowHref` | `(row: T) => string \| undefined` |  |  | The whole row is a way into the record: the first column's value becomes a real link to this URL (`a.data-table__row-link` — what the keyboard, a screen reader and a page without the script use), and data-table.js follows it on a click anywhere else in the row that is not a control of its own (a checkbox, a row action, a link, an editable cell) and not the end of a text selection; Ctrl/Cmd+click opens it in a new tab. Return `undefined` for a row that has no page. The first column's `render` must not return a link of its own (links cannot nest); a column with `edit` or `chart` is not wrapped. |
 | `rowGroup` | `(row: T) => string \| Html \| undefined` |  |  | Group heading rows: when this returns a label different from the previous row's, a full-width heading row (`.data-table__group`, a `<th scope="colgroup">`) is drawn before the row — days in a click log, sections in a settings list. Rows are drawn in the order given. |
-| `selected` | `string[]` |  |  |  |
+| `selected` | `string[]` |  |  | The keys (see `rowKey`) of the rows rendered ticked, with `selectable`. |
 | `selectName` | `string` |  |  | Form field name the row checkboxes submit under (default "selected"). |
-| `sort` | `{ key: string; dir: "asc" \| "desc" }` |  |  |  |
-| `buildSortHref` | `(key: string, dir: "asc" \| "desc") => string` |  |  | Sort links are rAPId swaps (`outer` into `#<id>`, history push) — implement with `withQuery()` (§7) so other params survive. |
+| `sort` | `{ key: string; dir: "asc" \| "desc" }` |  |  | The current sort: with `buildSortHref`, that column's heading shows the direction. It does not reorder `rows`. |
+| `buildSortHref` | `(key: string, dir: "asc" \| "desc") => string` |  |  | Sort links are rAPId swaps (`outer` into `#<id>`, history push) — implement with `withQuery()` (§7) so other params survive. With `responsive: "cards"` a "Sort by" `Select` offers the same URLs where the header row is out of sight (without the script, a disclosure with the same URLs as links). |
 | `bulkActions` | `Html` |  |  | Bulk actions, shown only when `selected` is non-empty. With `bulkAction` set, make each one a submit button that names the operation — `Button({ type: "submit", attrs: { name: "op", value: "archive" } })` — and the server receives `op` plus one `selectName` entry per checked row. |
 | `bulkAction` | `string` |  |  | URL the selection posts to. When set, the bulk bar sits in a `<form method="post" id="<id>-bulk">` carrying `data-action` (a rAPId swap that replaces this table, `outer` into `#<id>`; a plain navigation without the runtime — answer with a redirect, PRG), and every row checkbox joins it through its `form` attribute. The rows themselves are in no form, so a row action that posts keeps its own form, and a search box or a filter never submits the selection. Without it the bulk bar is a view concern only and its buttons need their own wiring. |
 | `swapTarget` | `string` |  | `#<id>` | Where the table's own swaps put their reply: the sort links, the bulk form and the column-filter form. Set it when the table sits inside a larger region that the server re-renders whole (an `Explorer`), so the reply replaces that region instead of nesting it inside the table. |
 | `csrfToken` | `string` |  |  | `view.csrfToken`: a hidden CSRF field in the bulk form and in every editable cell's form, for a submit without the runtime (which sends the header). |
 | `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
 | `selectAll` | `DataTableSelectAll` |  |  | Offer every row the server matched, not just this page — see [`DataTableSelectAll`](#datatableselectall). |
-| `toolbar` | `Html` |  |  |  |
-| `footer` | `Html` |  |  |  |
+| `toolbar` | `Html` |  |  | Content at the top of the table, after `title` and before the Columns menu. |
+| `footer` | `Html` |  |  | Content under the table, such as a `Pagination` or a row count. |
 | `totals` | `DataTableSubtotal` |  |  | A totals row at the foot of the table (`<tfoot>`, `.data-table__totals`): values by column key, `labels.total` in the first column when it has none, a column with none an empty cell. Numbers are grouped. It sits under the last row (sticky at the bottom of a capped box); on a phone with `responsive: "cards"` it is a line of label–value pairs under the cards. Group subtotals are `groups.subtotal`. |
 | `density` | `DataTableDensity` |  | `"default"` | Row height and cell padding. `compact` is 28px rows with tighter padding (a dashboard card, a side panel). |
 | `flush` | `boolean` |  | `false` | No border, radius or ground of its own: the table is part of what holds it. A table that is a card's direct child (`Card({ content })`, beside its header and footer) is flush without this. |
-| `rowActions` | `(row: T) => Html` |  |  |  |
+| `rowActions` | `(row: T) => Html` |  |  | The content of an extra cell at the end of each row, usually a `RowActions`. |
 | `maxHeight` | `"sm" \| "md" \| "lg"` |  |  | Caps the scroll body (sm 15rem / md 24rem / lg 36rem, the kit's one `maxHeight` scale) so the sticky header has something to stick to. A step, not a length: it maps to `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme can retune the steps via `--data-table-max-height` on that class. |
 | `pinEnd` | `boolean` |  |  | From 768px, pin the last column (the row actions, or the last of `columns` when there are none) and its header to the box's end while the rest scrolls sideways inside the box. While it overflows, the box is a tab stop, so the keyboard can scroll it, and the pinned cell draws an edge. Below 768px nothing is pinned, so a phone layout is untouched. |
 | `ariaLabel` | `string` |  | the `title` (by `aria-labelledby`), else none on the table and `labels.scroll` ("Table") on the scroll box | Accessible name of the table — the `<table>` itself, and its scroll box when that is a named group (`pinEnd`, a capped `maxHeight`) — when the `title` is not the name it should have (or there is no title). |
@@ -392,13 +399,13 @@ Row height and padding of a [`DataTable`](#datatable): `default` 34px rows, `com
 | `labels` | `Partial<DataTableLabels>` |  |  | Built-in text, any subset replaced — see [`DataTableLabels`](#datatablelabels). |
 | `selectLabels` | `SelectProps["labels"]` |  |  | Built-in text of the `Select` a `select` column filter renders, beyond the three strings `labels` already words for it (`filterSearch`, `searchPlaceholder`, `searchEmpty`, which win): its keyboard hints. |
 | `inputLabels` | `InputProps["labels"]` |  |  | Built-in text of the `Input` a text column filter renders: its clear button (`InputLabels.clear`). |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and the table's own attributes win. |
 
 ### `RowAction`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string` | yes |  |  |
+| `label` | `string` | yes |  | The action's text; with an `icon` under `display: "icons"`, the button's name and tooltip. |
 | `href` | `string` |  |  | A link (GET). Without it (and without `post`) the item is a `<button>` — give it `attrs`. |
 | `post` | `string` |  |  | POST to this URL instead: the item is a submit button in its own small form, carrying the CSRF field (`RowActionsProps.csrfToken`) and `fields`. A plain POST (answer with a redirect, PRG) unless `target` makes it a rAPId swap. A destructive action is a POST, never a link. Because it is a form, the table must not itself sit inside a `<form>` (HTML has no nested forms); a DataTable's own bulk form is built so that it does not wrap the rows. |
 | `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields the POST carries (`op: "lock"`, `next: "list"`). |
@@ -410,7 +417,7 @@ Row height and padding of a [`DataTable`](#datatable): `default` 34px rows, `com
 | `confirmHold` | `boolean \| number` |  |  | With `confirm`: OK must be held — `true` for 1.2 s, or the time in ms. |
 | `danger` | `boolean` |  |  | The destructive one — rendered last, after a separator, in the danger colour. |
 | `icon` | `IconSlot` |  |  | `display: "icons"`: the icon button's glyph. Without one the item shows its label. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the action's link or button; a `class` merges, and the confirmation attributes win. |
 
 ### `RowActionsDisplay`
 
@@ -810,13 +817,13 @@ DataTable<Invoice>({
           </th>
           <th class="data-table__cell--pinned" scope="col" aria-sort="descending">
             <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
-              Invoice
+              <span class="data-table__sort-name">Invoice</span>
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
           <th class="" scope="col">
             <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
-              Client
+              <span class="data-table__sort-name">Client</span>
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
@@ -1255,13 +1262,13 @@ return DataTable<Invoice>({
         <tr>
           <th class="" scope="col" aria-sort="descending" data-col="id">
             <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
-              Invoice
+              <span class="data-table__sort-name">Invoice</span>
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
           <th class="" scope="col" data-col="client">
             <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
-              Client
+              <span class="data-table__sort-name">Client</span>
               <svg width="11" height="11" …>…</svg>
             </a>
           </th>
@@ -1379,7 +1386,7 @@ DataTable<Invoice>({
   <div class="data-table__toolbar">
     <span class="input-clear" data-input-clear>
       <input type="search" class="input input--sm" data-table-search="" placeholder="Search">
-      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+      <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" hidden="">
         <svg width="14" height="14" …>…</svg>
       </button>
     </span>
@@ -1452,7 +1459,7 @@ DataTable<Invoice>({
           <td class="data-table__filter" data-col="client">
             <span class="input-clear" data-input-clear>
               <input type="search" class="input input--sm" aria-label="Filter Client" data-col-filter="client" data-table-search="" data-filter-col="client" id="invoices-filter-client" name="client" placeholder="Any client">
-              <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="invoices-filter-client" aria-label="Clear" hidden>
+              <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" aria-controls="invoices-filter-client" hidden="">
                 <svg width="14" height="14" …>…</svg>
               </button>
             </span>
@@ -1869,13 +1876,13 @@ return html`
 
 Classes defined by `components/data-table/data-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.card__body--flush`, `.card__footer`, `.card__header`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--compact`, `.data-table--filters`, `.data-table--flush`, `.data-table--pin-end`, `.data-table--sticky-groups`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__chart`, `.data-table__chart--bars`, `.data-table__chart-fill`, `.data-table__chart-svg`, `.data-table__chart-track`, `.data-table__chart-value`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__error`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__group-count`, `.data-table__group-label`, `.data-table__group-toggle`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--arrived`, `.data-table__row--expanded`, `.data-table__row--link`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-link`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__section`, `.data-table__select`, `.data-table__select-all-text`, `.data-table__select-hit`, `.data-table__sort`, `.data-table__sort-hint`, `.data-table__subtotal`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.data-table__totals`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.explorer`, `.explorer--flat`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.select`
+`.btn`, `.btn--ghost`, `.card__body--flush`, `.card__footer`, `.card__header`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--compact`, `.data-table--filters`, `.data-table--flush`, `.data-table--pin-end`, `.data-table--selectable`, `.data-table--sticky-groups`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__chart`, `.data-table__chart--bars`, `.data-table__chart-fill`, `.data-table__chart-svg`, `.data-table__chart-track`, `.data-table__chart-value`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__error`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__group-count`, `.data-table__group-label`, `.data-table__group-toggle`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--expanded`, `.data-table__row--link`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-header`, `.data-table__row-link`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__section`, `.data-table__select`, `.data-table__select-all-text`, `.data-table__select-hit`, `.data-table__sort`, `.data-table__sort-by`, `.data-table__sort-fold`, `.data-table__sort-hint`, `.data-table__sort-label`, `.data-table__sort-name`, `.data-table__sort-pick`, `.data-table__subtotal`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.data-table__totals`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.explorer`, `.explorer--flat`, `.float-escaped`, `.is-closing`, `.is-open`, `.is-opening`, `.js`, `.select`
 
 ## Behaviour
 
 `components/data-table/data-table.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-toggle`, `data-inline-edit`, `data-inline-edit-open`, `data-label-all-selected`, `data-label-clear-selection`, `data-label-count-one`, `data-label-count-other`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-label-select-all`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-open`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-key`, `data-row-link`, `data-select-all`, `data-select-row`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-error`, `data-table-error-template`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-retry`, `data-table-view-width`, `data-total`.
+Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-toggle`, `data-inline-edit`, `data-inline-edit-open`, `data-label-all-selected`, `data-label-clear-selection`, `data-label-count-one`, `data-label-count-other`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-label-select-all`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-key`, `data-row-link`, `data-select-all`, `data-select-row`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-error`, `data-table-error-template`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-retry`, `data-table-sort-by`, `data-table-sort-link`, `data-table-view-width`, `data-total`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

@@ -14,7 +14,7 @@ export const usage: Record<string, UsageExample[]> = {
           items: [
             {
               label: "File",
-              items: [
+              children: [
                 { label: "New", href: "/docs/new" },
                 { label: "Open…", href: "/docs" },
                 {
@@ -23,8 +23,8 @@ export const usage: Record<string, UsageExample[]> = {
                 },
               ],
             },
-            { label: "Edit", items: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }] },
-            { label: "Help", items: [{ label: "Documentation", href: "/help" }] },
+            { label: "Edit", children: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }] },
+            { label: "Help", children: [{ label: "Documentation", href: "/help" }] },
           ],
         }),
     },

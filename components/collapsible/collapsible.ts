@@ -12,6 +12,7 @@ export type CollapsibleProps = {
    * The panel is `<id>-panel`.
    */
   id: string;
+  /** The trigger's text, set as a heading. */
   title: string | Html;
   /**
    * Beside the title, before the open/close mark: a count, a status
@@ -19,6 +20,7 @@ export type CollapsibleProps = {
    * read with the title.
    */
   meta?: string | Html;
+  /** What the panel holds, shown while the row is open. */
   content: Html;
   /** Rendered open. @default false */
   open?: boolean;
@@ -34,6 +36,7 @@ export type CollapsibleProps = {
    * any level. @default 3
    */
   headingLevel?: CollapsibleHeadingLevel;
+  /** Extra attributes on the root `<details>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -84,6 +87,7 @@ export function Collapsible(props: CollapsibleProps): Html {
 }
 
 export type AccordionProps = {
+  /** The accordion's id: the rows share it as their `name` (unless `multiple`), and their default ids start with it. */
   id: string;
   /** Each row's `id` (default `<accordion id>-<index>`) is its deep-link target. */
   items: Array<Omit<CollapsibleProps, "id" | "name" | "attrs" | "headingLevel"> & { id?: string }>;

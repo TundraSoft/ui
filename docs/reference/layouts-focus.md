@@ -23,10 +23,10 @@ One centred column, no distractions.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `header` | `Html` |  |  | Minimal: a logo and an exit link, typically. |
-| `content` | `Html` | yes |  |  |
-| `footer` | `Html` |  |  |  |
-| `width` | `"narrow" \| "wide"` |  |  |  |
-| `contentId` | `string` |  |  |  |
+| `content` | `Html` | yes |  | The page itself, in the one centred column. |
+| `footer` | `Html` |  |  | Under the column, in a `<footer>`. Without it there is no footer. |
+| `width` | `"narrow" \| "wide"` |  | `"narrow"` | `wide` widens the column from `--layout-focus-width` to `--layout-measure`. |
+| `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage

@@ -44,8 +44,8 @@
 }
 
 /* Hover is a quieter step than the current item, and never repaints it. */
-.tree__item:not(.tree__item--selected) > .tree__row:hover {
-  background: var(--color-surface-sunken);
+.tree__item:not([aria-selected="true"], .tree__item--disabled) > .tree__row:hover {
+  @mixin hover-ground;
 }
 
 /* Focus sits on the <li>; only its own row shows it. */
@@ -53,12 +53,22 @@
   @mixin focus-ring var(--ring-offset-inset);
 }
 
-/* The selected item: the navigation components' current look (styles/mixins.css). */
-.tree__item--selected > .tree__row {
+/* A node that cannot be used (`disabled`): the arrow keys pass it, its row
+   does not answer the pointer. */
+.tree__item--disabled > .tree__row,
+.tree__item--disabled > .tree__row .tree__icon,
+.tree__item--disabled > .tree__row .tree__badge {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* The selected item: the navigation components' current look (styles/mixins.css).
+   `:where()`: as light as a disabled item's class, which it follows. */
+.tree__item:where([aria-selected="true"]) > .tree__row {
   @mixin nav-current;
 }
 
-[dir="rtl"] .tree__item--selected > .tree__row {
+[dir="rtl"] .tree__item:where([aria-selected="true"]) > .tree__row {
   @mixin nav-current-rtl;
 }
 
@@ -86,6 +96,11 @@
   color: var(--color-text);
 }
 
+.tree__toggle:disabled {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
 .tree__toggle svg {
   transition: transform var(--transition-fast);
 }
@@ -104,10 +119,11 @@
   align-items: center;
   flex: 1 1 auto;
   min-width: 0;
-  padding-block: var(--space-1);
   color: inherit;
   text-decoration: none;
   font-size: var(--font-size-sm);
+
+  @mixin density-row sm, var(--space-1);
 }
 
 .tree__label {
@@ -124,7 +140,7 @@
   color: var(--color-text-muted);
 }
 
-.tree__item--selected > .tree__row .tree__icon {
+.tree__item:where([aria-selected="true"]) > .tree__row .tree__icon {
   color: inherit;
 }
 
@@ -155,7 +171,7 @@
 
 /* The selected row's tint is darker than the page: subtle text drops under
    4.5:1 there, so the badge takes the muted step. */
-.tree__item--selected > .tree__row .tree__badge {
+.tree__item:where([aria-selected="true"]) > .tree__row .tree__badge {
   color: var(--color-text-muted);
 }
 
@@ -181,14 +197,20 @@ html:not(.js) .tree__group--lazy {
 }
 
 @media (forced-colors: active) {
-  .tree__item--selected > .tree__row {
+  .tree__item:where([aria-selected="true"]) > .tree__row {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
 
-  .tree__item--selected > .tree__row .tree__badge {
+  .tree__item:where([aria-selected="true"]) > .tree__row .tree__badge {
     color: HighlightText;
+  }
+
+  .tree__item--disabled > .tree__row,
+  .tree__item--disabled > .tree__row .tree__icon,
+  .tree__item--disabled > .tree__row .tree__badge {
+    color: GrayText;
   }
 }
 
@@ -197,6 +219,10 @@ html:not(.js) .tree__group--lazy {
 @media (pointer: coarse) {
   .tree .tree__row {
     min-height: var(--control-height-lg-base);
+  }
+
+  .tree__link {
+    align-self: stretch;
   }
 
   .tree__toggle {

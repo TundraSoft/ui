@@ -36,7 +36,7 @@ One link of the spy; `href` is a hash to a section on the page.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string \| Html` | yes |  |  |
+| `label` | `string \| Html` | yes |  | The link's text. |
 | `href` | `string` | yes |  | `"#section-id"` — the element the link follows and the spy watches. |
 | `children` | `ScrollSpyItem[]` |  |  | Sub-sections, drawn as a nested list. |
 
@@ -44,8 +44,8 @@ One link of the spy; `href` is a hash to a section on the page.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
-| `items` | `ScrollSpyItem[]` | yes |  |  |
+| `id` | `string` | yes |  | The `<nav>`'s id. |
+| `items` | `ScrollSpyItem[]` | yes |  | The links, in page order; their `children` nest under them. |
 | `ariaLabel` | `string` |  | `labels.name` ("On this page") | The nav's accessible name. |
 | `labels` | `Partial<ScrollSpyLabels>` |  |  | Built-in text; see `ScrollSpyLabels`. |
 | `offset` | `number` |  | the `--scroll-padding-top` token (the sticky navbar's height) | Pixels under a sticky header where a section counts as "current". |

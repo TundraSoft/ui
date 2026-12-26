@@ -42,11 +42,11 @@ The words a `BackToTop` button prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"back-to-top"` |  |
+| `id` | `string` |  | `"back-to-top"` | The button's `id`. |
 | `ariaLabel` | `string` |  | `labels.label`, "Back to top" | Accessible name (and tooltip) of the button. |
 | `labels` | `Partial<BackToTopLabels>` |  |  | Built-in text, any subset replaced (see [`BackToTopLabels`](#backtotoplabels)). |
 | `threshold` | `number` |  | `600` | Pixels scrolled before the button appears. |
-| `position` | `BackToTopPosition` |  | `"end"` |  |
+| `position` | `BackToTopPosition` |  | `"end"` | The bottom corner it is fixed to; `end` is the right in a left-to-right page. |
 | `static` | `boolean` |  |  | In flow, always shown (a catalogue, a footer slot) instead of fixed to the corner and shown past `threshold`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 

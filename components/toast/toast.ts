@@ -31,11 +31,13 @@ const ringSeconds = (ms: number): string => {
 export type ToastCountdown = "bar" | "ring";
 
 export type ToastProps = {
+  /** The toast's `id`, on its root. */
   id?: string;
   /** The status it reports: the default icon and its colour. @default "neutral" */
   tone?: ToastTone;
   /** `"ink"`: the inverse surface, for undo-able bulk actions. */
   variant?: ToastVariant;
+  /** The message. */
   body: string | Html;
   /** Second line, e.g. the record the action touched. */
   meta?: string | Html;
@@ -62,6 +64,7 @@ export type ToastProps = {
   countdown?: boolean | ToastCountdown;
   /** Built-in text; see `ToastLabels`. */
   labels?: Partial<ToastLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -165,9 +168,9 @@ export type UndoToastProps = {
   ms?: number;
   /** A status tone, on the plain surface unless `variant` says otherwise. Left out, the toast is ink. */
   tone?: ToastTone;
-  /** @default "ink", unless `tone` is given */
+  /** The toast's surface: `"ink"` is the inverse one. @default "ink", unless `tone` is given */
   variant?: ToastVariant;
-  /** @default "ring" */
+  /** How the time left shows, see {@link ToastCountdown}. @default "ring" */
   countdown?: ToastCountdown;
   /** Built-in text, any subset replaced (see {@link UndoToastLabels}). */
   labels?: Partial<UndoToastLabels>;
@@ -204,7 +207,7 @@ export type UndoOptions = {
   message: string;
   /** The row that folds away. @default the form's closest `[data-undo-row]`, `<tr>` or `<li>` */
   row?: string;
-  /** The toast region to show it in. @default "#toast-region" */
+  /** The toast region to show it in, as a selector. @default the page's: `#toast-region`, else the first one */
   region?: string;
 };
 
@@ -262,7 +265,11 @@ export const TOAST_REGION_LABELS: ToastRegionLabels = {
 };
 
 export type ToastRegionProps = {
-  /** @default "toast-region" */
+  /**
+   * The region's id. Toasts from `data-toast-open`, `data-toast-on` and `undoAttrs` go to `#toast-region`, else to the
+   * page's first region, unless they name one. A server's reply is appended where its `data-target` says.
+   * @default "toast-region"
+   */
   id?: string;
   /**
    * The key that moves focus to the newest toast's first control (its
@@ -277,7 +284,10 @@ export type ToastRegionProps = {
   toasts?: Html[];
   /** Most toasts shown at once; the oldest leave first. @default 4 */
   max?: number;
-  /** @default "bottom-end" */
+  /**
+   * The corner or edge of the screen toasts appear at; `start` and `end` swap sides in a right-to-left page.
+   * @default "bottom-end"
+   */
   position?: ToastPosition;
   /**
    * Stacked: toasts sit on top of one another, the newest in front and the
@@ -303,7 +313,7 @@ const NOTICES: Record<string, ToastTone> = { success: "success", info: "info", w
 export type ToastTemplateProps = {
   /** For `[data-toast-open="#<id>"]`. */
   id?: string;
-  /** @default "neutral" */
+  /** The status it reports: the default icon and its colour. @default "neutral" */
   tone?: ToastTone;
   /** `"ink"`: the inverse surface. */
   variant?: ToastVariant;

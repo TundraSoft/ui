@@ -96,13 +96,13 @@ title, plus 1 for a section that is the page's opening band.
 | `lead` | `string \| Html` |  |  | A sentence or two under the title. |
 | `actions` | `Html` |  |  | Buttons or links: beside the title from 768px when `align` is `start`, under the lead otherwise. |
 | `content` | `Html` |  |  | What the section holds: a grid, a table, prose. |
-| `align` | `SectionAlign` |  | `"start"` |  |
-| `spacing` | `SectionSpacing` |  | `"md"` |  |
-| `ground` | `SectionGround` |  | `"default"` |  |
-| `width` | `SectionWidth` |  | `"default"` |  |
+| `align` | `SectionAlign` |  | `"start"` | Where the header's text sits, and so where `actions` go. |
+| `spacing` | `SectionSpacing` |  | `"md"` | The space above and below the band's contents. |
+| `ground` | `SectionGround` |  | `"default"` | The band's background (see [`SectionGround`](#sectionground)). |
+| `width` | `SectionWidth` |  | `"default"` | How wide the content runs (see [`SectionWidth`](#sectionwidth)). |
 | `divider` | `boolean` |  |  | A hairline along the section's top edge. |
 | `titleId` | `string` |  |  | The title's id, when it should not be `<id>-title` (or when the section has no `id` and still needs its accessible name). |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<section>`; a `class` merges, and a set `id` and the title's `aria-labelledby` win. |
 
 ## Usage
 

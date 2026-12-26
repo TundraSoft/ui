@@ -23,7 +23,7 @@ const plan = [
   "Everything before the spring launch.",
   "",
   "## Links",
-  "- Create **brv.ly/spring** with UTM tags",
+  "- Create **lnk.test/spring** with UTM tags",
   "- Add the QR code to the poster",
   "- Share with partners",
   "- Pin the link in the team channel",

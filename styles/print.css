@@ -44,6 +44,9 @@
   .popover__panel,
   .dropdown__panel,
   .context-menu,
+  .kanban__move,
+  .sortable__moves,
+  .sortable__handle,
   .action-strip__more,
   .action-strip--collapse:not(.action-strip--start-expanded) > .action-strip__items,
   [data-print-page] {

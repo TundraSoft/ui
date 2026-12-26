@@ -24,8 +24,14 @@
  * handle. The English in this file is only for a hand-written container
  * that left one out.
  *
- * After a drop that changed the order: `sortable:change` on the container
- * (`detail: { ids, id, from, to }`); with `data-sortable-autosubmit` the
+ * Move buttons (`[data-sortable-move="up|down"]` in an item): a click
+ * moves the item one place by the same path and focus stays on the
+ * button, or goes to the other one when this one reached its end and is
+ * disabled. A submit button (`SortableList({ fallback })`) is taken over.
+ *
+ * After a drop that changed the order: a cancelable `sortable:change` on
+ * the container (`detail: { id, from, to, fromIndex, toIndex, ids }`);
+ * cancelled, the item goes back. With `data-sortable-autosubmit` the
  * form of the items' `[data-sortable-value]` inputs is submitted
  * (`requestSubmit()`). The script builds no request of its own: the hidden
  * inputs travel with their items, so DOM order is the submitted order.
@@ -38,13 +44,14 @@
  * eased every frame and decaying to level), and the held end tips up
  * towards the viewer (`--sortable-pitch-x` / `-y`, at most 2°);
  * sortable.css grows it and eases the shadow. Marks a theme can style:
- * `data-sortable-dragging` / `data-sortable-lifted` on the item,
+ * `.is-dragging` / `data-sortable-lifted` on the item,
  * `data-sortable-active` on the container while a pointer drags,
  * `data-sortable-grab` on a handle-less item; `[data-sortable-ignore]`
  * inside such an item is never a place to start a drag from.
  *
- * @event sortable:change { ids, id, from, to }: on the container when an item
- *   has a new place
+ * @event sortable:change (can be cancelled) { id, from, to, fromIndex, toIndex,
+ *   ids }: on the container when an item has a new place; cancelled, it goes
+ *   back
  */
 (() => {
   const ROOT = "[data-sortable]";
@@ -169,22 +176,86 @@
     slide.addEventListener("cancel", done);
   }
 
-  /** A drop that changed the order: tell the page, and submit when asked to. */
-  function changed(root, item, from) {
+  /**
+   * A drop that changed the order: tell the page, and submit when asked to.
+   * A cancelled `sortable:change` puts the item back.
+   */
+  function changed(root, item, fromIndex, said = "dropped") {
+    syncMoves(item.parentElement);
     const items = itemsOf(item);
-    const to = items.indexOf(item);
-    if (to === from) return;
-    root.dispatchEvent(
-      new CustomEvent("sortable:change", {
-        bubbles: true,
-        detail: { ids: items.map(idOf), id: idOf(item), from, to },
-      }),
+    const toIndex = items.indexOf(item);
+    // One list: the item left the list it is in.
+    const detail = { id: idOf(item), from: root.id, to: root.id, fromIndex, toIndex, ids: items.map(idOf) };
+    const allowed = root.dispatchEvent(
+      new CustomEvent("sortable:change", { bubbles: true, cancelable: true, detail }),
     );
+    if (!item.isConnected) return; // the listener replaced the list
+    if (!allowed) {
+      const now = itemsOf(item);
+      flip(now, root, item.parentElement, () => place(item, now, fromIndex), item);
+      syncMoves(item.parentElement);
+      announce(root, "cancelled", item);
+      return;
+    }
+    announce(root, said, item);
     if (!root.hasAttribute("data-sortable-autosubmit")) return;
     const form = item.querySelector("[data-sortable-value]")?.form ?? root.closest("form");
     if (!form) return;
     form.requestSubmit();
   }
+
+  /* ------------------------------------------------- move buttons */
+  const MOVE = "[data-sortable-move]";
+  const movesOf = (item) => Array.from(item.querySelectorAll(MOVE)).filter((b) => itemOf(b) === item);
+
+  /** The first item cannot go up, the last one cannot go down. */
+  function syncMoves(parent) {
+    const items = Array.from(parent?.children ?? []).filter((el) => el.matches(ITEM));
+    const off = !enabled(rootOf(items[0]));
+    items.forEach((item, i) => {
+      for (const button of movesOf(item)) {
+        const up = button.getAttribute("data-sortable-move") === "up";
+        button.disabled = off || i === (up ? 0 : items.length - 1);
+      }
+    });
+  }
+
+  // Buttons that arrive with an item put into a list that was already here.
+  const arrived = new Set();
+  globalThis.uiInit(MOVE, (button) => {
+    const parent = itemOf(button)?.parentElement;
+    if (!parent) return;
+    if (!arrived.size) {
+      queueMicrotask(() => {
+        arrived.forEach(syncMoves);
+        arrived.clear();
+      });
+    }
+    arrived.add(parent);
+  });
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.(MOVE);
+    const item = itemOf(button);
+    const root = rootOf(item);
+    if (!item || !root) return;
+    event.preventDefault(); // a submit button is what a page without the script presses
+    if (drag || !enabled(root)) return;
+    endLift(false);
+    const items = itemsOf(item);
+    const from = items.indexOf(item);
+    const to = from + (button.getAttribute("data-sortable-move") === "up" ? -1 : 1);
+    if (to < 0 || to >= items.length) return syncMoves(item.parentElement); // an item left since
+    flip(items, root, item.parentElement, () => {
+      place(item, items, to);
+      uiDrag.reveal(item);
+    });
+    // Not every browser focuses a clicked button, and a disabled one lets focus go.
+    syncMoves(item.parentElement);
+    const focus = button.disabled ? movesOf(item).find((b) => !b.disabled) : button;
+    focus?.focus({ preventScroll: true });
+    changed(root, item, from, "moved");
+  });
 
   /* ------------------------------------------------------ pointer */
   /** Layout boxes of the items, in the parent's own coordinates. */
@@ -251,7 +322,7 @@
       item.style.setProperty("--sortable-pitch-y", `${(-drag.nx * 2).toFixed(2)}deg`);
     }
     item.removeAttribute("data-sortable-settling");
-    item.setAttribute("data-sortable-dragging", "");
+    item.classList.add("is-dragging");
     root.setAttribute("data-sortable-active", "");
     measure(drag);
     follow();
@@ -359,9 +430,9 @@
     drag = null;
     cancelAnimationFrame(d.frame);
     pointer.done();
-    d.root.removeAttribute("data-sortable-active");
     const rest = () => {
-      d.item.removeAttribute("data-sortable-dragging");
+      d.root.removeAttribute("data-sortable-active");
+      d.item.classList.remove("is-dragging");
       d.item.style.removeProperty("--sortable-x");
       d.item.style.removeProperty("--sortable-y");
       d.item.style.removeProperty("--sortable-tilt");
@@ -377,13 +448,12 @@
       if (!commit) place(d.item, items, d.from);
     }, d.item);
     // Put back, or put down somewhere else: said as a keyboard move is.
-    const moved = itemsOf(d.item).indexOf(d.item) !== d.from;
-    if (!commit || moved) announce(d.root, commit ? "dropped" : "cancelled", d.item);
-    if (commit) changed(d.root, d.item, d.from);
+    if (!commit) announce(d.root, "cancelled", d.item);
+    else if (itemsOf(d.item).indexOf(d.item) !== d.from) changed(d.root, d.item, d.from);
   }
 
   const pointer = uiDrag.watch({
-    rootClass: "is-sorting",
+    rootClass: "is-dragging",
     down(event) {
       // A press anywhere but on the lifted item puts it back (a tap moves no focus on some phones).
       if (lift && !lift.item.contains(event.target)) endLift(false);
@@ -435,12 +505,12 @@
     l.item.removeAttribute("data-sortable-lifted");
     if (l.grip.matches(HANDLE)) l.grip.setAttribute("aria-pressed", "false");
     if (!l.item.isConnected) return;
+    const items = itemsOf(l.item);
     if (commit) {
-      announce(l.root, "dropped", l.item);
-      changed(l.root, l.item, l.from);
+      if (items.indexOf(l.item) !== l.from) changed(l.root, l.item, l.from);
+      else announce(l.root, "dropped", l.item);
       return;
     }
-    const items = itemsOf(l.item);
     if (items.indexOf(l.item) !== l.from) {
       flip(items, l.root, l.item.parentElement, () => place(l.item, items, l.from));
     }

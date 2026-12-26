@@ -33,7 +33,7 @@
 }
 
 .collapsible__trigger:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .collapsible__trigger:focus-visible {

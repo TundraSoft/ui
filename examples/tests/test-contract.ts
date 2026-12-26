@@ -20,6 +20,7 @@ const runtime: Expectation[] = [
   { needle: "dataset.swap", usedBy: "data-swap=outer/append" },
   { needle: "dataset.method", usedBy: "data-method=post on RowActions items" },
   { needle: "data-load", usedBy: "lazy regions (Popover.loadFrom, skeleton regions)" },
+  { needle: "dataset.swapStatus", usedBy: "data-swap-status=422 on UnlockSequence's form (unlockFormAttrs)" },
   // Runtime config read once from <body data-*> (templates/core.ts documents them).
   { needle: "csrfCookie", usedBy: "core template / CSP docs (data-csrf-cookie)" },
   { needle: "csrfHeader", usedBy: "data-csrf-header" },

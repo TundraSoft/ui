@@ -9,7 +9,7 @@ export const CARD_STACK_ROUTE = "?review-links";
 
 const link = (slug: string, title: string, meta: string): Html =>
   html`
-    <span class="text-sm text-muted">brv.ly/${slug}</span><h4 class="cat-review-title">${title}</h4><p
+    <span class="text-sm text-muted">lnk.test/${slug}</span><h4 class="cat-review-title">${title}</h4><p
       class="text-sm text-muted">${meta}</p>
   `;
 
@@ -29,7 +29,7 @@ export const REVIEW_CARDS: CardStackCard[] = [
 const startOver =
   html`<button type="button" class="btn btn--outline btn--sm" data-card-stack-reset>Start over</button>`;
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "card-stack",
     cases: [
@@ -42,7 +42,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               label: "Review expiring links",
               cards: REVIEW_CARDS,
               action: CARD_STACK_ROUTE,
-              csrfToken: "demo-token",
+              csrfToken: routes.csrfToken ?? "demo-token",
               reset: startOver,
             })}<template data-demo-fragment="${CARD_STACK_ROUTE}" data-demo-delay="200">Saved: <span data-demo-field="choice"></span> <span data-demo-field="card"></span></template></div>
         `,

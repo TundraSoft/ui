@@ -94,6 +94,7 @@ export type ExplorerTone = Tone;
  * (`type Link = ExplorerItem & { clicks: number }`).
  */
 export type ExplorerItem = {
+  /** `folder` or `item`: it sets the default icon and tint, and only an `item` can open a `sheet`. */
   kind: ExplorerKind;
   /** Unique within the listing: the row key, the checkbox value, part of ids. */
   id: string;
@@ -128,8 +129,14 @@ export type ExplorerItem = {
 };
 
 export type ExplorerColumn<T> = {
+  /**
+   * The column's id, unique among the columns (`name` is the first column's):
+   * its sort key, and without `render` the row property it shows.
+   */
   key: string;
+  /** The column's heading. */
   label: string;
+  /** Makes the heading a sort link. It needs `ExplorerProps.buildSortHref`. */
   sortable?: boolean;
   /** Right-aligned, tabular figures. */
   numeric?: boolean;
@@ -158,6 +165,7 @@ export type ExplorerColumn<T> = {
 export type ExplorerQuickAction = {
   /** The button's accessible name and tooltip, and the menu item's text. */
   label: string;
+  /** The button's icon: a kit icon by name, or your own markup. The ⋮ menu item shows `label` alone. */
   icon: IconSlot;
   /** A link (Open). */
   href?: string;
@@ -177,15 +185,15 @@ export type ExplorerActions = {
 };
 
 export type ExplorerTree = {
-  /** The folders. Mark the open one `selected`; give a node a `badge` for a count or a lock. */
+  /** The folders. Mark the open one `active`; give a node a `badge` for a count or a lock. */
   nodes: TreeNode[];
   /** Under the tree: a "New folder" link, a usage meter, a plan limit, Trash. */
   footer?: Html;
   /** The panel's share of the width, in percent. @default 24 */
   initial?: number;
-  /** @default 16 */
+  /** The narrowest the folder panel can be dragged, in percent. @default 16 */
   min?: number;
-  /** @default 40 */
+  /** The widest the folder panel can be dragged, in percent. @default 40 */
   max?: number;
   /** Remember a dragged width under this `localStorage` key. */
   storageKey?: string;
@@ -199,6 +207,7 @@ export type ExplorerTree = {
  * and pushes the URL.
  */
 export type ExplorerSearch = {
+  /** The URL the search form GETs. */
   action: string;
   /** The query parameter. @default "q" */
   name?: string;
@@ -208,26 +217,12 @@ export type ExplorerSearch = {
   fields?: Readonly<Record<string, string>>;
 };
 
-export type ExplorerSelection<T extends ExplorerItem = ExplorerItem> = {
-  /** The POST target of the bulk bar's buttons (each a submit with `name="op"`). */
-  action: string;
-  /** The bulk bar's buttons. */
-  actions: Html;
-  /** The checkboxes' name. @default "selected" */
-  name?: string;
-  /** Row ids rendered checked (a reply after a failed bulk action). */
-  selected?: string[];
-  /** "Select all N matching": the filters it applies to travel as `fields`. */
-  selectAll?: DataTableSelectAll;
-  /** Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. */
-  rowSelectable?: (row: T) => boolean;
-};
-
 export type ExplorerProps<T extends ExplorerItem> = {
   /** Required and stable: every id inside derives from it, and a swap targets `#<id>`. */
   id: string;
   /** The listing's accessible name ("Links in Campaigns"). */
   ariaLabel: string;
+  /** The rows of the open folder, in the order given. */
   items: T[];
   /** The columns after the name. Leave out any the viewer may not see: a column is never shown empty. */
   columns?: ExplorerColumn<T>[];
@@ -235,6 +230,10 @@ export type ExplorerProps<T extends ExplorerItem> = {
   name?: { label?: string; sortable?: boolean };
   /** The current sort, and the URL of each sort (a server sort, like `DataTable`). */
   sort?: { key: string; dir: "asc" | "desc" };
+  /**
+   * The URL that sorts by a column: each sortable heading becomes a link that
+   * swaps the explorer and updates the address. Without it no heading sorts.
+   */
   buildSortHref?: (key: string, dir: "asc" | "desc") => string;
   /** A folder panel beside the listing (hidden below 768px). Leave it out for none. */
   tree?: ExplorerTree;
@@ -256,8 +255,20 @@ export type ExplorerProps<T extends ExplorerItem> = {
   toolbar?: Html;
   /** A full-width strip under the top row, above the rows (the open folder's settings). */
   above?: Html;
-  /** Row checkboxes and a bulk bar. */
-  selection?: ExplorerSelection<T>;
+  /** Row checkboxes and, with `bulkActions`, a bulk bar: this and the six props below are `DataTable`'s. */
+  selectable?: boolean;
+  /** The checkboxes' form field name. @default "selected" */
+  selectName?: string;
+  /** Row ids rendered checked (a reply after a failed bulk action). */
+  selected?: string[];
+  /** The POST target of the bulk bar's buttons; the reply replaces the explorer. */
+  bulkAction?: string;
+  /** The bulk bar's buttons, each a submit with `name="op"`. */
+  bulkActions?: Html;
+  /** "Select all N matching": the filters it applies to travel as `fields`. */
+  selectAll?: DataTableSelectAll;
+  /** Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. */
+  rowSelectable?: (row: T) => boolean;
   /** Each row's quick actions and ⋮ menu. */
   actions?: (row: T) => ExplorerActions;
   /** Right-clicking a row (or Shift+F10 in it) opens its ⋮ menu. @default true when there are actions */
@@ -293,6 +304,7 @@ export type ExplorerProps<T extends ExplorerItem> = {
   csrfToken?: string;
   /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
   csrfField?: string;
+  /** Replaces any of the explorer's own words (see `ExplorerLabels`); the table's words are `tableLabels`. */
   labels?: Partial<ExplorerLabels>;
   /** Words of the underlying `DataTable` (the bulk bar's count, "Select all"). */
   tableLabels?: Partial<DataTableLabels>;
@@ -344,7 +356,7 @@ function flatten(nodes: TreeNode[], depth = 0, out: { node: TreeNode; depth: num
  */
 function folderPicker(tree: ExplorerTree, l: ExplorerLabels): Html {
   const flat = flatten(tree.nodes);
-  const current = flat.find(({ node }) => node.selected)?.node;
+  const current = flat.find(({ node }) => node.active)?.node;
   return html`
     <details class="explorer__picker">
       <summary class="explorer__picker-trigger"><span
@@ -353,17 +365,17 @@ function folderPicker(tree: ExplorerTree, l: ExplorerLabels): Html {
           : l.folders}</span>${Icon("chevronDown", { size: 14 })}</summary>
       <ul class="explorer__picker-list" aria-label="${l.folders}">${flat.map(({ node, depth }) => {
         const inner = html`
-          ${node.icon ? html`<span class="explorer__pick-icon">${node.icon}</span>` : ""}<span
+          ${node.icon ? html`<span class="explorer__pick-icon">${iconOf(node.icon, 16)}</span>` : ""}<span
             class="explorer__pick-text">${node.label}</span>${node.badge !== undefined && node.badge !== ""
               ? html`<span class="explorer__pick-badge">${node.badge}</span>`
               : ""}
         `;
         return html`<li class="explorer__pick explorer__pick--l${Math.min(depth, 5)}">${
-          node.href
+          node.href && !node.disabled
             ? html`<a${
               classAttrs("explorer__pick-link", {
                 href: node.href,
-                "aria-current": node.selected ? "page" : undefined,
+                "aria-current": node.active ? "page" : undefined,
               })
             }>${inner}</a>`
             : html`<span class="explorer__pick-link explorer__pick-link--group">${inner}</span>`
@@ -495,6 +507,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       key: "name",
       label: name.label ?? l.name,
       sortable: name.sortable,
+      rowHeader: true,
       render: (row) => nameCell(row, props.tile),
       cellAttrs: { class: "explorer__name-cell" },
     },
@@ -552,7 +565,6 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       `
       : menu;
   };
-  const selection = props.selection;
   const listing = html`<div class="explorer__panel">${
     DataTable<T>({
       id: `${props.id}-table`,
@@ -565,13 +577,13 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       rowAttrs: (row) => ({ "data-explorer-kind": row.kind }),
       sort: props.sort,
       buildSortHref: props.buildSortHref,
-      selectable: Boolean(selection),
-      selectName: selection?.name,
-      selected: selection?.selected,
-      bulkAction: selection?.action,
-      bulkActions: selection?.actions,
-      selectAll: selection?.selectAll,
-      rowSelectable: selection?.rowSelectable,
+      selectable: props.selectable,
+      selectName: props.selectName,
+      selected: props.selected,
+      bulkAction: props.bulkAction,
+      bulkActions: props.bulkActions,
+      selectAll: props.selectAll,
+      rowSelectable: props.rowSelectable,
       // The table swaps the whole explorer: the server cannot tell which
       // region asked, and answers with the explorer.
       swapTarget: `#${props.id}`,

@@ -52,6 +52,7 @@
   const ROOT = "[data-monthpicker]";
   const PAGE = 12;
   const COLUMNS = 3;
+  const { uiPicker } = globalThis;
   const { fill, pad } = globalThis.uiFormat;
 
   const unitOf = (root) => (root.getAttribute("data-monthpicker") === "year" ? "year" : "month");
@@ -96,7 +97,7 @@
         (unit === "year" ? now.getFullYear() : now.getFullYear() * 12 + now.getMonth()),
       start: toN(unit, p.start?.value),
       end: toN(unit, p.end?.value),
-      off: !!p.trigger?.disabled || root.hasAttribute("data-monthpicker-readonly"),
+      off: uiPicker.blocked(root, p.trigger),
     };
   }
 
@@ -191,8 +192,8 @@
     }
     text = text || root.getAttribute("data-label-placeholder") || (s.unit === "year" ? "Pick a year" : "Pick a month");
     s.p.label.textContent = text;
-    const clearButton = root.querySelector("[data-monthpicker-clear]");
-    if (clearButton) clearButton.hidden = s.start === null || s.off;
+    s.p.label.classList.toggle("datepicker__text--placeholder", s.start === null);
+    showClear(root, s.start !== null);
   }
 
   /**
@@ -257,22 +258,21 @@
   function setOpen(root, on, restoreFocus) {
     const { panel, trigger } = parts(root);
     if (!panel) return;
-    const picker = globalThis.uiPicker;
     if (floating(root)) {
       const o = {
         panel,
         trigger,
-        openClass: "datepicker--open",
+        openClass: "is-open",
         aboveClass: "datepicker--above",
         align: root.classList.contains("datepicker--end") ? "end" : "start",
         close: (why) => setOpen(root, false, why === "escape"),
       };
-      if (on) picker.open(root, o);
-      else if (picker.isOpen(root) || !panel.hidden) picker.close(root, { ...o, refocus: restoreFocus });
+      if (on) uiPicker.open(root, o);
+      else if (uiPicker.isOpen(root) || !panel.hidden) uiPicker.close(root, { ...o, refocus: restoreFocus });
       return;
     }
     panel.hidden = !on;
-    root.classList.toggle("datepicker--open", !!on);
+    root.classList.toggle("is-open", !!on);
     if (trigger) {
       trigger.setAttribute("aria-expanded", on ? "true" : "false");
       if (!on && restoreFocus) trigger.focus({ preventScroll: true });
@@ -326,13 +326,16 @@
   }
 
   /** `clearable`: empty the field (and a range's end), say so, and go back to the trigger. */
-  function clear(root) {
-    const s = state(root);
-    if (s.off || !s.p.start) return;
-    commit(root, s, null, null, viewOf(root, s));
-    setOpen(root, false);
-    s.p.trigger?.focus({ preventScroll: true });
-  }
+  const showClear = uiPicker.clearable(ROOT, {
+    button: "[data-monthpicker-clear]",
+    off: (root) => state(root).off,
+    clear: (root) => {
+      const s = state(root);
+      commit(root, s, null, null, viewOf(root, s));
+      setOpen(root, false);
+    },
+    focus: (root) => parts(root).trigger,
+  });
 
   function turn(root, nav) {
     if (nav.disabled || nav.getAttribute("aria-disabled") === "true") return;
@@ -349,8 +352,7 @@
     if (root) {
       const cell = event.target.closest("[role=gridcell]");
       const nav = event.target.closest("[data-monthpicker-nav]");
-      if (event.target.closest("[data-monthpicker-clear]")) clear(root);
-      else if (event.target.closest("[data-monthpicker-trigger]")) {
+      if (event.target.closest("[data-monthpicker-trigger]")) {
         if (isOpen(root)) setOpen(root, false, true);
         else open(root);
       } else if (cell && !cell.disabled) pick(root, toN(unitOf(root), cell.getAttribute("data-value")));
@@ -408,12 +410,8 @@
     s.p.cells.find((other) => other.tabIndex === 0)?.focus({ preventScroll: true });
   });
 
-  // Tabbing (or clicking into another field) out of a floating picker
-  // closes it; a click on nothing focusable is the click handler's.
-  document.addEventListener("focusout", (event) => {
-    const root = event.target?.closest?.(`${ROOT}:not([data-monthpicker-inline])`);
-    const to = event.relatedTarget;
-    if (!root || !to || root.contains(to) || to.contains(root)) return;
+  // Tabbing (or clicking into another field) out of a floating picker closes it.
+  uiPicker.movedOn(`${ROOT}:not([data-monthpicker-inline])`, (root) => {
     if (isOpen(root)) setOpen(root, false);
   });
 
@@ -446,16 +444,7 @@
     remember(root);
     const p = parts(root);
     [p.start, p.end].forEach((input) => {
-      // What a form reset goes back to.
-      if (input && !input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
-      // From here on the panel sets the value, so the native field becomes
-      // a hidden input — a hidden month field with min/max could block a
-      // submit with nothing to show. A required picker's reporting field
-      // stays as it is, for the browser to check.
-      if (!input || input.type === "hidden" || input.hasAttribute("data-validate-proxy")) return;
-      const value = input.value;
-      input.type = "hidden";
-      input.value = value;
+      if (input) uiPicker.keep(input);
     });
     completeness(root);
     const s = state(root);

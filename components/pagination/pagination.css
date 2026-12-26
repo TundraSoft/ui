@@ -10,7 +10,8 @@
   align-items: center;
   justify-content: center;
   min-width: 2rem;
-  height: 2rem;
+  /* 32px, moved by what the small control height is moved by (data-density). */
+  height: calc(2rem + var(--control-height-sm) - var(--control-height-sm-base));
   padding-inline: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--color-text);
@@ -21,7 +22,7 @@
 }
 
 .pagination__link:hover:where(:not([aria-current="page"], [aria-disabled="true"])) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .pagination__link:focus-visible {

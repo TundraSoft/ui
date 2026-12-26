@@ -53,12 +53,13 @@ export type BeforeAfterProps = {
    * picture's own size sets the box and the after picture covers it.
    */
   ratio?: RatioValue;
-  /** @default "horizontal" */
+  /** Which way the divider moves (see {@link BeforeAfterOrientation}). @default "horizontal" */
   orientation?: BeforeAfterOrientation;
   /** The slider's accessible name. @default `labels.slider` */
   ariaLabel?: string;
   /** Built-in text; see `BeforeAfterLabels`. */
   labels?: Partial<BeforeAfterLabels>;
+  /** Extra attributes on the root; a `class` merges, and a set `id` wins over `attrs.id`. */
   attrs?: Attrs;
 };
 

@@ -4,23 +4,23 @@ import { cx } from "../../shared/classnames.ts";
 import { Icon, iconOf } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
-import { Badge, type BadgeTone } from "../badge/badge.ts";
+import { badgeOf, type BadgeTone } from "../badge/badge.ts";
 
 /** One column of a mega panel: an optional heading over a list of links. */
 export type NavbarMegaColumn = {
   /** The heading above the column's links. */
   title?: string;
-  /** The column's links. `description` and `icon` apply; a link's own `items` / `mega` do not (one level). */
+  /** The column's links. `description` and `icon` apply; a link's own `children` / `mega` do not (one level). */
   items: NavbarLink[];
 };
 
 /**
  * A link of the bar. Plain (`href` + `label`), or a parent that opens a
- * panel: `items` for a dropdown of links, `mega` for a wide panel.
+ * panel: `children` for a dropdown of links, `mega` for a wide panel.
  */
 export type NavbarLink = {
   /**
-   * Where the link goes. Optional only on a parent (`items` / `mega`):
+   * Where the link goes. Optional only on a parent (`children` / `mega`):
    * without it the parent is a button that opens the panel; with it the
    * parent stays a link (to the section's index page) and a small
    * disclosure button beside it opens the panel.
@@ -46,10 +46,10 @@ export type NavbarLink = {
   /** Variant of a string/number `badge`. @default "neutral" */
   badgeTone?: BadgeTone;
   /** A dropdown of links under this one (each takes `description` and `icon`). */
-  items?: NavbarLink[];
+  children?: NavbarLink[];
   /**
    * A wide panel spanning the navbar instead of a dropdown: titled columns
-   * of links, or markup of your own. Wins over `items`. With
+   * of links, or markup of your own. Wins over `children`. With
    * `overflow: "more"`, markup of your own cannot be copied into the More
    * panel: such a link folds there as one link to its `href`, and one
    * without an `href` never folds.
@@ -138,7 +138,7 @@ export type NavbarProps = {
    */
   menuActions?: Html;
   /**
-   * Panels (`items` / `mega`) also open when a mouse rests on their link
+   * Panels (`children` / `mega`) also open when a mouse rests on their link
    * and close shortly after it leaves. Never the only way: a click, a tap
    * and the keyboard work the same with or without it.
    */
@@ -182,14 +182,9 @@ const megaColumns = (link: NavbarLink): NavbarMegaColumn[] => Array.isArray(link
 
 /** A top-level link's face: the label, with its icon and badge when it has them. */
 function face(link: NavbarLink): Html | string {
-  if (!link.icon && (link.badge === undefined || link.badge === "")) return link.label;
-  const badge = link.badge === undefined || link.badge === ""
-    ? ""
-    : html`<span class="navbar__link-badge">${
-      typeof link.badge === "string" || typeof link.badge === "number"
-        ? Badge({ label: String(link.badge), tone: link.badgeTone ?? "neutral" })
-        : link.badge
-    }</span>`;
+  const content = badgeOf(link.badge, link.badgeTone);
+  if (!link.icon && !content) return link.label;
+  const badge = content && html`<span class="navbar__link-badge">${content}</span>`;
   return html`
     ${link.icon && html`<span class="navbar__link-icon" aria-hidden="true">${iconOf(link.icon, 16)}</span>`}<span
       class="navbar__link-text">${link.label}</span>${badge}
@@ -200,15 +195,15 @@ function face(link: NavbarLink): Html | string {
 const opaqueMega = (link: NavbarLink): boolean =>
   link.mega !== undefined && !Array.isArray(link.mega) && panelKind(link) === "mega";
 
-/** Which panel a link opens, if any. An empty `mega` / `items` opens none. */
+/** Which panel a link opens, if any. An empty `mega` / `children` opens none. */
 function panelKind(link: NavbarLink): "mega" | "dropdown" | undefined {
   if (link.mega !== undefined && (!Array.isArray(link.mega) || link.mega.length > 0)) return "mega";
-  return link.items && link.items.length > 0 ? "dropdown" : undefined;
+  return link.children && link.children.length > 0 ? "dropdown" : undefined;
 }
 
 /** A link is the current section when it, or any link in its panel, is `active`. */
 const isCurrent = (link: NavbarLink): boolean =>
-  Boolean(link.active) || Boolean(link.items?.some((item) => item.active)) ||
+  Boolean(link.active) || Boolean(link.children?.some((item) => item.active)) ||
   megaColumns(link).some((column) => column.items.some((item) => item.active));
 
 /** One link inside a panel. */
@@ -302,13 +297,13 @@ function parentItem(
         kind === "mega" && "navbar__panel--mega",
       )}" id="${panelId}" data-navbar-panel data-noscript-open hidden>${kind === "mega"
         ? megaBody(link, panelId)
-        : subList(link.items ?? [])}</div></div>
+        : subList(link.children ?? [])}</div></div>
   `;
 }
 
 /**
  * The top bar: brand, links, actions, and a menu the links collapse into
- * below 768px. A link with `items` opens a dropdown of links, one with
+ * below 768px. A link with `children` opens a dropdown of links, one with
  * `mega` a panel as wide as the bar (navbar.js: click, Escape, focus and
  * outside-press handling, optional `hover`); in the phone menu both are
  * collapsible sections in flow. A link `active` inside a panel marks its
@@ -412,7 +407,7 @@ function moreItem(links: NavbarLink[], panelId: string, labels: NavbarLabels): H
       return link.href === undefined ? "" : subLink({ href: link.href, label: link.label, active: link.active }, own);
     }
     const titleId = `${panelId}-group-${index}`;
-    const children = kind === "mega" ? megaColumns(link).flatMap((column) => column.items) : link.items ?? [];
+    const children = kind === "mega" ? megaColumns(link).flatMap((column) => column.items) : link.children ?? [];
     const list = link.href === undefined
       ? children
       : [{ href: link.href, label: link.label, active: link.active }, ...children];

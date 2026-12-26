@@ -344,7 +344,7 @@ const palette = Command({
   labels: { placeholder: "Jump to…" },
   items: [
     { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
-    { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
+    { label: "Contoso Ltd", group: "Clients", mark: "CL", href: "/clients/contoso" },
   ],
 });
 export const CommandsFragment = template<{ q: string; items: { label: string; href?: string; group?: string }[] }>(

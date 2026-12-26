@@ -1,5 +1,5 @@
 /*
- * StatusIsland ([data-status-island]). uiIsland.show(el, { state, text,
+ * StatusIsland ([data-status-island]). uiStatusIsland.show(el, { state, text,
  * detail, progress }) — or a `rapid:push` with that data on the island's
  * `data-live-channel` — morphs it: the width eases from the old content's
  * to the new one's (measured, written as --island-w), the line arrives
@@ -140,5 +140,5 @@
     });
   });
 
-  globalThis.uiIsland = { show };
+  globalThis.uiStatusIsland = { show };
 })();

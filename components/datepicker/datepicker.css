@@ -15,7 +15,7 @@
 /* While open, the whole picker steps above its siblings — a later inline
    picker (position: relative) would otherwise paint over this one's
    floating panel. */
-.datepicker--open:not(.datepicker--inline) {
+.datepicker.is-open:not(.datepicker--inline) {
   z-index: var(--z-popover);
 }
 
@@ -33,10 +33,14 @@
 }
 
 /* Client mode without JS: the native date field is the control (the
-   calendar needs the script). Enhanced, the script hides that field and
-   the trigger + calendar take over. */
+   parts and the calendar need the script). Enhanced, that field is hidden
+   and the typed field (week mode: the trigger) takes over. */
 .datepicker__native {
   width: auto;
+}
+
+.datepicker__field {
+  display: none;
 }
 
 html:not(.js) .datepicker--client .datepicker__trigger,
@@ -68,64 +72,78 @@ html:not(.js) .datepicker--client .datepicker__panel {
   transform-origin: bottom var(--origin-end);
 }
 
-.datepicker__trigger {
+/* The field's own look is the shared closed field (styles/shared.css), its
+   parts, button and focus frame too. */
+
+/* Each part is half a digit wider either side than what it holds, so every
+   separator has the same air on both sides; the row steps back by that
+   much, and the date starts where an Input's text does. */
+.datepicker__parts {
+  margin-inline: -0.5ch;
+}
+
+.datepicker__part {
+  width: 3ch;
+
+  /* DD, MM and YYYY (TT, JJJJ) are as wide as the digits they stand for. */
+  &::placeholder {
+    font-family: var(--font-family-mono);
+  }
+}
+
+.datepicker__part[data-datepicker-part="year"] {
+  width: 5ch;
+}
+
+/* A range: both dates on one line, the end on a line of its own where they
+   do not fit. */
+.datepicker__ends {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-width: 0;
+  padding-inline: 0.5ch;
+  margin-inline: -0.5ch;
+}
+
+.datepicker__until {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  height: var(--control-height-md);
-  padding-inline: var(--space-3);
-  font: inherit;
-  /* The size an Input's text is, so a date beside a text field reads as one row. */
-  font-size: var(--font-size-base);
+  gap: var(--space-3);
+}
+
+.js .datepicker__field--range {
+  height: auto;
+  min-height: var(--field-height);
+}
+
+/* In the field of parts the × is in the row (its place: styles/shared.css),
+   not laid over a trigger. */
+.datepicker__field > .datepicker__clear {
+  inset: auto;
+  flex: 0 0 auto;
+}
+
+/* `readonly`: the glyph alone, since the calendar does not open. */
+.datepicker__field > .datepicker__trigger-icon {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-1);
+}
+
+.datepicker__trigger {
   font-variant-numeric: tabular-nums;
-  color: var(--color-text);
   cursor: pointer;
 }
 
-/* `size`: the heights and type of `Input({ size })`. */
-.datepicker--sm .datepicker__trigger {
-  height: var(--control-height-sm);
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
-}
-
-.datepicker--lg .datepicker__trigger {
-  height: var(--control-height-lg);
-  padding-inline: var(--space-4);
-  font-size: var(--font-size-lg);
-}
-
-/* `clearable`: the × (24px, the shared clear button) sits inside the
-   trigger's end, over its padding. */
-.datepicker--clearable .datepicker__trigger {
-  padding-inline-end: calc(2 * var(--space-2) + 24px);
-}
-
-.datepicker__clear {
-  position: absolute;
-  inset-block-start: calc((var(--control-height-md) - 24px) / 2);
-  inset-inline-start: auto;
-  inset-inline-end: var(--space-2);
-}
-
-.datepicker--sm .datepicker__clear {
-  inset-block-start: calc((var(--control-height-sm) - 24px) / 2);
-}
-
-.datepicker--lg .datepicker__clear {
-  inset-block-start: calc((var(--control-height-lg) - 24px) / 2);
-}
-
-html:not(.js) .datepicker__clear {
-  display: none;
-}
 .datepicker__trigger[aria-expanded="true"] {
   border-color: var(--color-primary);
 }
 
 /* `readonly` (the month and time pickers too): Input's read-only look. */
-.datepicker--readonly .datepicker__trigger {
+.datepicker--readonly .datepicker__trigger,
+.js .datepicker--readonly .datepicker__field {
   background: var(--color-surface-sunken);
   border-color: var(--color-border);
   box-shadow: none;
@@ -133,15 +151,31 @@ html:not(.js) .datepicker__clear {
 }
 
 /* A server-rendered error (`invalid`) and the validator's (it adds the
-   class to the trigger a required picker reports on). */
+   class to the trigger a required picker reports on). A field that is
+   disabled or read-only keeps that look, as an Input does. */
 .datepicker__trigger--invalid,
-.datepicker__trigger[aria-invalid="true"] {
+.datepicker__trigger[aria-invalid="true"]:where(:not(:disabled, .datepicker--readonly *)),
+.js .datepicker__field--invalid:where(:not(.datepicker__field--disabled, .datepicker--readonly *)) {
   border-color: var(--color-danger);
 }
 
-.datepicker__trigger-icon {
-  display: inline-flex;
-  color: var(--color-text-muted);
+/* The frame alone: the message is about the whole date, not one part. */
+.js .datepicker__field:where(:not(.datepicker__field--disabled, .datepicker--readonly *)):has([aria-invalid="true"]) {
+  border-color: var(--color-danger);
+}
+
+/* Focused too, as an Input stays red. */
+.datepicker__trigger:is(.datepicker__trigger--invalid, [aria-invalid="true"]):focus-visible {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
+}
+
+.js .datepicker__field--invalid:has(:focus-visible) {
+  outline-color: var(--color-danger);
+}
+
+.js .datepicker__field:has([aria-invalid="true"]):has(:focus-visible) {
+  outline-color: var(--color-danger);
 }
 
 .datepicker__panel {
@@ -187,7 +221,7 @@ html:not(.js) .datepicker__clear {
   cursor: pointer;
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--color-surface-sunken);
+    @mixin hover-ground;
     color: var(--color-text);
   }
 
@@ -272,7 +306,7 @@ html:not(.js) .datepicker__clear {
    end keeps its fill (hovering it to the sunken ground left its
    contrast-coloured number invisible), and darkens a step instead. */
 .datepicker__day:hover:where(:not(:disabled, [aria-disabled="true"], .datepicker__day--start, .datepicker__day--end)) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .datepicker__day--start:hover:where(:not(:disabled)),
@@ -349,7 +383,7 @@ html:not(.js) .datepicker__clear {
 
 .datepicker__week:hover,
 .datepicker__week:focus-within {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .datepicker__week--disabled,
@@ -469,9 +503,73 @@ html:not(.js) .datepicker__clear {
   transform: scaleX(-1);
 }
 
-/* A touch screen: the footer's buttons may wrap, so they grow themselves
-   instead of reaching over the next row. */
+/* A touch screen: a day is a 44px cell (narrower only where the panel has
+   to fit a small screen), and so is each arrow beside the month. The
+   footer's buttons may wrap, so they grow themselves instead of reaching
+   over the next row. */
 @media (pointer: coarse) {
+  .datepicker__grid {
+    /* Seven cells, the 2px gaps between them and the grid's own padding. */
+    width: calc(7 * var(--control-height-lg-base) + 12px + 2 * var(--space-1));
+    max-width: 100%;
+    padding-inline: var(--space-1);
+  }
+
+  .datepicker--week .datepicker__grid {
+    width: calc(7 * var(--control-height-lg-base) + 14px + var(--datepicker-weeknumber-width) + 2 * var(--space-1));
+  }
+
+  /* In the page, the box around it is the limit, not the screen. */
+  .datepicker--inline .datepicker__panel {
+    max-width: 100%;
+  }
+
+  .datepicker__day {
+    height: var(--control-height-lg-base);
+  }
+
+  /* A range may wrap its end to a second line: a part takes its own line,
+     no more (the other parts: styles/shared.css). */
+  .datepicker__field--range .datepicker__part {
+    --field-part-inset: calc(2 * var(--border-width));
+  }
+
+  /* The × and the calendar button are 44px each, side by side. */
+  .datepicker__field > .datepicker__clear {
+    width: var(--control-height-lg-base);
+  }
+
+  .datepicker {
+    --field-button-size: var(--control-height-lg-base);
+  }
+
+  .datepicker__field > .datepicker__clear:not([hidden]) + .datepicker__toggle {
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+
+  .datepicker__header,
+  .datepicker__nav-group {
+    gap: 0;
+    min-width: 0;
+  }
+
+  .datepicker__header {
+    padding-inline: var(--space-1);
+  }
+
+  .datepicker__nav {
+    width: var(--control-height-lg-base);
+    min-width: var(--control-height-sm);
+    height: var(--control-height-lg-base);
+    border-color: transparent;
+  }
+
+  /* On a small screen the arrows give way, not the month's name. */
+  .datepicker__month {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .datepicker__preset,
   .datepicker__apply {
     min-height: var(--control-height-lg-base);

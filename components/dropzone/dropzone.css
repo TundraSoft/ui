@@ -277,8 +277,13 @@
   color: var(--color-text-subtle);
   cursor: pointer;
 
-  &:hover {
+  &:hover:where(:not(:disabled)) {
     color: var(--color-danger);
+  }
+
+  &:disabled {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
   }
 }
 

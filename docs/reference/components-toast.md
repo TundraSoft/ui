@@ -123,10 +123,10 @@ How a timed toast shows the time left (`countdown`).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The toast's `id`, on its root. |
 | `tone` | `ToastTone` |  | `"neutral"` | The status it reports: the default icon and its colour. |
 | `variant` | `ToastVariant` |  |  | `"ink"`: the inverse surface, for undo-able bulk actions. |
-| `body` | `string \| Html` | yes |  |  |
+| `body` | `string \| Html` | yes |  | The message. |
 | `meta` | `string \| Html` |  |  | Second line, e.g. the record the action touched. |
 | `icon` | `IconSlot \| false` |  |  | Leading icon, by name or markup; a status tone brings its own. Pass `false` to suppress. |
 | `action` | `{ label: string; attrs?: Attrs }` |  |  | Inline action such as "Undo" — give it `data-action`/`data-target` to swap. |
@@ -134,7 +134,7 @@ How a timed toast shows the time left (`countdown`).
 | `autoDismissMs` | `number` |  |  | Auto-remove after this many ms (see toast.js). A toast with an action (Undo) stays at least 10 s, and the clock stops while the pointer or focus is in the region — `Alt+T` (ToastRegion's `hotkey`) takes focus to the newest toast. |
 | `countdown` | `boolean \| ToastCountdown` |  |  | With `autoDismissMs`: the time left runs down where you can see it — an Undo you can see expiring. `true` / `"bar"`: a bar along the bottom edge. `"ring"`: a ring in place of the icon, emptying round the seconds left. Either stops while the pointer or focus is in the region, as the clock does. |
 | `labels` | `Partial<ToastLabels>` |  |  | Built-in text; see `ToastLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `UndoToastLabels`
 
@@ -152,8 +152,8 @@ The words an `UndoToast` prints of its own.
 | `id` | `string` | yes |  | The `<template>`'s id — what `undoAttrs({ toast: "#<id>" })` names. |
 | `ms` | `number` |  | `10000` | How long Undo is offered, in ms; the delete is sent when it runs out. Never under 10 000 (a toast with an action stays long enough to reach from the keyboard). |
 | `tone` | `ToastTone` |  |  | A status tone, on the plain surface unless `variant` says otherwise. Left out, the toast is ink. |
-| `variant` | `ToastVariant` |  | `"ink"`, unless `tone` is given |  |
-| `countdown` | `ToastCountdown` |  | `"ring"` |  |
+| `variant` | `ToastVariant` |  | `"ink"`, unless `tone` is given | The toast's surface: `"ink"` is the inverse one. |
+| `countdown` | `ToastCountdown` |  | `"ring"` | How the time left shows, see [`ToastCountdown`](#toastcountdown). |
 | `labels` | `Partial<UndoToastLabels>` |  |  | Built-in text, any subset replaced (see [`UndoToastLabels`](#undotoastlabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the toast it shows; a `class` merges. |
 
@@ -164,7 +164,7 @@ The words an `UndoToast` prints of its own.
 | `toast` | `string` | yes |  | The [`UndoToast`](#undotoast) template to show, as a selector (`"#undo-toast"`). |
 | `message` | `string` | yes |  | The toast's text, e.g. `“brand-guide.pdf” deleted`. |
 | `row` | `string` |  | the form's closest `[data-undo-row]`, `<tr>` or `<li>` | The row that folds away. |
-| `region` | `string` |  | `"#toast-region"` | The toast region to show it in. |
+| `region` | `string` |  | the page's: `#toast-region`, else the first one | The toast region to show it in, as a selector. |
 
 ### `ToastPosition`
 
@@ -192,12 +192,12 @@ The text a `ToastRegion` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"toast-region"` |  |
+| `id` | `string` |  | `"toast-region"` | The region's id. Toasts from `data-toast-open`, `data-toast-on` and `undoAttrs` go to `#toast-region`, else to the page's first region, unless they name one. A server's reply is appended where its `data-target` says. |
 | `hotkey` | `string \| false` |  | `"Alt+T"` | The key that moves focus to the newest toast's first control (its Undo), stopping every clock in the region; Escape there goes back to where focus was. Listed in the page's `ShortcutsDialog`. `false` for none. |
 | `labels` | `Partial<ToastRegionLabels>` |  |  | Built-in text; see `ToastRegionLabels`. |
 | `toasts` | `Html[]` |  |  | Toasts rendered with the page. |
 | `max` | `number` |  | `4` | Most toasts shown at once; the oldest leave first. |
-| `position` | `ToastPosition` |  | `"bottom-end"` |  |
+| `position` | `ToastPosition` |  | `"bottom-end"` | The corner or edge of the screen toasts appear at; `start` and `end` swap sides in a right-to-left page. |
 | `stack` | `boolean` |  |  | Stacked: toasts sit on top of one another, the newest in front and the older ones peeking out behind; hovering or focusing the stack fans it out into a list. Without the script they list as usual. |
 | `notices` | `boolean` |  | `true` | Show a reply's notice as a toast: rAPId's `rapid:notice` (`{ text, kind }`, from a reply's notice header) is answered with a toast in the tone of its kind (`error` is `danger`), with nothing to write in the page. The region renders one `<template>` per kind for it; warnings and errors stay twice as long. `false` for none. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the region; a `class` merges. |
@@ -207,7 +207,7 @@ The text a `ToastRegion` prints of its own.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  |  | For `[data-toast-open="#<id>"]`. |
-| `tone` | `ToastTone` |  | `"neutral"` |  |
+| `tone` | `ToastTone` |  | `"neutral"` | The status it reports: the default icon and its colour. |
 | `variant` | `ToastVariant` |  |  | `"ink"`: the inverse surface. |
 | `body` | `string` |  |  | The text, unless the trigger (`data-toast-body`) or the event (`detail.message`) gives its own. |
 | `meta` | `string` |  |  | A second line, replaced the same way (`data-toast-meta`). |

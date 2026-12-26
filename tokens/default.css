@@ -194,6 +194,9 @@
   /* The smallest text a typed-into field has; a touch screen raises it (below). */
   --field-font-size-min: 0px;
 
+  /* The glyph that ends a picker's closed field (a chevron, a calendar, a clock). */
+  --field-glyph-size: 15px;
+
   /* v1 names kept as aliases so no component CSS has to change at once. */
   --focus-ring-color: var(--ring-color);
   --focus-ring-width: var(--ring-width);

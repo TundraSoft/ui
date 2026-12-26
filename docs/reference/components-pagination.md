@@ -70,7 +70,7 @@ a pick, with an Apply button only a page without the script shows.
 | `totalPages` | `number` |  |  | How many pages there are. Required unless `cursor`. |
 | `buildHref` | `(page: number) => string` |  |  | Build a page's URL — implement with rAPId's `withQuery()` (§7) so existing query params survive: `(p) => withQuery(path, view.query, { page: p })`. Required unless `cursor`. |
 | `cursor` | `PaginationCursor` |  |  | Cursor paging instead of page numbers — see [`PaginationCursor`](#paginationcursor). |
-| `siblingCount` | `number` |  |  |  |
+| `siblingCount` | `number` |  | `1` | How many page numbers show on each side of the current page; the first and last pages always show. |
 | `total` | `number` |  |  | How many items there are in all: shows "21–40 of 1,204" (`labels.range`) before the pager, with `perPage` (or `pageSize.value`) and `page`. |
 | `perPage` | `number` |  | `pageSize.value` | Items per page, for the range text. |
 | `pageSize` | `PaginationPageSize` |  |  | A rows-per-page picker — see [`PaginationPageSize`](#paginationpagesize). |
@@ -78,7 +78,7 @@ a pick, with an Apply button only a page without the script shows.
 | `ariaLabel` | `string` |  | `labels.name` ("Pagination") | The nav's accessible name — distinct per nav when a page has several. |
 | `labels` | `Partial<PaginationLabels>` |  |  | Built-in text; see `PaginationLabels`. |
 | `selectLabels` | `SelectProps["labels"]` |  |  | Built-in text of the page-size `Select` (its keyboard hints). |
-| `linkAttrs` | `Attrs` |  |  |  |
+| `linkAttrs` | `Attrs` |  |  | Extra attributes on every page link and arrow link; a `class` merges, and the link's own attributes win. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants

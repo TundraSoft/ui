@@ -32,13 +32,13 @@ Header → content → footer. The simplest frame.
 | --- | --- | --- | --- | --- |
 | `header` | `Html` |  |  | Usually a `Navbar`. |
 | `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
-| `content` | `Html` | yes |  |  |
-| `footer` | `Html` |  |  |  |
+| `content` | `Html` | yes |  | The page itself, in the `<main>`. |
+| `footer` | `Html` |  |  | Under the content, in a `<footer>`. Without it there is no footer. |
 | `width` | `StackedLayoutWidth` |  |  | `fluid` (default) fills the frame, its content column padded by the gutter (and, from 1400px, capped at `--layout-max-width`); `boxed` caps and centres the column; `bleed` drops the column's padding and gap so each section spans the viewport and sets its own inner width — a marketing page of full-width bands. The footer loses its padding and top rule the same way, so a footer band spans the viewport too. |
-| `headerWidth` | `LayoutHeaderWidth` |  | `"full"` |  |
+| `headerWidth` | `LayoutHeaderWidth` |  | `"full"` | `boxed` lines the header's contents up with a boxed content column (see [`LayoutHeaderWidth`](layouts-rail.md#layoutheaderwidth)). |
 | `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
 | `contentId` | `string` |  |  | Stable id for the swap/push region (§4). Default `main-content`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 

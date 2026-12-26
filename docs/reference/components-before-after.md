@@ -59,10 +59,10 @@ Which way the divider runs: `horizontal` moves it sideways (before at the start)
 | `afterLabel` | `string` |  | `labels.after` | The after tag's text. |
 | `value` | `number` |  | `50` | Where the divider starts, as a percentage of the width (or height) from the start edge: the share of the before picture showing. Rounded to a whole number and kept within 0–100. |
 | `ratio` | `RatioValue` |  |  | A fixed shape, both pictures covering it. Without one the before picture's own size sets the box and the after picture covers it. |
-| `orientation` | `BeforeAfterOrientation` |  | `"horizontal"` |  |
+| `orientation` | `BeforeAfterOrientation` |  | `"horizontal"` | Which way the divider moves (see [`BeforeAfterOrientation`](#beforeafterorientation)). |
 | `ariaLabel` | `string` |  | `labels.slider` | The slider's accessible name. |
 | `labels` | `Partial<BeforeAfterLabels>` |  |  | Built-in text; see `BeforeAfterLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and a set `id` wins over `attrs.id`. |
 
 ## Constants
 

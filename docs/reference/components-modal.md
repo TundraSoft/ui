@@ -27,6 +27,10 @@ A native `<dialog>` — open it with any trigger carrying
 toggling a CSS class; `.showModal()` is what gets the browser's
 built-in focus-trapping and `::backdrop` for free.
 
+With a form inside, focus starts on the field marked `autofocus`, else
+on the first one; without one, on the ×. Opened by touch it stays on the
+×, so the phone's keyboard does not cover the form.
+
 ### `ConfirmModal`
 
 ```ts
@@ -100,22 +104,22 @@ The heading level of a dialog's title.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The `<dialog>`'s id: a `data-modal-open="#<id>"` trigger opens it, and the title is `<id>-title`. |
 | `title` | `string \| Html` |  |  | Heading in the header. Without one the header holds only the ×: give `ariaLabel`. A dialog with no header at all is `closable: false`, which also turns off Escape and the backdrop. |
-| `body` | `string \| Html` | yes |  |  |
-| `footer` | `string \| Html` |  |  |  |
+| `body` | `string \| Html` | yes |  | The content between the header and the footer; it scrolls when it is too tall for the dialog. |
+| `footer` | `string \| Html` |  |  | The row of actions under the body, aligned to the end; it stays in view while a long body scrolls. Without it there is no footer. |
 | `ariaLabel` | `string` |  |  | Accessible name when there is no visible title. |
 | `describedBy` | `string` |  |  | Ids (space-separated) of what describes the dialog — read after its name when it opens (`aria-describedby`). Give the intro paragraph of a body an id and name it here. |
 | `headingLevel` | `DialogHeadingLevel` |  | `2` | The title's heading level. |
-| `size` | `ModalSize` |  | `"md"` |  |
+| `size` | `ModalSize` |  | `"md"` | The box's width, see [`ModalSize`](#modalsize). |
 | `phone` | `ModalPhone` |  | `"sheet"` | How it sits on a phone (below 576px). |
 | `closable` | `boolean` |  | `true` | `false`: a flow that must finish — no × in the header, and the backdrop and Escape do nothing either. Its own buttons (a footer's Cancel, `[data-modal-close]`) are the only way out, so give it one. |
 | `dismissible` | `boolean` |  | `true` | `false`: the × stays, but the backdrop and Escape do nothing, so a misclick never throws away a half-filled form. |
-| `guard` | `boolean` |  |  | Ask before closing it while it holds unsaved input: typing in it marks it dirty, and the backdrop, Escape, the × or Cancel then ask in the page's `ConfirmModal` ("Discard changes?", `labels.guard*`) first. A valid submit or a reset clears the mark. |
+| `guard` | `boolean` |  |  | Ask before closing it while it holds unsaved input: typing in it marks it dirty, and the backdrop, Escape, the × or Cancel then ask in the page's `ConfirmModal` ("Discard changes?", `labels.guard*`) first. A valid submit or a reset clears the mark, and so does an `Editor`'s autosave when its text is the only thing changed. |
 | `labels` | `Partial<ModalLabels>` |  |  | Built-in text; see `ModalLabels`. |
 | `open` | `boolean` |  |  | Open as soon as it is on the page — on load, and when a swap puts it there (modal.js). Re-render a form's modal with `open` after a failed submit so its errors are in front of the person, not behind a click. |
 | `resetOnClose` | `boolean` |  |  | Put the forms inside back to how they rendered whenever the dialog closes (Cancel, the close button, Escape, the backdrop): values, and the validator's state with them — touched marks, inline errors, `aria-invalid`. A quick-create dialog then opens clean the second time. modal.js calls `form.reset()`; every kit control follows a reset. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; a `class` merges. |
 
 ### `ConfirmModalLabels`
 
@@ -135,7 +139,7 @@ Extends `Pick<ModalLabels, "close">`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  | `"confirm-dialog"` |  |
+| `id` | `string` |  | `"confirm-dialog"` | The `<dialog>`'s id; the question's text is `<id>-text`. |
 | `title` | `string` |  | `labels.title` ("Are you sure?") | The dialog's heading. |
 | `labels` | `Partial<ConfirmModalLabels>` |  |  | Built-in text; see `ConfirmModalLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; a `class` merges. |
@@ -288,4 +292,4 @@ Events it fires (all bubble; `preventDefault()` on one that can be cancelled sto
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
 | `modal:close` |  |  | on the dialog once it has closed |
-| `modal:open` |  | `opener` | on the dialog once it is open |
+| `modal:open` |  | `trigger` | on the dialog once it is open |

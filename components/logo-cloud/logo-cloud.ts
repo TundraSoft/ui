@@ -1,13 +1,13 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { PauseButton } from "../../shared/pause.ts";
 import type { HeadingLevel } from "../../shared/vocabulary.ts";
 
 /** The text `LogoCloud` prints of its own. */
 export type LogoCloudLabels = {
-  /** Accessible name of the marquee's pause control (a checkbox: checked is paused). Default "Pause the moving logos". */
+  /** Accessible name of the marquee's pause button; `aria-pressed` says whether it is paused. @default "Pause the moving logos" */
   pause: string;
 };
 
@@ -68,7 +68,7 @@ export type LogoCloudLogo = {
 export type LogoCloudProps = {
   /**
    * With a `title`, the title's id is `<id>-title` and the list is
-   * labelled by it; a marquee's pause control is `<id>-pause`.
+   * labelled by it.
    */
   id?: string;
   /** The line over the logos — "Trusted by 4,000 teams". */
@@ -81,6 +81,7 @@ export type LogoCloudProps = {
   headingLevel?: HeadingLevel;
   /** The list's accessible name when there is no `title` (or no `id` to tie it to one). */
   ariaLabel?: string;
+  /** The logos, in order. */
   logos: LogoCloudLogo[];
   /** The grid's columns from 992px up. Not used by a marquee. @default "5" */
   columns?: LogoCloudColumns;
@@ -90,10 +91,10 @@ export type LogoCloudProps = {
    * technology, its images without `alt`, its links out of the tab
    * order); the edges fade; it holds still while the pointer is over it
    * or focus is inside it, and the browser brings a focused logo into
-   * view. A pause control (first in the tab order, drawn after the row)
-   * stops it for good — by keyboard, touch or pointer, with no script
-   * (WCAG 2.2.2). Under reduced motion it is a static wrapped row, with
-   * no control. The speed is `--logo-cloud-duration`, one pass.
+   * view. A pause button (first in the tab order, drawn after the row),
+   * the same one an autoplaying Carousel has, stops it until it is pressed
+   * again (WCAG 2.2.2). Under reduced motion, and with scripting off, where
+   * the button could not work, it is a static wrapped row with no button. The speed is `--logo-cloud-duration`, one pass.
    */
   marquee?: boolean;
   /**
@@ -110,7 +111,7 @@ export type LogoCloudProps = {
   rel?: string;
   /** `referrerpolicy` for every image logo that does not set its own. */
   referrerPolicy?: LogoCloudReferrerPolicy;
-  /** @default "center" */
+  /** Where the title sits, and the logos within their grid cells (see {@link LogoCloudAlign}). @default "center" */
   align?: LogoCloudAlign;
   /** `eager` for a cloud in the first screen. @default "lazy" */
   loading?: "lazy" | "eager";
@@ -130,17 +131,13 @@ function titleOf(level: HeadingLevel | undefined, title: string | Html, id?: str
   return html`<p${attrs}>${title}</p>`;
 }
 
-/** A deterministic id for a cloud without one: its logos' names. */
-const slug = (text: string): string =>
-  text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "logos";
-
 /**
  * "Trusted by" logos: a titled set of images or inline SVGs as a
  * responsive grid, or one endlessly scrolling row (`marquee`). Every logo
  * is an image with its `alt` — optionally a link — at one height
- * (`--logo-cloud-height`), whatever the artwork's proportions. There is no
- * script: the marquee, its pause control and its reduced-motion fallback
- * are CSS.
+ * (`--logo-cloud-height`), whatever the artwork's proportions. The
+ * marquee and its reduced-motion fallback are CSS; only its pause button
+ * needs the script.
  */
 export function LogoCloud(props: LogoCloudProps): Html {
   const l = resolveLabels(LOGO_CLOUD_LABELS, props.labels);
@@ -200,19 +197,12 @@ export function LogoCloud(props: LogoCloudProps): Html {
   // sits between two copies: it is then never left of the viewport's
   // scroll origin, so the browser can scroll any focused logo into view,
   // and wherever that leaves the viewport a copy fills what follows.
-  // The pause control is a real checkbox (checked = paused) before the
-  // viewport, so `:checked ~` reaches the track with no script; its label
-  // is the visible button, drawn after the row.
-  const pauseId = `${props.id ?? `logo-cloud-${slug(props.logos.map((x) => x.alt).join(" "))}`}-pause`;
+  // The pause button comes before the viewport, so `[aria-pressed] ~`
+  // reaches the track; it is drawn after the row.
   const body = props.marquee
     ? html`
-      <input class="logo-cloud__pause-input" type="checkbox" id="${pauseId}" aria-label="${l.pause}"><label
-        class="logo-cloud__pause" for="${pauseId}"><span class="logo-cloud__pause-icon logo-cloud__pause-icon--pause"
-                aria-hidden="true">${Icon("pause", { size: 14 })}</span><span
-                class="logo-cloud__pause-icon logo-cloud__pause-icon--play" aria-hidden="true">${Icon("play", {
-                  size: 14,
-                })}</span></label>
-            <div class="logo-cloud__viewport">
+      ${PauseButton({ label: l.pause, class: "logo-cloud__pause" })}
+      <div class="logo-cloud__viewport">
         <div class="logo-cloud__track">${list(true)}${list(false)}${list(true)}</div>
       </div>
     `

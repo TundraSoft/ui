@@ -49,7 +49,7 @@
 }
 
 .monthpicker__cell:hover:where(:not(:disabled)) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 /* This month, this year: an outline, so it reads without the fill a pick has. */

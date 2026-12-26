@@ -58,10 +58,10 @@
     clear(scopeOf(link) ?? link.parentElement);
     link.classList.add("menu__link--active");
     link.setAttribute("aria-current", "page");
-    // Every section above it opens (a rail's flyouts stay collapse-sidebar.js's).
+    // Every section above it opens (a rail's flyout is a view, not the section's state).
     let sublist = link.closest(".menu__sublist");
     for (; sublist; sublist = sublist.parentElement.closest(".menu__sublist")) {
-      if (sublist.classList.contains("menu__sublist--flyout")) break;
+      if (globalThis.uiCollapseSidebar?.flyout.isOpen(sublist)) break;
       sublist.hidden = false;
       sublist.classList.add("is-open");
       // In the collapsed rail an open section still shows nothing.

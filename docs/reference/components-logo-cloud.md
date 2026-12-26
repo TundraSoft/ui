@@ -17,9 +17,9 @@ LogoCloud(props: LogoCloudProps): Html
 "Trusted by" logos: a titled set of images or inline SVGs as a
 responsive grid, or one endlessly scrolling row (`marquee`). Every logo
 is an image with its `alt` — optionally a link — at one height
-(`--logo-cloud-height`), whatever the artwork's proportions. There is no
-script: the marquee, its pause control and its reduced-motion fallback
-are CSS.
+(`--logo-cloud-height`), whatever the artwork's proportions. The
+marquee and its reduced-motion fallback are CSS; only its pause button
+needs the script.
 
 ## Types
 
@@ -29,7 +29,7 @@ The text `LogoCloud` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `pause` | `string` | yes | `"Pause the moving logos"` | Accessible name of the marquee's pause control (a checkbox: checked is paused). |
+| `pause` | `string` | yes | `"Pause the moving logos"` | Accessible name of the marquee's pause button; `aria-pressed` says whether it is paused. |
 
 ### `LogoCloudColumns`
 
@@ -87,17 +87,17 @@ Where the title sits (and a short last row of the grid).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  | With a `title`, the title's id is `<id>-title` and the list is labelled by it; a marquee's pause control is `<id>-pause`. |
+| `id` | `string` |  |  | With a `title`, the title's id is `<id>-title` and the list is labelled by it. |
 | `title` | `string \| Html` |  |  | The line over the logos — "Trusted by 4,000 teams". |
 | `headingLevel` | `HeadingLevel` |  |  | Makes the title a heading of this level (it looks the same). Without it the title is a paragraph: right under a hero, where the line is not a section of its own. |
 | `ariaLabel` | `string` |  |  | The list's accessible name when there is no `title` (or no `id` to tie it to one). |
-| `logos` | `LogoCloudLogo[]` | yes |  |  |
+| `logos` | `LogoCloudLogo[]` | yes |  | The logos, in order. |
 | `columns` | `LogoCloudColumns` |  | `"5"` | The grid's columns from 992px up. Not used by a marquee. |
-| `marquee` | `boolean` |  |  | One row that scrolls sideways without end, in CSS alone. The list is rendered with a copy either side of it (each hidden from assistive technology, its images without `alt`, its links out of the tab order); the edges fade; it holds still while the pointer is over it or focus is inside it, and the browser brings a focused logo into view. A pause control (first in the tab order, drawn after the row) stops it for good — by keyboard, touch or pointer, with no script (WCAG 2.2.2). Under reduced motion it is a static wrapped row, with no control. The speed is `--logo-cloud-duration`, one pass. |
+| `marquee` | `boolean` |  |  | One row that scrolls sideways without end, in CSS alone. The list is rendered with a copy either side of it (each hidden from assistive technology, its images without `alt`, its links out of the tab order); the edges fade; it holds still while the pointer is over it or focus is inside it, and the browser brings a focused logo into view. A pause button (first in the tab order, drawn after the row), the same one an autoplaying Carousel has, stops it until it is pressed again (WCAG 2.2.2). Under reduced motion, and with scripting off, where the button could not work, it is a static wrapped row with no button. The speed is `--logo-cloud-duration`, one pass. |
 | `tone` | `LogoCloudTone` |  | `"default"` | `muted` paints every logo one mid grey (`--logo-cloud-muted-filter`), legible on the light and the dark ground alike, until it is hovered or focused. It flattens everything, so a logo drawn as a filled badge (a word knocked out of a shape) becomes a grey block: use `grayscale` for those, which drops the colour but keeps the light and dark parts apart (`--logo-cloud-grayscale-filter`, `--logo-cloud-grayscale-opacity`). |
 | `rel` | `string` |  |  | `rel` for every linked logo that does not set its own. |
 | `referrerPolicy` | `LogoCloudReferrerPolicy` |  |  | `referrerpolicy` for every image logo that does not set its own. |
-| `align` | `LogoCloudAlign` |  | `"center"` |  |
+| `align` | `LogoCloudAlign` |  | `"center"` | Where the title sits, and the logos within their grid cells (see [`LogoCloudAlign`](#logocloudalign)). |
 | `loading` | `"lazy" \| "eager"` |  | `"lazy"` | `eager` for a cloud in the first screen. |
 | `labels` | `Partial<LogoCloudLabels>` |  |  | Built-in text; see `LogoCloudLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -171,15 +171,14 @@ LogoCloud({
 
 ```html
 <div class="logo-cloud logo-cloud--marquee logo-cloud--muted">
-  <input class="logo-cloud__pause-input" type="checkbox" id="logo-cloud-northwind-contoso-fabrikam-pause" aria-label="Pause the moving logos">
-  <label class="logo-cloud__pause" for="logo-cloud-northwind-contoso-fabrikam-pause">
-    <span class="logo-cloud__pause-icon logo-cloud__pause-icon--pause" aria-hidden="true">
-      <svg width="14" height="14" …>…</svg>
+  <button type="button" class="btn btn--ghost btn--icon btn--sm logo-cloud__pause" data-pause aria-pressed="false" aria-label="Pause the moving logos">
+    <span data-pause-icon="pause" aria-hidden="true">
+      <svg width="16" height="16" …>…</svg>
     </span>
-    <span class="logo-cloud__pause-icon logo-cloud__pause-icon--play" aria-hidden="true">
-      <svg width="14" height="14" …>…</svg>
+    <span data-pause-icon="play" aria-hidden="true">
+      <svg width="16" height="16" …>…</svg>
     </span>
-  </label>
+  </button>
   <div class="logo-cloud__viewport">
     <div class="logo-cloud__track">
       <ul class="logo-cloud__list logo-cloud__list--copy" aria-hidden="true">
@@ -274,4 +273,4 @@ LogoCloud({
 
 Classes defined by `components/logo-cloud/logo-cloud.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.logo-cloud`, `.logo-cloud--4`, `.logo-cloud--5`, `.logo-cloud--6`, `.logo-cloud--grayscale`, `.logo-cloud--marquee`, `.logo-cloud--muted`, `.logo-cloud--start`, `.logo-cloud__image`, `.logo-cloud__image--svg`, `.logo-cloud__item`, `.logo-cloud__link`, `.logo-cloud__list`, `.logo-cloud__list--copy`, `.logo-cloud__pause`, `.logo-cloud__pause-icon`, `.logo-cloud__pause-icon--pause`, `.logo-cloud__pause-icon--play`, `.logo-cloud__pause-input`, `.logo-cloud__title`, `.logo-cloud__track`, `.logo-cloud__viewport`
+`.logo-cloud`, `.logo-cloud--4`, `.logo-cloud--5`, `.logo-cloud--6`, `.logo-cloud--grayscale`, `.logo-cloud--marquee`, `.logo-cloud--muted`, `.logo-cloud--start`, `.logo-cloud__image`, `.logo-cloud__image--svg`, `.logo-cloud__item`, `.logo-cloud__link`, `.logo-cloud__list`, `.logo-cloud__list--copy`, `.logo-cloud__pause`, `.logo-cloud__title`, `.logo-cloud__track`, `.logo-cloud__viewport`

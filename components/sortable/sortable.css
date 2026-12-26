@@ -34,21 +34,23 @@
   -webkit-touch-callout: none;
 }
 
-[data-sortable-item][data-sortable-dragging],
+:where([data-sortable-active]) [data-sortable-item].is-dragging,
 [data-sortable-item][data-sortable-settling],
 [data-sortable-item][data-sortable-lifted] {
   position: relative;
   z-index: var(--sortable-lift-z);
 }
 
-[data-sortable-item][data-sortable-dragging] {
+/* `.is-dragging` counts only inside a list being sorted: another
+   component's drag on the same element (a swiped row) sets it too. */
+:where([data-sortable-active]) [data-sortable-item].is-dragging {
   translate: var(--sortable-x, 0) var(--sortable-y, 0);
   background-color: var(--sortable-lift-ground);
   box-shadow: var(--sortable-lift-shadow);
   cursor: grabbing;
 }
 
-[data-sortable-item][data-sortable-dragging] [data-sortable-handle] {
+:where([data-sortable-active]) [data-sortable-item].is-dragging [data-sortable-handle] {
   cursor: grabbing;
 }
 
@@ -82,11 +84,12 @@
     box-shadow var(--sortable-duration) var(--sortable-ease);
 }
 
-[data-sortable-lift] [data-sortable-item]:is([data-sortable-dragging], [data-sortable-lifted]) {
+[data-sortable-lift]:where([data-sortable-active]) [data-sortable-item].is-dragging,
+[data-sortable-lift] [data-sortable-item][data-sortable-lifted] {
   scale: var(--sortable-lift-scale);
 }
 
-[data-sortable-lift] [data-sortable-item][data-sortable-dragging] {
+[data-sortable-lift]:where([data-sortable-active]) [data-sortable-item].is-dragging {
   rotate: var(--sortable-tilt, 0deg);
   transform: perspective(40rem) rotateX(var(--sortable-pitch-x, 0deg)) rotateY(var(--sortable-pitch-y, 0deg));
   transition:
@@ -96,22 +99,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-sortable-lift] [data-sortable-item]:is([data-sortable-dragging], [data-sortable-lifted]) {
+  [data-sortable-lift] [data-sortable-item]:is(.is-dragging, [data-sortable-lifted]) {
     scale: none;
     rotate: none;
     transform: none;
   }
 }
 
-/* While a drag runs nothing on the page selects (sortable.js takes the
-   class off again however the drag ends). */
-html.is-sorting {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
 @media (forced-colors: active) {
-  [data-sortable-item][data-sortable-dragging] {
+  :where([data-sortable-active]) [data-sortable-item].is-dragging {
     outline: var(--border-width-thick) solid Highlight;
   }
 
@@ -194,11 +190,12 @@ html:not(.js) .sortable__handle {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-subtle);
+  vertical-align: middle;
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .sortable__handle:hover:not(:disabled) {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 
@@ -218,18 +215,46 @@ html:not(.js) .sortable__handle {
   }
 }
 
-/* Move up / Move down: what a page without the script reorders with. */
-.sortable__fallback {
+/* Move up / Move down: a tap or a click moves the item one place. */
+.sortable__moves {
   flex: 0 0 auto;
   display: inline-flex;
-  gap: var(--space-1);
+  vertical-align: middle;
 }
 
-.js .sortable__fallback {
+/* At an end of the list one of them has nowhere to go. A ghost button's
+   disabled colour is (almost) its ready one, so the arrow fades too. */
+.sortable__moves > .btn:disabled {
+  opacity: var(--disabled-opacity);
+}
+
+/* In a list they end the item, as far in as the handle is at its start. */
+.sortable__item > .sortable__moves {
+  margin-inline: auto calc(-1 * var(--space-2));
+}
+
+/* moveButtons: false with fallback: for a page without the script only. */
+.js .sortable__moves--no-script {
   display: none;
 }
 
-[dir="rtl"] .sortable--horizontal .sortable__fallback svg,
-[dir="rtl"] .sortable--grid .sortable__fallback svg {
+[dir="rtl"] .sortable__moves--sideways svg {
   scale: -1 1;
+}
+
+/* A narrow tile keeps its label's line; the buttons go under it. */
+.sortable--grid > .sortable__item {
+  flex-wrap: wrap;
+
+  > .sortable__content {
+    flex-basis: 5rem;
+  }
+}
+
+/* A touch screen: the handle is what a finger holds, a 44px square. */
+@media (pointer: coarse) {
+  .js .sortable__handle {
+    width: var(--control-height-lg-base);
+    height: var(--control-height-lg-base);
+  }
 }

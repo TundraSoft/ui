@@ -3,6 +3,7 @@ import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 import { frameHeader } from "../header.ts";
 
 export type SplitLayoutProps = {
+  /** The header across the top of the frame; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. */
   header?: Html;
   /**
    * A full-width second row under the header: an announcement or ticker
@@ -12,9 +13,11 @@ export type SplitLayoutProps = {
   subheader?: Html;
   /** The master pane (a list). Gets a stable id so it can be swapped. */
   pane: Html;
+  /** The id of the master pane, for swapping the list. @default "pane" */
   paneId?: string;
   /** The detail. */
   content: Html;
+  /** The id of the detail pane, for skip links and swaps. @default "main-content" */
   contentId?: string;
   /**
    * Which pane a phone shows — a route decision (e.g. `/inbox` → list,

@@ -9,23 +9,27 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `card-stack:choose` | yes | `card`, `choice`, `element` | on the root, before the card leaves and its form posts | `components/card-stack/card-stack.js` |
 | `chat:send` | yes | `text`, `list` | on the composer's form, before the message is sent | `components/chat/chat.js` |
 | `choice:change` |  | `checked`, `count`, `total` | on a select-all checkbox when it or one of its boxes changes | `components/choice/choice.js` |
-| `color-picker:change` |  | `hex`, `rgb`, `hsl`, `alpha`, `value` | on the root for every colour, while a slider is dragged too | `components/color-picker/color-picker.js` |
+| `color-picker:change` |  | `hex`, `rgb`, `hsl`, `alpha`, `value` | on the root for every colour, while a slider is dragged too; once cleared `alpha` is null and the rest are "" | `components/color-picker/color-picker.js` |
 | `combobox:change` |  | `value`, `values` | on the root once per change a person made; `values` on a multi field, `value` on a single one. | `components/combobox/combobox.js` |
 | `combobox:create` |  | `value`, `label` | on the root when typed text, or a create form's answer, becomes an option. | `components/combobox/combobox.js` |
 | `combobox:creating` |  | `text`, `data`, `done`, `fail` | on the root when the create form is saved; can be cancelled — then call `done({ value, label, lead })` or `fail(message)` yourself. | `components/combobox/combobox.js` |
 | `combobox:pick` |  | `value`, `label`, `created` | on the root when a single field takes an option, also the one it had. | `components/combobox/combobox.js` |
 | `command:run` | yes | `label`, `value`, `href` | on the picked item, before its link is followed and the palette closes | `components/command/command.js` |
 | `consent:change` |  | `state`, `key` | on the banner after a choice; `state` is "granted" or "denied" | `components/consent/consent.js` |
+| `context-menu:close` |  | `trigger` | on the menu when it closes, as its exit animation starts | `components/context-menu/context-menu.js` |
+| `context-menu:open` |  | `trigger` | on the menu when it opens; `trigger` is the element it opened on | `components/context-menu/context-menu.js` |
 | `copy:done` |  | `text` | on the button once the text is on the clipboard | `shared/js/copy.js` |
 | `copy:error` |  | `text` | on the button when the browser refused the copy | `shared/js/copy.js` |
 | `data-table:columns` |  | `hidden`, `visible` | on the table when a person shows or hides a column | `components/data-table/data-table.js` |
 | `data-table:expand` |  | `key`, `expanded` | on a row when its details open or close | `components/data-table/data-table.js` |
 | `data-table:group` |  | `group`, `collapsed` | on a group's section when it folds or unfolds | `components/data-table/data-table.js` |
-| `datepicker:change` |  | `value`, `valueEnd` | on the root when a date is picked; `valueEnd` is there for a range only | `components/datepicker/datepicker.js` |
+| `datepicker:change` |  | `value`, `valueEnd` | on the root when a person changes the date, "" while it is not a whole one; `valueEnd` is there for a range only | `components/datepicker/datepicker.js` |
 | `datetimepicker:change` |  | `value` | on the root when the whole value changes; "" while a half is missing | `components/datetimepicker/datetimepicker.js` |
+| `dropdown:close` |  | `trigger` | on the root when its panel closes, as its exit animation starts | `components/dropdown/dropdown.js` |
+| `dropdown:open` |  | `trigger` | on the root when its panel opens | `components/dropdown/dropdown.js` |
 | `editor:caret` |  | `start`, `end` | on the root as the caret or selection moves, for an app that sends it to others (`cursors`) | `components/editor/editor.js` |
 | `editor:save-error` |  | `status` | on the root when an autosave fails; `status` is 0 for no answer | `components/editor/editor.js` |
-| `editor:saved` |  | `value` | on the root when an autosave is stored | `components/editor/editor.js` |
+| `editor:saved` |  | `value` | on the root when an autosave is stored, and when an edit was taken back to the text already stored | `components/editor/editor.js` |
 | `editor:upload` |  | `file`, `url` | on the root when an image is stored and in the text | `components/editor/editor.js` |
 | `file-input:change` |  | `files`, `removed` | on the root when the choice changes; `files` holds `{ name, size, type }` each | `components/file-input/file-input.js` |
 | `filter:applied` |  | `visible`, `total` | on the scope after its items were filtered | `shared/js/filter.js` |
@@ -34,9 +38,9 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `inline-edit:cancel` |  | `name`, `value` | on the root when it closes without a change kept | `components/inline-edit/inline-edit.js` |
 | `inline-edit:open` |  | `name`, `value` | on the root when the field opens | `components/inline-edit/inline-edit.js` |
 | `inline-edit:save` |  | `name`, `value`, `previous` | on the root when a value is kept | `components/inline-edit/inline-edit.js` |
-| `kanban:move` | yes | `card`, `from`, `to`, `index`, `fromIndex` | on the card once it is dropped, before the move posts; cancelled, it goes back | `components/kanban/kanban.js` |
+| `kanban:move` | yes | `id`, `from`, `to`, `fromIndex`, `toIndex` | on the card once it is dropped, before the move posts; cancelled, it goes back | `components/kanban/kanban.js` |
 | `lightbox:close` |  |  | on the dialog once it has closed | `shared/js/dialog.js` |
-| `lightbox:open` |  | `opener` | on the dialog once it is open | `shared/js/dialog.js` |
+| `lightbox:open` |  | `trigger` | on the dialog once it is open | `shared/js/dialog.js` |
 | `like-button:change` |  | `pressed` | on the button at each press, and again if its request fails and the press is undone | `components/like-button/like-button.js` |
 | `live-feed:add` |  | `count` | on the root when items have been added | `components/live-feed/live-feed.js` |
 | `live-feed:push` | yes | `channel`, `data` | on the root for a push on its channel, before an item is made of it | `components/live-feed/live-feed.js` |
@@ -48,23 +52,25 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `lock-screen:unlock` |  | `reason` | on the dialog when it opens again | `components/lock-screen/lock-screen.js` |
 | `menu:check` |  | `checked`, `name`, `value` | on a checkbox or radio item when it is ticked or cleared | `components/menu/menu.js` |
 | `modal:close` |  |  | on the dialog once it has closed | `shared/js/dialog.js` |
-| `modal:open` |  | `opener` | on the dialog once it is open | `shared/js/dialog.js` |
+| `modal:open` |  | `trigger` | on the dialog once it is open | `shared/js/dialog.js` |
 | `monthpicker:change` |  | `value`, `valueEnd` | on the root when a month or year is picked; `valueEnd` is there for a range only | `components/monthpicker/monthpicker.js` |
 | `navbar:close` |  | `trigger`, `panel` | on the link's button when its panel closes | `components/navbar/navbar.js` |
 | `navbar:open` |  | `trigger`, `panel` | on the link's button when its panel opens | `components/navbar/navbar.js` |
 | `otp:complete` |  | `value` | on the root when every cell is filled, before `autoSubmit` submits | `components/otp/otp.js` |
+| `popover:close` |  | `trigger` | on the root when its panel closes, as its exit animation starts | `components/popover/popover.js` |
+| `popover:open` |  | `trigger` | on the root when its panel opens. One the server rendered open fires nothing until it closes | `components/popover/popover.js` |
 | `presence:change` |  | `count` | on the group when someone joins or leaves | `components/presence/presence.js` |
 | `pull-refresh:refresh` | yes | `target`, `done` | on the root when rAPId cannot fetch the target (no runtime, or nothing to fetch it from); cancel it, do the work, then call `done(ok)` | `components/pull-refresh/pull-refresh.js` |
 | `rating:change` |  | `value` | on the group when a star is picked | `components/rating/rating.js` |
 | `repeater:change` |  | `type`, `index`, `row`, `count`, `from` | on the root when a row is added, removed or moved (`from` for a move) | `components/repeater/repeater.js` |
 | `select:change` |  | `value` | on the root when a person picks an option | `components/select/select.js` |
 | `sheet:close` |  |  | on the dialog once it has closed | `shared/js/dialog.js` |
-| `sheet:open` |  | `opener` | on the dialog once it is open | `shared/js/dialog.js` |
+| `sheet:open` |  | `trigger` | on the dialog once it is open | `shared/js/dialog.js` |
 | `shortcuts:activate` | yes | `keys` | on the element a shortcut names, before it is clicked | `components/shortcuts/shortcuts.js` |
 | `sidebar:collapse` |  | `collapsed` | on the sidebar when it folds to the rail or back | `shared/js/collapse-sidebar.js` |
 | `sidebar:resize` |  | `width` | on the sidebar when a person has set its width | `shared/js/collapse-sidebar.js` |
 | `slider:change` |  | `value`, `valueEnd` | on the root as the value moves; `valueEnd` is there for a range only | `components/slider/slider.js` |
-| `sortable:change` |  | `ids`, `id`, `from`, `to` | on the container when an item has a new place | `components/sortable/sortable.js` |
+| `sortable:change` | yes | `id`, `from`, `to`, `fromIndex`, `toIndex`, `ids` | on the container when an item has a new place; cancelled, it goes back | `components/sortable/sortable.js` |
 | `split-pane:change` |  | `value` | on the root when a person has moved the divider; the first pane's size in percent | `components/split-pane/split-pane.js` |
 | `streaming-text:done` |  |  | on the root when the last words are in | `components/streaming-text/streaming-text.js` |
 | `suggest:pick` | yes | `trigger`, `value`, `label`, `option`, `query`, `field`, `start`, `end`, `node` | on the field, before the picked suggestion replaces what was typed | `shared/js/suggest.js` |

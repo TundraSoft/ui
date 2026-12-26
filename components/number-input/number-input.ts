@@ -22,7 +22,9 @@ export type NumberInputSize = "sm" | "md" | "lg";
 export type NumberInputMessages = {
   /** Not a number. */
   type?: string;
+  /** A value below `min`. */
   min?: string;
+  /** A value above `max`. */
   max?: string;
   /** Off the grid, with `snap`. */
   step?: string;
@@ -37,7 +39,9 @@ export type NumberInputMessages = {
 export type NumberInputFormat = "plain" | "group";
 
 export type NumberInputProps = {
+  /** The id of the native `<input>`, so a label's `for` reaches it. */
   id: string;
+  /** The field name the number is posted under. */
   name: string;
   /**
    * The value. A string is rendered as given, so a stored `"19.00"` keeps
@@ -52,7 +56,9 @@ export type NumberInputProps = {
    * whichever has more.
    */
   decimals?: number;
+  /** The lowest value accepted; the − stepper stops there. */
   min?: number;
+  /** The highest value accepted; the + stepper stops there. */
   max?: number;
   /**
    * How far − / + and ArrowDown / ArrowUp move the value: from the value
@@ -70,10 +76,13 @@ export type NumberInputProps = {
    * in packs, not for amounts. @default false
    */
   snap?: boolean;
+  /** Hint text while the field is empty; not a replacement for a label. */
   placeholder?: string;
+  /** Disables the field and both steppers; nothing is posted. */
   disabled?: boolean;
   /** The value is shown, not edited: the steppers are disabled and the field is read-only. */
   readonly?: boolean;
+  /** Native constraint: the field cannot be empty. */
   required?: boolean;
   /** Shown when `required` fails, instead of the browser's wording. */
   requiredMessage?: string;
@@ -87,14 +96,15 @@ export type NumberInputProps = {
   ariaLabel?: string;
   /** Per-rule messages for the validator (`min`, `max`, `step`, `type`), as `Input({ messages })`. */
   messages?: NumberInputMessages;
+  /** The native `autocomplete` token, so the browser can fill the field. */
   autocomplete?: string;
   /** Attributes on the native `<input>` (`attrs` goes on the root); a `class` merges. */
   inputAttrs?: Attrs;
-  /** @default "md" */
+  /** The control's height, `--control-height-<size>`. @default "md" */
   size?: NumberInputSize;
   /** A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. */
   unit?: string;
-  /** @default "plain" */
+  /** `group` shows thousands separators while the field is not focused; the raw number is what posts. @default "plain" */
   format?: NumberInputFormat;
   /**
    * Drag left or right on the field's label (a `FormField` label, or any

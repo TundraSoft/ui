@@ -169,7 +169,7 @@
   }
 
   /**
-   * Ask from a script: `uiConfirm.ask({ question, title?, label?, tone?,
+   * Ask from a script: `uiConfirmModal.ask({ question, title?, label?, tone?,
    * opener? })` resolves true on Confirm. The words go on a stand-in
    * trigger, so they read exactly as `data-confirm-*` would; focus goes
    * back to `opener` afterwards (uiDialog's guarded close uses this).
@@ -184,7 +184,7 @@
   }
   // `replaying(el)`: this click is the one the person already confirmed
   // (a Button({ hold }) must not ask for the hold again).
-  globalThis.uiConfirm = { ask: askWith, replaying: (el) => passing.has(el) };
+  globalThis.uiConfirmModal = { ask: askWith, replaying: (el) => passing.has(el) };
 
   // A key still down from the press that asked never answers: Enter held on
   // a trigger would click OK before the question was read.

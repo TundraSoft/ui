@@ -139,9 +139,9 @@ export type LiveFeedProps = {
    * there is no `action`, or no rAPId runtime to fetch it.
    */
   template?: Html;
-  /** @default "auto" */
+  /** Whether a push shows at once or waits behind the button; see {@link LiveFeedMode}. @default "auto" */
   mode?: LiveFeedMode;
-  /** @default "prepend" */
+  /** `prepend` puts new items on top, `append` at the end. @default "prepend" */
   insert?: LiveFeedInsert;
   /** The most items kept; the oldest leave first. */
   max?: number;

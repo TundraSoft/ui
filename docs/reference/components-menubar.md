@@ -32,9 +32,9 @@ One top-level menu of the bar: a button and the panel it opens.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string \| Html` | yes |  |  |
-| `items` | `MenuItem[]` | yes |  | The panel's entries, in the kit's shared item model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`. |
-| `disabled` | `boolean` |  |  |  |
+| `label` | `string \| Html` | yes |  | The text of the menu's button. |
+| `children` | `MenuItem[]` | yes |  | The panel's entries, in the kit's shared item model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`. |
+| `disabled` | `boolean` |  |  | Marks the button `aria-disabled`: its panel does not open and the arrow keys pass it over. |
 | `attrs` | `Attrs` |  |  | Attributes on the button; its own win, `class` merges. An `id` here replaces `<id>-button-<index>`. |
 
 ### `MenubarLabels`
@@ -51,7 +51,7 @@ The text `Menubar` prints of its own.
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required: panel ids derive from it. |
 | `ariaLabel` | `string` |  | `labels.name` ("Application") | Accessible name of the bar. |
-| `items` | `MenubarItem[]` | yes |  |  |
+| `items` | `MenubarItem[]` | yes |  | The bar's menus, in order. |
 | `csrfToken` | `string` |  |  | `view.csrfToken`, for items that `post`. |
 | `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
 | `menuLabels` | `Partial<MenuLabels>` |  |  | Built-in text of the panels' `Menu`s; see `MenuLabels`. |
@@ -77,7 +77,7 @@ Menubar({
   items: [
     {
       label: "File",
-      items: [
+      children: [
         { label: "New", href: "/docs/new" },
         { label: "Open…", href: "/docs" },
         {
@@ -86,8 +86,8 @@ Menubar({
         },
       ],
     },
-    { label: "Edit", items: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }] },
-    { label: "Help", items: [{ label: "Documentation", href: "/help" }] },
+    { label: "Edit", children: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }] },
+    { label: "Help", children: [{ label: "Documentation", href: "/help" }] },
   ],
 })
 ```

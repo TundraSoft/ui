@@ -3,18 +3,20 @@
  * Imported into the components layer ahead of every component, so a
  * component's own rule (same specificity, later) adjusts what it needs.
  * A custom build that imports any component imports this file first.
- * Rules: no :has(), no vendor pseudo-elements, no :popover-open in a
- * list (one unsupported selector drops the whole rule).
+ * Rules: no vendor pseudo-elements, no :popover-open in a list (one
+ * unsupported selector drops the whole rule), and :has() only where every
+ * member of the list needs it.
  */
 
 /* ---------------------------------------------------------- field frame */
-/* The time picker's field exists only with scripting (timepicker.css hides
-   it otherwise), so its member carries .js, the weight its own rule had. */
+/* The typed date and time fields exist only with scripting (their own
+   stylesheets hide them otherwise), so these members carry .js. */
 .input,
 .input-group,
 .select__native,
 .combobox__field,
 .datepicker__trigger,
+.js .datepicker__field,
 .js .timepicker__field,
 .number-input,
 .otp__value,
@@ -30,29 +32,282 @@
 /* The resting inset shadow of a text field. */
 .input,
 .input-group,
+.combobox__field,
+.datepicker__trigger,
+.js .datepicker__field,
 .js .timepicker__field,
+.color-picker__trigger,
 .number-input {
   box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.04);
 }
 
-/* Focus: the frame takes the ring 1px out and the ink border. The
-   wrappers that read :has(:focus-visible) keep their own rules. The OTP
-   cell keeps its own accent border (otp.css). */
+/* ------------------------------------------------- a picker's closed field */
+/* One anatomy for every picker (Select, Combobox, the date, month, time and
+   colour pickers), beside an Input without a step:
+   [lead] [value or placeholder] [clear] [glyph]. The size sets five values
+   on the picker's root; the parts below read them, and the width of the
+   button that ends a typed field, which a touch screen may set. */
+.combobox,
+.datepicker,
+.timepicker,
+.color-picker {
+  --field-height: var(--control-height-md);
+  --field-inset: var(--space-3);
+  --field-radius: var(--radius-md);
+  --field-font-size: max(var(--field-font-size-min), var(--font-size-base));
+  --field-lead-size: calc(var(--space-4) + var(--space-1));
+  --field-button-size: 28px;
+}
+
+.select--sm .combobox,
+.combobox--sm,
+.datepicker--sm,
+.timepicker--sm,
+.color-picker--sm {
+  --field-height: var(--control-height-sm);
+  --field-inset: var(--space-2);
+  --field-radius: var(--radius-sm);
+  --field-font-size: max(var(--field-font-size-min), var(--font-size-sm));
+}
+
+.select--lg .combobox,
+.combobox--lg,
+.datepicker--lg,
+.timepicker--lg,
+.color-picker--lg {
+  --field-height: var(--control-height-lg);
+  --field-inset: var(--space-4);
+  --field-font-size: var(--font-size-lg);
+}
+
+.combobox__field,
+.datepicker__trigger,
+.js .datepicker__field,
+.js .timepicker__field,
+.color-picker__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--field-height);
+  padding-block: 0;
+  padding-inline: var(--field-inset);
+  border-radius: var(--field-radius);
+  font: inherit;
+  font-size: var(--field-font-size);
+  color: var(--color-text);
+}
+
+/* The value, or what stands in for it: one line, cut with an ellipsis. */
+.select__text,
+.datepicker__text,
+.color-picker__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select__text--placeholder,
+.datepicker__text--placeholder,
+.color-picker__text--placeholder {
+  color: var(--color-text-subtle);
+}
+
+/* The lead: a flag, a dot, an avatar, the colour's swatch. */
+.select__lead,
+.select__tone,
+.color-picker__swatch {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--field-lead-size);
+  block-size: var(--field-lead-size);
+}
+
+/* The glyph, always last. (A typed field's is a button: below.) */
+.combobox__caret,
+.datepicker__trigger-icon,
+.timepicker__icon,
+.color-picker__caret {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+/* A field of typed parts (a date's day, month and year, a time's hours and
+   minutes), each its own small box, and the button at its end. */
+.js .datepicker__field,
+.js .timepicker__field {
+  /* Tighter than the shared field: the parts are one value. */
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* A date or a time reads left to right on any page, like a number. */
+.datepicker__parts,
+.timepicker__parts {
+  display: inline-flex;
+  align-items: center;
+  direction: ltr;
+}
+
+.datepicker__part,
+.timepicker__part {
+  --field-part-inset: var(--space-3);
+
+  height: calc(var(--field-height) - var(--field-part-inset));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  caret-color: transparent;
+
+  &::placeholder {
+    color: var(--color-text-subtle);
+    opacity: 1;
+  }
+
+  &:focus {
+    outline: none;
+    background: var(--color-surface-sunken);
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, var(--color-accent) 16%, var(--color-surface));
+    }
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.datepicker--sm .datepicker__part,
+.timepicker--sm .timepicker__part {
+  --field-part-inset: var(--space-2);
+}
+
+.datepicker--lg .datepicker__part,
+.timepicker--lg .timepicker__part {
+  --field-part-inset: var(--space-4);
+}
+
+.datepicker__sep,
+.datepicker__dash,
+.timepicker__sep {
+  color: var(--color-text-muted);
+}
+
+.datepicker__toggle,
+.timepicker__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--field-button-size);
+  min-height: 28px;
+  /* A button around the glyph, which sits where every picker's does. */
+  margin-inline: auto calc((var(--field-glyph-size) - var(--field-button-size)) / 2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    @mixin hover-ground;
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    outline-offset: var(--ring-offset-inset);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* `clearable`: the × is one of the field's parts, just before the button,
+   and pushes both to the end. It lies over the edge of the button, which is
+   wider than its glyph. */
+.datepicker__field > .datepicker__clear,
+.timepicker__clear:not([hidden]) {
+  position: relative;
+  z-index: 1;
+  margin-inline-start: auto;
+}
+
+.datepicker__field > .datepicker__clear:not([hidden]) + .datepicker__toggle,
+.timepicker__clear:not([hidden]) + .timepicker__toggle {
+  margin-inline-start: calc((var(--field-glyph-size) - var(--field-button-size)) / 2);
+}
+
+/* Forced colours drop a part's ground: outline the one with focus. */
+@media (forced-colors: active) {
+  .datepicker__part:focus,
+  .timepicker__part:focus {
+    outline: var(--ring-width) solid Highlight;
+  }
+}
+
+/* A picker whose field is one button has its × beside that button, laid
+   over it just before the glyph; the text stops short of it. */
+.datepicker__clear,
+.color-picker__clear {
+  position: absolute;
+  inset-block-start: calc((var(--field-height) - 24px) / 2);
+  inset-inline-end: calc(var(--border-width) + var(--field-inset) + var(--field-glyph-size) + var(--space-1));
+}
+
+.datepicker--clearable .datepicker__trigger:not(:disabled) .datepicker__text:not(.datepicker__text--placeholder),
+.color-picker--clearable .color-picker__trigger:not(:disabled) .color-picker__text:not(.color-picker__text--placeholder) {
+  margin-inline-end: 24px;
+}
+
+/* In a field of parts it is one of them: its own air is most of the gap. */
+.select__clear,
+.combobox__clear {
+  flex: 0 0 auto;
+  margin-inline: calc(var(--space-1) * -1);
+}
+
+/* Clearing takes the script. (The other pickers' × sits in a field that is
+   not shown without it.) */
+html:not(.js) .combobox__clear,
+html:not(.js) .datepicker__clear {
+  display: none;
+}
+
+/* Focus: the frame takes the ring 1px out and the ink border, and so does
+   the typed field of an open date or time picker (its :where() keeps it
+   below an invalid or read-only frame). The OTP cell keeps its own accent
+   border (otp.css). */
 .input:focus-visible,
 .select__native:focus-visible,
 .otp__value:focus-visible,
-.timepicker--open .timepicker__field {
+.datepicker__trigger:focus-visible,
+.color-picker__trigger:focus-visible {
   outline-offset: var(--ring-offset-tight);
   border-color: var(--color-primary);
 }
 
-.timepicker--open .timepicker__field {
+:where(.datepicker:not(.datepicker--inline)).is-open .datepicker__field,
+:where(.timepicker).is-open .timepicker__field {
   @mixin focus-ring var(--ring-offset-tight);
+  border-color: var(--color-primary);
 }
 
 @supports not selector(:has(*)) {
   .input-group:focus-within,
   .combobox__field:focus-within,
+  .datepicker__field:focus-within,
   .timepicker__field:focus-within,
   .number-input:focus-within,
   .editor:focus-within {
@@ -69,11 +324,54 @@
 .select--disabled .combobox__field,
 .combobox--disabled.combobox--disabled .combobox__field,
 .datepicker__trigger:disabled,
+.js .datepicker__field--disabled,
 .timepicker--disabled.timepicker--disabled .timepicker__field,
 .number-input--disabled,
 .color-picker__trigger:disabled,
 .editor--disabled {
   @mixin field-disabled;
+}
+
+.select--disabled .select__text,
+.combobox--disabled .combobox__input,
+.datepicker__trigger:disabled .datepicker__text,
+.color-picker__trigger:disabled .color-picker__text,
+.select--disabled .combobox__caret,
+.combobox--disabled .combobox__caret,
+.datepicker__trigger:disabled .datepicker__trigger-icon,
+.datepicker__field--disabled .datepicker__toggle,
+.timepicker--disabled .timepicker__toggle,
+.color-picker__trigger:disabled .color-picker__caret {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* A wrapper that draws the frame for the control inside it shows focus only
+   when that control shows it (:focus-visible): a click on a button inside
+   draws none. Every member needs :has(), so a browser without it loses
+   nothing but this list; it keeps :focus-within, above. After the disabled
+   list on purpose: at the same weight, a component's own invalid frame
+   still comes later. */
+.input-group:has(:focus-visible),
+.combobox__field:has(:focus-visible),
+.datepicker__field:has(:focus-visible),
+.timepicker__field:has(:focus-visible),
+.number-input:has(:focus-visible),
+.editor:has(:focus-visible) {
+  @mixin focus-ring var(--ring-offset-tight);
+  border-color: var(--color-primary);
+}
+
+/* --------------------------------------- rows as tall as a medium control */
+/* The 8px-padded rows that follow the density (see the mixin); a size or a
+   phone's menu sets its own later. */
+.combobox__option,
+.command__item,
+.navbar__link,
+.navbar__sublink,
+.tabs__tab,
+.tabs__clip-tab {
+  @mixin density-row md, var(--space-2);
 }
 
 /* ---------------------------------------------- a field's help and error */
@@ -84,6 +382,7 @@
 }
 
 .form-field__error,
+.color-picker__error,
 .chat__error {
   font-size: var(--font-size-xs);
   color: var(--color-danger);
@@ -175,37 +474,218 @@
 }
 
 .select__clear,
+.combobox__clear,
 .datepicker__clear,
 .timepicker__clear,
+.color-picker__clear,
 .file-input__clear,
 .input-clear__button,
 .combobox__create-open {
   @mixin field-clear;
 }
 
+/* ------------------------------------------------- press area on a touch screen */
 /* On a touch screen a small control keeps its look and gets a 44px target
    (the large control height): an empty ::before centred on it takes the
    taps around it. `:where()` for the position, so a control its component
-   places absolutely stays where it is. */
+   places absolutely stays where it is. A row whose neighbours stand closer
+   says how far the area may reach past the control, half its gap:
+   `--press-room-block` and `--press-room-inline`, on the row. */
 @media (pointer: coarse) {
-  :where(.alert__close, .banner__close, .toast__close, .modal__close, .sheet__close, .command__esc, .editor__upload-remove, .swipe-row__close, .swipe-row__toggle, .chip__remove, .code__copy > .btn, .datepicker__clear, .file-input__clear, .input-clear__button, .password__reveal, .dropzone__remove, .info-tip__button, .breadcrumb__more-button, .banner__action, .action-strip__more, .carousel__rotate, .logo-cloud__pause, .testimonial__source, .wizard__step-link, .select__clear, .combobox__create-open, .timepicker__clear, .timepicker__toggle, .explorer__view, .datepicker__nav, .data-table__sort, .toast__action, .compare-table__action > .btn) {
-    position: relative;
+  /* Small buttons (and what is as small as one): 44px tall, and wider by
+     half the 8px gap of a row of them. */
+  :where(.btn--sm, .btn-group--sm > .btn, .btn-group--sm > .dropdown > .btn, .toggle--sm, .toggle-group > .toggle, .like--sm, .fab--sm:not(.fab--static), .inline-edit__text, .segmented__label, .datepicker--sm .datepicker__trigger, .color-picker--sm .color-picker__trigger) {
+    @mixin press-area calc(var(--space-1) + var(--border-width));
+  }
 
-    &::before {
-      content: "";
-      position: absolute;
-      /* Physical on purpose: centred either way, no right-to-left rule. */
-      top: 50%;
-      left: 50%;
-      width: max(100%, var(--control-height-lg-base));
-      height: max(100%, var(--control-height-lg-base));
-      translate: -50% -50%;
-    }
+  :where(.alert__close, .banner__close, .toast__close, .modal__close, .sheet__close, .editor__upload-remove, .swipe-row__close, .swipe-row__toggle, .data-table__expand-toggle, .chip__remove, .code__copy > .btn, .datepicker__clear, .file-input__clear, .input-clear__button, .password__reveal, .dropzone__remove, .info-tip__button, .breadcrumb__more-button, .banner__action, .action-strip__more, .carousel__rotate, .logo-cloud__pause, .testimonial__source, .wizard__step-link, .select__clear, .combobox__create-open, .timepicker__clear, .datepicker__toggle, .timepicker__toggle, .explorer__view, .data-table__sort, .toast__action, .compare-table__action > .btn, .combobox__clear, .color-picker__clear, .data-table__group-toggle, .compare-table__link, .explorer__open, .editor__save-retry, .calendar__day-number, .number-input__step) {
+    @mixin press-area var(--control-height-lg-base);
   }
 
   /* These have a neighbour beside them: taller, never wider. */
-  :where(.select__clear, .combobox__create-open, .timepicker__clear, .timepicker__toggle, .explorer__view, .datepicker__nav, .data-table__sort, .toast__action, .compare-table__action > .btn)::before {
+  :where(.combobox__create-open, .datepicker__toggle, .timepicker__toggle, .explorer__view, .data-table__sort, .toast__action, .compare-table__action > .btn, .data-table__group-toggle, .compare-table__link, .explorer__open, .editor__save-retry, .number-input__step)::before {
     width: 100%;
+  }
+
+  /* Alone in its place: 44px wide too. */
+  :where(.card__actions, .kanban__actions, .inbox__read) > :only-child,
+  .kanban__move {
+    --press-room-inline: var(--control-height-lg-base);
+  }
+
+  /* Fused, or a field of its own. */
+  .btn-group,
+  .toggle-group,
+  .segmented,
+  .explorer__actions,
+  .sortable__moves,
+  .data-table__row-actions {
+    --press-room-inline: 0px;
+  }
+
+  .action-strip__items,
+  .action-strip--expanded,
+  .toggle-group--subtle,
+  .calendar__actions,
+  .inline-edit__actions,
+  .repeater__actions {
+    --press-room-inline: calc(var(--space-1) / 2);
+  }
+
+  /* Rows that wrap to lines 8px apart (12px in a Toolbar); one button
+     alone has the room. */
+  :where(.alert__actions, .card__actions, .card-grid__actions, .cluster, .combobox__create-actions, .empty__actions, .form-actions, .page-header__actions, .toolbar__end) > :not(:only-child, .info-tip),
+  .card-grid__bar,
+  .datetimepicker__fields > :is(.datepicker--sm, .timepicker--sm),
+  .pricing__features {
+    --press-room-block: var(--space-1);
+  }
+
+  .toolbar {
+    --press-room-block: calc(var(--space-3) / 2);
+  }
+
+  /* A cell that names its row (`rowHeader`) is a <th>. */
+  .data-table__table :is(td, th:where(.data-table__row-header)) {
+    --press-room-block: calc(var(--space-1) - var(--border-width));
+    --press-room-inline: calc(var(--space-1) - var(--border-width));
+  }
+
+  .data-table--compact :is(td, tbody th),
+  .data-table__table :is(td, th:where(.data-table__row-header)) .inline-edit {
+    --press-room-block: calc(var(--space-1) / 2);
+  }
+
+  .btn-group--vertical {
+    --press-room-block: 0px;
+  }
+
+  @media screen and (min-width: 768px) {
+    .data-table__table :is(td, th:where(.data-table__row-header)) .explorer__title {
+      --press-room-block: calc(var(--space-1) / 2);
+    }
+
+    .action-strip {
+      --press-room-inline: calc(var(--space-1) / 2);
+    }
+
+    .transfer__controls {
+      --press-room-block: var(--space-1);
+      --press-room-inline: var(--control-height-lg-base);
+    }
+
+    /* The month's grid: the day's events start right under its number. */
+    .calendar__day {
+      --press-room-block: calc(var(--space-1) / 2);
+    }
+  }
+
+  @media screen and (max-width: 767.98px) {
+    /* A phone's cards: a row is a card, with room around its controls. */
+    .data-table--cards .data-table__table :is(td, th:where(.data-table__row-header)) {
+      --press-room-block: var(--control-height-lg-base);
+    }
+  }
+
+  /* The tokens of a multi Combobox stand 4px apart, on every side. */
+  .combobox__token {
+    --press-room-block: var(--border-width);
+    --press-room-inline: calc(var(--space-1) / 2);
+  }
+
+  /* The options scroll sideways, so the control's box clips what reaches
+     past it: an option takes the whole height inside the frame. */
+  .segmented {
+    --press-room-block: var(--segmented-padding);
+  }
+
+  /* An <input> has no ::before. Where a wrapper draws the frame, the
+     frameless input itself is the area: centred, it reaches past the frame
+     and moves nothing. (A read-only one paints a ground, so it stays.) */
+  .combobox:not(.combobox--multi) .combobox__input,
+  .number-input > .number-input__field:not([readonly]) {
+    align-self: center;
+    height: max(100%, min(var(--control-height-lg-base), 100% + 2 * var(--press-room-block,
+      var(--control-height-lg-base))));
+  }
+
+  /* A date's and a time's parts take a press over the field's full height,
+     44px in a small one too; the tint of the focused one keeps its size,
+     and so does the field. */
+  .datepicker__field:not(.datepicker__field--range) .datepicker__part,
+  .timepicker__field .timepicker__part {
+    --field-part-height: max(var(--field-height), min(var(--control-height-lg-base), var(--field-height) + 2 * var(--press-room-block,
+      var(--control-height-lg-base))));
+
+    height: var(--field-part-height);
+    margin-block: calc((var(--field-height) - var(--field-part-height)) / 2 - var(--border-width));
+    padding-block: calc((var(--field-part-height) - var(--field-height) + var(--field-part-inset)) / 2);
+    background-clip: content-box;
+  }
+
+  /* A field fills its table cell to a pixel, so its parts reach no further. */
+  .data-table__table td :is(.datepicker__part, .timepicker__part) {
+    --press-room-block: var(--border-width);
+  }
+
+  .js .file-input--sm .file-input__input {
+    align-self: center;
+    height: var(--control-height-lg-base);
+    margin-block: calc((var(--control-height-sm) - var(--control-height-lg-base)) / 2);
+  }
+
+  /* A picker's ×: 8px further from the glyph, so its 44px end where the
+     glyph begins, and the text stops 8px sooner. */
+  .datepicker__clear,
+  .color-picker__clear {
+    inset-inline-end: calc(var(--border-width) + var(--field-inset) + var(--field-glyph-size) + var(--space-3));
+  }
+
+  .datepicker--clearable .datepicker__trigger:not(:disabled) .datepicker__text:not(.datepicker__text--placeholder),
+  .color-picker--clearable .color-picker__trigger:not(:disabled) .color-picker__text:not(.color-picker__text--placeholder) {
+    margin-inline-end: calc(24px + var(--space-2));
+  }
+
+  .select__clear,
+  .combobox__clear {
+    margin-inline-end: var(--space-1);
+  }
+
+  /* No room in a compact colour field: the swatch beside it keeps its own. */
+  .color-picker--compact .color-picker__clear {
+    --press-room-inline: 0px;
+    inset-inline-end: calc(var(--border-width) + var(--field-inset) + var(--field-glyph-size) + var(--space-1));
+  }
+
+  /* An option is a 44px row of its scrolling list. (Rows with a height of
+     their own, a time slot's, say it in their stylesheet.) */
+  .combobox__option,
+  .command__item {
+    min-height: var(--control-height-lg-base);
+  }
+
+  /* A toast's action stands 8px from the ×. */
+  .toast__action + .toast__close {
+    --press-room-inline: var(--space-2);
+  }
+}
+
+/* ---------------------------------------------------------- pause control */
+/* The button that stops moving content (shared/pause.ts): its icon follows
+   aria-pressed (shared/js/pause.js). */
+[data-pause-icon] {
+  display: inline-flex;
+}
+
+[data-pause]:not([aria-pressed="true"]) > [data-pause-icon="play"],
+[data-pause][aria-pressed="true"] > [data-pause-icon="pause"] {
+  display: none;
+}
+
+/* Nothing moves there, so there is nothing to pause. */
+@media print, (prefers-reduced-motion: reduce), (scripting: none) {
+  .btn[data-pause] {
+    display: none;
   }
 }
 
@@ -262,6 +742,23 @@
       color: var(--color-text-inverse);
     }
   }
+}
+
+/* -------------------------------------------- a ghost button on a hovered row */
+/* The row's own ground is the hover ground while the pointer is over it, so
+   a ghost button on it goes one step further and still answers the pointer.
+   Not in a dropdown the row opened: its panel is a ground of its own. */
+.data-table__table tbody tr:where(:not(.data-table__detail)):hover :is(td, th:where(.data-table__row-header)) .btn--ghost:where(:not(:is(.data-table__table tr, .list-group__item--stretched) .dropdown__panel *)),
+.list-group__item--stretched:hover:where(:not(.list-group__item--active, .list-group__item--disabled)) .btn--ghost:where(:not(:is(.data-table__table tr, .list-group__item--stretched) .dropdown__panel *)) {
+  --color-hover: var(--color-border);
+}
+
+/* ----------------------------------------------------------------- a drag */
+/* The page while a drag runs (Kanban, Sortable): nothing on it selects. Any drag may set this
+   class on the root, so only what suits every drag belongs here. */
+html.is-dragging {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* --------------------------------------------------------------- eyebrow */

@@ -5,6 +5,7 @@ import { Hero } from "../../../components/hero/hero.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
 const actions = html`
   ${Button({ label: "Start free", size: "lg", href: "#" })}${Button({
@@ -15,10 +16,10 @@ const actions = html`
     iconEnd: Icon("chevronRight", { size: 16 }),
   })}
 `;
-const picture = (seed: number) =>
+const photo = (seed: number) =>
   html`
     <img
-      src="https://picsum.photos/seed/${String(seed)}/960/640"
+      src="${picture(seed, 960, 640)}"
       width="960"
       height="640"
       alt="A product screenshot"
@@ -36,10 +37,10 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         Hero({
           eyebrow: "Invoicing for small teams",
           title: "Get paid on time, every time.",
-          text:
+          lead:
             "Send invoices your customers can pay in one click, chase the late ones for you, and see the cash land.",
           actions,
-          media: picture(41),
+          media: photo(41),
           layout: "split",
           size: "lg",
           parallax: true,
@@ -50,9 +51,9 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "align center · layout stacked · size md",
         Hero({
           title: "One place for every invoice",
-          text: "A calmer month end.",
+          lead: "A calmer month end.",
           actions,
-          media: picture(42),
+          media: photo(42),
           align: "center",
           layout: "stacked",
           size: "md",
@@ -63,7 +64,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         Hero({
           eyebrow: "New",
           title: "Dark on purpose",
-          text: "The inverse surface, every token re-mapped.",
+          lead: "The inverse surface, every token re-mapped.",
           actions,
           ground: "inverse",
           attrs: { id: "cat-hero-inverse" },
@@ -73,7 +74,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "ground accent · align start · no media",
         Hero({
           title: "A soft wash of the accent",
-          text: "A gradient with a plain fallback.",
+          lead: "A gradient with a plain fallback.",
           ground: "accent",
           align: "start",
         }),
@@ -82,7 +83,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "ground sunken · headingLevel 2 — a hero further down a page (#cat-hero-sunken)",
         Hero({
           title: "A band on the sunken ground",
-          text: "Its title is an h2: the page has its h1 already.",
+          lead: "Its title is an h2: the page has its h1 already.",
           ground: "sunken",
           headingLevel: 2,
           align: "center",
@@ -93,8 +94,8 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "mediaFrame false — the picture brings its own shape: no radius, clip or shadow (#cat-hero-plain-media)",
         Hero({
           title: "An illustration, unframed",
-          text: "A transparent drawing needs no card around it.",
-          media: picture(43),
+          lead: "A transparent drawing needs no card around it.",
+          media: photo(43),
           mediaFrame: false,
           attrs: { id: "cat-hero-plain-media" },
         }),
@@ -104,7 +105,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "fill + footer — hero and its facts strip are the first screen: 100svh minus --hero-fill-offset (the sticky header) (#cat-hero-fill)",
         Hero({
           title: "The first screen, filled",
-          text: "The text centres in the room the footer leaves.",
+          lead: "The text centres in the room the footer leaves.",
           actions,
           align: "center",
           fill: true,

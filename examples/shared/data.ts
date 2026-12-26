@@ -109,6 +109,11 @@ export type DemoRoutes = {
   gridRow: string;
   /** A request that fails on purpose (a progress button's Failed face). */
   fail: string;
+  /**
+   * `view.csrfToken`, for every form and posting control that posts: the
+   * app fills it in per request. Unset on a static page, so no field.
+   */
+  csrfToken?: string;
   /** Deletes one sample file (POST); answers with nothing, so the row's outer swap removes it. One URL for every row on a static page. */
   deleteFile: (id: string) => string;
   /** Dismisses one sample notification (POST); answers with nothing. One URL for every row on a static page. */
@@ -257,6 +262,7 @@ export type InviteResult = { email: string; phone: string; website: string };
 export function inviteForm(routes: DemoRoutes, result?: InviteResult): Html {
   return Form({
     id: "cat-invite",
+    csrfToken: routes.csrfToken,
     action: routes.invite,
     validate: true,
     guard: true,
@@ -369,6 +375,7 @@ export function invoicesTable(
     sort,
     buildSortHref: routes.invoiceSort,
     bulkAction: routes.invoiceBulk(sort),
+    csrfToken: routes.csrfToken,
     columns: [
       { key: "id", label: "Invoice", pinned: true, mono: true, sortable: true },
       { key: "client", label: "Client", sortable: true },
@@ -402,6 +409,7 @@ export function invoicesTable(
     rowActions: (row) =>
       RowActions({
         id: `inv-row-${row.id}`,
+        csrfToken: routes.csrfToken,
         ariaLabel: `Actions for ${row.id}`,
         items: [
           { label: "View", href: "#" },
@@ -589,11 +597,11 @@ export const reviewerOptions: ComboboxOption[] = [
 ];
 
 export const commandItems: CommandItem[] = [
-  { label: "New invoice", group: "Actions", icon: "invoice", shortcut: "⌘N" },
+  { label: "New invoice", group: "Actions", icon: "invoice", shortcut: "mod+N" },
   { label: "Export invoices as CSV", group: "Actions", icon: "table" },
   { label: "Invite a teammate", group: "Actions", icon: "users" },
-  { label: "INV-2048 · Northwind", group: "Recent", badge: "IN", meta: "$12,400", href: "#invoices" },
-  { label: "INV-2046 · Fabrikam", group: "Recent", badge: "IN", meta: "$18,960", href: "#invoices" },
+  { label: "INV-2048 · Northwind", group: "Recent", mark: "IN", meta: "$12,400", href: "#invoices" },
+  { label: "INV-2046 · Fabrikam", group: "Recent", mark: "IN", meta: "$18,960", href: "#invoices" },
 ];
 
 /* -------------------------------------------------------------- period */

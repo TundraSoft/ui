@@ -90,7 +90,7 @@ what editor.js says and inserts. `{…}` marks a value filled in.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string` | yes | `"Editor"` | Accessible name of the editing surface when neither `ariaLabel` nor `placeholder` names it. |
+| `label` | `string` | yes | `"Editor"` | Accessible name of the text field, in either mode, when no label, `ariaLabel` or `placeholder` names it. |
 | `toolbar` | `string` | yes | `"Formatting"` | Accessible name of the toolbar. |
 | `undo` | `string` | yes | `"Undo"` | Toolbar button (name and tooltip). |
 | `redo` | `string` | yes | `"Redo"` | Toolbar button. |
@@ -181,7 +181,8 @@ what editor.js says and inserts. `{…}` marks a value filled in.
 | `urlMissing` | `string` | yes | `"Enter an address."` | Under the link or image form's address field when it is empty (editor.js). |
 | `urlInvalid` | `string` | yes | `"Enter an address that starts with https:// or /."` | Under it when the address is refused: a script address, or no address at all (editor.js). |
 | `tooLong` | `string` | yes | `"Use {max} characters or fewer."` | The field's error, announced once, when the text passes `maxLength`: `{max}` allowed (editor.js). |
-| `keyboardHelp` | `string` | yes | `"In a list, Tab indents. Press Escape, then Tab, to leave the text."` | Read with the markdown textarea's name, for keyboard users: Tab indents a list there. |
+| `keyboardHelp` | `string` | yes | `"In a list, Tab indents. In a table, it moves to the next cell. Press Escape, then Tab, to leave the text."` | Read with the markdown textarea's name, for keyboard users: Tab indents a list and moves between a table's cells there. |
+| `surfaceKeyboardHelp` | `string` | yes | `"In a table, Tab moves to the next cell. Press Escape, then Tab, to leave the text."` | The same for the html surface, where Tab moves between a table's cells. |
 
 ### `EditorSlashCommand`
 
@@ -220,8 +221,8 @@ An emoji the `:` list offers: its shortcode (without colons) and the character i
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `name` | `string` | yes |  |  |
-| `char` | `string` | yes |  |  |
+| `name` | `string` | yes |  | The shortcode, without colons: the list shows it as `:name:`. |
+| `char` | `string` | yes |  | The emoji itself, what a pick inserts. |
 
 ### `EditorMentionListProps`
 
@@ -247,7 +248,7 @@ An emoji the `:` list offers: its shortcode (without colons) and the character i
 | `selectLabels` | `Partial<SelectLabels>` |  |  | The text of the two kit `Select`s inside the editor (the toolbar's block style, the code block's language): the list's notes and hint bar, passed on as their `labels`. |
 | `rows` | `number` |  | `8` | The textarea's visible lines. |
 | `disabled` | `boolean` |  |  | Cannot be edited, and is left out of the submit. |
-| `required` | `boolean` |  |  | Something must be written. In html mode the hidden textarea that submits reports on the surface (`data-validate-proxy`): the validator (`Form({ validate })`) and a plain form's own check both show the message and focus the surface; an editor holding only empty paragraphs counts as empty. |
+| `required` | `boolean` |  |  | Something must be written. In html mode the hidden textarea that submits reports on the surface (`data-validate-proxy`): the validator (`Form({ validate })`) and a plain form's own check both show the message and focus the surface; an editor holding only empty paragraphs counts as empty. In the HTML view (`sourceView`) the textarea reports on itself, by the same rules. |
 | `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |
 | `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): the danger frame and `aria-invalid`. |
 | `describedBy` | `string` |  |  | Ids for the text's `aria-describedby` (a FormField's help or error) — the surface's in html mode. |
@@ -261,11 +262,11 @@ An emoji the `:` list offers: its shortcode (without colons) and the character i
 | `emoji` | `boolean \| EditorEmoji[]` |  | `false` | Emoji: `:` and two letters (at the start of a line or after a space) open a list of emoji matching the shortcode; a pick inserts the character. `true` offers [`EDITOR_EMOJI`](#constants) (two dozen); pass a list for your own set. |
 | `preview` | `EditorPreview \| false` |  | `"tab"` | Markdown only: how the server-rendered preview is shown (see [`EditorPreview`](#editorpreview)). |
 | `bubble` | `boolean` |  | `false` | A small toolbar that floats over selected text (bold, italic, strikethrough, link, plus underline in html mode and inline code in markdown), placed beside the selection and closed by Escape or a click elsewhere. Alt+F10 moves focus into it while it shows; the main toolbar stays the keyboard path to every command. |
-| `autosave` | `EditorAutosave` |  |  | Save drafts to the server after a pause (see [`EditorAutosave`](#editorautosave)). |
+| `autosave` | `EditorAutosave` |  |  | Save drafts to the server after a pause (see [`EditorAutosave`](#editorautosave)). In a `Form({ guard })` a stored draft clears the unsaved mark when this text is the only thing changed. |
 | `cursors` | `string` |  |  | Other people's carets and selections, as coloured markers with their names. Name of the rAPId live channel (`ui.live: true`) whose `rapid:push` events carry them: `data` is `{ id, name, offset, end?, tone? }` (or a list of those, or `{ cursors: [...] }`), offsets in characters of the text — the textarea's value in markdown, the visible text in html mode — `tone` 1–6 picks a colour (else one is derived from `id`), and `{ id, gone: true }` removes one. Presence only: nothing here merges edits. The editor reports its own caret as `editor:caret` (`detail: { start, end }`, same offsets) for the app to publish. |
 | `toolbar` | `EditorToolbar` |  | `"full"` | Which toolbar groups render. |
 | `statusBar` | `boolean` |  | `true` | The footer with the live word and character count. |
-| `maxLength` | `number` |  |  | Longest text accepted, in characters of the visible text in html mode: the status bar counts against it and the markdown textarea carries `maxlength`. Text past it (a tool or a link can add some, and the html surface does not stop typing) makes the field invalid, with `labels.tooLong`, so the form does not submit. |
+| `maxLength` | `number` |  |  | Longest text accepted, in characters of the visible text in html mode: the status bar counts against it and the markdown textarea carries `maxlength`. Text past it (a tool or a link can add some, and the html surface does not stop typing) makes the field invalid, with `labels.tooLong`, so the form does not submit. The HTML view counts the text its markup makes, so both views agree. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root (`<id>-editor`); a `class` merges. |
 
 ## Constants
@@ -293,7 +294,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--markdown" id="notes-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-preview="/fragments/preview" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back.">
+<div class="editor editor--markdown" id="notes-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-preview="/fragments/preview" data-label-name="Write in Markdown…" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back.">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="undo" aria-label="Undo" title="Undo (Ctrl+Z)">
       <svg width="15" height="15" …>…</svg>
@@ -520,7 +521,7 @@ Editor({
     <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
     <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
   </div>
-  <span id="notes-keys" hidden>In a list, Tab indents. Press Escape, then Tab, to leave the text.</span>
+  <span id="notes-keys" hidden>In a list, Tab indents. In a table, it moves to the next cell. Press Escape, then Tab, to leave the text.</span>
 </div>
 ```
 
@@ -541,7 +542,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--markdown" id="update-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-suggest="" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back.">
+<div class="editor editor--markdown" id="update-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-suggest="" data-label-name="Type / for blocks, @ for people, : for emoji…" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back.">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="undo" aria-label="Undo" title="Undo (Ctrl+Z)">
       <svg width="15" height="15" …>…</svg>
@@ -1067,7 +1068,7 @@ Editor({
     <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
     <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
   </div>
-  <span id="update-keys" hidden>In a list, Tab indents. Press Escape, then Tab, to leave the text.</span>
+  <span id="update-keys" hidden>In a list, Tab indents. In a table, it moves to the next cell. Press Escape, then Tab, to leave the text.</span>
 </div>
 ```
 
@@ -1088,7 +1089,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--markdown" id="comment-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-upload="/fragments/upload" data-editor-max="2000" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-too-long="Use {max} characters or fewer." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back." data-label-upload-progress="{name} · {percent}%">
+<div class="editor editor--markdown" id="comment-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-upload="/fragments/upload" data-editor-max="2000" data-label-name="Leave a comment…" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-too-long="Use {max} characters or fewer." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back." data-label-upload-progress="{name} · {percent}%">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="heading" aria-label="Heading" title="Heading">
       <svg width="15" height="15" …>…</svg>
@@ -1246,7 +1247,7 @@ Editor({
     <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
     <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
   </div>
-  <span id="comment-keys" hidden>In a list, Tab indents. Press Escape, then Tab, to leave the text.</span>
+  <span id="comment-keys" hidden>In a list, Tab indents. In a table, it moves to the next cell. Press Escape, then Tab, to leave the text.</span>
 </div>
 ```
 
@@ -1385,7 +1386,8 @@ Editor({
     </div>
   </div>
   <textarea class="input textarea editor__source" id="bio" name="bio" rows="4">&lt;p&gt;Hello &lt;strong&gt;world&lt;/strong&gt;&lt;/p&gt;</textarea>
-  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface id="bio-surface" data-field-control="bio" aria-label="Editor"></div>
+  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface id="bio-surface" data-field-control="bio" aria-label="Editor" aria-describedby="bio-keys"></div>
+  <span id="bio-keys" hidden>In a table, Tab moves to the next cell. Press Escape, then Tab, to leave the text.</span>
 </div>
 ```
 
@@ -1405,7 +1407,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--markdown" id="guide-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-preview="/fragments/preview" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back.">
+<div class="editor editor--markdown" id="guide-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-preview="/fragments/preview" data-label-name="Editor" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-url-missing="Enter an address." data-label-url-invalid="Enter an address that starts with https:// or /." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="The image was sent, but no address came back.">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="undo" aria-label="Undo" title="Undo (Ctrl+Z)">
       <svg width="15" height="15" …>…</svg>
@@ -1654,7 +1656,7 @@ Editor({
     <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
     <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
   </div>
-  <span id="guide-keys" hidden>In a list, Tab indents. Press Escape, then Tab, to leave the text.</span>
+  <span id="guide-keys" hidden>In a list, Tab indents. In a table, it moves to the next cell. Press Escape, then Tab, to leave the text.</span>
 </div>
 ```
 
@@ -1918,7 +1920,7 @@ Editor({
     </div>
   </div>
   <textarea class="input textarea editor__source" id="doc" name="doc" rows="8">&lt;p&gt;Q3 plan: move every partner link to the new domain.&lt;/p&gt;</textarea>
-  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface id="doc-surface" data-field-control="doc" aria-label="Editor"></div>
+  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface id="doc-surface" data-field-control="doc" aria-label="Editor" aria-describedby="doc-keys"></div>
   <template data-editor-upload-template>
     <span class="editor__upload" contenteditable="false" data-editor-uploading>
       <img class="editor__upload-thumb" alt="" data-editor-upload-thumb>
@@ -1949,6 +1951,7 @@ Editor({
       <button type="button" class="editor__save-retry" data-editor-save-retry hidden>Try again</button>
     </span>
   </div>
+  <span id="doc-keys" hidden>In a table, Tab moves to the next cell. Press Escape, then Tab, to leave the text.</span>
 </div>
 ```
 
@@ -1956,13 +1959,13 @@ Editor({
 
 Classes defined by `components/editor/editor.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox`, `.combobox--open`, `.combobox__check`, `.combobox__field`, `.combobox__option-lead`, `.combobox__option-meta`, `.editor`, `.editor--disabled`, `.editor--fullscreen`, `.editor--html`, `.editor--invalid`, `.editor__bubble`, `.editor__count--over`, `.editor__cursor`, `.editor__cursor--2`, `.editor__cursor--3`, `.editor__cursor--4`, `.editor__cursor--5`, `.editor__cursor--6`, `.editor__cursor--low`, `.editor__cursor-caret`, `.editor__cursor-name`, `.editor__cursor-sel`, `.editor__cursors`, `.editor__dialog`, `.editor__dialog-actions`, `.editor__dialog-field`, `.editor__dialog-label`, `.editor__glyph`, `.editor__icon-off`, `.editor__icon-on`, `.editor__message`, `.editor__panes`, `.editor__popover`, `.editor__preview`, `.editor__preview-note`, `.editor__preview-raw`, `.editor__save`, `.editor__save-dot`, `.editor__save-retry`, `.editor__select`, `.editor__sep`, `.editor__source`, `.editor__spacer`, `.editor__split`, `.editor__status`, `.editor__status--save`, `.editor__suggest`, `.editor__suggest-emoji`, `.editor__suggest-glyph`, `.editor__suggest-options`, `.editor__suggest-title`, `.editor__surface`, `.editor__table-tools`, `.editor__tool`, `.editor__tool--text`, `.editor__toolbar`, `.editor__upload`, `.editor__upload--error`, `.editor__upload-bar`, `.editor__upload-body`, `.editor__upload-name`, `.editor__upload-remove`, `.editor__upload-thumb`, `.editor__uploads`, `.editor__view`, `.editor__view--split`, `.editor__views`, `.js`, `.mention`, `.select`, `.select__text`
+`.combobox`, `.combobox__check`, `.combobox__field`, `.combobox__option-lead`, `.combobox__option-meta`, `.editor`, `.editor--disabled`, `.editor--fullscreen`, `.editor--html`, `.editor--invalid`, `.editor__bubble`, `.editor__count--over`, `.editor__cursor`, `.editor__cursor--2`, `.editor__cursor--3`, `.editor__cursor--4`, `.editor__cursor--5`, `.editor__cursor--6`, `.editor__cursor--low`, `.editor__cursor-caret`, `.editor__cursor-name`, `.editor__cursor-sel`, `.editor__cursors`, `.editor__dialog`, `.editor__dialog-actions`, `.editor__dialog-field`, `.editor__dialog-label`, `.editor__glyph`, `.editor__icon-off`, `.editor__icon-on`, `.editor__message`, `.editor__panes`, `.editor__popover`, `.editor__preview`, `.editor__preview-note`, `.editor__preview-raw`, `.editor__save`, `.editor__save-dot`, `.editor__save-retry`, `.editor__select`, `.editor__sep`, `.editor__source`, `.editor__spacer`, `.editor__split`, `.editor__status`, `.editor__status--save`, `.editor__suggest`, `.editor__suggest-emoji`, `.editor__suggest-glyph`, `.editor__suggest-options`, `.editor__suggest-title`, `.editor__surface`, `.editor__table-tools`, `.editor__tool`, `.editor__tool--text`, `.editor__toolbar`, `.editor__upload`, `.editor__upload--error`, `.editor__upload-bar`, `.editor__upload-body`, `.editor__upload-name`, `.editor__upload-remove`, `.editor__upload-thumb`, `.editor__uploads`, `.editor__view`, `.editor__view--split`, `.editor__views`, `.is-open`, `.js`, `.mention`, `.select`, `.select__text`
 
 ## Behaviour
 
 `components/editor/editor.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-editor`, `data-editor-autosave`, `data-editor-autosave-delay`, `data-editor-bubble`, `data-editor-cmd`, `data-editor-count`, `data-editor-cursor-caret`, `data-editor-cursor-sel`, `data-editor-cursor-sel-copy`, `data-editor-cursor-template`, `data-editor-cursors`, `data-editor-cursors-layer`, `data-editor-dialog`, `data-editor-dialog-cancel`, `data-editor-dialog-label`, `data-editor-dialog-ok`, `data-editor-field`, `data-editor-field-wrap`, `data-editor-fullscreen`, `data-editor-level`, `data-editor-max`, `data-editor-message`, `data-editor-mode`, `data-editor-new-mention`, `data-editor-peer`, `data-editor-popover`, `data-editor-preview`, `data-editor-preview-panel`, `data-editor-ready`, `data-editor-sanitize`, `data-editor-save`, `data-editor-save-retry`, `data-editor-save-text`, `data-editor-split`, `data-editor-surface`, `data-editor-table`, `data-editor-table-tools`, `data-editor-upload`, `data-editor-upload-bar`, `data-editor-upload-name`, `data-editor-upload-remove`, `data-editor-upload-template`, `data-editor-upload-thumb`, `data-editor-uploading`, `data-editor-uploads`, `data-editor-url-error`, `data-editor-view`, `data-editor-was-disabled`, `data-label-autosave-failed`, `data-label-autosave-saved`, `data-label-autosave-saving`, `data-label-autosave-unsaved`, `data-label-characters-max`, `data-label-characters-one`, `data-label-characters-other`, `data-label-count`, `data-label-fullscreen`, `data-label-fullscreen-leave`, `data-label-image-alt`, `data-label-image-url`, `data-label-insert-codeblock`, `data-label-insert-image`, `data-label-insert-link`, `data-label-preview-missing`, `data-label-sanitize-failed`, `data-label-sanitizing`, `data-label-table-cell`, `data-label-table-column`, `data-label-task-done`, `data-label-text`, `data-label-too-long`, `data-label-upload-failed`, `data-label-upload-failed-status`, `data-label-upload-name`, `data-label-upload-no-url`, `data-label-upload-progress`, `data-label-uploading`, `data-label-url`, `data-label-url-invalid`, `data-label-url-missing`, `data-label-words-one`, `data-label-words-other`, `data-mention-id`, `data-select`, `data-state`.
+Attributes it reads or writes: `data-editor`, `data-editor-autosave`, `data-editor-autosave-delay`, `data-editor-bubble`, `data-editor-cmd`, `data-editor-count`, `data-editor-cursor-caret`, `data-editor-cursor-sel`, `data-editor-cursor-sel-copy`, `data-editor-cursor-template`, `data-editor-cursors`, `data-editor-cursors-layer`, `data-editor-dialog`, `data-editor-dialog-cancel`, `data-editor-dialog-label`, `data-editor-dialog-ok`, `data-editor-field`, `data-editor-field-wrap`, `data-editor-fullscreen`, `data-editor-level`, `data-editor-max`, `data-editor-message`, `data-editor-mode`, `data-editor-new-mention`, `data-editor-peer`, `data-editor-popover`, `data-editor-preview`, `data-editor-preview-panel`, `data-editor-ready`, `data-editor-sanitize`, `data-editor-save`, `data-editor-save-retry`, `data-editor-save-text`, `data-editor-split`, `data-editor-surface`, `data-editor-table`, `data-editor-table-tools`, `data-editor-upload`, `data-editor-upload-bar`, `data-editor-upload-name`, `data-editor-upload-remove`, `data-editor-upload-template`, `data-editor-upload-thumb`, `data-editor-uploading`, `data-editor-uploads`, `data-editor-url-error`, `data-editor-view`, `data-editor-was-disabled`, `data-label-autosave-failed`, `data-label-autosave-saved`, `data-label-autosave-saving`, `data-label-autosave-unsaved`, `data-label-characters-max`, `data-label-characters-one`, `data-label-characters-other`, `data-label-count`, `data-label-fullscreen`, `data-label-fullscreen-leave`, `data-label-image-alt`, `data-label-image-url`, `data-label-insert-codeblock`, `data-label-insert-image`, `data-label-insert-link`, `data-label-name`, `data-label-preview-missing`, `data-label-sanitize-failed`, `data-label-sanitizing`, `data-label-table-cell`, `data-label-table-column`, `data-label-task-done`, `data-label-text`, `data-label-too-long`, `data-label-upload-failed`, `data-label-upload-failed-status`, `data-label-upload-name`, `data-label-upload-no-url`, `data-label-upload-progress`, `data-label-uploading`, `data-label-url`, `data-label-url-invalid`, `data-label-url-missing`, `data-label-words-one`, `data-label-words-other`, `data-mention-id`, `data-msg`, `data-msg-required`, `data-select`, `data-state`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
@@ -1970,5 +1973,5 @@ Events it fires (all bubble; `preventDefault()` on one that can be cancelled sto
 | --- | --- | --- | --- |
 | `editor:caret` |  | `start`, `end` | on the root as the caret or selection moves, for an app that sends it to others (`cursors`) |
 | `editor:save-error` |  | `status` | on the root when an autosave fails; `status` is 0 for no answer |
-| `editor:saved` |  | `value` | on the root when an autosave is stored |
+| `editor:saved` |  | `value` | on the root when an autosave is stored, and when an edit was taken back to the text already stored |
 | `editor:upload` |  | `file`, `url` | on the root when an image is stored and in the text |

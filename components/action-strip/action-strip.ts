@@ -107,6 +107,7 @@ export type ActionStripCollapse = {
 export type ActionStripProps = {
   /** Base id; derive it from the row or card key (§4). */
   id: string;
+  /** The actions, in order; the `danger` ones are drawn last, after a separator. */
   items: ActionStripItem[];
   /** Name of the group, the kebab and the sheet's heading: say which thing ("Actions for INV-2048"). */
   ariaLabel?: string;
@@ -114,7 +115,7 @@ export type ActionStripProps = {
   sheet?: string;
   /** `view.csrfToken`, for the items that `post`. */
   csrfToken?: string;
-  /** @default "_csrf" */
+  /** The hidden field's name `csrfToken` posts under. @default "_csrf" */
   csrfField?: string;
   /** Show the icons at every width, never the kebab (a toolbar with room for them). No effect with `collapse`. */
   always?: boolean;
@@ -242,7 +243,7 @@ export type ActionSheetLabels = {
 export const ACTION_SHEET_LABELS: ActionSheetLabels = { title: "Actions", close: "Close" };
 
 export type ActionSheetProps = {
-  /** @default "action-sheet" */
+  /** The `<dialog>`'s id, which a strip's `sheet` selector names. @default "action-sheet" */
   id?: string;
   /** Built-in text — see {@link ActionSheetLabels}. */
   labels?: Partial<ActionSheetLabels>;

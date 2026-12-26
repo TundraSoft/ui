@@ -20,7 +20,9 @@ carrying `data-context-menu="#<id>"` (context-menu.js). It is placed at
 the pointer, flips to stay on screen, walks its items with the arrow
 keys, Home / End and type-ahead (→ / ← for a submenu), and closes on a pick, Escape, an outside click, a scroll or a
 resize — focus returns to the element it opened on. Rendered hidden;
-without the script the browser's own context menu stays.
+without the script the browser's own context menu stays. `context-menu:open`
+and `context-menu:close` (`detail.trigger`: the element it opened on) bubble
+from it.
 
 ## Types
 
@@ -109,3 +111,10 @@ Classes defined by `components/context-menu/context-menu.css` — structural, to
 `components/context-menu/context-menu.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-context-menu`, `data-context-menu-panel`, `data-side`, `data-toggle`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `context-menu:close` |  | `trigger` | on the menu when it closes, as its exit animation starts |
+| `context-menu:open` |  | `trigger` | on the menu when it opens; `trigger` is the element it opened on |

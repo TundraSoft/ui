@@ -4,6 +4,7 @@ import { Badge } from "../../../components/badge/badge.ts";
 import { Button } from "../../../components/button/button.ts";
 import { DataTable } from "../../../components/data-table/data-table.ts";
 import { ScrollArea } from "../../../components/scroll-area/scroll-area.ts";
+import { CsrfField } from "../../../components/form/form.ts";
 import {
   sortableAttrs,
   SortableHandle,
@@ -74,14 +75,16 @@ const flows: { orientation: SortableOrientation; id: string; items: SortableItem
   { orientation: "grid", id: "cat-sortable-grid", items: plain("tile", tiles), note: "a wrapping grid of tiles" },
 ];
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "sortable",
     cases: [
       caseOf(
-        "orientation vertical — handles, items of different heights; the hidden inputs post in DOM order; fallback: Move up / Move down without the script (#cat-sortable-list in #cat-sortable-form)",
+        "orientation vertical — handles, items of different heights; the hidden inputs post in DOM order; Move up / Move down buttons on every item, with fallback also without the script (#cat-sortable-list in #cat-sortable-form)",
         html`
-          <form class="stack" id="cat-sortable-form" method="post" action="?reorder">
+          <form class="stack" id="cat-sortable-form" method="post" action="?reorder">${CsrfField({
+            token: routes.csrfToken,
+          })}
             ${SortableList({
               id: "cat-sortable-list",
               ariaLabel: "Launch checklist",
@@ -168,8 +171,8 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             { key: "due", label: "Due" },
           ],
           footer: html`<form id="cat-sortable-rows-form" method="post" action="?reorder">${
-            Button({ label: "Save order", type: "submit", size: "sm", variant: "outline" })
-          }</form>`,
+            CsrfField({ token: routes.csrfToken })
+          }${Button({ label: "Save order", type: "submit", size: "sm", variant: "outline" })}</form>`,
         }),
       ),
       caseOf(
@@ -190,7 +193,9 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       caseOf(
         "autosubmit — a drop that changes the order submits the form (#cat-sortable-auto in #cat-sortable-auto-form)",
         html`
-          <form class="cat-narrow" id="cat-sortable-auto-form" method="post" action="?reorder">${SortableList({
+          <form class="cat-narrow" id="cat-sortable-auto-form" method="post" action="?reorder">${CsrfField({
+            token: routes.csrfToken,
+          })}${SortableList({
             id: "cat-sortable-auto",
             ariaLabel: "Favourites",
             autosubmit: true,
@@ -214,7 +219,21 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               moved: "{item} is now {position} of {total}.",
               dropped: "Put down {item} at {position} of {total}.",
               cancelled: "{item} went back to {position} of {total}.",
+              moveUp: "{item}: earlier",
+              moveDown: "{item}: later",
             },
+          })}</div>
+        `,
+      ),
+      caseOf(
+        "moveButtons: false — the handle alone, for a list with another way to reorder (#cat-sortable-drag-only)",
+        html`
+          <div class="cat-narrow">${SortableList({
+            id: "cat-sortable-drag-only",
+            ariaLabel: "Drag-only order",
+            moveButtons: false,
+            name: "dragged",
+            items: plain("drag", ["North", "East", "South"]),
           })}</div>
         `,
       ),

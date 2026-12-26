@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "rule": "color-contrast",
+    "target": "lightbox__caption",
+    "reason": "False alarm (owner: components/lightbox): the caption is white on the dialog's 90% black ::backdrop, about 17:1. axe cannot see a backdrop and compares it with the page behind."
+  },
+  {
+    "rule": "scrollable-region-focusable",
+    "target": "cat-ed-suggest-.*-(slash|mention)-list",
+    "reason": "False alarm (owner: components/editor): focus stays in the text and the arrow keys move through the list (aria-activedescendant), scrolling the current option into view. axe knows that pattern on a combobox only, not on a text area."
+  }
+]

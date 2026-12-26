@@ -90,10 +90,8 @@
     }
     // clearable: the × shows while there is something to clear.
     const clear = select.querySelector("[data-select-clear]");
-    if (clear) {
-      clear.hidden = !picked || !value || native.disabled;
-      clear.disabled = native.disabled;
-    }
+    if (clear) clear.disabled = native.disabled;
+    showClear(select, picked && value);
     const slot = select.querySelector("[data-select-lead]");
     if (slot) {
       const lead = picked?.querySelector(".combobox__option-lead");
@@ -213,16 +211,15 @@
     mirror(native);
   });
   // clearable: the × empties the field, like picking the placeholder.
-  document.addEventListener("click", (event) => {
-    const clear = event.target.closest?.("[data-select-clear]");
-    const select = clear?.closest("[data-select]");
-    const native = select?.querySelector(NATIVE);
-    if (!native || clear.disabled) return;
-    const u = ui(select);
-    shut(u);
-    native.value = "";
-    fire(native);
-    u?.input?.focus({ preventScroll: true });
+  const showClear = globalThis.uiPicker.clearable("[data-select]", {
+    button: "[data-select-clear]",
+    clear: (select) => {
+      const native = select.querySelector(NATIVE);
+      shut(ui(select));
+      native.value = "";
+      fire(native);
+    },
+    focus: (select) => ui(select)?.input,
   });
 
   // A form reset puts the native control back without a `change`.

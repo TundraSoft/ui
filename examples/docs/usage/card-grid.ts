@@ -22,8 +22,8 @@ export const usage: Record<string, UsageExample[]> = {
               data-confirm="They stop redirecting at once.">Delete</button>
           `,
           items: [
-            { key: "launch", label: "Launch post", title: "Launch post", subtitle: "brv.ly/launch" },
-            { key: "price", label: "Pricing page", title: "Pricing page", subtitle: "brv.ly/price" },
+            { key: "launch", label: "Launch post", title: "Launch post", subtitle: "lnk.test/launch" },
+            { key: "price", label: "Pricing page", title: "Pricing page", subtitle: "lnk.test/price" },
           ],
         }),
     },

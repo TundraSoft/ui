@@ -50,7 +50,7 @@ export type PresenceProps = {
   users?: readonly PresenceUser[];
   /** Avatars shown before the rest fold into "+N". @default 5 */
   max?: number;
-  /** @default "md" */
+  /** The size of the avatars. @default "md" */
   size?: AvatarSize;
   /** Names the group instead of its own "N people here" summary. */
   ariaLabel?: string;

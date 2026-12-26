@@ -47,6 +47,7 @@ export const ACTIVITY_HEATMAP_LABELS: ActivityHeatmapLabels = {
 export type ActivityDay = {
   /** ISO date, `YYYY-MM-DD`. */
   date: string;
+  /** How many things happened that day; a negative number counts as zero. */
   count: number;
 };
 
@@ -90,6 +91,7 @@ export type ActivityHeatmapProps = {
   entrance?: boolean;
   /** Built-in text; see `ActivityHeatmapLabels`. */
   labels?: Partial<ActivityHeatmapLabels>;
+  /** Extra attributes on the root; a `class` merges, and the component's own attributes win. */
   attrs?: Attrs;
 };
 

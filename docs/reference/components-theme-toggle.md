@@ -46,11 +46,11 @@ The words a `ThemeToggle` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
+| `id` | `string` |  |  | The button's `id`. |
 | `text` | `boolean` |  |  | Show words beside the icon that say what a click does ("Dark mode" while light, "Light mode" while dark); they are the button's name, so it carries no `aria-pressed`. Without it the toggle is an icon button named `labels.name`, `aria-pressed` while dark mode is on. |
-| `transition` | `ThemeTransition` |  | `"fade"` |  |
-| `variant` | `ButtonVariant` |  | `"ghost"` |  |
-| `size` | `ButtonSize` |  | `"md"` |  |
+| `transition` | `ThemeTransition` |  |  | How this button's switch plays (`data-theme-transition`, see [`ThemeTransition`](#themetransition)), whatever the page asks for. Without it the nearest `data-theme-transition` around the button decides, and with none it fades. |
+| `variant` | `ButtonVariant` |  | `"ghost"` | The button's look, as `Button`'s `variant`. |
+| `size` | `ButtonSize` |  | `"md"` | The button's size. |
 | `labels` | `Partial<ThemeToggleLabels>` |  |  | Built-in text, any subset replaced (see [`ThemeToggleLabels`](#themetogglelabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the button; a `class` merges. |
 

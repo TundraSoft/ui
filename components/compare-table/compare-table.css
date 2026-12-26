@@ -296,7 +296,7 @@
 }
 
 .compare-table__hint:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 

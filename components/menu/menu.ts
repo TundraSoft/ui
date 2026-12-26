@@ -4,7 +4,7 @@ import { cx } from "../../shared/classnames.ts";
 import { Icon, isIconName } from "../../shared/icons.ts";
 import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 import { type ActionConfirm, confirmAttrs } from "../action-strip/action-strip.ts";
-import { Badge, type BadgeTone } from "../badge/badge.ts";
+import { badgeOf, type BadgeTone } from "../badge/badge.ts";
 import { shortcutAttrs, ShortcutKeys } from "../shortcuts/shortcuts.ts";
 
 /**
@@ -38,6 +38,7 @@ export type MenuItem = ActionConfirm & {
    * items ignore it (an id for the link or button goes in `attrs`).
    */
   id?: string;
+  /** The item's text. */
   label: string | Html;
   /**
    * Where the item goes. On a parent the link and a disclosure button stand
@@ -52,6 +53,7 @@ export type MenuItem = ActionConfirm & {
   icon?: string | Html;
   /** The current page (`aria-current="page"`). */
   active?: boolean;
+  /** The entries of a submenu, which makes the item a parent. */
   children?: MenuItem[];
   /** Render a parent with its sublist open (e.g. the section the current
    * page lives in). menu.js also opens it when a child matches the URL. */
@@ -88,7 +90,7 @@ export type MenuItem = ActionConfirm & {
   /** A rule between groups; every other field is ignored. Use {@link MENU_SEPARATOR}. */
   separator?: boolean;
   /**
-   * A keyboard shortcut (`"⌘+E"`, `"g i"`): drawn as `ShortcutKeys` at the
+   * A keyboard shortcut (`"mod+E"`, `"g i"`): drawn as `ShortcutKeys` at the
    * row's end and bound through `shortcutAttrs({ activate: true })`, so
    * typing it presses the item — even while its menu is closed — and the
    * page's `?` dialog lists it.
@@ -131,6 +133,7 @@ export type MenuLabels = {
 export const MENU_LABELS: MenuLabels = { submenu: "{label} submenu", current: "current section" };
 
 export type MenuProps = {
+  /** The entries, in order. */
   items: MenuItem[];
   /**
    * Base for the sublist ids (`<id>-sub-<index path>`). Deterministic —
@@ -162,11 +165,8 @@ export type MenuProps = {
 type Ctx = { menu: boolean; labels: MenuLabels; csrfToken?: string; csrfField?: string };
 
 function renderBadge(item: MenuItem): Html | "" {
-  if (item.badge === undefined || item.badge === "") return "";
-  const content = typeof item.badge === "string" || typeof item.badge === "number"
-    ? Badge({ label: String(item.badge), tone: item.badgeTone ?? "neutral" })
-    : item.badge;
-  return html`<span class="menu__badge">${content}</span>`;
+  const content = badgeOf(item.badge, item.badgeTone);
+  return content && html`<span class="menu__badge">${content}</span>`;
 }
 
 function linkClass(item: MenuItem, extra?: string): string {

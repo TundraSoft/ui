@@ -26,9 +26,6 @@
   max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
   z-index: var(--z-dropdown);
   padding: var(--space-2);
-  /* A hovered row sets this for its own buttons; a menu inside the row
-     keeps the menu's hover ground. */
-  --btn-ghost-hover-ground: initial;
   /* A long menu scrolls inside the panel, under a search box that stays. */
   display: flex;
   flex-direction: column;
@@ -148,4 +145,11 @@ html:not(.js) .dropdown__search {
   position: fixed;
   inset-inline: auto;
   margin-top: 0;
+}
+
+/* A touch screen: the search box is a field like any other. */
+@media (pointer: coarse) {
+  .dropdown__search {
+    height: var(--control-height-lg-base);
+  }
 }

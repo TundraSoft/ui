@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
-import { Count } from "../badge/badge.ts";
+import { badgeOf, type BadgeTone, Count } from "../badge/badge.ts";
 
 /**
  * Where the tab list sits. `"vertical"` puts it beside the panels from
@@ -38,8 +38,10 @@ type TabExtras = {
   count?: number | string | Html;
   /** The exact figure as a tooltip when `count` is rounded. */
   countTitle?: string;
-  /** After the label: a plan or status `Badge`. */
-  badge?: Html;
+  /** After the label, a plan or a status: a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. */
+  badge?: string | number | Html;
+  /** The tone of a text or number `badge`; an `Html` one keeps its own. @default "neutral" */
+  badgeTone?: BadgeTone;
 };
 
 /** Icon, label, count and badge, in that order: one markup for both strips. */
@@ -52,7 +54,7 @@ const tabContent = (item: TabExtras & { label: string | Html }): Html =>
         attrs: { class: "tabs__count" },
       })}
     `
-  }${item.badge ?? ""}`;
+  }${badgeOf(item.badge, item.badgeTone)}`;
 
 export type TabItem = TabExtras & {
   /** Page-unique: becomes `tab-<id>` / `panel-<id>`, and the `#tab-<id>`
@@ -76,13 +78,13 @@ export type TabsProps = {
   items: TabItem[];
   /** The selected tab's id. @default the first tab that is not disabled */
   active?: string;
-  /** @default "horizontal" */
+  /** Where the strip sits, see {@link TabsOrientation}. @default "horizontal" */
   orientation?: TabsOrientation;
-  /** @default "underline" */
+  /** How the selected tab is marked, see {@link TabsVariant}. @default "underline" */
   variant?: TabsVariant;
-  /** @default "glide" */
+  /** How the mark moves to a newly selected tab, see {@link TabsIndicator}. @default "glide" */
   indicator?: TabsIndicator;
-  /** @default "md" */
+  /** The strip's size, see {@link TabsSize}. @default "md" */
   size?: TabsSize;
   /** The tab list's accessible name, when no heading beside it names it. */
   ariaLabel?: string;
@@ -199,11 +201,11 @@ export type TabLinksProps = {
    * page); below that they are the horizontal strip. @default "horizontal"
    */
   orientation?: TabsOrientation;
-  /** @default "underline" */
+  /** How the selected tab is marked, see {@link TabsVariant}. @default "underline" */
   variant?: TabsVariant;
-  /** @default "glide" */
+  /** How the mark moves to a newly selected tab, see {@link TabsIndicator}. @default "glide" */
   indicator?: TabsIndicator;
-  /** @default "md" */
+  /** The strip's size, see {@link TabsSize}. @default "md" */
   size?: TabsSize;
   /** Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). */
   listAttrs?: Attrs;

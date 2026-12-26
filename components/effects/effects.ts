@@ -169,8 +169,9 @@ export type SwipeActionTone = Tone;
 export type SwipeAction = ActionConfirm & {
   /** The visible word, under the icon. */
   label: string;
+  /** An icon above the label, a kit icon name or your own `Html`. */
   icon?: IconSlot;
-  /** @default "neutral" */
+  /** The button's colour. @default "neutral" */
   tone?: SwipeActionTone;
   /** A link: the action navigates. */
   href?: string;
@@ -194,7 +195,7 @@ export type SwipeRowProps = {
   content: Html;
   /** The row's id — needed with `action`, whose reply replaces `#id`. */
   id?: string;
-  /** @default "li" */
+  /** The row's element: `li` inside a list, `div` elsewhere. @default "li" */
   tag?: "li" | "div";
   /** What the row is, for the × button's name ("Dismiss {item}"). */
   item?: string;
@@ -216,7 +217,7 @@ export type SwipeRowProps = {
   action?: string;
   /** The CSRF token for the `action` form. */
   csrfToken?: string;
-  /** @default "_csrf" */
+  /** The hidden field's name `csrfToken` posts under. @default "_csrf" */
   csrfField?: string;
   /** Built-in text, any subset replaced (see {@link SwipeLabels}). */
   labels?: Partial<SwipeLabels>;

@@ -210,7 +210,7 @@ export type InboxProps = {
   csrfToken?: string;
   /** The CSRF field's name. @default "_csrf" */
   csrfField?: string;
-  /** @default "popover" */
+  /** Whether the inbox opens from a bell or sits in the page, see {@link InboxPanel}. @default "popover" */
   panel?: InboxPanel;
   /** Popover: render it open. */
   open?: boolean;

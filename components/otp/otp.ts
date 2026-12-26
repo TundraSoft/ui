@@ -39,7 +39,7 @@ export const OTP_LABELS: OtpLabels = {
 export type OtpState = "checking" | "ok" | "bad";
 
 export type OtpProps = {
-  /** Required: cells are `<id>-1 … <id>-N`, the label targets the first. */
+  /** Required: cells are `<id>-1 … <id>-N` (a click on the label focuses the first), the field that posts is `<id>-value`. */
   id: string;
   /** The submitted field — ONE value, the joined code. */
   name: string;
@@ -47,6 +47,7 @@ export type OtpProps = {
   length?: number;
   /** Prefilled code (e.g. re-rendered after a failed attempt). */
   value?: string;
+  /** The visible label above the cells. */
   label?: string | Html;
   /**
    * Accessible name of the cell group when there is no visible `label`
@@ -83,7 +84,9 @@ export type OtpProps = {
   mode?: "numeric" | "alphanumeric";
   /** Visual separator after every `groups` cells, e.g. 3 → `123 · 456`. */
   groups?: number;
+  /** Focuses the first cell when the page loads. Without the script the cells are not shown, and nothing is focused. */
   autofocus?: boolean;
+  /** Disables the cells and the field that posts the code, so nothing is posted. */
   disabled?: boolean;
   /** Submit the surrounding form as soon as every cell is filled. */
   autosubmit?: boolean;
@@ -105,6 +108,7 @@ export type OtpProps = {
   resend?: ResendProps;
   /** Built-in text; see `OtpLabels`. */
   labels?: Partial<OtpLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

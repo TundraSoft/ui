@@ -202,9 +202,33 @@ const axeAllow: AxeAllow[] = JSON.parse(await readTextFile("examples/tests/axe-a
 const axeAllowed = (rule: string, target: string) =>
   axeAllow.find((a) => a.rule === rule && new RegExp(a.target).test(target));
 type AxeViolation = { id: string; impact: string; help: string; nodes: { target: string[] }[] };
+/**
+ * axe, with the scroll shadows off for as long as it runs. axe does not judge the contrast of text over a gradient,
+ * and says nothing about it: a scroll box that hints at more content (`scroll-shadow-*` in styles/mixins.css, known by
+ * its `local` layers) would hide all its text from the scan. Only the picture goes; the ground colour stays.
+ */
+async function addAxe(page: Page): Promise<void> {
+  await page.addScriptTag({ content: axeSource });
+  await page.evaluate(() => {
+    // deno-lint-ignore no-explicit-any
+    const axe = (globalThis as any).axe;
+    const run = axe.run.bind(axe);
+    axe.run = async (...args: unknown[]) => {
+      const boxes = [...document.querySelectorAll<HTMLElement>("body, body *")].filter((el) =>
+        getComputedStyle(el).backgroundAttachment.includes("local")
+      ).map((el) => ({ el, was: el.style.backgroundImage }));
+      boxes.forEach(({ el }) => el.style.setProperty("background-image", "none", "important"));
+      try {
+        return await run(...args);
+      } finally {
+        boxes.forEach(({ el, was }) => el.style.backgroundImage = was);
+      }
+    };
+  });
+}
 
 async function axePass(page: Page, file: string): Promise<void> {
-  await page.addScriptTag({ content: axeSource });
+  await addAxe(page);
   const violations = await page.evaluate(async () => {
     // deno-lint-ignore no-explicit-any
     const axe = (globalThis as any).axe;
@@ -282,7 +306,7 @@ async function go(page: Page, name: string): Promise<void> {
 }
 
 /**
- * The fixes from the Outsmart Markets rebuild and the Brevily asks
+ * The fixes from the Outsmart Markets rebuild and the downstream asks
  * (issues #63–#72, 2026-10-19): page rules a host cannot override,
  * data-theme-default, the search InputIcon, a Segmented that scrolls
  * inside itself, the accordion's type, chart number formats, Slider
@@ -646,17 +670,17 @@ async function outsmartFixes(page: Page, group: string): Promise<void> {
 }
 
 /**
- * Found designing Brevily's website and console on 0.25.0: a sideways
+ * Found designing A downstream website and console on 0.25.0: a sideways
  * ScrollArea must not trap a vertical wheel, ScrollSpy must read the
  * resolved scroll padding (a theme's calc() token parsed to 0), and an
  * end/start Sheet must be a bottom sheet on a phone.
  */
-async function brevilyDesignFixes(group: string): Promise<void> {
+async function downstreamDesignFixes(group: string): Promise<void> {
   const open = async (name: string, width: number) => {
     const p = await browser.newPage();
     await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
     await p.setViewport({ width, height: 800 });
-    p.on("pageerror", (e) => fail(`${fileOf(name)} (brevily): pageerror: ${e}`));
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (downstream): pageerror: ${e}`));
     await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
     return p;
   };
@@ -788,7 +812,7 @@ async function brevilyDesignFixes(group: string): Promise<void> {
     await t.keyboard.press("Escape");
     await pause(400);
     // Axe on the pinned tables, with the box scrolled.
-    await t.addScriptTag({ content: axeSource });
+    await addAxe(t);
     const pinAxe = await t.evaluate(async () => {
       // deno-lint-ignore no-explicit-any
       const axe = (globalThis as any).axe;
@@ -1314,6 +1338,8 @@ async function brevilyDesignFixes(group: string): Promise<void> {
     p.on("pageerror", (e) => fail(`${fileOf("collapsible")} (deep link): pageerror: ${e}`));
     await p.evaluateOnNewDocument(() => {
       document.addEventListener("DOMContentLoaded", () => {
+        // Room below: the examples end the page, so it could not scroll this row to the top.
+        document.body.style.paddingBottom = "100vh";
         const row = document.getElementById("cat-faq-cancel") as HTMLDetailsElement | null;
         (globalThis as { atReady?: unknown }).atReady = row && {
           open: row.open,
@@ -1424,6 +1450,8 @@ async function brevilyDesignFixes(group: string): Promise<void> {
     // A theme's calc() token: 80px. The Usage heading sits just under it.
     const current = await p.evaluate(async () => {
       document.documentElement.style.setProperty("--scroll-padding-top", "calc(64px + 1rem)");
+      // Room below, so the page can scroll the heading up to it.
+      document.body.style.paddingBottom = "100vh";
       const h = document.getElementById("cat-spy-usage")!;
       scrollTo({ top: h.getBoundingClientRect().top + scrollY - 82, behavior: "instant" });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -1437,7 +1465,7 @@ async function brevilyDesignFixes(group: string): Promise<void> {
 
   if (group === "navigation") {
     // Sidebar head/sections/foot/navLabel and the edge collapse toggle (the
-    // Brevily console's hand-written sidebar, as props).
+    // a downstream console's hand-written sidebar, as props).
     const p = await open("sidebar", 1280);
     const read = () =>
       p.evaluate(() => {
@@ -2072,7 +2100,7 @@ async function navSidebarRound4(group: string): Promise<void> {
 }
 
 /**
- * brevily-design's asks moving to 0.27.0 (2026-10-30): a MenuItem badge
+ * A downstream design session's asks moving to 0.27.0 (2026-10-30): a MenuItem badge
  * that stays out of the rail's tooltip and flyout title, a chart box that
  * is its height before the engine draws, Select sizes, Input inputmode.
  */
@@ -2203,7 +2231,7 @@ async function designAsks(group: string): Promise<void> {
 }
 
 /**
- * The playbook review of the Brevily website (2026-10-30): titles that
+ * The playbook review of a downstream website (2026-10-30): titles that
  * read as titles in prose and on plan cards, Reveal never hiding text by
  * default, ScrollSteps' stage agreeing with the text on screen, and a
  * Hero that fills the first screen.
@@ -2458,7 +2486,7 @@ async function playbookAsks(group: string): Promise<void> {
         `marketing: Tab reached something off screen in ScrollSteps at ${width}: ${visited}`,
       );
       // axe on this section at this width (aria-hidden-focus is a wcag2a rule).
-      await d.addScriptTag({ content: axeSource });
+      await addAxe(d);
       const axeIds = await d.evaluate(async () => {
         // deno-lint-ignore no-explicit-any
         const result = await (globalThis as any).axe.run("#cat-scroll-steps-ids", {
@@ -2737,7 +2765,7 @@ async function playbookAsks(group: string): Promise<void> {
 }
 
 /**
- * The Brevily UI audit (psionic-ventures/brevily#314, 2026-11-30): ScrollSteps
+ * A downstream app's UI audit (2026-11-30): ScrollSteps
  * `transition: "fade-in"`, Reveal after a jump, Figure `clip: false`,
  * RowActions `display: "menu"`, chart legend names and integer ticks, the
  * sidebar drawer's resize and close button. One block per page.
@@ -4086,7 +4114,10 @@ async function explorerChecks(group: string): Promise<void> {
     view: el.getAttribute("data-view"),
     pressed: el.querySelector('[data-explorer-view="grid"]')?.getAttribute("aria-pressed"),
     body: getComputedStyle(el.querySelector("tbody")!).display,
-    head: el.querySelector("thead")!.getBoundingClientRect().height,
+    // The headings are out of sight; the select-all cell beside them is not (decision 14).
+    head: Math.max(
+      ...[...el.querySelectorAll("thead th:not(.data-table__select)")].map((th) => th.getBoundingClientRect().height),
+    ),
   }));
   check(
     grid.view === "grid" && grid.pressed === "true" && grid.body === "grid" && grid.head <= 1,
@@ -4107,9 +4138,15 @@ async function explorerChecks(group: string): Promise<void> {
   // Right-click opens the row's own ⋮ menu, with the quick action at its top.
   const row = await p.$(`${root_} tr[data-row-key="budget"]`);
   await row!.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  // The scroll's own event comes a frame later; a menu that opened before it would be closed by it.
+  await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))));
   const box = await row!.boundingBox();
   await p.mouse.click(box!.x + 300, box!.y + box!.height / 2, { button: "right" });
-  await pause(300);
+  await p.waitForFunction(
+    (selector) => document.querySelector(selector)?.getAttribute("aria-expanded") === "true",
+    { timeout: 2000 },
+    `${root_} tr[data-row-key="budget"] [data-row-actions]`,
+  ).catch(() => {});
   const menu = await p.$eval(`${root_} tr[data-row-key="budget"] [data-row-actions]`, (trigger) => {
     const panel = document.querySelector(trigger.getAttribute("data-row-actions")!) as HTMLElement;
     return {
@@ -4350,7 +4387,8 @@ async function issueAsks(group: string): Promise<void> {
           plan: form.querySelector<HTMLSelectElement>("#cat-mr-plan-native")!.value,
           planShown: text("#cat-mr-plan [data-select-text]"),
           date: form.querySelector<HTMLInputElement>("#cat-mr-start [data-datepicker-start]")!.value,
-          dateShown: text("#cat-mr-start [data-datepicker-label]"),
+          dateShown: [...form.querySelectorAll<HTMLInputElement>("#cat-mr-start [data-datepicker-part]")]
+            .map((part) => part.value).join("/"),
           time: form.querySelector<HTMLInputElement>("#cat-mr-at-value")!.value,
           hour: form.querySelector<HTMLInputElement>("#cat-mr-at")!.value,
         };
@@ -4735,24 +4773,24 @@ async function reviewFixes(group: string): Promise<void> {
     const dp = await open("datepicker");
     const picker = (id: string) =>
       dp.$eval(`#${id}`, (el) => {
-        const trigger = el.querySelector<HTMLElement>("[data-datepicker-trigger]")!;
+        const first = el.querySelector<HTMLInputElement>("[data-datepicker-part]")!;
         const field = el.closest(".form-field")!;
         const input = el.querySelector<HTMLInputElement>("[data-datepicker-start]")!;
         return {
-          invalid: trigger.getAttribute("aria-invalid"),
-          border: getComputedStyle(trigger).borderTopColor,
+          invalid: first.getAttribute("aria-invalid"),
+          border: getComputedStyle(el.querySelector(".datepicker__field")!).borderTopColor,
           error: field.querySelector(".form-field__error")?.textContent ?? null,
-          describedBy: trigger.getAttribute("aria-describedby"),
-          focused: document.activeElement === trigger,
+          describedBy: first.getAttribute("aria-describedby"),
+          focused: document.activeElement === first,
+          refused: first.validationMessage,
           type: input.type,
-          shown: getComputedStyle(input).display,
           value: input.value,
         };
       });
     const resting = await picker("cat-dp-req");
     check(
-      resting.type === "date" && resting.shown === "none" && resting.invalid === null,
-      `forms: a required picker's field must stay a (hidden) date input (${JSON.stringify(resting)})`,
+      resting.type === "hidden" && resting.refused === "Pick a start date." && resting.invalid === null,
+      `forms: a required picker's first part must hold the message, unsaid (${JSON.stringify(resting)})`,
     );
     const urlBefore = dp.url();
     await dp.click("#cat-dp-form button[type=submit]");
@@ -4773,13 +4811,13 @@ async function reviewFixes(group: string): Promise<void> {
       `forms: picking a date leaves the required error up (${JSON.stringify(picked)})`,
     );
 
-    // In a plain form the browser's own check is taken over: same message
-    // slot, the submit stays blocked; a start without an end is not enough.
+    // In a plain form the browser refuses the submit and says the same words
+    // on the first part; a start without an end is not enough.
     await dp.click("#cat-dp-plain button[type=submit]");
     await pause();
     const plain = await picker("cat-dp-req-range");
     check(
-      dp.url() === urlBefore && plain.invalid === "true" && plain.error === "Pick the dates of the stay.",
+      dp.url() === urlBefore && plain.focused && plain.refused === "Pick the dates of the stay.",
       `forms: a required range in a plain form is not reported on the picker (${JSON.stringify(plain)})`,
     );
     await dp.click("#cat-dp-req-range [data-datepicker-trigger]");
@@ -4788,15 +4826,15 @@ async function reviewFixes(group: string): Promise<void> {
     await dp.$$eval(dayButtons, (els) => (els[9] as HTMLElement).click());
     await pause();
     const half = await dp.$eval(
-      "#cat-dp-req-range [data-datepicker-start]",
+      "#cat-dp-req-range [data-datepicker-part]",
       (el) => (el as HTMLInputElement).validationMessage,
     );
-    check(half === "Pick an end date.", `forms: a required range with no end counts as answered ("${half}")`);
+    check(half === "Enter the end date.", `forms: a required range with no end counts as answered ("${half}")`);
     await dp.$$eval(dayButtons, (els) => (els[12] as HTMLElement).click());
     await pause(400);
     const whole = await picker("cat-dp-req-range");
     check(
-      whole.invalid === null && whole.error === null,
+      whole.refused === "" && whole.error === null,
       `forms: a complete required range still shows its error (${JSON.stringify(whole)})`,
     );
     await dp.close();
@@ -7320,6 +7358,8 @@ async function sectionCompareLogoChat(group: string): Promise<void> {
         // deno-lint-ignore no-explicit-any
         const probe = (globalThis as any).uiProbe as Probe;
         const image = img as HTMLImageElement;
+        // A lazy image far below the fold never loads, and decode() then never settles.
+        image.scrollIntoView({ block: "center", behavior: "instant" });
         await image.decode();
         const filter = getComputedStyle(image).filter;
         const canvas = document.createElement("canvas");
@@ -7348,6 +7388,7 @@ async function sectionCompareLogoChat(group: string): Promise<void> {
       const shades = (sel: string) =>
         p.$eval(sel, async (img) => {
           const image = img as HTMLImageElement;
+          image.scrollIntoView({ block: "center", behavior: "instant" });
           await image.decode();
           const style = getComputedStyle(image);
           const canvas = document.createElement("canvas");
@@ -8923,7 +8964,7 @@ async function sectionFiveFixes(group: string): Promise<void> {
     }, render(Form({ id: "s5-auto", autosubmit: true, content: Input({ type: "date", id: "s5-date", name: "day" }) })));
     await pause(50);
     await p.$eval("#s5-auto", (el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
-    await p.click("#s5-auto .datepicker__trigger");
+    await p.click("#s5-auto [data-datepicker-trigger]");
     await pause(300);
     await p.click("#s5-auto .datepicker__panel button[data-day]:not([disabled])");
     await pause(100);
@@ -9273,10 +9314,10 @@ async function sectionFiveFixes(group: string): Promise<void> {
     const stays = await p.$eval("#tp-basic", (hour) => {
       const root = hour.closest("[data-timepicker]")!;
       const toggle = root.querySelector("[data-timepicker-toggle]")!;
-      const was = root.classList.contains("timepicker--open");
+      const was = root.classList.contains("is-open");
       toggle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
       (document.activeElement as HTMLElement).blur();
-      return { was, now: root.classList.contains("timepicker--open") };
+      return { was, now: root.classList.contains("is-open") };
     });
     check(
       stays.was && stays.now,
@@ -9391,7 +9432,7 @@ async function labelsAndTemplates(group: string): Promise<void> {
       drawn.first === "1 October 2026" && drawn.outside === 4,
     `forms: DatePicker must draw a month from the template's day cell (${say(drawn)})`,
   );
-  // The names, the word order and the placeholder are the root's labels.
+  // The names, the word order and the messages are the root's labels.
   const worded = await dp.evaluate(() => {
     const picker = document.getElementById("cat-dp-1")!;
     const list = (prefix: string) => Array.from({ length: 12 }, (_, i) => `${prefix}${i + 1}`).join("|");
@@ -9401,30 +9442,31 @@ async function labelsAndTemplates(group: string): Promise<void> {
     picker.setAttribute("data-label-day", "{month}/{day}/{year}");
     picker.setAttribute("data-label-date", "{year} {month} {day}");
     picker.setAttribute("data-label-heading", "{year}: {month}");
-    picker.setAttribute("data-label-placeholder", "Choisir");
     picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
     const heading = picker.querySelector(".datepicker__month")!.textContent;
     const day = picker.querySelector<HTMLElement>('[data-day="2026-11-05"]')!;
     const name = day.getAttribute("aria-label");
     day.click();
-    const trigger = picker.querySelector<HTMLElement>("[data-datepicker-trigger]")!;
-    const text = () => picker.querySelector("[data-datepicker-label]")!.textContent;
-    const picked = { text: text(), name: trigger.getAttribute("aria-label") };
-    picker.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "" } }));
-    return { heading, name, picked, cleared: { text: text(), name: trigger.getAttribute("aria-label") } };
+    const month = picker.querySelector('[data-datepicker-part="month"]')!.getAttribute("aria-valuetext");
+    picker.setAttribute("data-datepicker-min", "2026-11-06");
+    picker.setAttribute("data-label-min", "Pas avant {min}");
+    picker.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
+    const early = picker.querySelector<HTMLInputElement>("[data-datepicker-part]")!.validationMessage;
+    return { heading, name, month, early };
   });
   check(
-    worded.heading === "2026: M11" && worded.name === "M11/5/2026" && worded.picked.text === "2026 m11 5" &&
-      worded.picked.name === null && worded.cleared.text === "Choisir" && worded.cleared.name === "Choisir",
+    worded.heading === "2026: M11" && worded.name === "M11/5/2026" && worded.month === "11, M11" &&
+      worded.early === "Pas avant 2026 m11 6",
     `forms: DatePicker must word what it writes from its data-label-* (${say(worded)})`,
   );
   const ranged = await dp.evaluate(() => {
     const picker = document.getElementById("cat-dp-2")!;
-    picker.setAttribute("data-label-end", "Fin");
+    picker.setAttribute("data-datepicker-required", "");
+    picker.setAttribute("data-label-end-missing", "Fin ?");
     picker.querySelector<HTMLElement>('[data-day="2026-09-10"]')!.click();
-    return picker.querySelector("[data-datepicker-label]")!.textContent;
+    return picker.querySelector<HTMLInputElement>("[data-datepicker-part]")!.validationMessage;
   });
-  check(ranged === "10 Sep 2026 – Fin", `forms: a range's trigger must use data-label-end (${ranged})`);
+  check(ranged === "Fin ?", `forms: a range's missing end must use data-label-end-missing (${ranged})`);
   // Week mode: the row is a clone too, its number cell first.
   const weekly = await dp.evaluate(() => {
     const picker = document.getElementById("cat-dp-week")!;
@@ -9465,7 +9507,7 @@ async function labelsAndTemplates(group: string): Promise<void> {
     const picker = document.getElementById("cat-dp-1")!;
     const read = () => ({
       heading: picker.querySelector(".datepicker__month")!.textContent,
-      trigger: picker.querySelector("[data-datepicker-label]")!.textContent,
+      month: picker.querySelector('[data-datepicker-part="month"]')!.getAttribute("aria-valuetext"),
       day: picker.querySelector('[data-day="2026-09-14"]')?.getAttribute("aria-label"),
       weekdays: [...picker.querySelectorAll(".datepicker__weekday")].map((el) => el.textContent).join(""),
     });
@@ -9480,7 +9522,7 @@ async function labelsAndTemplates(group: string): Promise<void> {
       fixed,
       expected: {
         heading: format({ month: "long", year: "numeric" }, Date.UTC(2026, 8, 15)),
-        trigger: format({ day: "numeric", month: "short", year: "numeric" }, Date.UTC(2026, 8, 14)),
+        month: `9, ${format({ month: "long" }, Date.UTC(2026, 8, 14))}`,
         day: format({ day: "numeric", month: "long", year: "numeric" }, Date.UTC(2026, 8, 14)),
         weekdays: Array.from({ length: 7 }, (_, i) => format({ weekday: "narrow" }, Date.UTC(2001, 0, 1 + i))).join(""),
       },
@@ -9501,17 +9543,25 @@ async function labelsAndTemplates(group: string): Promise<void> {
   });
   const british = await gb.evaluate(() => {
     const picker = document.getElementById("cat-dp-1")!;
-    const before = picker.querySelector("[data-datepicker-label]")!.textContent;
+    const said = () => {
+      picker.setAttribute("data-datepicker-min", "2026-09-21");
+      picker.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
+      const text = picker.querySelector<HTMLInputElement>("[data-datepicker-part]")!.validationMessage;
+      picker.removeAttribute("data-datepicker-min");
+      picker.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
+      return text;
+    };
+    const before = said();
     picker.querySelector<HTMLElement>('[data-day="2026-09-20"]')!.click();
     return {
       lang: document.documentElement.lang,
       before,
-      after: picker.querySelector("[data-datepicker-label]")!.textContent,
+      after: [...picker.querySelectorAll<HTMLInputElement>("[data-datepicker-part]")].map((el) => el.value).join("/"),
       heading: picker.querySelector(".datepicker__month")!.textContent,
     };
   });
   check(
-    british.lang === "en-GB" && british.before === "14 Sep 2026" && british.after === "20 Sep 2026" &&
+    british.lang === "en-GB" && british.before === "Pick 21 Sep 2026 or later." && british.after === "20/09/2026" &&
       british.heading === "September 2026",
     `forms: an English page keeps the template's month names (${say(british)})`,
   );
@@ -10666,7 +10716,7 @@ async function tableFeatures(group: string): Promise<void> {
 }
 
 /**
- * The pieces added for the Brevily console (2026-10-04): column and cell
+ * The pieces added for a downstream console (2026-10-04): column and cell
  * attributes, per-row selection, select-all, POST row actions, the
  * confirmation dialog, an open-on-arrival modal, a Select that never
  * blocks implicit submission, autosubmit, copy, counts, link tabs, the
@@ -11009,15 +11059,15 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
     await go(page, "datetimepicker");
     // DateTimePicker({ clearable })
     const clearBefore = await page.$eval(
-      "#dtp-clear [data-datetime-clear]",
+      "#dtp-clear [data-datepicker-clear]",
       (el) => (el as HTMLElement).offsetParent !== null,
     );
-    await clickIn("#dtp-clear [data-datetime-clear]");
+    await clickIn("#dtp-clear [data-datepicker-clear]");
     await pause();
     const cleared = await page.$eval("#dtp-clear", (el) => ({
       whole: (el.querySelector("[data-datetime-value]") as HTMLInputElement).value,
       date: (el.querySelector("[data-datepicker-start]") as HTMLInputElement).value,
-      button: (el.querySelector("[data-datetime-clear]") as HTMLElement).hidden,
+      button: (el.querySelector("[data-datepicker-clear]") as HTMLElement).hidden,
     }));
     check(
       clearBefore && cleared.whole === "" && cleared.date === "" && cleared.button,
@@ -11446,7 +11496,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
       };
     });
     check(
-      iconOnly.text === "brv_ak_7f2c" && iconOnly.name === "Copy key id" && iconOnly.visibleText === "" &&
+      iconOnly.text === "acme_ak_7f2c" && iconOnly.name === "Copy key id" && iconOnly.visibleText === "" &&
         iconOnly.hidden && iconOnly.icon && iconOnly.check,
       `actions: icon-only CopyButton (${JSON.stringify(iconOnly)})`,
     );
@@ -11883,25 +11933,23 @@ async function formsBatch(group: string): Promise<void> {
       `repeater: a new row's pickers and slider set themselves up (before ${json(before)}, after ${json(after)})`,
     );
     check(focus, "repeater: focus lands on a visible field of the new row");
-    // A FormField label names, and focuses, the date picker's trigger (it
+    // A FormField label names, and focuses, the date picker's first part (it
     // points at the picker's root, which a label cannot reach by itself).
     const labelled = await sp.evaluate(() =>
       ["shifts-0-day", "shifts-1-day"].map((id) => {
         const label = document.querySelector<HTMLLabelElement>(`label[for="${id}"]`)!;
-        const trigger = document.getElementById(`${id}-trigger`)!;
+        const first = document.getElementById(`${id}-day`)!;
         label.click();
         return {
-          by: trigger.getAttribute("aria-labelledby"),
+          by: first.getAttribute("aria-labelledby"),
           labelId: label.id,
-          focused: document.activeElement === trigger,
+          focused: document.activeElement === first,
         };
       })
     );
     check(
-      labelled.every((l) =>
-        l.labelId && l.by === `${l.labelId} ${l.labelId.replace(/-label$/, "")}-trigger` && l.focused
-      ),
-      `label-control: a FormField label names and focuses a date picker's trigger (${json(labelled)})`,
+      labelled.every((l) => l.labelId && l.by === `${l.labelId} ${l.labelId.replace(/-label$/, "")}-day` && l.focused),
+      `label-control: a FormField label names and focuses a date picker's first part (${json(labelled)})`,
     );
     // Markup any script inserts is set up too, not only a Repeater's rows.
     const inserted = await sp.evaluate(async () => {
@@ -12467,7 +12515,7 @@ async function editingBatch(group: string): Promise<void> {
   type Sent = { form: string; fields: string };
   type Probe = {
     pid?: number;
-    changes: { ids: string[]; id: string; from: number; to: number }[];
+    changes: { ids: string[]; id: string; from: string; to: string; fromIndex: number; toIndex: number }[];
     submits: Sent[];
     events: string[];
     fakeRuntime?: boolean;
@@ -12600,10 +12648,10 @@ async function editingBatch(group: string): Promise<void> {
   /** Nothing of a drag is left on the page. */
   const residue = (p: Page) =>
     p.evaluate(() => ({
-      sorting: document.documentElement.classList.contains("is-sorting"),
+      sorting: document.documentElement.classList.contains("is-dragging"),
       select: getComputedStyle(document.documentElement).userSelect,
       marked: document.querySelectorAll(
-        "[data-sortable-dragging], [data-sortable-lifted], [data-sortable-active], [aria-pressed=true][data-sortable-handle]",
+        "[data-sortable-item].is-dragging, [data-sortable-lifted], [data-sortable-active], [aria-pressed=true][data-sortable-handle]",
       ).length,
       captured: [...document.querySelectorAll("[data-sortable-handle]")].some((h) =>
         h.hasPointerCapture((globalThis as unknown as Probe).pid ?? 1)
@@ -12692,7 +12740,7 @@ async function editingBatch(group: string): Promise<void> {
     const lifted = await residue(p);
     const self = await rectOf(p, item("brief"));
     await p.mouse.move(from.x, from.y + 12 + (build.y + 6 - self.y), { steps: 12 });
-    const during = await p.$eval(`${list} [data-sortable-dragging]`, (el) => ({
+    const during = await p.$eval(`${list} [data-sortable-item].is-dragging`, (el) => ({
       id: el.getAttribute("data-sortable-item"),
       translate: getComputedStyle(el).translate,
       inline: el.getAttribute("style") ?? "",
@@ -12715,8 +12763,8 @@ async function editingBatch(group: string): Promise<void> {
     );
     check(
       dropped.order === "review,build,brief,launch,retro" && dropped.posted === dropped.order && clean(dropped) &&
-        dropped.changes.length === 1 && dropped.changes[0]?.id === "brief" && dropped.changes[0]?.from === 0 &&
-        dropped.changes[0]?.to === 2 && dropped.changes[0]?.ids.join() === dropped.order &&
+        dropped.changes.length === 1 && dropped.changes[0]?.id === "brief" && dropped.changes[0]?.fromIndex === 0 &&
+        dropped.changes[0]?.toIndex === 2 && dropped.changes[0]?.ids.join() === dropped.order &&
         dropped.submits.length === 0,
       `data: a sortable drop does not commit DOM order and the posted order (${JSON.stringify(dropped)})`,
     );
@@ -12770,7 +12818,7 @@ async function editingBatch(group: string): Promise<void> {
       }));
     await abandon("a lost pointer capture", async () => {
       await p.evaluate(() => {
-        const handle = document.querySelector("[data-sortable-dragging] [data-sortable-handle]");
+        const handle = document.querySelector("[data-sortable-item].is-dragging [data-sortable-handle]");
         handle?.releasePointerCapture((globalThis as unknown as Probe).pid ?? 1);
       });
       // The browser reports a lost capture with the pointer's next event.
@@ -12830,8 +12878,8 @@ async function editingBatch(group: string): Promise<void> {
     check(
       kbDrop.order === "review,brief,launch,build,retro" && kbDrop.posted === kbDrop.order &&
         kbDrop.focus === "cat-sortable-list-handle-build" && clean(kbDrop) &&
-        kbDrop.changes.length === changesBefore + 1 && kbDrop.changes.at(-1)?.from === 1 &&
-        kbDrop.changes.at(-1)?.to === 3,
+        kbDrop.changes.length === changesBefore + 1 && kbDrop.changes.at(-1)?.fromIndex === 1 &&
+        kbDrop.changes.at(-1)?.toIndex === 3,
       `data: sortable keyboard drop (${JSON.stringify(kbDrop)})`,
     );
     // Escape puts it back and says so; so does focus leaving; Home / End jump.
@@ -12918,8 +12966,8 @@ async function editingBatch(group: string): Promise<void> {
     await show(p, row);
     const c3 = await rectOf(p, `${row} [data-sortable-item="col3"]`);
     await carry(p, "#cat-sortable-row-handle-col1", `${row} [data-sortable-item="col1"]`, c3.x + 10, c3.y + 60);
-    const axis = await p.$eval(`${row} [data-sortable-dragging]`, (el) => getComputedStyle(el).translate).catch(() =>
-      ""
+    const axis = await p.$eval(`${row} [data-sortable-item].is-dragging`, (el) => getComputedStyle(el).translate).catch(
+      () => "",
     );
     await p.mouse.up();
     await pause(400);
@@ -12982,7 +13030,7 @@ async function editingBatch(group: string): Promise<void> {
     await show(p, rows);
     const s3 = await rectOf(p, `${rows} tr[data-sortable-item="s3"]`);
     await carry(p, "#cat-sortable-rows-handle-s1", `${rows} tr[data-sortable-item="s1"]`, s3.x, s3.y + 4);
-    const rowDrag = await p.$eval(`${rows} tr[data-sortable-dragging]`, (el) => ({
+    const rowDrag = await p.$eval(`${rows} tr.is-dragging`, (el) => ({
       translate: getComputedStyle(el).translate,
       parent: el.parentElement!.tagName,
     })).catch(() => null);
@@ -13226,7 +13274,7 @@ async function editingBatch(group: string): Promise<void> {
     const plain = await p.evaluate(() => {
       const shown = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
       const list = document.querySelector("#cat-sortable-list")!;
-      const steps = [...list.querySelectorAll<HTMLButtonElement>(".sortable__fallback button")];
+      const steps = [...list.querySelectorAll<HTMLButtonElement>(".sortable__moves button")];
       const form = document.querySelector<HTMLFormElement>("#cat-sortable-form")!;
       return {
         handles: [...document.querySelectorAll("[data-sortable-handle]")].filter(shown).length,
@@ -13235,7 +13283,7 @@ async function editingBatch(group: string): Promise<void> {
         posted: new FormData(form).getAll("order").join(),
         withStep: new FormData(form, steps[1]).get("order-down"),
         rows: new FormData(document.querySelector<HTMLFormElement>("#cat-sortable-rows-form")!).getAll("step").join(),
-        noFallback: [...document.querySelectorAll("#cat-sortable-labels .sortable__fallback")].length,
+        noFallback: [...document.querySelectorAll("#cat-sortable-labels .sortable__moves")].filter(shown).length,
       };
     });
     check(
@@ -14508,7 +14556,7 @@ async function realtimeKit(group: string): Promise<void> {
         };
       });
       check(
-        pics.src === "https://picsum.photos/seed/11/96/96" && pics.alt === "Margaret Hamilton" && pics.badImg === 0 &&
+        pics.src === "https://example.test/avatars/11.png" && pics.alt === "Margaret Hamilton" && pics.badImg === 0 &&
           pics.badTitle === "<b>Mallory</b>" && pics.badText === "<b>Mallory</b>",
         `data: Presence takes a javascript: picture, or a name as markup (${JSON.stringify(pics)})`,
       );
@@ -15485,7 +15533,7 @@ async function editorMocksB(group: string): Promise<void> {
 }
 
 /**
- * Brevily's shared-UI asks (2026-12-16): the Combobox create form, the
+ * A downstream app's shared-UI asks (2026-12-16): the Combobox create form, the
  * ActionStrip and its one ActionSheet, InfoTip / data-tip / the warm
  * tooltip, a Popover opened from a trigger elsewhere, the confirm dialog's
  * type / hold / trigger-text options, and the compact flush DataTable.
@@ -16040,7 +16088,7 @@ async function motionRound3(group: string): Promise<void> {
     }
     await sleep(150);
     const lifted = await p.evaluate(() => {
-      const it = document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-dragging]");
+      const it = document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-item].is-dragging");
       if (!it) return null;
       const cs = getComputedStyle(it);
       return {
@@ -16054,9 +16102,10 @@ async function motionRound3(group: string): Promise<void> {
     });
     await sleep(500);
     const level = await p.evaluate(() =>
-      document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-dragging]")?.style.getPropertyValue(
-        "--sortable-tilt",
-      )
+      document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-item].is-dragging")?.style
+        .getPropertyValue(
+          "--sortable-tilt",
+        )
     );
     await p.mouse.up();
     await sleep(500);
@@ -16285,7 +16334,7 @@ async function motionRound3(group: string): Promise<void> {
 }
 
 /**
- * 0.38 (asked by the Brevily theme): a narrow card's header actions wrap
+ * 0.38 (asked by a downstream theme): a narrow card's header actions wrap
  * under the title instead of squeezing it, and Form({ saveBar }) shows its
  * bar while unsaved without moving anything, hides it again on Discard.
  */
@@ -17383,7 +17432,7 @@ async function otpStates(group: string): Promise<void> {
   await s.close();
 
   // A checkbox whose label wraps keeps its drawn tick the box's size: the mark is a flex item
-  // beside a long label and shrank to about 10px of an 18px box (found by Brevily at 390px).
+  // beside a long label and shrank to about 10px of an 18px box (found downstream at 390px).
   const c = await open("choice");
   const mark = await c.evaluate(() => {
     const first = document.querySelector<HTMLElement>(".choice:has(.choice__mark)")!;
@@ -18122,12 +18171,12 @@ async function actionCollapseRound4(group: string): Promise<void> {
   }
 }
 
-async function brevilyAsks(group: string): Promise<void> {
+async function downstreamAsks(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
     await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
     await p.setViewport({ width, height: 900 });
-    p.on("pageerror", (e) => fail(`${fileOf(name)} (brevily): pageerror: ${e}`));
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (downstream): pageerror: ${e}`));
     await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
     return p;
   };
@@ -19789,7 +19838,7 @@ async function uiReviewFeedback(group: string): Promise<void> {
 /**
  * UI review: fields — the one field contract, composite errors, the error
  * summary, FloatingInput over wrapped variants, NumberInput stepping from the
- * current value (Brevily B3), the html Editor's required/label wiring and
+ * current value (downstream ask B3), the html Editor's required/label wiring and
  * toolbar, Otp and Dropzone required, FormGrid/FormActions in narrow rooms.
  */
 async function uiReviewFields(group: string): Promise<void> {
@@ -19810,7 +19859,7 @@ async function uiReviewFields(group: string): Promise<void> {
     }
   };
 
-  await block("NumberInput decimals and string values (Brevily money fields)", async () => {
+  await block("NumberInput decimals and string values (money fields)", async () => {
     const p = await open("number-input");
     const r = await p.evaluate(async () => {
       const price = document.querySelector<HTMLInputElement>("#cat-ni-price")!;
@@ -21385,22 +21434,22 @@ async function uiReviewMarketing(group: string): Promise<void> {
     const r = await p.evaluate(async () => {
       const cloud = document.querySelector<HTMLElement>(".logo-cloud--marquee")!;
       cloud.scrollIntoView({ block: "center", behavior: "instant" });
-      const input = cloud.querySelector<HTMLInputElement>(".logo-cloud__pause-input")!;
       const track = cloud.querySelector<HTMLElement>(".logo-cloud__track")!;
       const before = getComputedStyle(track).animationPlayState;
-      cloud.querySelector<HTMLElement>(".logo-cloud__pause")!.click();
+      const button = cloud.querySelector<HTMLElement>(".logo-cloud__pause")!;
+      button.click();
       await new Promise((d) => requestAnimationFrame(d));
-      const label = cloud.querySelector<HTMLElement>(".logo-cloud__pause")!.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
       return {
         before,
         after: getComputedStyle(track).animationPlayState,
-        checked: input.checked,
-        name: input.getAttribute("aria-label"),
-        size: Math.min(label.width, label.height),
+        pressed: button.getAttribute("aria-pressed") === "true",
+        name: button.getAttribute("aria-label"),
+        size: Math.min(box.width, box.height),
       };
     });
     check(
-      r.before === "running" && r.after === "paused" && r.checked && !!r.name && r.size >= 24,
+      r.before === "running" && r.after === "paused" && r.pressed && !!r.name && r.size >= 24,
       `marketing: the logo cloud's pause control does not stop the marquee (${JSON.stringify(r)})`,
     );
     await p.close();
@@ -21413,10 +21462,10 @@ async function uiReviewMarketing(group: string): Promise<void> {
       const root = document.getElementById("cat-carousel-shots")!;
       root.scrollIntoView({ block: "center", behavior: "instant" });
       const status = document.querySelector<HTMLElement>('[data-ui-announcer="polite"]');
-      const rotate = root.querySelector<HTMLButtonElement>("[data-carousel-rotate]")!;
+      const rotate = root.querySelector<HTMLButtonElement>("[data-pause]")!;
       const quiet = status?.textContent ?? "";
       rotate.click();
-      const stopped = root.hasAttribute("data-carousel-stopped") && rotate.getAttribute("aria-label");
+      const stopped = root.hasAttribute("data-carousel-stopped") && rotate.getAttribute("aria-pressed");
       root.querySelector<HTMLButtonElement>("[data-carousel-next]")!.click();
       await new Promise((d) => setTimeout(d, 900));
       const lum = (c: string) => {
@@ -21437,7 +21486,7 @@ async function uiReviewMarketing(group: string): Promise<void> {
       };
     });
     check(r.quiet === "", `marketing: the carousel announced its first slide on load (${r.quiet})`);
-    check(r.stopped === "Start the slides", `marketing: the carousel's stop control (${JSON.stringify(r)})`);
+    check(r.stopped === "true", `marketing: the carousel's pause control (${JSON.stringify(r)})`);
     check(/2 of/.test(r.said ?? ""), `marketing: a carousel step is not announced (${r.said})`);
     check(r.dot >= 3, `marketing: carousel dots are under 3:1 (${r.dot.toFixed(2)})`);
     await p.close();
@@ -21974,9 +22023,9 @@ async function uiReviewPickers(group: string): Promise<void> {
         listed: off("2026-09-17"),
         open: off("2026-09-16"),
         heights: ["cat-dp-sm", "cat-dp-md", "cat-dp-lg"].map((id) =>
-          document.getElementById(`${id}-trigger`)!.getBoundingClientRect().height
+          document.querySelector(`#${id} .datepicker__field`)!.getBoundingClientRect().height
         ),
-        font: getComputedStyle(document.getElementById("cat-dp-md-trigger")!).fontSize,
+        font: getComputedStyle(document.getElementById("cat-dp-md-day")!).fontSize,
       };
     });
     if (!r.head.startsWith("SM")) fail(`DatePicker weekStart sunday: the header should start S M (${r.head})`);
@@ -21985,7 +22034,7 @@ async function uiReviewPickers(group: string): Promise<void> {
     if (r.heights.some((h, i) => Math.abs(h - want[i]) > 1)) {
       fail(`DatePicker sizes should match the control heights (${r.heights} vs ${want})`);
     }
-    if (r.font !== "15px") fail(`DatePicker trigger text should be 15px (got ${r.font})`);
+    if (r.font !== "15px") fail(`DatePicker text should be 15px (got ${r.font})`);
     await p.click("#cat-dp-sun [data-datepicker-clear]");
     const cleared = await p.evaluate(() =>
       (document.querySelector("#cat-dp-sun [data-datepicker-start]") as HTMLInputElement | null)?.value
@@ -22138,7 +22187,7 @@ async function uiReviewPickers(group: string): Promise<void> {
     await settle();
     const z = await c.evaluate(() => {
       const root = document.getElementById("cat-cp-1")!.closest<HTMLElement>("[data-color-picker]")!;
-      return { open: root.classList.contains("color-picker--open"), z: getComputedStyle(root).zIndex };
+      return { open: root.classList.contains("is-open"), z: getComputedStyle(root).zIndex };
     });
     const want = await c.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue("--z-popover").trim()
@@ -22278,7 +22327,7 @@ async function kanbanRound4(group: string): Promise<void> {
     await p.mouse.move(from.x, from.y);
     await p.mouse.down();
     await p.mouse.move(from.x + 3, from.y + 1); // under the threshold: still a press
-    const press = await p.$eval(card, (el) => el.hasAttribute("data-kanban-dragging"));
+    const press = await p.$eval(card, (el) => el.classList.contains("is-dragging"));
     // The goal is measured again at every step: the gap opening moves the cards below it.
     const goal = () =>
       p.evaluate((s) => {
@@ -22299,7 +22348,7 @@ async function kanbanRound4(group: string): Promise<void> {
       const el = document.querySelector<HTMLElement>(s)!;
       const ph = document.querySelector("[data-kanban-placeholder]");
       return {
-        dragging: el.hasAttribute("data-kanban-dragging"),
+        dragging: el.classList.contains("is-dragging"),
         fixed: getComputedStyle(el).position,
         placeholderIn: ph?.closest<HTMLElement>("[data-kanban-column]")?.dataset.kanbanColumn ?? null,
         target: document.querySelector<HTMLElement>("[data-kanban-target]")?.dataset.kanbanColumn ?? null,
@@ -22308,7 +22357,7 @@ async function kanbanRound4(group: string): Promise<void> {
     await p.mouse.up();
     await pause(320);
     const after = await p.evaluate((s) => ({
-      dragging: document.querySelector(s)!.hasAttribute("data-kanban-dragging"),
+      dragging: document.querySelector(s)!.classList.contains("is-dragging"),
       placeholders: document.querySelectorAll("[data-kanban-placeholder]").length,
     }), card);
     return { press, mid, after };
@@ -22327,7 +22376,7 @@ async function kanbanRound4(group: string): Promise<void> {
   if (
     JSON.stringify(afterDrag[0].cards) !== '["c2","c3"]' || JSON.stringify(afterDrag[1].cards) !== '["c4","c5","c1"]' ||
     afterDrag[0].count !== "2" || afterDrag[1].count !== "3" || afterDrag[1].spoken !== "Cards: 3" ||
-    JSON.stringify(dragMoves) !== JSON.stringify([{ card: "c1", from: "todo", to: "doing", index: 2, fromIndex: 0 }])
+    JSON.stringify(dragMoves) !== JSON.stringify([{ id: "c1", from: "todo", to: "doing", fromIndex: 0, toIndex: 2 }])
   ) {
     fail(
       `kanban: a drag across columns left the wrong order, counts or event (${
@@ -22360,7 +22409,7 @@ async function kanbanRound4(group: string): Promise<void> {
   }
   if (
     JSON.stringify(afterKeys[1].cards) !== '["c4","c2","c5","c1"]' || afterKeys[0].count !== "1" ||
-    JSON.stringify(keyMove) !== JSON.stringify({ card: "c2", from: "todo", to: "doing", index: 1, fromIndex: 0 }) ||
+    JSON.stringify(keyMove) !== JSON.stringify({ id: "c2", from: "todo", to: "doing", fromIndex: 0, toIndex: 1 }) ||
     focusKept !== "cat-kanban-client-card-c2"
   ) {
     fail(
@@ -22422,7 +22471,7 @@ async function kanbanRound4(group: string): Promise<void> {
     fail(`kanban: the WIP limit mark did not follow the count (${JSON.stringify({ wipBefore, overShown, wipAfter })})`);
   }
 
-  // The no-script move menus: one per movable card of a board with an action, hidden with the script.
+  // The Move menus: one per movable card, in its corner; a board with an action posts them without the script.
   const menus = await p.evaluate(() => {
     const server = document.getElementById("cat-kanban-server")!;
     const menus = [...server.querySelectorAll<HTMLElement>(".kanban__move")];
@@ -22438,11 +22487,11 @@ async function kanbanRound4(group: string): Promise<void> {
     };
   });
   if (
-    menus.count === 0 || menus.count !== menus.cards || menus.display.some((d) => d !== "none") ||
+    menus.count === 0 || menus.count !== menus.cards || menus.display.some((d) => d === "none") ||
     menus.method !== "post" || !menus.fields.includes("card") || !menus.fields.includes("from") ||
-    menus.buttons.length !== 2 || menus.client !== 0
+    menus.buttons.length !== 3 || menus.client !== 6
   ) {
-    fail(`kanban: the no-script move menus are missing or show with the script (${JSON.stringify(menus)})`);
+    fail(`kanban: the Move menus are missing or wrong (${JSON.stringify(menus)})`);
   }
   await p.close();
 
@@ -22598,7 +22647,7 @@ async function gesturesRound4(group: string): Promise<void> {
     const after = await pr(p, "cat-pull-inbox");
     const requests = await p.evaluate(() => (window as unknown as { requests: number }).requests);
     check(
-      before.first.startsWith("Brevily") && after.first.startsWith("New") && armed.state === "armed" &&
+      before.first.startsWith("Acme") && after.first.startsWith("New") && armed.state === "armed" &&
         armed.text === "Release to refresh" &&
         at[1] - at[0] < at[0] && at[2] < 2 * 64 && at[2] > at[1] && holding.state === "refreshing" &&
         holding.spinner && holding.text === "Refreshing…" && holding.y > 0 && after.state === "idle" &&
@@ -25078,12 +25127,12 @@ async function cssRound(group: string): Promise<void> {
 }
 
 /**
- * Round 5, navigation / layouts / theme (Brevily UI-04, 06, 16, 17, 18, 21,
+ * Round 5, navigation / layouts / theme (downstream UI-04, 06, 16, 17, 18, 21,
  * 32, 33, 38): the tab strip's edge fade, the Navbar toggle's place, the
  * theme toggle's state, the cross-fade hook, bleed reaching the footer, a
  * head dropdown above the content, Escape inside a drawer, touch targets.
  */
-async function brevilyRound5Nav(group: string): Promise<void> {
+async function round5Nav(group: string): Promise<void> {
   const { html, raw, render } = await import("@tundralibs/rapid/ui");
   const { Dropdown } = await import("../../components/dropdown/dropdown.ts");
   const { Popover, PopoverTrigger } = await import("../../components/popover/popover.ts");
@@ -25435,8 +25484,8 @@ async function brevilyRound5Nav(group: string): Promise<void> {
     {
       name: "DatePicker",
       markup: render(DatePicker({ id: "r5-date", name: "d", today: "2026-12-21" })),
-      opener: ".datepicker__trigger",
-      isOpen: ".datepicker--open",
+      opener: "[data-datepicker-trigger]",
+      isOpen: ".datepicker.is-open",
     },
   ];
   for (const c of inDrawer) {
@@ -25518,13 +25567,13 @@ async function brevilyRound5Nav(group: string): Promise<void> {
 }
 
 /**
- * Round 5, forms and behaviours (Brevily UI-05, UI-12, UI-22, UI-24, UI-26,
+ * Round 5, forms and behaviours (downstream UI-05, UI-12, UI-22, UI-24, UI-26,
  * UI-27, UI-28, UI-34, UI-37): a combobox drops text that picked nothing,
  * a FormField's label names the no-script native controls, the save bar's
  * Cancel link, filter groups, show-by-value panels, the print button, and
  * the pricing table's yearly line and level heads.
  */
-async function brevilyRound5Forms(group: string): Promise<void> {
+async function round5Forms(group: string): Promise<void> {
   const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
   type Open = { width?: number; js?: boolean; print?: boolean };
   const at = async (name: string, opts: Open, measure: (p: Page) => Promise<void>) => {
@@ -25630,7 +25679,7 @@ async function brevilyRound5Forms(group: string): Promise<void> {
   await at("form-field", { js: false }, async (p) => {
     // The page as a no-script visitor has it; scripts back on only to run axe.
     await p.setJavaScriptEnabled(true);
-    await p.addScriptTag({ content: axeSource });
+    await addAxe(p);
     const found = await p.evaluate(async () => {
       // deno-lint-ignore no-explicit-any
       const axe = (globalThis as any).axe;
@@ -25792,7 +25841,9 @@ async function brevilyRound5Forms(group: string): Promise<void> {
       `UI-27: a reset should bring the panels back to the rendered values (${JSON.stringify(reset)})`,
     );
     const announced = await p.evaluate(() =>
-      [...document.querySelectorAll("[aria-live], [role=status]")].some((el) => /result/i.test(el.textContent ?? ""))
+      [...document.querySelectorAll("[aria-live], [role=status]")].some((el) =>
+        !el.closest("[hidden]") && /result/i.test(el.textContent ?? "")
+      )
     );
     check(!announced, "UI-27: a show-by-value change should announce nothing");
   });
@@ -25888,7 +25939,7 @@ async function brevilyRound5Forms(group: string): Promise<void> {
  * posts, and the LockScreen locks on demand and when idle, holds through
  * Escape and a refusal, and unlocks with the page's own input intact.
  */
-async function brevilyRound5Auth(group: string): Promise<void> {
+async function round5Auth(group: string): Promise<void> {
   if (group !== "feedback") return;
   type Opts = { reduced?: boolean; rtl?: boolean; forced?: boolean; js?: boolean };
   const open = async (name: string, opts: Opts = {}) => {
@@ -26169,13 +26220,13 @@ async function brevilyRound5Auth(group: string): Promise<void> {
 }
 
 /**
- * Brevily round 5, display rows (UI-11 … UI-41): entrances that can be
+ * Round 5, display rows (UI-11 … UI-41): entrances that can be
  * turned off, the DataTable fill column and frame shadow, status text on
  * an inverse ground, Empty headings, ListGroup rows with actions, the
  * alert edge knob, larger text classes, touch sizes, paragraph wrapping,
  * band backdrops and the quiet disc fills. Each check fails on 0.40.0.
  */
-async function brevilyRound5Display(group: string): Promise<void> {
+async function round5Display(group: string): Promise<void> {
   const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
   type Open = { width?: number; height?: number; touch?: boolean; scheme?: "light" | "dark" };
   const at = async (name: string, opts: Open, measure: (p: Page) => Promise<void>) => {
@@ -26833,7 +26884,7 @@ async function review3Fields(group: string): Promise<void> {
         ),
       }));
     const before = await read();
-    for (const id of ["cat-ff-ro-date-trigger", "cat-ff-ro-month-trigger", "cat-ff-ro-time"]) {
+    for (const id of ["cat-ff-ro-date-day", "cat-ff-ro-month-trigger", "cat-ff-ro-time"]) {
       await p.evaluate(
         (sel) => document.getElementById(sel)?.scrollIntoView({ block: "center", behavior: "instant" }),
         id,
@@ -27370,13 +27421,13 @@ async function review3Css(group: string): Promise<void> {
 
   // X2-09, E-19, F-18, G-15: 44px targets. [page, control, sides that reach out]
   const targets: [string, string, "both" | "height"][] = [
-    ["select", ".select__clear", "height"],
+    ["select", ".select__clear", "both"],
     ["combobox", ".combobox__create-open", "height"],
     ["datepicker", ".datepicker__clear", "both"],
     ["datepicker", ".datepicker__nav", "height"],
     ["datepicker", ".datepicker__preset", "height"],
     ["datepicker", ".datepicker__apply", "height"],
-    ["timepicker", ".timepicker__clear", "height"],
+    ["timepicker", ".timepicker__clear", "both"],
     ["timepicker", ".timepicker__toggle", "height"],
     ["input", ".input-clear__button", "both"],
     ["input", ".password__reveal", "both"],
@@ -27507,7 +27558,7 @@ async function review3Css(group: string): Promise<void> {
     const [name, selector] of [
       ["menu", "button.menu__link:not([aria-current], :disabled), a.menu__link:not([aria-current])"],
       ["pagination", 'a.pagination__link:not([aria-current="page"], [aria-disabled="true"])'],
-      ["tree", ".tree__item:not(.tree__item--selected) > .tree__row"],
+      ["tree", '.tree__item:not([aria-selected="true"]) > .tree__row'],
     ]
   ) {
     for (const scheme of ["light", "dark"] as const) {
@@ -27922,15 +27973,15 @@ async function review3A(group: string): Promise<void> {
     // A-09, A-27, X3-02.
     await put(
       p,
-      html`<form>${Input({ id: "r3-day", name: "day", mask: "date" })}${
+      html`<form>${Input({ id: "r3-day", name: "day", mask: "time" })}${
         Input({ id: "r3-yen", name: "yen", mask: "currency", maskCurrency: "JPY" })
       }${
         Input({ id: "r3-bhd", name: "bhd", mask: "currency", maskCurrency: "BHD" })
       }<button type="reset" id="r3-reset">Reset</button></form>`,
     );
-    await retype(p, "#r3-day", "0102");
+    await retype(p, "#r3-day", "01");
     const half = await problem(p, "#r3-day");
-    await retype(p, "#r3-day", "01022030");
+    await retype(p, "#r3-day", "0102");
     const whole = await problem(p, "#r3-day");
     check(half === "Complete this field." && whole === "", `input: a half-typed mask (${json({ half, whole })})`);
     await retype(p, "#r3-yen", "1234");
@@ -28554,7 +28605,9 @@ async function review3B(group: string): Promise<void> {
     const rest = await p.evaluate(() => ({
       heard: (window as unknown as { r3bHeard: string[] }).r3bHeard,
       open: [
-        ...document.querySelectorAll("#r3b .combobox--open [role=combobox], #r3b .combobox--creating [role=combobox]"),
+        ...document.querySelectorAll(
+          "#r3b .combobox.is-open [role=combobox], #r3b .combobox--creating [role=combobox]",
+        ),
       ]
         .map((el) => el.id),
       panel: document.querySelector<HTMLElement>("#made-create")!.hidden,
@@ -29003,7 +29056,7 @@ async function review3B(group: string): Promise<void> {
     await submit(p);
     await pause(60);
     const errors = await p.$$eval("#f .form-field__error", (all) => all.map((el) => el.textContent).join("|"));
-    check(errors === "Pick a date.|Pick a month.", `forms: required pickers say what to pick (${errors})`);
+    check(errors === "Enter a date.|Pick a month.", `forms: required pickers say what to pick (${errors})`);
   });
   // With a panel open: the render pass reads these pages untouched, where a
   // floating calendar and a time list are hidden from axe.
@@ -29011,7 +29064,7 @@ async function review3B(group: string): Promise<void> {
     await r3At(group, name, { still: true }, async (p) => {
       const opened = await p.evaluate(async () => {
         const trigger = [...document.querySelectorAll<HTMLButtonElement>(
-          ".datepicker:not(.datepicker--inline) .datepicker__trigger",
+          ".datepicker:not(.datepicker--inline) [data-datepicker-trigger]",
         )].find((el) => el.getClientRects().length && !el.disabled);
         trigger?.scrollIntoView({ block: "center", behavior: "instant" });
         trigger?.click();
@@ -29050,7 +29103,7 @@ async function review3B(group: string): Promise<void> {
     const read = () =>
       p.evaluate(() => ({
         errors: [...document.querySelectorAll("#f .form-field__error")].map((el) => el.textContent).join("|"),
-        date: document.getElementById("w-date-trigger")!.getAttribute("aria-invalid") === "true",
+        date: document.getElementById("w-date-day")!.getAttribute("aria-invalid") === "true",
         time: document.getElementById("w-time")!.getAttribute("aria-invalid") === "true",
       }));
     await submit(p);
@@ -29066,7 +29119,7 @@ async function review3B(group: string): Promise<void> {
     await pause(60);
     const whole = await read();
     check(
-      none.errors === "Pick a date." && none.date && !none.time && none.focus === "w-date-trigger" &&
+      none.errors === "Enter a date." && none.date && !none.time && none.focus === "w-date-day" &&
         half.time && !half.date && half.focus === "w-time" && !/date/i.test(half.errors) && half.errors !== "" &&
         whole.errors === "" && !whole.date && !whole.time,
       `forms: a DateTimePicker reports the missing half on that half (${j({ none, half, whole })})`,
@@ -29087,7 +29140,8 @@ async function review3B(group: string): Promise<void> {
       const [opener, panel] of [
         ["#s", "#s-list"],
         ["#c", "#c-list"],
-        ["#d-trigger", "#d [data-datepicker-panel], #d .datepicker__panel"],
+        ["#d-trigger", "#d .datepicker__panel"],
+        ["#d-month", "#d .datepicker__panel"],
         ["#m-trigger", "#m-panel"],
         ["#t", "#t-list"],
         ["#k", "#k-panel"],
@@ -29526,8 +29580,8 @@ async function review3C(group: string): Promise<void> {
  * ------------------------------------------------------------------------- */
 async function review3D(group: string): Promise<void> {
   type Win = {
-    uiGauge: { set(el: Element, v: number, text?: string): void };
-    uiRolling: { set(el: Element, v: number): void };
+    uiLiquidGauge: { set(el: Element, v: number, text?: string): void };
+    uiRollingNumber: { set(el: Element, v: number): void };
     uiFormat: { number(spec: unknown, o: { locale: string }): (v: number) => string };
     rapid?: unknown;
     r3?: unknown;
@@ -29551,8 +29605,8 @@ async function review3D(group: string): Promise<void> {
     const before = await read("#cat-gauge-md");
     await p.evaluate(() => {
       const w = window as unknown as Win;
-      w.uiGauge.set(document.querySelector("#cat-gauge-md")!, 9);
-      w.uiGauge.set(document.querySelector("#cat-gauge-sm")!, 9, "9 of 10 GB");
+      w.uiLiquidGauge.set(document.querySelector("#cat-gauge-md")!, 9);
+      w.uiLiquidGauge.set(document.querySelector("#cat-gauge-sm")!, 9, "9 of 10 GB");
     });
     await push(p, "cat-gauge", { value: 25, valueText: "2.5 of 10 GB" });
     const after = [await read("#cat-gauge-md"), await read("#cat-gauge-sm"), await read("#cat-gauge")];
@@ -29904,10 +29958,10 @@ async function review3D(group: string): Promise<void> {
   // D-27, D-28 and the odd format.
   await r3At(group, "rolling-number", {}, async (p) => {
     const out = await p.evaluate(async () => {
-      const { uiRolling } = window as unknown as Win;
+      const { uiRollingNumber } = window as unknown as Win;
       const el = document.querySelector("#cat-rolling-badge")!; // 12
       el.scrollIntoView({ block: "center", behavior: "instant" });
-      uiRolling.set(el, 123);
+      uiRollingNumber.set(el, 123);
       const cols = [...el.querySelectorAll(".rolling-number__column")];
       const strips = () =>
         cols.map((c) =>
@@ -29923,7 +29977,7 @@ async function review3D(group: string): Promise<void> {
       el.after(odd);
       let threw = "";
       try {
-        uiRolling.set(odd, 7);
+        uiRollingNumber.set(odd, 7);
       } catch (error) {
         threw = String(error);
       }
@@ -29944,7 +29998,7 @@ async function review3D(group: string): Promise<void> {
   await r3At(group, "rolling-number", {}, async (p) => {
     const text = await p.evaluate(async () => {
       document.documentElement.lang = "de";
-      (window as unknown as Win).uiRolling.set(document.querySelector("#cat-odometer")!, 2500);
+      (window as unknown as Win).uiRollingNumber.set(document.querySelector("#cat-odometer")!, 2500);
       await new Promise((resolve) => setTimeout(resolve, 100));
       return document.querySelector("#cat-odometer .rolling-number__text")!.textContent;
     });
@@ -30345,7 +30399,7 @@ async function review3F(group: string): Promise<void> {
   const { Tour } = await import("../../components/tour/tour.ts");
   type Ui = {
     uiLive: { announce: (t: string | string[], o?: object) => void };
-    uiIsland: { show: (el: Element, o: object) => void };
+    uiStatusIsland: { show: (el: Element, o: object) => void };
   };
   const focused = (p: Page) =>
     p.evaluate(() => {
@@ -30897,7 +30951,7 @@ async function review3F(group: string): Promise<void> {
     const island = "#cat-island-bottom";
     const show = (data: object) =>
       p.evaluate(
-        (s, d) => (globalThis as unknown as Ui).uiIsland.show(document.querySelector(s)!, d),
+        (s, d) => (globalThis as unknown as Ui).uiStatusIsland.show(document.querySelector(s)!, d),
         island,
         data,
       ).then(() => pause(400));
@@ -31282,7 +31336,7 @@ async function review3G(group: string): Promise<void> {
     const shots = "#cat-carousel-shots";
     await centre(p, shots);
     await pause(200);
-    await p.focus(`${shots} [data-carousel-rotate]`);
+    await p.focus(`${shots} [data-pause]`);
     const paused = () => p.$eval(shots, (el) => el.hasAttribute("data-carousel-paused"));
     const focused = await paused();
     await p.keyboard.press("Enter");
@@ -31293,7 +31347,7 @@ async function review3G(group: string): Promise<void> {
     const held = await paused();
     check(
       focused && stopped && started && held,
-      `carousel: Start the slides (${JSON.stringify({ focused, stopped, started, held })})`,
+      `carousel: the pause button pressed again (${JSON.stringify({ focused, stopped, started, held })})`,
     );
   });
 
@@ -31351,7 +31405,7 @@ async function review3G(group: string): Promise<void> {
     check(/^\S.* prices shown$/.test(words), `pricing: the period change is not announced (${words})`);
     // Options Intl refuses, in a build without rolling-number.js: the plain figure, no throw.
     await p.evaluate(() => {
-      delete (window as unknown as { uiRolling?: unknown }).uiRolling;
+      delete (window as unknown as { uiRollingNumber?: unknown }).uiRollingNumber;
       document.querySelectorAll("#cat-pricing-roll [data-rolling-number]").forEach((el) =>
         el.setAttribute("data-format", '{"style":"currency"}')
       );
@@ -31757,6 +31811,6073 @@ async function review3S(group: string): Promise<void> {
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * decidedNames: state hooks, custom properties and script globals: one spelling each.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedNames(group: string): Promise<void> {
+  /** Opens a picker by its trigger, then shuts it with Escape: `.is-open` on its root says which. */
+  const opens = async (p: Page, what: string, root: string, trigger: string) => {
+    const isOpen = () => p.$eval(root, (el) => el.classList.contains("is-open"));
+    await p.$eval(trigger, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const rest = await isOpen();
+    await p.click(trigger);
+    await pause(250);
+    const open = await isOpen();
+    const z = await p.$eval(root, (el) => getComputedStyle(el).zIndex);
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const shut = await isOpen();
+    check(
+      !rest && open && !shut && z !== "auto",
+      `${group}: ${what}: .is-open should be on the root only while it is open, and lift it (${
+        JSON.stringify({ rest, open, shut, z })
+      })`,
+    );
+  };
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    const id = await p.evaluate(() => {
+      const t = [...document.querySelectorAll<HTMLElement>(
+        ".datepicker:not(.datepicker--inline, .is-open) [data-datepicker-trigger]:not(:disabled)",
+      )][0];
+      t.setAttribute("data-n-trigger", "");
+      t.closest(".datepicker")!.setAttribute("data-n-root", "");
+      return t.id;
+    });
+    await opens(p, `DatePicker ${id}`, "[data-n-root]", "[data-n-trigger]");
+  });
+  await r3At(group, "monthpicker", { still: true }, async (p) => {
+    await p.evaluate(() => {
+      const t = document.querySelector<HTMLElement>(
+        "[data-monthpicker]:not(.datepicker--inline, .is-open) [data-monthpicker-trigger]:not(:disabled)",
+      )!;
+      t.setAttribute("data-n-trigger", "");
+      t.closest("[data-monthpicker]")!.setAttribute("data-n-root", "");
+    });
+    await opens(p, "MonthPicker", "[data-n-root]", "[data-n-trigger]");
+  });
+  await r3At(group, "color-picker", { still: true }, async (p) => {
+    await opens(p, "ColorPicker", ".color-picker:has(#cat-cp-1)", "#cat-cp-1");
+    const s = await p.evaluate(() => {
+      const root = (id: string) => document.getElementById(id)!.closest<HTMLElement>(".color-picker")!;
+      return {
+        off: root("cat-cp-disabled").classList.contains("color-picker--disabled"),
+        on: root("cat-cp-1").classList.contains("color-picker--disabled"),
+        // Written by the script under the property's full name.
+        hue: root("cat-cp-1").style.getPropertyValue("--color-picker-hue"),
+        swatch: getComputedStyle(root("cat-cp-1").querySelector(".color-picker__swatch")!, "::after").backgroundColor,
+      };
+    });
+    check(
+      s.off && !s.on && s.hue !== "",
+      `${group}: ColorPicker: disabled hook and --color-picker-hue (${JSON.stringify(s)})`,
+    );
+  });
+  await r3At(group, "transfer", { still: true }, async (p) => {
+    const s = await p.evaluate(() => {
+      const list = (id: string) =>
+        getComputedStyle(document.querySelector(`.transfer:has(#${id}-native) .transfer__list`)!).pointerEvents;
+      const root = document.querySelector("#cat-transfer-disabled")!;
+      return {
+        off: root.classList.contains("transfer--disabled"),
+        listOff: list("cat-transfer-disabled"),
+        listOn: list("cat-transfer-1"),
+      };
+    });
+    check(
+      s.off && s.listOff === "none" && s.listOn !== "none",
+      `${group}: Transfer: .transfer--disabled should turn its lists off (${JSON.stringify(s)})`,
+    );
+  });
+  await r3At(group, "timepicker", { still: true }, async (p) => {
+    await opens(p, "TimePicker", ".timepicker:has(#tp-basic)", ".timepicker:has(#tp-basic) [data-timepicker-toggle]");
+  });
+  await r3At(group, "combobox", { still: true }, async (p) => {
+    await p.evaluate(() => {
+      const input = document.querySelector<HTMLElement>(
+        ".combobox:not(.is-open, .combobox--disabled) .combobox__field input[role=combobox]:not(:disabled)",
+      )!;
+      input.setAttribute("data-n-trigger", "");
+      input.closest(".combobox")!.setAttribute("data-n-root", "");
+    });
+    await opens(p, "Combobox", "[data-n-root]", "[data-n-trigger]");
+  });
+  await r3At(group, "input", { still: true }, async (p) => {
+    // The group is the frame: a Select inside it draws none, open or not.
+    const s = await p.evaluate(async () => {
+      const button = document.getElementById("cat-ig-country")!;
+      button.scrollIntoView({ block: "center", behavior: "instant" });
+      button.click();
+      await new Promise((r) => setTimeout(r, 200));
+      const field = getComputedStyle(button.closest(".combobox__field")!);
+      return {
+        open: button.closest(".combobox")!.classList.contains("is-open"),
+        border: field.borderTopStyle,
+        shadow: field.boxShadow,
+      };
+    });
+    check(
+      s.open && s.border === "none" && s.shadow === "none",
+      `${group}: InputGroup: an open Select inside it should draw no frame of its own (${JSON.stringify(s)})`,
+    );
+  });
+
+  await r3At(group, "data-table", { still: true }, async (p) => {
+    const read = () =>
+      p.$$eval(
+        "#cat-dt-detail .data-table__detail",
+        (rows) => rows.map((r) => [r.classList.contains("is-open"), getComputedStyle(r).display !== "none"].join()),
+      );
+    const before = await read();
+    await p.$eval(
+      "#cat-dt-detail [data-row-expand][aria-expanded=false]",
+      (el) => (el as HTMLElement).click(),
+    );
+    await pause(400);
+    const after = await read();
+    const agree = [...before, ...after].every((r) => r === "true,true" || r === "false,false");
+    const count = (rows: string[]) => rows.filter((r) => r === "true,true").length;
+    check(
+      agree && count(before) === 1 && count(after) === 2,
+      `${group}: DataTable: a detail row shows exactly while it is .is-open (${JSON.stringify({ before, after })})`,
+    );
+  });
+
+  // One word for a drag, and no component answers another's.
+  await r3At(group, "kanban", {}, async (p) => {
+    const card = "#cat-kanban-client-card-c1";
+    await p.$eval(card, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const at = await p.$eval(card, (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + 12 };
+    });
+    const read = () =>
+      p.evaluate((s) => ({
+        card: document.querySelector(s)!.classList.contains("is-dragging"),
+        page: document.documentElement.classList.contains("is-dragging"),
+        select: getComputedStyle(document.documentElement).userSelect,
+      }), card);
+    await p.mouse.move(at.x, at.y);
+    await p.mouse.down();
+    await p.mouse.move(at.x + 20, at.y + 10, { steps: 4 });
+    const during = await read();
+    await p.keyboard.press("Escape");
+    await p.mouse.up();
+    await pause(400);
+    const after = await read();
+    check(
+      during.card && during.page && during.select === "none" && !after.card && !after.page && after.select !== "none",
+      `${group}: Kanban: .is-dragging on the card and the page only while a card is dragged (${
+        JSON.stringify({ during, after })
+      })`,
+    );
+  });
+  await r3At(group, "effects", {}, async (p) => {
+    // A swiped row that is also a sortable item: the swipe is not a sort.
+    const row = "#cat-fx-act-1";
+    const at = await p.$eval(row, (el) => {
+      el.setAttribute("data-sortable-item", "n");
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    const read = () =>
+      p.$eval(row, (el) => {
+        const s = getComputedStyle(el);
+        return { dragging: el.classList.contains("is-dragging"), shadow: s.boxShadow, z: s.zIndex, cursor: s.cursor };
+      });
+    const rest = await read();
+    await p.mouse.move(at.x, at.y);
+    await p.mouse.down();
+    await p.mouse.move(at.x - 40, at.y, { steps: 6 });
+    const during = await read();
+    await p.mouse.up();
+    await pause(600);
+    const after = await read();
+    check(
+      !rest.dragging && during.dragging && !after.dragging && during.shadow === rest.shadow && during.z === rest.z &&
+        during.cursor === rest.cursor,
+      `${group}: SwipeRow: a swipe is .is-dragging and takes nothing from Sortable's drag look (${
+        JSON.stringify({ rest, during, after })
+      })`,
+    );
+  });
+
+  // The script globals, under their components' names.
+  for (const name of ["status-mark", "rolling-number"]) {
+    await r3At(group, name, {}, async (p) => {
+      const s = await p.evaluate(() => {
+        const w = globalThis as unknown as Record<string, unknown>;
+        const names = "ConfirmModal LiquidGauge NotificationBell RollingNumber StatusIsland StreamingText StatusMark"
+          .split(" ");
+        return {
+          missing: names.filter((n) => typeof w[`ui${n}`] !== "object"),
+          old: "Confirm Gauge Bell Island Stream Marks Rolling".split(" ").filter((n) => `ui${n}` in w),
+          // The harness buttons call a global by name: one that does not resolve does nothing.
+          dead: [...document.querySelectorAll("[data-demo-call]")].map((el) => el.getAttribute("data-demo-call")!)
+            .filter((call) => {
+              const [global, fn] = call.split(".");
+              return typeof (w[global] as Record<string, unknown> | undefined)?.[fn] !== "function";
+            }),
+        };
+      });
+      check(
+        s.missing.length + s.old.length + s.dead.length === 0,
+        `${group}: the script globals are named after their component (${JSON.stringify(s)})`,
+      );
+    });
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedTyped: props and events renamed to match their siblings.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedTyped(group: string): Promise<void> {
+  type Move = { id: string; from: string; to: string; fromIndex: number; toIndex: number; ids?: string[] };
+  type Seen = { moves: Move[]; refuse: boolean; submits: number };
+  /** Records `name`'s details and, once told to, cancels it. */
+  const watch = (p: Page, name: string) =>
+    p.evaluate((name) => {
+      const w = globalThis as unknown as { typed: Seen };
+      w.typed = { moves: [], refuse: false, submits: 0 };
+      document.addEventListener(name, (e) => {
+        w.typed.moves.push((e as CustomEvent).detail);
+        if (w.typed.refuse) e.preventDefault();
+      });
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        w.typed.submits++;
+      });
+    }, name);
+  const refuse = (p: Page) => p.evaluate(() => void ((globalThis as unknown as { typed: Seen }).typed.refuse = true));
+  const seen = (p: Page) => p.evaluate(() => (globalThis as unknown as { typed: Seen }).typed);
+  const said = async (p: Page) => {
+    await pause(250);
+    return await p.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? "");
+  };
+  const keys = async (p: Page, target: string, ...pressed: ("Space" | "ArrowDown" | "ArrowRight")[]) => {
+    await p.focus(target);
+    for (const key of pressed) await p.keyboard.press(key);
+    await pause(300);
+  };
+
+  await r3At(group, "sortable", {}, async (p) => {
+    await watch(p, "sortable:change");
+    const list = "cat-sortable-list";
+    const order = () =>
+      p.evaluate((id) => {
+        const items = [...document.getElementById(id)!.children];
+        return {
+          dom: items.map((el) => el.getAttribute("data-sortable-item")).join(),
+          posted: items.map((el) => el.querySelector<HTMLInputElement>("[data-sortable-value]")!.value).join(),
+        };
+      }, list);
+    await p.evaluate((id) => document.getElementById(id)!.toggleAttribute("data-sortable-autosubmit", true), list);
+    await keys(p, `#${list}-handle-brief`, "Space", "ArrowDown", "Space");
+    const kept = { ...(await order()), ...(await seen(p)) };
+    const want = {
+      id: "brief",
+      from: list,
+      to: list,
+      fromIndex: 0,
+      toIndex: 1,
+      ids: ["review", "brief", "build", "launch", "retro"],
+    };
+    check(
+      JSON.stringify(kept.moves) === JSON.stringify([want]) && kept.dom === want.ids.join() &&
+        kept.posted === kept.dom && kept.submits === 1,
+      `sortable: sortable:change does not carry id, from, to, fromIndex, toIndex and ids (${JSON.stringify(kept)})`,
+    );
+
+    // Refused from the keyboard: back in place, inputs too, focus kept, nothing submitted.
+    await refuse(p);
+    await keys(p, `#${list}-handle-brief`, "Space", "ArrowDown", "ArrowDown", "Space");
+    const back = {
+      ...(await order()),
+      ...(await seen(p)),
+      said: await said(p),
+      focus: await p.evaluate(() => document.activeElement?.id),
+    };
+    check(
+      back.moves.length === 2 && back.moves[1]!.toIndex === 3 && back.dom === kept.dom && back.posted === kept.dom &&
+        back.submits === 1 && back.said.endsWith("Reorder cancelled. Write the brief is back at position 2 of 5.") &&
+        back.focus === `${list}-handle-brief`,
+      `sortable: a cancelled keyboard move is not put back (${JSON.stringify(back)})`,
+    );
+
+    // Refused after a drag.
+    const at = (selector: string) =>
+      p.$eval(selector, (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: r.bottom };
+      });
+    await p.$eval(`#${list}`, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const grip = await at(`#${list}-handle-review`);
+    const last = await at(`#${list} [data-sortable-item="retro"]`);
+    await p.mouse.move(grip.x, grip.y);
+    await p.mouse.down();
+    await p.mouse.move(grip.x, last.bottom, { steps: 12 });
+    const during = (await order()).dom;
+    await p.mouse.up();
+    await pause(500);
+    const dragged = {
+      ...(await order()),
+      ...(await seen(p)),
+      left: await p.$$eval(
+        "[data-sortable-item].is-dragging, [data-sortable-settling], html.is-dragging",
+        (els) => els.length,
+      ),
+    };
+    check(
+      during !== kept.dom && dragged.moves.length === 3 && dragged.moves[2]!.id === "review" &&
+        dragged.dom === kept.dom && dragged.posted === kept.dom && dragged.submits === 1 && dragged.left === 0,
+      `sortable: a cancelled drag is not put back (${JSON.stringify({ during, dragged })})`,
+    );
+  });
+
+  await r3At(group, "kanban", {}, async (p) => {
+    await watch(p, "kanban:move");
+    const columns = () =>
+      p.$$eval(
+        "#cat-kanban-client [data-kanban-column]",
+        (els) =>
+          els.map((el) =>
+            [...el.querySelectorAll("[data-kanban-card]")].map((card) => card.getAttribute("data-kanban-card")).join()
+          ).join(" | "),
+      );
+    const before = await columns();
+    await refuse(p);
+    await keys(p, "#cat-kanban-client-card-c1", "Space", "ArrowRight", "Space");
+    const refused = { columns: await columns(), said: await said(p) };
+    check(
+      refused.columns === before && refused.said.includes("is back"),
+      `kanban: a cancelled kanban:move is not put back (${JSON.stringify({ before, refused })})`,
+    );
+    const { moves } = await seen(p);
+    const move = moves[0];
+    check(
+      moves.length === 1 && Object.keys(move!).sort().join() === "from,fromIndex,id,to,toIndex" &&
+        move!.id === "c1" && move!.from === "todo" && move!.to === "doing" && move!.fromIndex === 0 &&
+        Number.isInteger(move!.toIndex),
+      `kanban: kanban:move does not carry id, from, to, fromIndex and toIndex (${JSON.stringify(moves)})`,
+    );
+  });
+
+  await r3At(group, "tree", {}, async (p) => {
+    const current = await p.$$eval('.tree [aria-current="page"]', (els) =>
+      els.map((el) => ({
+        text: el.textContent!.trim(),
+        item: el.closest("[role=treeitem]")!.getAttribute("aria-selected"),
+        stop: el.closest("[role=treeitem]")!.getAttribute("tabindex"),
+      })));
+    check(
+      current.some((c) => c.text === "calendar.ts" && c.item === "true" && c.stop === "0"),
+      `tree: the active node is not the current one (${JSON.stringify(current)})`,
+    );
+  });
+
+  await r3At(group, "navbar", {}, async (p) => {
+    const panel = await p.evaluate(async () => {
+      const item = document.querySelector("#cat-nav-dd [data-navbar-item]")!;
+      item.querySelector<HTMLElement>("[data-navbar-trigger]")!.click();
+      await new Promise((r) => setTimeout(r, 300));
+      const el = item.querySelector<HTMLElement>("[data-navbar-panel]")!;
+      return { shown: el.offsetHeight > 0, links: el.querySelectorAll("a").length };
+    });
+    check(panel.shown && panel.links > 1, `navbar: a link's children do not open (${JSON.stringify(panel)})`);
+  });
+
+  await r3At(group, "menubar", {}, async (p) => {
+    await p.click("#cat-menubar-1 [data-menubar-button]");
+    await pause(300);
+    const menu = await p.$eval("#cat-menubar-1-menu-0", (el) => ({
+      shown: (el as HTMLElement).offsetHeight > 0,
+      first: el.querySelector(".menu__link-label")?.textContent,
+    }));
+    check(menu.shown && menu.first === "New", `menubar: a menu's children do not open (${JSON.stringify(menu)})`);
+  });
+
+  for (
+    const [name, id, want] of [["list-group", "cat-lg-badge", "New,0,Due"], ["tabs", "cat-tabs-badge", "New,3,Pro"]]
+  ) {
+    await r3At(group, name!, {}, async (p) => {
+      const badges = await p.$$eval(`#${id} .badge`, (els) =>
+        els.map((el) => ({
+          text: el.textContent,
+          drawn: getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)" && el.getBoundingClientRect().width > 0,
+        })));
+      check(
+        badges.map((b) => b.text).join() === want && badges.every((b) => b.drawn),
+        `${name}: text, number and markup badges are not all drawn as badges (${JSON.stringify(badges)})`,
+      );
+    });
+  }
+
+  await r3At(group, "switch", {}, async (p) => {
+    const word = () =>
+      p.$$eval(
+        "label:has(#cat-sw-state) .switch__state",
+        (els) => els.filter((el) => getComputedStyle(el).display !== "none").map((el) => el.textContent).join(),
+      );
+    const off = await word();
+    await p.click("label:has(#cat-sw-state)");
+    const on = await word();
+    check(off === "Off" && on === "On", `switch: showState does not follow the switch ("${off}", then "${on}")`);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedSite: the demo site: the command palette and the component pages.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedSite(_group: string): Promise<void> {
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedApp: the example app: CSRF on every post.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedApp(_group: string): Promise<void> {
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedFields: fields and pickers: what the owner decided.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedFields(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { Combobox } = await import("../../components/combobox/combobox.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { Form } = await import("../../components/form/form.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Input } = await import("../../components/input/input.ts");
+  const { Select } = await import("../../components/select/select.ts");
+  const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+  const { Transfer } = await import("../../components/transfer/transfer.ts");
+  type Markup = Parameters<typeof render>[0];
+  const j = (value: unknown) => JSON.stringify(value);
+
+  const put = async (p: Page, markup: Markup) => {
+    await p.evaluate((text) => {
+      const host = document.createElement("div");
+      host.id = "d4f";
+      host.innerHTML = text;
+      (document.querySelector("main") ?? document.body).prepend(host);
+    }, render(markup));
+    await pause(120);
+  };
+  const focus = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus();
+    });
+  const posted = (p: Page): Promise<Record<string, string>> =>
+    p.$eval("#d4f form", (form) =>
+      Object.fromEntries(
+        new FormData(form as HTMLFormElement) as unknown as Iterable<[string, string]>,
+      ));
+  const error = (p: Page, id: string) =>
+    p.$eval(
+      `#${id}`,
+      (el) => el.closest(".form-field")!.querySelector(".form-field__error")?.textContent?.trim() ?? "",
+    );
+
+  /* 5: the split email and phone fields take a whole value */
+  await r3At(group, "input", {}, async (p) => {
+    await put(
+      p,
+      Form({
+        validate: true,
+        content: html`${
+          FormField({
+            id: "m",
+            label: "Email",
+            control: (a) => Input({ ...a, name: "m", type: "email", domains: ["acme.com", "acme.co", "acme.io"] }),
+          })
+        }${
+          FormField({
+            id: "one",
+            label: "One",
+            control: (a) => Input({ ...a, name: "one", type: "email", domains: ["acme.com"] }),
+          })
+        }${
+          FormField({
+            id: "t",
+            label: "Phone",
+            control: (a) =>
+              Input({
+                ...a,
+                name: "t",
+                type: "tel",
+                countries: [{ code: "+1", label: "US" }, { code: "+44", label: "UK" }, { code: "+1242", label: "BS" }],
+              }),
+          })
+        }`,
+      }),
+    );
+    await p.evaluate(() => {
+      const seen: string[] = [];
+      (globalThis as unknown as { d4f: string[] }).d4f = seen;
+      document.addEventListener("change", (e) => {
+        const el = e.target as HTMLSelectElement;
+        if (el.matches(".select__native")) seen.push(el.value);
+      });
+    });
+    const paste = async (id: string, text: string) => {
+      await focus(p, `#${id}`);
+      await p.$eval(`#${id}`, (el, v) => {
+        (el as HTMLInputElement).value = v;
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
+      }, text);
+      await pause(40);
+    };
+    const shown = (id: string) =>
+      p.$eval(`#${id}`, (el) => el.closest(".input-group")!.querySelector("[data-select-text]")!.textContent!.trim());
+
+    await paste("m", " Me@ACME.io ");
+    await paste("one", "you@acme.com");
+    await paste("t", "+44 20 7946 0958");
+    const whole: Record<string, string> = { ...await posted(p), domain: await shown("m"), code: await shown("t") };
+    const changes = await p.evaluate(() => (globalThis as unknown as { d4f: string[] }).d4f.join());
+    check(
+      whole.m === "Me" && whole["m-domain"] === "acme.io" && whole.domain === "acme.io" && whole.one === "you" &&
+        whole.t === "20 7946 0958" && whole["t-country"] === "+44" && whole.code.startsWith("+44") &&
+        changes === "acme.io,+44",
+      `forms: a pasted whole address or number is not split into its two fields (${j({ whole, changes })})`,
+    );
+    await paste("t", "+1-242-555-0100");
+    const bahamas = await posted(p);
+    check(
+      bahamas["t-country"] === "+1242" && bahamas.t === "555-0100",
+      `forms: a pasted number takes the longest code that fits (${j(bahamas)})`,
+    );
+
+    await paste("m", "me@other.org");
+    await paste("t", "+33 1 23 45 67 89");
+    const kept: Record<string, string> = { ...await posted(p), mail: await error(p, "m"), tel: await error(p, "t") };
+    check(
+      kept.m === "me@other.org" && kept["m-domain"] === "acme.io" && kept.mail.includes("acme.com, acme.co, acme.io") &&
+        kept.t === "+33 1 23 45 67 89" && kept["t-country"] === "+1242" && kept.tel.includes("not in the list"),
+      `forms: a domain or a code that is not offered is not kept and explained (${j(kept)})`,
+    );
+
+    // Typed: "me@acme.co" on the way to "me@acme.com" is not split until the field is left.
+    await p.$eval("#m", (el) => (el as HTMLInputElement).value = "");
+    await focus(p, "#m");
+    await p.keyboard.type("me@acme.com");
+    const during = await p.$eval("#m", (el) => (el as HTMLInputElement).value);
+    await p.keyboard.press("Tab");
+    await pause(60);
+    const typed: Record<string, string> = { ...await posted(p), error: await error(p, "m") };
+    check(
+      during === "me@acme.com" && typed.m === "me" && typed["m-domain"] === "acme.com" && typed.error === "",
+      `forms: a typed whole address is not split when the field is left (${j({ during, typed })})`,
+    );
+    // Put back by a reset: the refusal goes too.
+    await paste("m", "me@other.org");
+    await p.$eval("#d4f form", (el) => (el as HTMLFormElement).reset());
+    await pause(80);
+    const clean = await p.$eval("#m", (el) => (el as HTMLInputElement).validationMessage);
+    check(clean === "", `forms: a reset leaves the refused domain's message behind (${clean})`);
+  });
+
+  /* 20a: the password's strength is said once the typing pauses */
+  await r3At(group, "input", {}, async (p) => {
+    await put(p, Input({ id: "pw", name: "pw", type: "password", strength: true }));
+    await p.evaluate(() => {
+      const said: string[] = [];
+      (globalThis as unknown as { d4f: string[] }).d4f = said;
+      const live = (globalThis as unknown as { uiLive: { announce: (t: string) => void } }).uiLive;
+      const real = live.announce;
+      live.announce = (t) => {
+        said.push(t.replace(/\s+/g, " ").trim());
+        real(t);
+      };
+    });
+    const said = () => p.evaluate(() => (globalThis as unknown as { d4f: string[] }).d4f.join(" | "));
+    await focus(p, "#pw");
+    await p.keyboard.type("abc");
+    await pause(1000);
+    const first = await said();
+    await p.keyboard.type("de");
+    await pause(1000);
+    const same = await said();
+    await p.keyboard.type("X7!kqzmRvw", { delay: 20 });
+    const typing = await said();
+    await pause(1000);
+    const last = await said();
+    check(
+      first === "Password strength: Too weak" && same === first && typing === first &&
+        last === `${first} | Password strength: Good`,
+      `forms: the password strength is not announced once per level after a pause (${j([first, same, typing, last])})`,
+    );
+  });
+
+  /* 20d: an impossible time stays as typed and is reported */
+  await r3At(group, "timepicker", {}, async (p) => {
+    const field = (id: string, control: (a: { id?: string }) => Markup) => FormField({ id, label: id, control });
+    await put(
+      p,
+      Form({
+        validate: true,
+        content: html`${field("a", () => TimePicker({ id: "a", name: "a", value: "09:30" }))}${
+          field("h", () => TimePicker({ id: "h", name: "h", hour12: true }))
+        }<button type="button" id="after">After</button>`,
+      }),
+    );
+    const read = (id: string) =>
+      p.evaluate((x) => {
+        const el = (s: string) => document.getElementById(`${x}${s}`) as HTMLInputElement;
+        return `${el("").value}:${el("-minute").value}=${el("-value").value}`;
+      }, id);
+    await focus(p, "#a");
+    await p.keyboard.type("2575");
+    const typed = { value: await read("a"), early: await error(p, "a") };
+    const spokenAs = await p.$eval("#a", (el) => [el.getAttribute("aria-valuenow"), el.getAttribute("aria-valuetext")]);
+    await focus(p, "#after");
+    await pause(60);
+    const left = { value: await read("a"), error: await error(p, "a") };
+    check(
+      typed.value === "25:75=" && typed.early === "" && left.value === "25:75=" &&
+        left.error === "That time does not exist." && j(spokenAs) === '[null,"25"]',
+      `forms: an impossible time is changed or not reported (${j({ typed, left, spokenAs })})`,
+    );
+    await focus(p, "#a");
+    await p.keyboard.press("ArrowUp");
+    await focus(p, "#a-minute");
+    await p.keyboard.press("ArrowDown");
+    await pause(60);
+    const stepped = { value: await read("a"), error: await error(p, "a") };
+    await p.keyboard.press("ArrowUp");
+    const wrapped = await read("a");
+    check(
+      stepped.value === "00:59=00:59" && stepped.error === "" && wrapped === "00:00=00:00",
+      `forms: the arrows do not step an impossible time back into the range, and wrap in it (${
+        j({ stepped, wrapped })
+      })`,
+    );
+    const paste = (id: string, text: string) =>
+      p.$eval(`#${id}`, (el, t) => {
+        const data = new DataTransfer();
+        data.setData("text", t);
+        el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+      }, text);
+    await paste("a", "24:10");
+    const pasted = await read("a");
+    await focus(p, "#h");
+    await p.keyboard.type("1330");
+    const twelve = await read("h");
+    await focus(p, "#after");
+    await pause(60);
+    const said = await error(p, "h");
+    await paste("h", "2:30 pm");
+    const good = await read("h");
+    check(
+      pasted === "24:10=" && twelve === "13:30=" && said === "That time does not exist." && good === "02:30=14:30",
+      `forms: a pasted or 12-hour impossible time (${j({ pasted, twelve, said, good })})`,
+    );
+  });
+  await r3At(group, "datetimepicker", {}, async (p) => {
+    await put(p, DateTimePicker({ id: "w", name: "w", value: "2026-09-14T09:30:00Z" }));
+    await focus(p, "#w-time");
+    await p.keyboard.type("2575");
+    const now = await p.evaluate(() => ({
+      whole: document.querySelector<HTMLInputElement>("#d4f [data-datetime-value]")!.value,
+      why: (document.querySelector("#w-time") as HTMLInputElement).validationMessage,
+    }));
+    check(
+      now.whole === "" && now.why === "That time does not exist.",
+      `forms: a DateTimePicker's impossible time is not what it reports (${j(now)})`,
+    );
+  });
+
+  /* 20f: option lists stop at their ends */
+  const letters = ["a", "b", "c", "d"].map((v) => ({ value: v, label: v.toUpperCase(), disabled: v === "d" }));
+  const walk = async (p: Page, scope: string, keys: string[]) => {
+    const trail: string[] = [];
+    for (const key of keys) {
+      await p.keyboard.press(key as "ArrowDown");
+      trail.push(
+        await p.$eval(scope, (el) => {
+          const all = [...el.querySelectorAll<HTMLElement>('[role="option"]')].filter((o) =>
+            !o.hidden && o.getAttribute("aria-disabled") !== "true"
+          );
+          return String(all.findIndex((o) => o.hasAttribute("data-active"))) + `/${all.length}`;
+        }),
+      );
+    }
+    return trail.join(" ");
+  };
+  await r3At(group, "select", {}, async (p) => {
+    await put(
+      p,
+      html`${Select({ id: "s", name: "s", options: letters, value: "b" })}${
+        Combobox({ id: "c", name: "c", options: letters })
+      }`,
+    );
+    await focus(p, "#s");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const select = await walk(p, "#s-list", ["ArrowDown", "ArrowDown", "Home", "ArrowUp", "End", "ArrowDown"]);
+    await p.keyboard.press("Escape");
+    await focus(p, "#c");
+    const combo = await walk(p, "#c-list", [
+      "ArrowDown",
+      "ArrowUp",
+      "ArrowDown",
+      "ArrowDown",
+      "ArrowDown",
+    ]);
+    check(
+      select === "2/3 2/3 0/3 0/3 2/3 2/3" && combo === "0/3 0/3 1/3 2/3 2/3",
+      `forms: a Select's or Combobox's arrows go past the ends of the list (${select}; ${combo})`,
+    );
+  });
+  await r3At(group, "command", {}, async (p) => {
+    const input = ".command--inline .command__input";
+    await focus(p, input);
+    const n = await p.$eval(".command--inline", (el) => el.querySelectorAll('[role="option"]:not([hidden])').length);
+    // (Home and End are the caret's while there is text in the box.)
+    await p.$eval(input, (el) => {
+      (el as HTMLInputElement).value = "";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const top = await walk(p, ".command--inline", ["ArrowUp", "End", "ArrowDown", "Home"]);
+    const last = top.split(" ")[1]!;
+    check(
+      n > 2 && top === `0/${last.split("/")[1]} ${last} ${last} 0/${last.split("/")[1]}` && !last.startsWith("0/"),
+      `navigation: the command palette's arrows go past the ends of the list (${top})`,
+    );
+  });
+
+  await r3At(group, "editor", {}, async (p) => {
+    const box = await p.evaluate(() =>
+      `#${document.querySelector("#cat-ed-suggest-md-slash")!.closest("[data-editor]")!.querySelector("textarea")!.id}`
+    );
+    await focus(p, box);
+    await p.$eval(box, (el) => {
+      (el as HTMLTextAreaElement).value = "";
+    });
+    await p.keyboard.type("/");
+    await pause(150);
+    const slash = await walk(p, "#cat-ed-suggest-md-slash", ["ArrowUp", "ArrowDown", "ArrowUp", "ArrowUp"]);
+    check(slash === "0/12 1/12 0/12 0/12", `forms: the editor's slash list goes past its first option (${slash})`);
+  });
+
+  /* 13b, 20c: an invalid Transfer's frame, and its type-ahead */
+  await r3At(group, "transfer", { still: true }, async (p) => {
+    const people = ["Ada", "Alan", "Barbara", "Grace"].map((v) => ({ value: v, label: v }));
+    await put(
+      p,
+      html`${Input({ id: "ref", name: "ref", invalid: true })}${
+        Transfer({ id: "bad", name: "bad", options: people, invalid: true })
+      }${
+        Form({
+          validate: true,
+          content: html`${
+            FormField({
+              id: "need",
+              label: "Need",
+              control: () => Transfer({ id: "need", name: "need", options: people, required: true, searchable: false }),
+            })
+          }<button id="go" class="btn">Go</button>`,
+        })
+      }`,
+    );
+    const frames = (id: string) =>
+      p.$$eval(`#${id} .transfer__list`, (els) => els.map((el) => getComputedStyle(el).borderTopColor).join("|"));
+    const danger = await p.$eval("#ref", (el) => getComputedStyle(el).borderTopColor);
+    const both = `${danger}|${danger}`;
+    const server = await frames("bad");
+    const rest = await frames("need");
+    await focus(p, "#go");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const reported = await frames("need");
+    await focus(p, "#need .transfer__item");
+    const walked: string[] = [];
+    for (const key of ["b", "g", "a", "a"]) {
+      await pause(key === "a" ? 700 : 650);
+      await p.keyboard.press(key as "b");
+      walked.push(await p.evaluate(() => document.activeElement!.getAttribute("data-value") ?? ""));
+    }
+    await p.keyboard.press("Enter");
+    await focus(p, "#go");
+    await pause(80);
+    const fixed = await frames("need");
+    check(
+      server === both && rest !== both && reported === both && fixed === rest,
+      `forms: an invalid Transfer does not show the danger frame on its lists (${
+        j({ danger, server, rest, reported, fixed })
+      })`,
+    );
+    check(
+      walked.join() === "Barbara,Grace,Ada,Alan",
+      `forms: a letter in a Transfer's list does not go to the next name that starts with it (${walked.join()})`,
+    );
+    await p.keyboard.press("Tab");
+    await focus(p, "#need-target .transfer__item");
+    await p.keyboard.press("z");
+    const stays = await p.evaluate(() => document.activeElement!.getAttribute("data-value"));
+    check(stays === "Alan", `forms: a letter with no match moves the focus in a Transfer's list (${stays})`);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedData: tables, the explorer, kanban and sortable: what the owner decided.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedData(group: string): Promise<void> {
+  type Said = { decidedSaid: string[]; decidedMoves: unknown[] };
+  /** Records what is announced and every `event` from here on; `refuse` cancels the event. */
+  const record = (p: Page, event: string, refuse = false) =>
+    p.evaluate(
+      (event, refuse) => {
+        const w = globalThis as unknown as Said & { uiLive: { announce: (text: string, ...rest: unknown[]) => void } };
+        w.decidedSaid = [];
+        w.decidedMoves = [];
+        const say = w.uiLive.announce;
+        w.uiLive.announce = (text, ...rest) => {
+          w.decidedSaid.push(String(text));
+          say(text, ...rest);
+        };
+        document.addEventListener(event, (e) => {
+          w.decidedMoves.push((e as CustomEvent).detail);
+          if (refuse) e.preventDefault();
+        });
+      },
+      event,
+      refuse,
+    );
+  const recorded = (p: Page) =>
+    p.evaluate(() => {
+      const w = globalThis as unknown as Said;
+      return { said: w.decidedSaid, moves: w.decidedMoves, focus: document.activeElement?.id ?? "" };
+    });
+  const centred = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(80);
+    await p.click(selector);
+  };
+
+  /* ------------------------------------------- 1: the Kanban Move menu */
+  const cards = (p: Page, board: string) =>
+    p.$$eval(
+      `#${board} [data-kanban-column]`,
+      (cols) =>
+        cols.map((c) =>
+          [...c.querySelectorAll("[data-kanban-card]")].map((card) => card.getAttribute("data-kanban-card")).join()
+        ).join("|"),
+    );
+  const menuItems = (p: Page, card: string) =>
+    p.$$eval(`#${card}-move-panel li:not([hidden]) button`, (els) => els.map((el) => el.textContent!.trim()).join("|"));
+  await r3At(group, "kanban", {}, async (p) => {
+    const card = "cat-kanban-client-card-c2";
+    await record(p, "kanban:move");
+    const name = await p.$eval(`#${card}-move-toggle`, (el) => el.textContent!.trim());
+    check(name === "Move Audit focus rings in forced colours", `decisions 1: the card's ⋮ is named "${name}"`);
+    await centred(p, `#${card}-move-toggle`);
+    await pause(250);
+    const offered = await menuItems(p, card);
+    check(
+      offered === "Move to In progress|Move to Done|Move to the top|Move to the bottom",
+      `decisions 1: the middle card's Move menu offers "${offered}"`,
+    );
+    await p.click(`#${card}-move-panel [data-kanban-to="done"]`);
+    await pause(400);
+    const moved = await recorded(p);
+    const order = await cards(p, "cat-kanban-client");
+    check(order === "c1,c3|c4,c5|c6,c7,c2", `decisions 1: Move to Done with a click left the board as ${order}`);
+    check(
+      JSON.stringify(moved.moves) === '[{"id":"c2","from":"todo","to":"done","fromIndex":1,"toIndex":2}]' &&
+        moved.focus === `${card}-move-toggle` &&
+        moved.said.join() === "Moved Audit focus rings in forced colours to Done, position 3 of 3.",
+      `decisions 1: a move from the menu: the event, focus back on the ⋮, what is announced (${JSON.stringify(moved)})`,
+    );
+    check(
+      await p.$eval(`#${card}-move-panel`, (el) => (el as HTMLElement).hidden),
+      "decisions 1: the Move menu stayed open after a pick",
+    );
+    // The keyboard: Enter opens it on the first item, the list follows where the card is now.
+    await p.keyboard.press("Enter");
+    await pause(250);
+    const after = await menuItems(p, card);
+    const first = await p.evaluate(() => document.activeElement?.textContent?.trim());
+    check(
+      after === "Move to To do|Move to In progress|Move to the top" && first === "Move to To do",
+      `decisions 1: after the move the menu offers "${after}", focus on "${first}"`,
+    );
+    await p.keyboard.press("ArrowUp"); // wraps to the last: the top
+    await p.keyboard.press("Enter");
+    await pause(400);
+    check(
+      (await cards(p, "cat-kanban-client")) === "c1,c3|c4,c5|c2,c6,c7",
+      "decisions 1: Move to the top from the keyboard did not put the card first in its column",
+    );
+    check(
+      (await p.$$("#cat-kanban-drag-only .kanban__move")).length === 0,
+      "decisions 1: moveMenu: false still renders a Move menu",
+    );
+    // The server board posts the same fields a drop does.
+    await centred(p, "#cat-kanban-server-card-c1-move-toggle");
+    await pause(250);
+    await p.click('#cat-kanban-server-card-c1-move-panel [data-kanban-edge="last"]');
+    await pause(700);
+    const posted = await p.$eval("#cat-kanban-posted", (el) => el.textContent!.replace(/\s+/g, " ").trim());
+    check(
+      posted === "Posted card=c1 from=todo column=todo index=2",
+      `decisions 1: Move to the bottom on the server board posted "${posted}"`,
+    );
+  });
+  await r3At(group, "kanban", {}, async (p) => {
+    await record(p, "kanban:move", true);
+    await centred(p, "#cat-kanban-client-card-c1-move-toggle");
+    await pause(250);
+    await p.click('#cat-kanban-client-card-c1-move-panel [data-kanban-to="done"]');
+    await pause(300);
+    const seen = await recorded(p);
+    check(
+      (await cards(p, "cat-kanban-client")) === "c1,c2,c3|c4,c5|c6,c7" &&
+        seen.focus === "cat-kanban-client-card-c1-move-toggle" && /^Move cancelled/.test(seen.said.join()),
+      `decisions 1: a refused move from the menu did not go back (${JSON.stringify(seen)})`,
+    );
+  });
+  await r3At(group, "kanban", { width: 390, touch: true }, async (p) => {
+    await p.$eval("#cat-kanban-client", (el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await pause(80);
+    await p.tap("#cat-kanban-client-card-c1-move-toggle");
+    await pause(300);
+    const fits = await p.$eval("#cat-kanban-client-card-c1-move-panel", (el) => {
+      const r = el.getBoundingClientRect();
+      const mid = document.elementFromPoint(r.left + r.width / 2, r.bottom - 12);
+      return r.left >= 0 && r.right <= innerWidth && el.contains(mid);
+    });
+    check(fits, "decisions 1: on a phone the Move menu is cut off or covered");
+    await p.tap('#cat-kanban-client-card-c1-move-panel [data-kanban-to="doing"]');
+    await pause(300);
+    check((await cards(p, "cat-kanban-client")) === "c2,c3|c4,c5,c1|c6,c7", "decisions 1: a tap in the Move menu");
+  });
+  await r3At(group, "kanban", { js: false }, async (p) => {
+    const plain = await p.$eval("#cat-kanban-server-card-c1", (card) => {
+      const shown = (s: string) => (card.querySelector(s)?.getClientRects().length ?? 0) > 0;
+      const folded = shown(".kanban__move-toggle") && !shown("[data-kanban-to]") && !shown(".dropdown__trigger");
+      card.querySelector("details")!.open = true;
+      const form = card.querySelector("form")!;
+      const top = card.querySelector<HTMLButtonElement>('[data-kanban-edge="last"]')!;
+      return { folded, open: shown('[data-kanban-to="done"]'), post: [...new FormData(form, top)].join("&") };
+    });
+    check(
+      plain.folded && plain.open && plain.post === "board,release&card,c1&from,todo&index,end",
+      `decisions 1: the Move menu without the script (${JSON.stringify(plain)})`,
+    );
+    check(
+      await p.$eval("#cat-kanban-client .kanban__move", (el) => el.getClientRects().length === 0),
+      "decisions 1: a client-only board shows Move buttons that do nothing without the script",
+    );
+  });
+
+  /* --------------------------------------- 1: Sortable's move buttons */
+  const order = (p: Page, list: string) =>
+    p.$$eval(`#${list} [data-sortable-item]`, (els) => els.map((el) => el.getAttribute("data-sortable-item")).join());
+  const disabled = (p: Page, list: string) =>
+    p.$$eval(
+      `#${list} [data-sortable-move]`,
+      (els) => els.map((el) => ((el as HTMLButtonElement).disabled ? "-" : "x")).join(""),
+    );
+  await r3At(group, "sortable", {}, async (p) => {
+    await record(p, "sortable:change");
+    const list = "cat-sortable-lift";
+    check((await disabled(p, list)) === "-xxxxxx-", "decisions 1: the ends of a sortable list do not disable a button");
+    await centred(p, `#${list}-move-l2-up`);
+    await pause(350);
+    const seen = await recorded(p);
+    check(
+      (await order(p, list)) === "l2,l1,l3,l4" && (await disabled(p, list)) === "-xxxxxx-" &&
+        JSON.stringify(seen.moves) ===
+          `[{"id":"l2","from":"${list}","to":"${list}","fromIndex":1,"toIndex":0,"ids":["l2","l1","l3","l4"]}]` &&
+        seen.said.join() === "Run the suites moved to position 1 of 4.",
+      `decisions 1: Move up: order, ends, event and announcement (${JSON.stringify(seen)})`,
+    );
+    // The pressed button is disabled at the top: focus is on the other one, and goes on from there.
+    check(seen.focus === `${list}-move-l2-down`, `decisions 1: at the top focus went to "${seen.focus}"`);
+    await p.keyboard.press("Enter");
+    await pause(350);
+    check(
+      (await order(p, list)) === "l1,l2,l3,l4" && (await recorded(p)).focus === `${list}-move-l2-down`,
+      "decisions 1: Move down from the keyboard did not move the item, or lost focus",
+    );
+    // A drag's order keeps the ends right too: lift with the handle, End.
+    await p.focus(`#${list}-handle-l1`);
+    for (const key of ["Space", "End", "Space"] as const) await p.keyboard.press(key);
+    await pause(300);
+    check(
+      (await order(p, list)) === "l2,l3,l4,l1" && (await disabled(p, list)) === "-xxxxxx-",
+      "decisions 1: after a keyboard move the end buttons are stale",
+    );
+    // Table rows, a submit-button list (taken over: nothing posts), a grid's wording, and the opt-out.
+    await centred(p, "#cat-sortable-rows-handle-s1-down");
+    await centred(p, "#cat-sortable-list-move-brief-down");
+    await pause(350);
+    const rest = await p.evaluate(() => ({
+      url: location.search,
+      grid: document.getElementById("cat-sortable-grid-move-tile2-up")?.getAttribute("aria-label"),
+      off: document.querySelectorAll("#cat-sortable-drag-only [data-sortable-move]").length,
+      locked: [...document.querySelectorAll("#cat-sortable-off [data-sortable-move]")].every((b) =>
+        (b as HTMLButtonElement).disabled
+      ),
+    }));
+    check(
+      (await order(p, "cat-sortable-rows")) === "s2,s1,s3,s4" &&
+        (await order(p, "cat-sortable-list")) === "review,brief,build,launch,retro" && rest.url === "" &&
+        rest.grid === "Move Signups back" && rest.off === 0 && rest.locked,
+      `decisions 1: rows, a fallback list, a grid, moveButtons: false, a disabled list (${JSON.stringify(rest)})`,
+    );
+  });
+  await r3At(group, "sortable", {}, async (p) => {
+    await record(p, "sortable:change", true);
+    await centred(p, "#cat-sortable-lift-move-l2-up");
+    await pause(350);
+    check(
+      (await order(p, "cat-sortable-lift")) === "l1,l2,l3,l4" &&
+        (await disabled(p, "cat-sortable-lift")) === "-xxxxxx-",
+      "decisions 1: a cancelled sortable:change from a button did not put the item back",
+    );
+  });
+  await r3At(group, "sortable", { width: 390, touch: true }, async (p) => {
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    await p.$eval("#cat-sortable-grid", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.tap("#cat-sortable-grid-move-tile1-down");
+    await pause(300);
+    check(
+      wide <= 0 && (await order(p, "cat-sortable-grid")).startsWith("tile2,tile1,tile3"),
+      `decisions 1: a tap on a tile's button, or the buttons widen the phone page by ${wide}px`,
+    );
+  });
+
+  /* ------------------------------- 2 and 14: Sort by, and Select all */
+  const head = (p: Page, table: string) =>
+    p.$eval(`#${table}`, (t) => {
+      const box = (el: Element | null) => {
+        const r = el?.getBoundingClientRect();
+        return r && r.width > 1 && r.height > 1 ? r : null;
+      };
+      const by = t.querySelector(".data-table__sort-by");
+      const pick = box(by?.querySelector(".combobox__field") ?? null);
+      const label = box(by?.querySelector(".data-table__sort-label") ?? null);
+      const all = box(t.querySelector("thead .data-table__select-hit"));
+      const first = box(t.querySelector(".data-table__row"));
+      const over = (a: DOMRect | null, b: DOMRect | null) =>
+        !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const links = [...t.querySelectorAll<HTMLElement>("thead .data-table__sort")];
+      for (const link of links) link.focus();
+      return {
+        sort: !!pick,
+        value: by?.querySelector("[data-select-text]")?.textContent,
+        all: !!all && getComputedStyle(t.querySelector(".data-table__select-all-text")!).position === "static",
+        beside: !!pick && !!all && Math.abs((pick.top + pick.bottom) / 2 - (all.top + all.bottom) / 2) < 2,
+        clash: over(pick, all) || over(label, all) || over(pick, first) || over(all, first),
+        linkFocus: links.includes(document.activeElement as HTMLElement),
+        links: links.length,
+      };
+    });
+  for (const [width, view] of [[1280, "list"], [1280, "grid"], [768, "grid"], [390, "list"], [390, "grid"]] as const) {
+    await r3At(group, "explorer", { width }, async (p) => {
+      await p.$eval("#cat-explorer-files", (el, view) => el.setAttribute("data-view", view), view);
+      const s = await head(p, "cat-explorer-files-table");
+      const hidden = view === "grid" || width < 768;
+      check(
+        s.sort === hidden && s.all === hidden && s.linkFocus === !hidden && !s.clash && s.links > 0 &&
+          (!hidden || width < 576 || s.beside),
+        `decisions 2, 14: the Explorer's ${view} at ${width}: Sort by, Select all, the header's links (${
+          JSON.stringify(s)
+        })`,
+      );
+      check(
+        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        `decisions 2: the Explorer's ${view} at ${width} is wider than the page`,
+      );
+    });
+  }
+  await r3At(group, "explorer", { rtl: true }, async (p) => {
+    await p.$eval("#cat-explorer-files", (el) => el.setAttribute("data-view", "grid"));
+    const s = await head(p, "cat-explorer-files-table");
+    check(s.sort && s.beside && !s.clash, `decisions 2: tiles right to left (${JSON.stringify(s)})`);
+  });
+  await r3At(group, "explorer", {}, async (p) => {
+    await p.$eval("#cat-explorer-files", (el) => el.setAttribute("data-view", "grid"));
+    // Select all above the tiles ticks them.
+    await centred(p, "#cat-explorer-files-table thead .data-table__select-hit");
+    const ticked = await p.$$eval(
+      "#cat-explorer-files-table [data-select-row]",
+      (els) => els.every((el) => (el as HTMLInputElement).checked) && els.length,
+    );
+    check(!!ticked, "decisions 14: Select all above the tiles does not tick them");
+    // A pick goes through a link that swaps what the header's links swap.
+    const link = p.evaluate(() =>
+      new Promise<Record<string, string | null>>((done) =>
+        document.addEventListener("click", (e) => {
+          const a = (e.target as Element).closest("[data-table-sort-link]");
+          if (!a) return;
+          e.preventDefault();
+          const like = document.querySelector("#cat-explorer-files-table thead .data-table__sort")!;
+          done({
+            href: a.getAttribute("href"),
+            action: a.getAttribute("data-action"),
+            same: String(
+              ["data-target", "data-swap", "data-push"].every((n) => a.getAttribute(n) === like.getAttribute(n)),
+            ),
+          });
+        }, true)
+      )
+    ).catch(() => null); // the page may close first
+    const name = await p.$eval("#cat-explorer-files-table-sort-by", (el) => {
+      const by = el.getAttribute("aria-labelledby");
+      return by && document.getElementById(by)?.textContent;
+    });
+    await centred(p, "#cat-explorer-files-table-sort-by");
+    await pause(250);
+    const options = await p.$$eval(
+      "#cat-explorer-files-table-sort-by-listbox [role=option]",
+      (els) => els.map((el) => `${el.textContent!.trim()}${el.getAttribute("aria-selected") === "true" ? "*" : ""}`),
+    );
+    check(
+      name === "Sort by" && options[0] === "Name, ascending*" && options[1] === "Name, descending" &&
+        options.length % 2 === 0,
+      `decisions 2: Sort by's name and choices (${name}: ${options.join(" | ")})`,
+    );
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Enter");
+    const went = await Promise.race([link, pause(2000).then(() => null)]);
+    check(
+      went?.href === "?sort=name&dir=desc" && went.action === went.href && went.same === "true",
+      `decisions 2: a pick in Sort by went to ${JSON.stringify(went)}`,
+    );
+  });
+
+  /* ---------------------------------------------- 20g: a row header */
+  // Looks exactly like the <td> it replaces, in every layout: swap the element and compare.
+  for (const [width, view] of [[1280, "list"], [1280, "grid"], [390, "list"]] as const) {
+    await r3At(group, "explorer", { width, still: true }, async (p) => {
+      await p.$eval("#cat-explorer-files", (el, view) => el.setAttribute("data-view", view), view);
+      const diff = await p.evaluate(() => {
+        const th = document.querySelector<HTMLElement>("#cat-explorer-files-table .data-table__row > th")!;
+        const scope = th?.getAttribute("scope");
+        const read = (el: Element) => {
+          const all: Record<string, string> = {};
+          for (const node of [el, ...el.querySelectorAll("*")]) {
+            const s = getComputedStyle(node);
+            for (const k of s) all[`${node.className}:${k}`] = s.getPropertyValue(k);
+          }
+          return all;
+        };
+        const before = read(th);
+        const td = document.createElement("td");
+        for (const a of th.attributes) if (a.name !== "scope") td.setAttribute(a.name, a.value);
+        td.classList.remove("data-table__row-header");
+        td.append(...th.childNodes);
+        th.replaceWith(td);
+        const after = read(td);
+        // The class the swap took off is in the <th>'s own keys.
+        const same = (k: string) => (k in before ? before[k] : before[`data-table__row-header ${k}`]) === after[k];
+        return { scope, diff: Object.keys(after).filter((k) => !same(k)).slice(0, 8) };
+      });
+      check(
+        diff.scope === "row" && diff.diff.length === 0,
+        `decisions 20g: the name's row header in ${view} at ${width} differs from a cell (${JSON.stringify(diff)})`,
+      );
+    });
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedEditor: the editor, chat and forms: what the owner decided.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedEditor(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { Button } = await import("../../components/button/button.ts");
+  const { Editor } = await import("../../components/editor/editor.ts");
+  const { Form } = await import("../../components/form/form.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Input } = await import("../../components/input/input.ts");
+  const { Modal } = await import("../../components/modal/modal.ts");
+  const json = (v: unknown) => JSON.stringify(v);
+  /** The markup first on the page; submits are counted and stay here. */
+  const put = async (p: Page, markup: Parameters<typeof render>[0]) => {
+    await p.evaluate((text) => {
+      const w = window as unknown as { d4Submits?: number };
+      if (w.d4Submits === undefined) {
+        document.addEventListener("submit", (event) => {
+          w.d4Submits!++;
+          event.preventDefault();
+        });
+      }
+      w.d4Submits = 0;
+      document.querySelector("#d4-box")?.remove();
+      const box = document.createElement("div");
+      box.id = "d4-box";
+      box.className = "cat-case";
+      box.innerHTML = text;
+      document.querySelector("[data-catalogue]")!.prepend(box);
+      document.documentElement.style.scrollBehavior = "auto";
+      box.scrollIntoView({ block: "start", behavior: "instant" });
+    }, render(markup));
+    await pause(120);
+  };
+  const submits = (p: Page) => p.evaluate(() => (window as unknown as { d4Submits: number }).d4Submits);
+  const value = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLTextAreaElement).value);
+  const focused = (p: Page) => p.evaluate(() => document.activeElement?.id ?? "");
+  const shiftTab = async (p: Page) => {
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("Tab");
+    await p.keyboard.up("Shift");
+  };
+
+  /* 7: Enter in the chat composer goes by what last pressed in it. */
+  const FORM = "#cat-chat-support-composer";
+  const FIELD = `${FORM}-input`;
+  const composer = (p: Page) =>
+    p.evaluate(
+      (form, field) => {
+        const input = document.querySelector<HTMLTextAreaElement>(field)!;
+        const hint = getComputedStyle(document.querySelector(`${form} .chat__hint`)!);
+        return {
+          value: input.value,
+          key: input.getAttribute("enterkeyhint"),
+          hint: hint.display !== "none" && hint.visibility === "visible",
+          sent: document.querySelectorAll('#cat-chat-support-log > [data-chat-message="out"]').length,
+        };
+      },
+      FORM,
+      FIELD,
+    );
+  await r3At(group, "chat", { touch: true, width: 390 }, async (p) => {
+    // No smooth scroll still running under a tap.
+    await p.evaluate(() => document.documentElement.style.scrollBehavior = "auto");
+    const start = await composer(p);
+    check(!start.hint, "chat: the Shift+Enter reminder shows on a touch screen");
+    // Keys alone, no finger yet: a tablet with a keyboard sends.
+    await p.focus(FIELD);
+    await p.keyboard.type("by key");
+    await p.keyboard.press("Enter");
+    await pause(120);
+    const keyed = await composer(p);
+    check(keyed.sent === start.sent + 1 && keyed.value === "", `chat: Enter before any touch (${json(keyed)})`);
+    await p.tap(FIELD);
+    await p.keyboard.type("one");
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("two");
+    const broken = await composer(p);
+    check(
+      broken.value === "one\ntwo" && broken.sent === keyed.sent && broken.key === "enter",
+      `chat: Enter after a tap does not break the line (${json(broken)})`,
+    );
+    await p.tap(`${FORM} [data-chat-send]`);
+    await pause(150);
+    const sent = await composer(p);
+    check(sent.sent === broken.sent + 1 && sent.value === "", `chat: Send does not send on touch (${json(sent)})`);
+  });
+  await r3At(group, "chat", { touch: true, width: 390 }, async (p) => {
+    // A tap outside the composer that puts focus in it (a Reply button) counts too.
+    await p.evaluate((field) => {
+      const reply = document.createElement("button");
+      reply.id = "d4-reply";
+      reply.textContent = "Reply";
+      reply.addEventListener("click", () => document.querySelector<HTMLElement>(field)!.focus());
+      document.querySelector("[data-catalogue]")!.prepend(reply);
+    }, FIELD);
+    await p.tap("#d4-reply");
+    await p.keyboard.type("a");
+    await p.keyboard.press("Enter");
+    const s = await composer(p);
+    check(s.value === "a\n", `chat: Enter after a tap that focused the field from outside (${json(s)})`);
+  });
+  await r3At(group, "chat", {}, async (p) => {
+    const start = await composer(p);
+    check(start.hint, "chat: the keys reminder is gone on a desktop");
+    await p.click(FIELD);
+    await p.keyboard.type("hi");
+    await p.keyboard.press("Enter");
+    await pause(120);
+    const s = await composer(p);
+    check(s.sent === start.sent + 1 && s.key === "send", `chat: Enter after a mouse press does not send (${json(s)})`);
+  });
+
+  /* 8: an autosave clears the form's unsaved mark when the text is the one change. */
+  await r3At(group, "editor", { still: true }, async (p) => {
+    await p.evaluate(() => {
+      const w = window as unknown as { d4Status: number; d4Saves: string[] };
+      w.d4Status = 200;
+      w.d4Saves = [];
+      const real = globalThis.fetch;
+      globalThis.fetch = ((url: string, init: RequestInit) => {
+        if (url !== "/d4-draft") return real(url, init);
+        w.d4Saves.push(String(init.body));
+        return Promise.resolve(new Response("", { status: w.d4Status }));
+      }) as typeof fetch;
+    });
+    const status = (code: number) =>
+      p.evaluate((n) => {
+        (window as unknown as { d4Status: number }).d4Status = n;
+      }, code);
+    const state = () =>
+      p.evaluate(() => {
+        const form = document.querySelector<HTMLElement>("#d4-form")!;
+        return {
+          dirty: form.hasAttribute("data-dirty"),
+          asks: !dispatchEvent(new Event("beforeunload", { cancelable: true })),
+          bar: getComputedStyle(form.querySelector(".form-savebar")!).visibility,
+          said: document.querySelector("#d4-box [data-editor-save]")?.getAttribute("data-state"),
+        };
+      });
+    const page = (mode: "markdown" | "html") =>
+      put(
+        p,
+        Form({
+          id: "d4-form",
+          saveBar: true,
+          content: html`${Input({ id: "d4-title", name: "title" })}${
+            Editor({ id: "d4-e", name: "e", mode, autosave: { action: "/d4-draft", delay: 200 } })
+          }`,
+        }),
+      );
+    for (const mode of ["markdown", "html"] as const) {
+      const text = mode === "html" ? "#d4-e-surface" : "#d4-e";
+      await page(mode);
+      await p.click(text);
+      await p.keyboard.type("draft");
+      const typed = await state();
+      await pause(450);
+      const saved = await state();
+      check(
+        typed.dirty && typed.asks && !saved.dirty && !saved.asks && saved.bar === "hidden" && saved.said === "saved",
+        `editor (${mode}): the form stays unsaved after an autosave (${json({ typed, saved })})`,
+      );
+      // Leaving the field fires its `change`: nothing new was edited.
+      await p.focus("#d4-title");
+      check(!(await state()).dirty, `editor (${mode}): leaving the saved text marks the form unsaved again`);
+      // Another field changed: that edit is still unsaved, whichever came first.
+      await p.keyboard.type("T");
+      await p.click(text);
+      await p.keyboard.type("more");
+      await pause(450);
+      const both = await state();
+      check(
+        both.dirty && both.asks && both.said === "saved",
+        `editor (${mode}): an autosave hides another field's unsaved change (${json(both)})`,
+      );
+    }
+    // A failed save keeps the mark; the retry that works clears it.
+    await page("markdown");
+    await status(500);
+    await p.click("#d4-e");
+    await p.keyboard.type("x");
+    await pause(450);
+    const failed = await state();
+    await status(200);
+    await p.click("#d4-box [data-editor-save-retry]");
+    await pause(150);
+    const retried = await state();
+    check(failed.dirty && !retried.dirty, `editor: a failed autosave and its retry (${json({ failed, retried })})`);
+    // Typed and taken back before the pause: nothing to store, nothing unsaved.
+    await p.click("#d4-e");
+    await p.keyboard.press("End");
+    await p.keyboard.type("y");
+    await p.keyboard.press("Backspace");
+    await pause(400);
+    check(!(await state()).dirty, "editor: an edit taken back leaves the form unsaved beside the word Saved");
+    // A mark something else set (a Repeater row, the app) is not the autosave's to clear.
+    await p.keyboard.type("z");
+    await p.$eval("#d4-form", (el) => el.setAttribute("data-dirty", ""));
+    await pause(450);
+    check((await state()).dirty, "editor: an autosave clears a mark something else set");
+    // The bar does not go from under a focused button.
+    await page("markdown");
+    await p.click("#d4-e");
+    await p.keyboard.type("k");
+    await p.focus("#d4-form [data-form-savebar-save]");
+    await pause(450);
+    const held = await state();
+    await p.focus("#d4-title");
+    await pause(60);
+    check(held.dirty && !(await state()).dirty, `form: the save bar and focus in it (${json(held)})`);
+    // After a reset the first edit is still a change to store.
+    await p.click("#d4-e");
+    await p.keyboard.type("k");
+    await p.$eval("#d4-form", (el) => (el as HTMLFormElement).reset());
+    await pause(80);
+    await p.evaluate(() => (window as unknown as { d4Saves: string[] }).d4Saves = []);
+    await p.click("#d4-e");
+    await p.keyboard.type("n");
+    await pause(450);
+    const saves = await p.evaluate(() => (window as unknown as { d4Saves: string[] }).d4Saves);
+    check(json(saves) === '["e=n"]', `editor: the first edit after a reset is not stored (${json(saves)})`);
+  });
+
+  /* 19: the HTML view keeps the field's rules. */
+  await r3At(group, "editor", { still: true }, async (p) => {
+    const field = (validate: boolean, text = "<p>short</p>") =>
+      put(
+        p,
+        Form({
+          id: "d4-form",
+          validate,
+          content: html`${
+            FormField({
+              id: "d4-h",
+              label: "Body",
+              control: (a) =>
+                Editor({
+                  ...a,
+                  id: "d4-h",
+                  name: "h",
+                  mode: "html",
+                  value: text,
+                  sourceView: true,
+                  required: true,
+                  requiredMessage: "Write something.",
+                  maxLength: 10,
+                }),
+            })
+          }${Button({ type: "submit", label: "Save", attrs: { id: "d4-save" } })}`,
+        }),
+      );
+    const view = (name: string) => p.click(`#d4-h-editor [data-editor-view="${name}"]`);
+    const fill = async (text: string) => {
+      await p.$eval("#d4-h", (el) => {
+        (el as HTMLTextAreaElement).focus();
+        (el as HTMLTextAreaElement).select();
+      });
+      await p.keyboard.press("Backspace");
+      if (text) await p.keyboard.type(text);
+    };
+    const read = () =>
+      p.evaluate(() => {
+        const on = (id: string) => {
+          const el = document.getElementById(id)!;
+          return {
+            invalid: el.getAttribute("aria-invalid") === "true",
+            told: (el.getAttribute("aria-describedby") ?? "").split(" ").includes("d4-h-surface-error"),
+          };
+        };
+        return {
+          errors: [...document.querySelectorAll("#d4-box .form-field__error:not([data-editor-url-error])")]
+            .map((el) => el.textContent),
+          source: on("d4-h"),
+          surface: on("d4-h-surface"),
+          count: document.querySelector("#d4-h-editor [data-editor-count]")!.textContent,
+          focus: document.activeElement?.id,
+        };
+      });
+    await field(true);
+    await view("source");
+    const same = await read();
+    check(same.count === "1 word · 5 / 10 characters", `editor: the HTML view's count (${same.count})`);
+    for (
+      const [text, error] of [["", "Write something."], ["<p><br></p>", "Write something."], [
+        "<p>far too long</p>",
+        "Use 10 characters or fewer.",
+      ]]
+    ) {
+      await fill(text);
+      await p.click("#d4-save");
+      await pause(60);
+      const s = await read();
+      check(
+        await submits(p) === 0 && json(s.errors) === json([error]) && s.source.invalid && s.source.told &&
+          s.focus === "d4-h",
+        `editor: "${text}" in the HTML view (${json(s)})`,
+      );
+    }
+    const long = await read();
+    check(long.count === "3 words · 12 / 10 characters", `editor: the count over the limit (${long.count})`);
+    // The error goes along to the other view and back, one message all the way.
+    await view("visual");
+    await pause(100);
+    const visual = await read();
+    await view("source");
+    await pause(100);
+    const back = await read();
+    check(
+      json(visual.errors) === json(long.errors) && visual.surface.invalid && json(back.errors) === json(long.errors) &&
+        back.source.invalid,
+      `editor: an error across the two views (${json({ visual, back })})`,
+    );
+    await fill("<p>fine</p>");
+    await p.click("#d4-save");
+    await pause(60);
+    const fine = await read();
+    check(
+      await submits(p) === 1 && fine.errors.length === 0 && !fine.source.invalid && !fine.surface.invalid,
+      `editor: valid source is refused or keeps its error (${json(fine)})`,
+    );
+    // A plain form: the browser reports on the textarea that shows.
+    await field(false);
+    await view("source");
+    await fill("");
+    await p.click("#d4-save");
+    await pause(60);
+    check(
+      await submits(p) === 0 && await focused(p) === "d4-h",
+      `editor: a plain form and an empty HTML view (focus on ${await focused(p)})`,
+    );
+  });
+
+  /* 20b: Tab in a table, and the way out. */
+  await r3At(group, "editor", { still: true }, async (p) => {
+    const rows =
+      "<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>c</td><td>d</td></tr></tbody></table>";
+    const surface = "#d4-t-surface";
+    const table = () => put(p, Editor({ id: "d4-t", name: "t", mode: "html", value: `<p>x</p>${rows}` }));
+    await table();
+    await p.click(`${surface} th`);
+    await p.keyboard.press("Tab");
+    await p.keyboard.type("1");
+    await p.keyboard.press("Tab");
+    await p.keyboard.type("2");
+    await shiftTab(p);
+    await p.keyboard.type("3");
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Tab"); // the last cell: a new row
+    await p.keyboard.type("4");
+    const html1 = await value(p, "#d4-t");
+    const cells = html1.replace(/<br>/g, "").match(/<t[hd]>.*?<\/t[hd]>/g)?.map((c) => c.replace(/<[^>]+>/g, ""));
+    check(
+      json(cells) === json(["A", "B13", "c2", "d", "4", ""]) && await focused(p) === "d4-t-surface",
+      `editor: Tab through a table on the surface (${html1})`,
+    );
+    const inText = () => p.evaluate((sel) => !!document.activeElement?.closest(sel), surface);
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Tab");
+    const left = await inText();
+    await p.click(`${surface} th`);
+    await shiftTab(p);
+    const leftBack = await inText();
+    check(!left && !leftBack, `editor: Tab cannot leave a table (${json({ left, leftBack })})`);
+    const help = await p.$eval(surface, (el) => {
+      const ids = (el.getAttribute("aria-describedby") ?? "").split(" ");
+      return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    });
+    check(help.includes("Press Escape, then Tab"), `editor: the surface does not say how to leave a table (${help})`);
+
+    // Markdown: the same keys; prose with a pipe is not a table.
+    const md = (text: string) => put(p, Editor({ id: "d4-m", name: "m", value: text }));
+    const caret = (at: number) =>
+      p.$eval("#d4-m", (el, n) => {
+        (el as HTMLTextAreaElement).focus();
+        (el as HTMLTextAreaElement).setSelectionRange(n, n);
+      }, at);
+    await md("| A | B |\n| --- | --- |\n| c | d |\n\nafter | all");
+    await caret(2);
+    for (const key of ["1", "2", "3"]) {
+      await p.keyboard.press("Tab");
+      await p.keyboard.type(key);
+    }
+    await p.keyboard.press("Tab");
+    await p.keyboard.type("4");
+    await shiftTab(p);
+    await p.keyboard.type("5");
+    const text = await value(p, "#d4-m");
+    check(
+      text === "| A | 1B |\n| --- | --- |\n| 2c | 53d |\n| 4 |  |\n\nafter | all",
+      `editor: Tab through a Markdown table (${json(text)})`,
+    );
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Tab");
+    const out = await focused(p);
+    await caret(text.length);
+    await p.keyboard.press("Tab");
+    check(
+      out !== "d4-m" && await focused(p) !== "d4-m" && await value(p, "#d4-m") === text,
+      "editor: Tab does not leave the Markdown text after Escape, or takes prose with a pipe for a table",
+    );
+
+    // In a dialog the first Escape frees Tab, the second closes.
+    await put(
+      p,
+      Modal({
+        id: "d4-modal",
+        title: "Edit",
+        open: true,
+        body: Editor({ id: "d4-t", name: "t", mode: "html", value: rows }),
+      }),
+    );
+    await pause(300);
+    const open = () => p.$eval("#d4-modal", (el) => (el as HTMLDialogElement).open);
+    await p.click(`${surface} td`);
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const first = await open();
+    await p.keyboard.press("Tab");
+    const freed = await inText();
+    await p.keyboard.press("Escape");
+    await pause(500);
+    check(
+      first && !freed && !(await open()),
+      `editor: Escape in a table in a dialog (${json({ first, freed, open: await open() })})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedOverlays: dialogs, tips, menus and banners: what the owner decided.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedOverlays(group: string): Promise<void> {
+  /** The id of what has focus, else its first class, else its tag. */
+  const focus = (p: Page) =>
+    p.evaluate(() => {
+      const el = document.activeElement;
+      return el?.id || el?.classList[0] || el?.tagName.toLowerCase() || "none";
+    });
+  const centred = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+
+  // 3 (F-15): a dialog with a form opens on its first field; without one, or by touch, on its ×.
+  await r3At(group, "modal", {}, async (p) => {
+    const open = async (id: string) => {
+      await centred(p, `[data-modal-open="#${id}"]`);
+      await p.click(`[data-modal-open="#${id}"]`);
+      await pause(400);
+      return await focus(p);
+    };
+    const shut = async () => {
+      await p.keyboard.press("Escape");
+      await pause(400);
+    };
+    const plain = await open("cat-modal-1");
+    check(plain === "modal__close", `modal: without a form focus should start on the ×, not ${plain}`);
+    await shut();
+    const first = await open("cat-modal-reset");
+    check(first === "cat-mr-name", `modal: with a form focus should start on the first field, not ${first}`);
+    // Closing it from that field is not leaving it empty by mistake.
+    await p.$eval("#cat-modal-reset", (el) => el.removeAttribute("data-dialog-reset-on-close"));
+    await p.click("#cat-modal-reset .modal__close");
+    await pause(500);
+    const left = await p.$eval("#cat-modal-reset", (el) => ({
+      open: (el as HTMLDialogElement).open,
+      errors: el.querySelectorAll(".form-field__error, [aria-invalid='true'], [data-touched]").length,
+    }));
+    check(
+      !left.open && left.errors === 0,
+      `modal: closed with × from its untouched first field, the form kept an error (${JSON.stringify(left)})`,
+    );
+    await p.$eval("#cat-mr-at", (el) => el.setAttribute("autofocus", ""));
+    const marked = await open("cat-modal-reset");
+    check(marked === "cat-mr-at", `modal: focus should start on the field marked autofocus, not ${marked}`);
+    await shut();
+
+    // From the keyboard; past a hidden, a disabled and a read-only field; the checked radio; not a field below the fold.
+    const made = await p.evaluate(() => {
+      const ui = (globalThis as unknown as { uiDialog: Record<string, (el: Element, o?: unknown) => void> }).uiDialog;
+      const start = (body: string) => {
+        const dialog = document.createElement("dialog");
+        dialog.className = "modal";
+        dialog.innerHTML = `<button type="button" data-modal-close>x</button><div class="modal__body">${body}</div>`;
+        document.body.append(dialog);
+        ui.open(dialog);
+        const el = document.activeElement as HTMLElement;
+        const box = dialog.querySelector(".modal__body")!.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const out = {
+          id: el.id,
+          seen: r.top >= box.top - 1 && r.bottom <= box.bottom + 1,
+          top: dialog.querySelector(".modal__body")!.scrollTop,
+        };
+        dialog.remove();
+        return out;
+      };
+      return {
+        skips: start(
+          '<input type="hidden"><input id="d-off" disabled><input id="d-read" readonly>' +
+            '<div hidden><input id="d-hid"></div><textarea id="d-text"></textarea>',
+        ).id,
+        radio: start('<input type="radio" name="d-r" id="d-r1"><input type="radio" name="d-r" id="d-r2" checked>').id,
+        long: start(`${"<p>Long.</p>".repeat(80)}<input id="d-low">`),
+        marked: start(`${"<p>Long.</p>".repeat(80)}<input id="d-low" autofocus>`),
+      };
+    });
+    check(
+      made.skips === "d-text" && made.radio === "d-r2" && made.long.id !== "d-low" && made.long.top === 0 &&
+        made.marked.id === "d-low" && made.marked.seen,
+      `modal: the first field to fill in, the checked radio, the top of a long text, and an autofocus below the fold (${
+        JSON.stringify(made)
+      })`,
+    );
+  });
+  for (const [name, id] of [["modal", "cat-modal-reset"], ["sheet", "cat-sheet-form"]]) {
+    await r3At(group, name, { touch: true, width: 390, height: 844 }, async (p) => {
+      const trigger = `[data-${name}-open="#${id}"]`;
+      await centred(p, trigger);
+      await p.tap(trigger);
+      await pause(500);
+      const on = await focus(p);
+      check(on === `${name}__close`, `${name}: opened by touch focus should stay on the ×, not ${on}`);
+    });
+  }
+  await r3At(group, "sheet", {}, async (p) => {
+    await p.focus('[data-sheet-open="#cat-sheet-form"]');
+    await p.keyboard.press("Enter");
+    await pause(500);
+    const on = await focus(p);
+    check(on === "cat-sheet-name", `sheet: with a form focus should start on the first field, not ${on}`);
+  });
+
+  // 9 (F-13): a mouse click on the (i) keeps the help the hover showed.
+  await r3At(group, "tooltip", {}, async (p) => {
+    const trigger = '[aria-describedby="cat-tip"]';
+    const shown = () => p.$eval("#cat-tip", (el) => el.classList.contains("is-open"));
+    await centred(p, trigger);
+    await p.hover(trigger);
+    await pause(300);
+    const hovered = await shown();
+    await p.click(trigger);
+    await pause(400);
+    const clicked = await shown();
+    await p.click(trigger);
+    await pause(400);
+    const again = await shown();
+    await p.mouse.move(2, 2);
+    await pause(500);
+    const gone = !(await shown());
+    check(
+      hovered && clicked && again && gone,
+      `tooltip: a mouse click should keep the InfoTip until the pointer leaves (${
+        JSON.stringify({ hovered, clicked, again, gone })
+      })`,
+    );
+    await p.click(trigger);
+    await pause(400);
+    const back = await shown();
+    await p.keyboard.press("Escape");
+    await pause(400);
+    check(back && !(await shown()), "tooltip: Escape should hide an InfoTip a click kept");
+  });
+
+  // 20l: Popover, Dropdown and ContextMenu say when they open and close.
+  const record = (p: Page, name: string) =>
+    p.evaluate((n) => {
+      const seen: string[] = [];
+      (globalThis as unknown as { seen: string[] }).seen = seen;
+      for (const what of ["open", "close"]) {
+        document.addEventListener(`${n}:${what}`, (event) => {
+          const root = event.target as HTMLElement;
+          const { trigger } = (event as CustomEvent).detail;
+          const expanded = trigger?.getAttribute("aria-expanded");
+          seen.push(`${what} ${root.classList[0]} ${trigger?.textContent.trim().split("\n")[0]} ${expanded}`);
+        });
+      }
+    }, name);
+  /** What fired since the last call. */
+  const heard = (p: Page) => p.evaluate(() => (globalThis as unknown as { seen: string[] }).seen.splice(0).join(", "));
+  const expect = async (p: Page, what: string, wanted: string) => {
+    await pause(350);
+    const got = await heard(p);
+    check(got === wanted, `${what}: expected "${wanted}", heard "${got}"`);
+  };
+  await r3At(group, "popover", {}, async (p) => {
+    await record(p, "popover");
+    const own = '[data-popover-trigger][aria-controls="cat-pop-start"]';
+    // The one the server rendered open closes at the press outside it, and only then speaks.
+    await centred(p, own);
+    await p.click(own);
+    await expect(
+      p,
+      "popover: opened by its trigger, the open one closing",
+      "close popover Open false, open popover start true",
+    );
+    await p.click(own);
+    await expect(p, "popover: closed by its trigger", "close popover start false");
+    await p.click(own);
+    await p.keyboard.press("Escape");
+    await expect(p, "popover: Escape", "open popover start true, close popover start false");
+    const shared = (n: number) => `[data-popover-trigger="#cat-pop-shared"]:nth-of-type(${n})`;
+    await centred(p, shared(1));
+    await p.click(shared(1));
+    await p.$eval(shared(2), (el) => (el as HTMLElement).click());
+    await expect(
+      p,
+      "popover: a second trigger takes the panel",
+      "open popover spring-sale true, close popover spring-sale false, open popover launch-week true",
+    );
+  });
+  await r3At(group, "dropdown", {}, async (p) => {
+    await record(p, "dropdown");
+    const trigger = "#cat-dd-items .dropdown__trigger";
+    const opened = "open dropdown File true";
+    const closed = "close dropdown File false";
+    await centred(p, trigger);
+    await p.click(trigger);
+    await expect(p, "dropdown: opened", opened);
+    await p.click(trigger);
+    await expect(p, "dropdown: closed by its trigger", closed);
+    const ways: Record<string, () => Promise<void>> = {
+      Escape: () => p.keyboard.press("Escape"),
+      "a press outside": () => p.mouse.click(5, 5),
+      "a pick": () =>
+        p.$eval("#cat-dd-items-panel .dropdown__body button:not([data-toggle])", (el) => (el as HTMLElement).click()),
+      "focus leaving": () => p.$eval("#cat-dd-plain .dropdown__trigger", (el) => (el as HTMLElement).focus()),
+    };
+    for (const [how, close] of Object.entries(ways)) {
+      await p.focus(trigger);
+      await p.keyboard.press("ArrowDown");
+      await pause(200);
+      await close();
+      await expect(p, `dropdown: opened by a key, closed by ${how}`, `${opened}, ${closed}`);
+    }
+  });
+  await r3At(group, "context-menu", {}, async (p) => {
+    await record(p, "context-menu");
+    const card = "#cat-ctx-card";
+    await p.$eval(card, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const name = await p.$eval(card, (el) => el.textContent!.trim().split("\n")[0]);
+    await p.click(card, { button: "right" });
+    await expect(p, "context menu: right-click", `open context-menu ${name} null`);
+    await p.keyboard.press("Escape");
+    await expect(p, "context menu: Escape", `close context-menu ${name} null`);
+  });
+
+  // 20m: the consent banner is announced when it appears by itself; focus stays put.
+  await r3At(group, "consent", {}, async (p) => {
+    const spoken = () =>
+      p.evaluate(() => {
+        const said: string[] = [];
+        const live = (globalThis as unknown as { uiLive: { announce: (t: string | string[]) => void } }).uiLive;
+        const real = live.announce;
+        live.announce = (text) => {
+          said.push([text].flat().join(" | "));
+          real(text);
+        };
+        const old = document.querySelector("#cat-consent-banner")!;
+        const fresh = old.cloneNode(true) as HTMLElement;
+        fresh.removeAttribute("data-consent-ready");
+        fresh.hidden = true;
+        old.replaceWith(fresh);
+        return new Promise<{ said: string[]; shown: boolean; polite: string; focus: string }>((done) =>
+          setTimeout(() => {
+            live.announce = real;
+            done({
+              said,
+              shown: !fresh.hidden,
+              polite: document.querySelector('[data-ui-announcer="polite"]')?.textContent ?? "",
+              focus: document.activeElement?.tagName ?? "",
+            });
+          }, 300)
+        );
+      });
+    const words = "Cookies for analytics? Acme would use a sample analytics script to count visits.";
+    const first = await spoken();
+    check(
+      first.shown && first.said.length === 1 && first.polite === words && first.focus === "BODY",
+      `consent: shown on a first visit it should be announced once, politely, focus unmoved (${JSON.stringify(first)})`,
+    );
+    await p.evaluate(() => localStorage.setItem("cat-consent", "denied"));
+    const later = await spoken();
+    check(!later.shown && !later.said.length, `consent: answered already, yet announced (${JSON.stringify(later)})`);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedNav: navigation, density and display: what the owner decided.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedNav(group: string): Promise<void> {
+  const centre = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  // 11: every row that reads as a control moves by what the field beside it moves by.
+  for (const touch of [false, true]) {
+    await r3At(group, "tree", { width: touch ? 390 : 1280, touch, still: true }, async (p) => {
+      const at = await p.evaluate(() => {
+        const heights = (density: string) => {
+          const root = document.getElementById(`cat-density-${density}`)!;
+          const h = (selector: string) => root.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+          return {
+            field: h(".input"),
+            option: h(".combobox__option"),
+            command: h(".command__item"),
+            menu: h(".menu__link"),
+            tree: h(".tree__row"),
+            list: h(".list-group__item"),
+            tab: h(".tabs__tab"),
+            page: h(".pagination__item--nav .pagination__link"),
+            nav: h(".navbar__link") || 0,
+          };
+        };
+        return { compact: heights("compact"), normal: heights("default"), comfortable: heights("comfortable") };
+      });
+      type Row = keyof typeof at.normal;
+      for (const row of Object.keys(at.normal) as Row[]) {
+        if (row === "field" || (touch && row === "nav")) continue; // folded into the phone menu
+        const [less, base, more] = [at.compact[row], at.normal[row], at.comfortable[row]];
+        if (touch) {
+          check(
+            Math.min(less, base, more) >= 43.9,
+            `density: on a touch screen the ${row} row is under 44px (${less} / ${base} / ${more})`,
+          );
+          continue;
+        }
+        // The small control moves by 4.5px, the medium one by 5.4.
+        const near = (d: number) => d >= 4 && d <= 5.6;
+        check(
+          near(base - less) && near(more - base),
+          `density: the ${row} row does not follow (compact ${less}, default ${base}, comfortable ${more}; the field ${at.compact.field}, ${at.normal.field}, ${at.comfortable.field})`,
+        );
+      }
+      if (!touch) {
+        const n = at.normal;
+        check(
+          n.option === 35.5 && n.command === 35.5 && n.menu === 36 && n.tree === 30 && n.list === 46.5 &&
+            n.page === 32,
+          `density: a row's height at the default density changed (${JSON.stringify(n)})`,
+        );
+      }
+    });
+  }
+
+  // The clip's copy of a strip has the tabs' own boxes at every size and density.
+  await r3At(group, "tabs", { still: true, reduced: true }, async (p) => {
+    const off = await p.evaluate(async () => {
+      const bad: string[] = [];
+      const tabs = document.getElementById("cat-tabs-clip")!.closest<HTMLElement>(".tabs")!;
+      for (const size of ["", "tabs--sm", "tabs--lg"]) {
+        for (const density of ["compact", "default", "comfortable"]) {
+          tabs.classList.remove("tabs--sm", "tabs--lg");
+          if (size) tabs.classList.add(size);
+          tabs.parentElement!.setAttribute("data-density", density);
+          await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+          const boxes = (s: string) =>
+            [...tabs.querySelectorAll(`:scope > .tabs__list ${s}`)].map((e) => {
+              const range = document.createRange();
+              range.selectNodeContents(e);
+              const r = range.getBoundingClientRect();
+              return [r.left, r.top].map(Math.round).join();
+            }).join(" ");
+          if (boxes("> .tabs__tab") !== boxes(".tabs__clip-tab")) {
+            bad.push(`${size || "md"} ${density}: ${boxes("> .tabs__tab")} / ${boxes(".tabs__clip-tab")}`);
+          }
+        }
+      }
+      return bad;
+    });
+    check(off.length === 0, `tabs: the clip's copy does not lie on the tabs (${off.join("; ")})`);
+  });
+
+  // 20h: the current step is the accent, not the warning.
+  await r3At(group, "timeline", {}, async (p) => {
+    const c = await p.evaluate(() => {
+      const marker = document.querySelector(".timeline__item--current:not([class*='--accent']) .timeline__marker")!;
+      const token = (name: string) => {
+        const el = document.createElement("i");
+        el.style.color = `var(${name})`;
+        document.body.append(el);
+        const out = getComputedStyle(el).color;
+        el.remove();
+        return out;
+      };
+      return { is: getComputedStyle(marker).color, accent: token("--color-accent"), warning: token("--color-warning") };
+    });
+    check(c.is === c.accent && c.is !== c.warning, `timeline: the current step's colour (${JSON.stringify(c)})`);
+  });
+
+  // 20i: the platform's own key, drawn and pressed; the neutral form without the script.
+  for (const [platform, cap, spoken] of [["MacIntel", "⌘", "Meta+J"], ["Win32", "Ctrl", "Control+J"]] as const) {
+    await r3At(group, "shortcuts", { still: true }, async (p) => {
+      await p.evaluateOnNewDocument((value) => {
+        Object.defineProperty(navigator, "platform", { get: () => value });
+      }, platform);
+      await p.reload({ waitUntil: "networkidle0" });
+      const text = await p.$$eval("#cat-shortcut-keys .shortcut-keys", (els) => els[1].textContent);
+      check(text === `${cap} K`, `shortcuts: mod+K reads "${text}" on ${platform}`);
+      const late = await p.evaluate(async () => {
+        const main = document.getElementById("main-content")!;
+        const copy = document.querySelectorAll("#cat-shortcut-keys .shortcut-keys")[1].cloneNode(true) as HTMLElement;
+        copy.querySelector("kbd")!.textContent = "Ctrl"; // as a swap brings it
+        const button = document.createElement("button");
+        button.id = "mod-probe";
+        for (const [k, v] of [["data-shortcut", "mod+J"], ["data-shortcut-activate", ""]]) button.setAttribute(k, v);
+        button.setAttribute("aria-keyshortcuts", "Control+J");
+        button.textContent = "Probe";
+        button.addEventListener("click", () => button.setAttribute("data-hit", ""));
+        main.append(copy, button);
+        await new Promise((d) => setTimeout(d, 60));
+        return { text: copy.textContent, keys: button.getAttribute("aria-keyshortcuts") };
+      });
+      check(
+        late.text === `${cap} K` && late.keys === spoken,
+        `shortcuts: a mod key that arrives later, on ${platform} (${JSON.stringify(late)})`,
+      );
+      const hit = async (key: "Meta" | "Control") => {
+        await p.$eval("#mod-probe", (el) => el.removeAttribute("data-hit"));
+        await p.keyboard.down(key);
+        await p.keyboard.press("j");
+        await p.keyboard.up(key);
+        return await p.$eval("#mod-probe", (el) => el.hasAttribute("data-hit"));
+      };
+      const [meta, ctrl] = [await hit("Meta"), await hit("Control")];
+      check(
+        meta === (cap === "⌘") && ctrl === (cap === "Ctrl"),
+        `shortcuts: mod+J on ${platform} answers ⌘J ${meta}, Ctrl+J ${ctrl}`,
+      );
+      await p.click("#cat-shortcuts-open");
+      const row = await p.$$eval(
+        "#cat-shortcuts-dialog .shortcuts__row",
+        (els) =>
+          els.find((e) => e.textContent!.includes("Open the palette"))?.querySelector(".shortcut-keys")?.textContent,
+      );
+      check(row === `${cap} K`, `shortcuts: the ? dialog draws mod+K as "${row}" on ${platform}`);
+    });
+  }
+  await r3At(group, "shortcuts", { js: false }, async (p) => {
+    const text = await p.$$eval("#cat-shortcut-keys .shortcut-keys", (els) => els[1].textContent);
+    check(text === "Ctrl K", `shortcuts: without the script mod+K reads "${text}"`);
+  });
+
+  // 20j: the phone menu closes once focus is outside it.
+  await r3At(group, "navbar", { width: 390, still: true }, async (p) => {
+    const open = (on: boolean) =>
+      p.evaluate((want) => {
+        const toggle = [...document.querySelectorAll<HTMLElement>("#main-content .navbar__toggle[data-toggle]")].find(
+          (t) => {
+            const menu = document.querySelector(t.getAttribute("data-toggle")!);
+            return t.getClientRects().length && menu?.querySelector("a[href]");
+          },
+        )!;
+        toggle.id ||= "nav-probe";
+        const menu = document.querySelector<HTMLElement>(toggle.getAttribute("data-toggle")!)!;
+        if (menu.classList.contains("is-open") !== want) toggle.click();
+        menu.setAttribute("data-nav-probe", "");
+        return toggle.id;
+      }, on);
+    const isOpen = () => p.$eval("[data-nav-probe]", (el) => el.classList.contains("is-open"));
+    const toggle = await open(true);
+    await centre(p, `#${toggle}`);
+    await p.focus(`#${toggle}`);
+    check(await isOpen(), "navbar: focus on the toggle closed the phone menu");
+    await p.keyboard.press("Tab");
+    const inside = await p.$eval("[data-nav-probe]", (el) => el.contains(document.activeElement));
+    check(inside && await isOpen(), "navbar: the phone menu does not take the Tab after its toggle, or closed on it");
+    // A panel drawn elsewhere in the page but opened from the menu keeps it.
+    const kept = await p.evaluate(async () => {
+      const menu = document.querySelector<HTMLElement>("[data-nav-probe]")!;
+      const panel = document.createElement("div");
+      const inner = document.createElement("button");
+      const from = document.createElement("button");
+      panel.append(inner);
+      menu.append(from);
+      document.getElementById("main-content")!.append(panel);
+      // deno-lint-ignore no-explicit-any
+      const { uiLayer } = globalThis as any;
+      uiLayer.open(panel, { close: () => {}, trigger: from });
+      inner.focus();
+      const held = menu.classList.contains("is-open");
+      uiLayer.closed(panel);
+      // So does a dialog over the page.
+      const dialog = document.createElement("dialog");
+      const ok = document.createElement("button");
+      dialog.append(ok);
+      document.body.append(dialog);
+      from.focus();
+      dialog.showModal();
+      ok.focus();
+      const under = menu.classList.contains("is-open");
+      dialog.close();
+      from.focus();
+      panel.remove();
+      dialog.remove();
+      await new Promise((d) => setTimeout(d, 0));
+      return { held, under };
+    });
+    check(kept.held, "navbar: the phone menu closed while a panel opened from it held focus");
+    check(kept.under, "navbar: the phone menu closed under a dialog");
+    // Tab until focus is past the menu.
+    for (let i = 0; i < 60; i++) {
+      await p.keyboard.press("Tab");
+      if (!await p.$eval("[data-nav-probe]", (el) => el.contains(document.activeElement))) break;
+    }
+    const after = await p.evaluate(() => ({
+      open: document.querySelector("[data-nav-probe]")!.classList.contains("is-open"),
+      expanded: document.getElementById("nav-probe")?.getAttribute("aria-expanded") ??
+        document.querySelector("[data-nav-probe]")!.id,
+      body: document.activeElement === document.body,
+    }));
+    check(
+      !after.open && !after.body,
+      `navbar: focus left the phone menu and it stayed open (${JSON.stringify(after)})`,
+    );
+  });
+
+  // 20k: a disabled node answers no click and no key; the children of an open one still work.
+  await r3At(group, "tree", { still: true }, async (p) => {
+    const T = "#cat-tree-disabled";
+    await centre(p, T);
+    const active = () => p.evaluate(() => document.activeElement?.id ?? "");
+    await p.evaluate((sel) => {
+      const heard: string[] = [];
+      (window as unknown as { heard: string[] }).heard = heard;
+      for (const name of ["tree:select", "tree:toggle"]) {
+        document.querySelector(sel)!.addEventListener(
+          name,
+          (e) => heard.push(`${name} ${(e as CustomEvent).detail.id}`),
+        );
+      }
+    }, T);
+    await p.click(`${T}-1 > .tree__row .tree__text`);
+    await p.click(`${T}-2 > .tree__row .tree__text`);
+    await p.$eval(`${T}-2 > .tree__row .tree__toggle`, (el) => (el as HTMLElement).click());
+    const clicked = await p.evaluate((sel) => ({
+      heard: (window as unknown as { heard: string[] }).heard,
+      hash: location.hash,
+      focus: document.querySelector(sel)!.contains(document.activeElement),
+      open: document.querySelector(`${sel}-2`)!.getAttribute("aria-expanded"),
+    }), T);
+    check(
+      clicked.heard.length === 0 && clicked.hash === "" && !clicked.focus && clicked.open === "false",
+      `tree: a disabled node answered a click (${JSON.stringify(clicked)})`,
+    );
+    await p.focus(`${T}-0`);
+    const walk: string[] = [];
+    for (const key of ["ArrowDown", "ArrowDown", "ArrowUp", "ArrowLeft", "p", "a", "Home", "End"] as const) {
+      if (key === "a") await pause(700); // the type-ahead starts a new word
+      await p.keyboard.press(key);
+      walk.push((await active()).replace("cat-tree-disabled-", ""));
+    }
+    // Down: into the open branch, past Budget; ← has no usable parent; "p" matches only Payroll.
+    check(
+      walk.join(" ") === "3-0 4 3-0 3-0 3-0 4 0 4",
+      `tree: the keys do not pass a disabled node (${walk.join(" ")})`,
+    );
+    const look = await p.$eval(
+      `${T}-1 > .tree__row`,
+      (el) => [getComputedStyle(el).cursor, getComputedStyle(el).color],
+    );
+    const plain = await p.$eval(`${T}-0 > .tree__row`, (el) => getComputedStyle(el).color);
+    check(look[0] === "not-allowed" && look[1] !== plain, `tree: a disabled node does not look disabled (${look})`);
+  });
+
+  // 20n: the LogoCloud's pause button, from the keyboard; still static where nothing can press it.
+  await r3At(group, "logo-cloud", {}, async (p) => {
+    const C = "#cat-logos-marquee";
+    await centre(p, C);
+    await p.mouse.move(2, 2);
+    const state = () =>
+      p.$eval(C, (el) => {
+        const button = el.querySelector("[data-pause]")!;
+        const shown = (icon: string) =>
+          getComputedStyle(button.querySelector(`[data-pause-icon="${icon}"]`)!).display !== "none";
+        return [
+          getComputedStyle(el.querySelector(".logo-cloud__track")!).animationPlayState,
+          button.getAttribute("aria-pressed"),
+          shown("play") ? "play" : shown("pause") ? "pause" : "",
+        ].join();
+      });
+    const seen = [await state()];
+    await p.focus(`${C} [data-pause]`);
+    for (const key of ["Enter", "Space"] as const) {
+      await p.keyboard.press(key);
+      seen.push(await state());
+    }
+    check(
+      seen.join(" ") === "running,false,pause paused,true,play running,false,pause",
+      `logo-cloud: the pause button (${seen.join(" ")})`,
+    );
+  });
+  for (const opts of [{ js: false }, { reduced: true }]) {
+    await r3At(group, "logo-cloud", opts, async (p) => {
+      const r = await p.$eval("#cat-logos-marquee", (el) => ({
+        animation: getComputedStyle(el.querySelector(".logo-cloud__track")!).animationName,
+        button: getComputedStyle(el.querySelector("[data-pause]")!).display,
+      }));
+      check(
+        r.animation === "none" && r.button === "none",
+        `logo-cloud: moving with no way to pause it (${JSON.stringify({ ...opts, ...r })})`,
+      );
+    });
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedTouch: touch sizes of packed controls.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedTouch(group: string): Promise<void> {
+  const names = entries.filter((e) => e.group === group).map((e) => e.name);
+
+  /** A control the 44px rule does not hold in full: what it matches, the height it still has, why, and its width when under 24. */
+  const EXEMPT: [string, number, string, number?][] = [
+    // Text, not a control of its own.
+    [":is(p, li, dd, td, th, figcaption, label, span, small, div) > a:not([class])", 0, "a link in running text"],
+    [".data-table__row-link, .inbox__footer a, .live-feed__title a, .kanban__card-title", 0, "a link that is its text"],
+    [".alert__aside a", 0, "a link beside a message"],
+    [".logo-cloud__link", 24, "a picture that is its own size"],
+    [".editor__surface *", 0, "content being edited"],
+    [
+      ".stat__link, .card__title-link, .card__select, .feature-grid__link, .list-group__link",
+      0,
+      "stretched: its ::after covers the whole card or row",
+    ],
+    // Drawn by another library, or the browser's own.
+    [".chart *", 0, "ApexCharts draws its legend and menu"],
+    [
+      ".input--sm, .input-clear > .input, .file-input__input",
+      30,
+      "a plain <input> has no ::before; the browser gives a near miss to the field (checked below)",
+    ],
+    ['[data-density="compact"] .input', 37, "the same plain <input>, where the page asks for compact fields"],
+    [".datepicker__field--range .datepicker__part", 28, "the line it stands on: a range may wrap to a second one"],
+    [".input, .dropdown__search-input", 42, "44px with its frame; the 1px border is the wrapper's"],
+    [".combobox--multi .combobox__input", 18, "a press anywhere in the field reaches it"],
+    [".select__button", 28, "a press anywhere in the field reaches it", 0],
+    [".cat-row > .slider .slider__input", 44, "a sample that is given no width", 0],
+    [".otp[data-otp-state] .otp__cell", 0, "closing in on the tick after the code was accepted"],
+    // Rows whose neighbours leave less: the area ends half-way to the next.
+    [".data-table__table *, .data-table__bulk *, .data-table__row-actions *", 24, "a table's rows are 28 to 38px"],
+    [".combobox__token-remove", 24, "tokens stand 4px apart"],
+    [".segmented__label", 28, "the options scroll sideways, so the frame clips what reaches past it"],
+    [".pricing__features .info-tip__button", 32, "one line of a list each"],
+    [
+      ":is(.alert__actions, .card__actions, .card-grid__actions, .cluster, .empty__actions, .form-actions, .page-header__actions, .toolbar__end) > *, :is(.alert__actions, .card__actions, .card-grid__bar, .cluster, .page-header__actions, .toolbar, .toolbar__end) .btn--sm",
+      36,
+      "a row that wraps to lines 8px apart",
+    ],
+    [":is(.datepicker--sm, .timepicker--sm) *", 32, "a small date and time stand 8px apart when they wrap"],
+    [".fab--sm.fab--static", 40, "a sample in the page: a real one is fixed, with an area"],
+    [".swipe-row__close, .carousel__track, .logo-cloud__viewport", 30, "fills its row, or only scrolls"],
+  ];
+  /** Two press areas that may meet: what, and why. */
+  const MAY_MEET: [string, string, string][] = [
+    [".data-table__select-hit", ".data-table__expand-toggle, .data-table__group-toggle", "4px; the toggle is on top"],
+    [
+      ".select__button, .combobox__input, .file-input__input",
+      ".select__clear, .combobox__clear, .file-input__clear",
+      "the × lies over its own field",
+    ],
+    [".info-tip__button", ".info-tip__button", "two samples side by side; an (i) follows a word"],
+  ];
+
+  /** Runs in the page: each control's box, its press area (the ::before) and what is wrong with them. */
+  const measure = (p: Page, scope: string) =>
+    p.evaluate(
+      (scope, EXEMPT, MAY_MEET) => {
+        type Box = { x1: number; x2: number; y1: number; y2: number };
+        const area = (el: Element): Box => {
+          const r = el.getBoundingClientRect();
+          const a = { x1: r.left, x2: r.right, y1: r.top, y2: r.bottom };
+          const s = getComputedStyle(el, "::before");
+          if (s.content === "none" || s.position !== "absolute" || !s.translate.startsWith("-50%")) return a;
+          const [w, h] = [parseFloat(s.width) / 2, parseFloat(s.height) / 2];
+          const [x, y] = [(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2];
+          return {
+            x1: Math.min(a.x1, x - w),
+            x2: Math.max(a.x2, x + w),
+            y1: Math.min(a.y1, y - h),
+            y2: Math.max(a.y2, y + h),
+          };
+        };
+        const clipped = (el: Element, a: Box): Box => {
+          const out = { ...a };
+          for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+            if (getComputedStyle(up).overflowX === "visible") continue;
+            const r = up.getBoundingClientRect();
+            out.x1 = Math.max(out.x1, r.left);
+            out.x2 = Math.min(out.x2, r.right);
+            out.y1 = Math.max(out.y1, r.top);
+            out.y2 = Math.min(out.y2, r.bottom);
+          }
+          return out;
+        };
+        const NATIVE = "input[type=checkbox], input[type=radio]";
+        const seen = new Set<Element>();
+        const list: { el: Element; r: DOMRect; a: Box; c: Box }[] = [];
+        for (
+          let el of document.querySelectorAll(
+            `:is(${scope}) :is(a[href], button, input:not([type=hidden]), select, textarea, summary, [role=option])`,
+          )
+        ) {
+          // A checkbox or a radio is pressed on its label.
+          if (el.matches(NATIVE)) el = el.closest("label") ?? (el as HTMLInputElement).labels?.[0] ?? el;
+          if (seen.has(el) || el.closest("[inert], .site-case-meta, .cat-case__head")) continue;
+          seen.add(el);
+          if (el.matches(":disabled, [aria-disabled=true]") || !el.checkVisibility({ checkVisibilityCSS: true })) {
+            continue;
+          }
+          if (
+            getComputedStyle(el).pointerEvents === "none" ||
+            getComputedStyle(el).opacity === "0" && !el.matches("input")
+          ) {
+            continue;
+          }
+          const r = el.getBoundingClientRect();
+          if (r.width <= 2 || r.height <= 2) continue; // visually hidden: its label is the target
+          const a = area(el);
+          list.push({ el, r, a, c: clipped(el, a) });
+        }
+        const say = (el: Element) =>
+          `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} (#${el.closest("[id]")?.id ?? "?"})`;
+        const small: string[] = [];
+        for (const { el, a } of list) {
+          const need = EXEMPT.find(([selector]) => el.matches(selector));
+          const [w, h] = [a.x2 - a.x1, a.y2 - a.y1];
+          if (h < (need ? need[1] : 44) - 0.6) small.push(`${say(el)} is ${w.toFixed(0)}x${h.toFixed(0)}`);
+          else if (w < (need?.[2] ?? 24) - 0.6 && need?.[1] !== 0) {
+            small.push(`${say(el)} is only ${w.toFixed(0)} wide`);
+          }
+        }
+        const meet: string[] = [];
+        const cut = (a: Box, b: Box) => [
+          Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1),
+          Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1),
+        ];
+        const box = (r: DOMRect) => ({ x1: r.left, x2: r.right, y1: r.top, y2: r.bottom });
+        for (let i = 0; i < list.length; i++) {
+          for (let j = i + 1; j < list.length; j++) {
+            const [A, B] = [list[i], list[j]];
+            const [x, y] = cut(A.c, B.c);
+            if (x <= 1.2 || y <= 1.2 || A.el.contains(B.el) || B.el.contains(A.el)) continue;
+            const [bx, by] = cut(box(A.r), box(B.r));
+            if (bx > 1.2 && by > 1.2) continue; // the controls themselves lie over each other (a stretched link)
+            if (
+              MAY_MEET.some(([m, n]) => A.el.matches(m) && B.el.matches(n) || A.el.matches(n) && B.el.matches(m))
+            ) continue;
+            meet.push(`${say(A.el)} and ${say(B.el)} share ${x.toFixed(1)}x${y.toFixed(1)}`);
+          }
+        }
+        return { n: list.length, coarse: matchMedia("(pointer: coarse)").matches, small, meet };
+      },
+      scope,
+      EXEMPT.map(([a, b, , d]) => [a, b, d ?? 24] as [string, number, number]),
+      MAY_MEET.map(([a, b]) => [a, b] as [string, string]),
+    );
+  const report = (name: string, where: string, r: Awaited<ReturnType<typeof measure>>) => {
+    const some = (l: string[]) => `${l.slice(0, 4).join("; ")}${l.length > 4 ? ` and ${l.length - 4} more` : ""}`;
+    check(r.coarse, `${name}: the touch pass does not report a coarse pointer`);
+    check(
+      r.small.length === 0,
+      `${name}${where}: too small for a finger (44 high, 24 wide, or its exemption in decidedTouch): ${some(r.small)}`,
+    );
+    check(
+      r.meet.length === 0,
+      `${name}${where}: press areas overlap: ${some(r.meet)}. Give the row --press-room-block / --press-room-inline`,
+    );
+  };
+
+  const PANELS: Record<string, [string, string]> = {
+    select: ["#cat-select .select__button", ".combobox__list.is-open, .combobox.is-open .combobox__list"],
+    datepicker: ["#cat-dp-1-trigger", "#cat-dp-1-panel"],
+    timepicker: ["#cat-timepicker .timepicker__toggle", ".timepicker.is-open .timepicker__list"],
+    "color-picker": ["#cat-cp-alpha", "#cat-cp-alpha-panel"],
+    card: ["#cat-card-menu-menu > button", "#cat-card-menu-menu-panel"],
+  };
+  await pool(names, (name) =>
+    r3At(group, name, { touch: true, width: 390, height: 844, reduced: true }, async (p) => {
+      report(name, "", await measure(p, "[data-catalogue]"));
+      if (!PANELS[name]) return;
+      const [opener, panel] = PANELS[name];
+      await p.$eval(opener, (el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        (el as HTMLElement).click();
+      });
+      await pause(200);
+      const open = await measure(p, panel);
+      check(open.n > 0, `${name}: ${opener} opened nothing at ${panel}`);
+      report(name, ", its panel", open);
+    }));
+
+  // A tablet keeps the table: rows as high as the text, where one row's press area must end before the next.
+  for (const name of ["data-table", "explorer"]) {
+    await r3At(group, name, { touch: true, width: 820, reduced: true }, async (p) => {
+      report(name, " (820)", await measure(p, "[data-catalogue]"));
+    });
+  }
+
+  // A mouse layout is what it is without the touch rules: every box, with the coarse blocks cut out.
+  const css = await readTextFile("dist/ui.css");
+  let plain = "";
+  let cuts = 0;
+  for (let at = 0; at < css.length;) {
+    const next = css.indexOf("@media", at);
+    if (next < 0) {
+      plain += css.slice(at);
+      break;
+    }
+    const open = css.indexOf("{", next);
+    const query = css.slice(next + 6, open);
+    plain += css.slice(at, next);
+    if (query.includes("not all") || !query.split(",").every((q) => /pointer: ?coarse/.test(q))) {
+      plain += css.slice(next, open + 1);
+      at = open + 1;
+      continue;
+    }
+    cuts++;
+    let depth = 1;
+    at = open + 1;
+    while (depth) depth += css[at] === "{" ? 1 : css[at] === "}" ? -1 : 0, at++;
+  }
+  check(
+    cuts > 20 && !/--press-room|translate:-50% -50%;?\}\s*:where/.test(plain),
+    `decidedTouch: cut ${cuts} touch blocks`,
+  );
+  const sizes = (p: Page) =>
+    p.evaluate(() =>
+      [...document.querySelectorAll("[data-catalogue] *")]
+        .filter((el) => !el.closest("svg, .chart, .spinner, .toast"))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          const scrolls = getComputedStyle(el).overflowX !== "visible";
+          return `${el.tagName}.${el.getAttribute("class") ?? ""} ${
+            [r.width, r.height, scrolls ? el.scrollWidth : 0, scrolls ? el.scrollHeight : 0].map((n) => n.toFixed(1))
+          }`;
+        })
+    );
+  const differs = (a: string[], b: string[]) => a.flatMap((x, i) => x === b[i] ? [] : [`${x} became ${b[i]}`]);
+  const TOUCHED = ["rating", "calendar", "button", "card-grid", "timepicker", "select", "combobox", "datepicker"]
+    .concat(["color-picker", "transfer", "alert", "form", "toggle", "segmented", "data-table", "slider", "choice"])
+    .concat(["switch", "carousel", "editor", "file-input", "number-input", "monthpicker", "datetimepicker"]);
+  await pool(
+    TOUCHED.filter((n) => names.includes(n)),
+    (name) =>
+      r3At(group, name, { reduced: true, still: true }, async (p) => {
+        const before = await sizes(p);
+        await p.evaluate(async (text) => {
+          const link = document.querySelector<HTMLLinkElement>('link[rel=stylesheet][href*="dist/ui.css"]')!;
+          const style = document.createElement("style");
+          style.textContent = text;
+          link.replaceWith(style);
+          await new Promise((done) => setTimeout(done, 200));
+        }, plain);
+        const after = await sizes(p);
+        const moved = differs(before, after);
+        check(
+          before.length === after.length && before.length > 50 && moved.length === 0,
+          `${name}: the touch rules change a mouse layout: ${moved.slice(0, 3).join("; ")}`,
+        );
+      }),
+  );
+
+  // The area is invisible: with it gone, nothing on a touch page is a pixel taller, wider or scrolls further.
+  for (const name of ["button", "card-grid", "data-table", "action-strip", "toolbar", "calendar", "list-group"]) {
+    await r3At(group, name, { touch: true, width: 390, reduced: true, still: true }, async (p) => {
+      const before = await sizes(p);
+      await p.addStyleTag({ content: ".btn--sm::before, .btn-group--sm .btn::before { content: none !important; }" });
+      const moved = differs(before, await sizes(p)).filter((line) => !/^(BUTTON|A)\./.test(line));
+      check(moved.length === 0, `${name}: a small button's press area moves the page: ${moved.slice(0, 3).join("; ")}`);
+      const tall = await p.$$eval(
+        "[data-catalogue] .btn--sm",
+        (els) => els.map((el) => (el as HTMLElement).offsetHeight).filter((h) => h > 30).length,
+      );
+      check(
+        name === "data-table" || tall === 0,
+        `${name}: a small button is still 30px on a touch screen (${tall} taller)`,
+      );
+    });
+  }
+
+  // Stars fill their 44px; a mouse keeps 14, 20 and 28; a read-only rating keeps them everywhere.
+  for (const touch of [true, false]) {
+    await r3At(group, "rating", { touch, width: 390 }, async (p) => {
+      const star = await p.evaluate(() => {
+        const of = (s: string) => document.querySelector(s)?.getBoundingClientRect();
+        return {
+          sizes: ["sm", "md", "lg"].map((s) => Math.round(of(`#cat-rating-${s} .rating__star svg`)?.width ?? 0)),
+          liquid: of(".rating--liquid:not(.rating--readonly) .liquid")?.width ?? 0,
+          still: of(".rating--readonly.rating--md svg")?.width ?? 0,
+        };
+      });
+      const want = touch ? "28,32,36" : "14,20,28";
+      check(
+        star.sizes.join() === want,
+        `rating: ${touch ? "touch" : "mouse"} stars are ${star.sizes}, expected ${want}`,
+      );
+      check(!touch || star.liquid >= 28, `rating: a liquid star stays small on touch (${star.liquid})`);
+      check(star.still === 20, `rating: a read-only star changed size (${star.still})`);
+    });
+  }
+
+  // The calendar page: 44px events on a touch screen below tablet width, and nowhere else.
+  for (
+    const [touch, width, tall] of [[true, 390, true], [true, 320, true], [true, 820, false], [
+      false,
+      390,
+      false,
+    ]] as const
+  ) {
+    await r3At(group, "calendar", { touch, width }, async (p) => {
+      const r = await p.evaluate(() => ({
+        events: [...document.querySelectorAll("#cat-cal-month .calendar__event")]
+          .map((el) => el.getBoundingClientRect().height).filter((h) => h > 0),
+        over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }));
+      check(
+        r.events.length > 0 && r.events.every((h) => tall ? h >= 44 : h < 30),
+        `calendar: at ${width} with ${touch ? "touch" : "a mouse"} an event is ${Math.min(...r.events)} to ${
+          Math.max(...r.events)
+        }px high`,
+      );
+      check(r.over <= 0, `calendar: ${width} with ${touch ? "touch" : "a mouse"} scrolls sideways by ${r.over}px`);
+    });
+  }
+
+  await r3At(group, "transfer", { touch: true, width: 390 }, async (p) => {
+    const shown = await p.$eval("#cat-transfer .transfer__items", (list) => {
+      const box = list.getBoundingClientRect();
+      return [...list.children].filter((li) => li.getBoundingClientRect().bottom <= box.bottom + 0.5).length;
+    });
+    check(shown >= 4, `transfer: ${shown} names show on a touch screen before the list scrolls, expected 4`);
+  });
+
+  // Real taps, 5px outside the box: a small button acts, a small text field takes the focus.
+  await r3At(group, "button", { touch: true, width: 390 }, async (p) => {
+    const at = await p.$eval("[data-catalogue] .btn--sm:not(:disabled, [data-action], [href])", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      el.addEventListener("click", () => document.body.setAttribute("data-tapped", ""));
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.bottom + 5];
+    });
+    await p.touchscreen.tap(at[0], at[1]);
+    await pause(100);
+    check(await p.$("body[data-tapped]") !== null, "button: a tap 5px under a small button does not press it");
+  });
+  await r3At(group, "input", { touch: true, width: 390 }, async (p) => {
+    const at = await p.$eval("[data-catalogue] .input--sm", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return [r.left + 60, r.bottom + 5];
+    });
+    await p.touchscreen.tap(at[0], at[1]);
+    await pause(100);
+    const hit = await p.evaluate(() => document.activeElement?.classList.contains("input--sm"));
+    check(!!hit, "input: a tap 5px under a small field does not reach it (the exemption in decidedTouch counts on it)");
+  });
+
+  // The hour and the minute take the field's height; the tint of the focused one does not grow.
+  await r3At(group, "timepicker", { touch: true, width: 390 }, async (p) => {
+    const seg = await p.$$eval(
+      "#cat-timepicker .timepicker__field",
+      (fields) =>
+        fields.filter((f) => f.checkVisibility()).map((f) => {
+          const s = f.querySelector(".timepicker__part")!;
+          const css = getComputedStyle(s);
+          const tint = s.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+          return {
+            field: f.getBoundingClientRect().height,
+            part: s.getBoundingClientRect().height,
+            tint,
+            clip: css.backgroundClip,
+          };
+        }),
+    );
+    check(
+      seg.length > 0 &&
+        seg.every((s) => s.part >= s.field && s.part >= 44 && s.tint < s.part && s.clip === "content-box"),
+      `timepicker: an hour or minute part does not take the field's height (${JSON.stringify(seg)})`,
+    );
+  });
+
+  // A compact colour field has no room: the × leaves the swatch its own press.
+  await r3At(group, "color-picker", { touch: true, width: 390 }, async (p) => {
+    const w = await p.evaluate(() => {
+      const root = document.querySelector("#cat-cp-hex")!.closest(".color-picker")!;
+      const x = document.createElement("button");
+      x.className = "color-picker__clear";
+      root.querySelector(".color-picker__ui")!.append(x);
+      const read = () => parseFloat(getComputedStyle(x, "::before").width);
+      const wide = read();
+      root.classList.add("color-picker--compact");
+      return [wide, read()];
+    });
+    check(
+      w[0] === 44 && w[1] === 24,
+      `color-picker: the × is ${w[0]} wide in a field and ${w[1]} when compact (44, 24)`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedClosedField: one closed-field design for every picker.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedClosedField(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { Combobox } = await import("../../components/combobox/combobox.ts");
+  const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { Form } = await import("../../components/form/form.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Input } = await import("../../components/input/input.ts");
+  const { MonthPicker } = await import("../../components/monthpicker/monthpicker.ts");
+  const { Select } = await import("../../components/select/select.ts");
+  const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+  type Markup = Parameters<typeof render>[0];
+  type Size = "sm" | "md" | "lg";
+  const j = (value: unknown) => JSON.stringify(value);
+
+  /** Markup of this block's own at the top of the page, set up by the bundle as it arrives. */
+  const put = async (p: Page, markup: Markup) => {
+    await p.evaluate((text) => {
+      document.getElementById("dcf")?.remove();
+      const host = document.createElement("div");
+      host.id = "dcf";
+      host.innerHTML = text;
+      (document.querySelector("main") ?? document.body).prepend(host);
+      scrollTo({ top: 0, behavior: "instant" });
+    }, render(markup));
+    await pause(150);
+  };
+
+  /** Every picker, holding a value and clearable, at one size. */
+  const letters = [{ value: "a", label: "Alpha", tone: "success" as const }, { value: "b", label: "Beta" }];
+  const pickers = (size: Size): [string, Markup][] => [
+    [
+      "Select",
+      Select({ id: "f-select", name: "select", size, clearable: true, options: letters.slice(1), value: "b" }),
+    ],
+    [
+      "Combobox",
+      Combobox({ id: "f-combobox", name: "combobox", size, clearable: true, options: letters.slice(1), value: "b" }),
+    ],
+    [
+      "DatePicker",
+      DatePicker({ id: "f-date", name: "date", size, clearable: true, value: "2026-12-01", today: "2026-12-01" }),
+    ],
+    ["MonthPicker", MonthPicker({ id: "f-month", name: "month", size, clearable: true, value: "2026-12" })],
+    ["TimePicker", TimePicker({ id: "f-time", name: "time", size, clearable: true, value: "09:30" })],
+    ["ColorPicker", ColorPicker({ id: "f-color", name: "color", size, clearable: true, value: "#10b981" })],
+    [
+      "DateTimePicker",
+      DateTimePicker({
+        id: "f-dt",
+        name: "dt",
+        size,
+        clearable: true,
+        value: "2026-12-01T09:00:00Z",
+        today: "2026-12-01",
+      }),
+    ],
+  ];
+  const FIELD =
+    ".combobox__field, .datepicker__field, .datepicker__trigger, .timepicker__field, .color-picker__trigger";
+  const CLEAR = ".select__clear, .combobox__clear, .datepicker__clear, .timepicker__clear, .color-picker__clear";
+
+  /* One anatomy at three sizes, both directions: height, where the value (or
+     the lead) starts, where the glyph ends, one ×, all beside an Input. */
+  for (const rtl of [false, true]) {
+    await r3At(group, "form-field", { rtl, still: true }, async (p) => {
+      for (const size of ["sm", "md", "lg"] as const) {
+        const cells = pickers(size).map(([name, markup]) => html`<div data-field="${name}">${markup}</div>`);
+        await put(p, html`<div data-field="Input">${Input({ id: "f-input", size, value: "Beta" })}</div>${cells}`);
+        const seen = await p.evaluate(
+          (FIELD, CLEAR, rtl) =>
+            [...document.querySelectorAll<HTMLElement>("#dcf [data-field]")].flatMap((cell) => {
+              const input = cell.querySelector<HTMLElement>(":scope > .input");
+              // A field inside a field's frame is one of its parts.
+              const frames = input
+                ? [input]
+                : [...cell.querySelectorAll<HTMLElement>(FIELD)].filter((el) =>
+                  el.offsetParent && !el.parentElement!.closest(FIELD)
+                );
+              return frames.map((frame) => {
+                const box = frame.getBoundingClientRect();
+                const from = (r: DOMRect) => Math.round((rtl ? box.right - r.right : r.left - box.left) * 10) / 10;
+                const to = (r: DOMRect) => Math.round((rtl ? r.left - box.left : box.right - r.right) * 10) / 10;
+                const css = getComputedStyle(frame);
+                const lead = frame.querySelector<HTMLElement>(".color-picker__swatch");
+                // A typed part is a box a little wider than its digits: where the digits begin counts. The parts are
+                // left to right on any page, so right to left the last one stands at the start.
+                const parts = [...frame.querySelectorAll<HTMLInputElement>(".datepicker__part, .timepicker__part")];
+                const part = parts.at(rtl ? -1 : 0);
+                const text = lead ?? part ??
+                  frame.querySelector<HTMLElement>("[data-select-text], .combobox__input, .datepicker__text");
+                let air = 0;
+                if (part) {
+                  const pen = document.createElement("canvas").getContext("2d")!;
+                  const at = getComputedStyle(part);
+                  pen.font = `${at.fontWeight} ${at.fontSize} ${at.fontFamily}`;
+                  air = (part.getBoundingClientRect().width - pen.measureText("0".repeat(part.value.length)).width) /
+                    2;
+                }
+                const glyph = [...cell.querySelectorAll<SVGElement>("svg")].filter((svg) => {
+                  const r = svg.getBoundingClientRect();
+                  return r.width && r.top >= box.top && r.bottom <= box.bottom && r.left >= box.left &&
+                    r.right <= box.right && !svg.closest(CLEAR);
+                });
+                const clear = [...cell.querySelectorAll<HTMLElement>(CLEAR)].filter((el) => {
+                  const r = el.getBoundingClientRect();
+                  return r.width && r.left >= box.left && r.right <= box.right && r.top < box.bottom;
+                }).map((el) => el.getBoundingClientRect());
+                return {
+                  name: cell.dataset.field!,
+                  height: box.height,
+                  start: text ? from(text.getBoundingClientRect()) + air : parseFloat(css.paddingInlineStart) + 1,
+                  font: css.fontSize,
+                  glyphs: glyph.length,
+                  glyphEnd: glyph[0] && to(glyph[0].getBoundingClientRect()),
+                  glyphSize: glyph[0]?.getBoundingClientRect().width,
+                  clears: clear.length,
+                  beforeGlyph: !!clear[0] && !!glyph[0] && to(clear[0]) >= to(glyph[0].getBoundingClientRect()) + 15,
+                  middle: clear[0] && Math.abs(clear[0].top + clear[0].height / 2 - box.top - box.height / 2),
+                };
+              });
+            }),
+          FIELD,
+          CLEAR,
+          rtl,
+        );
+        const [ref, ...rest] = seen;
+        const where = `closed field, ${size}${rtl ? ", right to left" : ""}`;
+        check(rest.length === 8, `${where}: seven pickers should show eight fields (${j(rest.map((f) => f.name))})`);
+        for (const f of rest) {
+          check(
+            Math.abs(f.height - ref.height) < 0.6 && f.font === ref.font,
+            `${where}: ${f.name} is ${f.height}px high at ${f.font}, an Input ${ref.height}px at ${ref.font}`,
+          );
+          // The digits stand in the middle of their part, to the nearest pixel or so.
+          check(
+            Math.abs(f.start - ref.start) <= (/Date|Time/.test(f.name) ? 1.5 : 0.6),
+            `${where}: ${f.name}'s value starts ${f.start}px in, an Input's ${ref.start}px`,
+          );
+          check(
+            f.glyphs === 1 && f.glyphSize === 15 && Math.abs(f.glyphEnd - ref.start) < 0.6,
+            `${where}: ${f.name} should end with one 15px glyph, ${ref.start}px from the edge (${j(f)})`,
+          );
+        }
+        const twice = rest.filter((f) => f.name !== "DateTimePicker" && (f.clears !== 1 || !f.beforeGlyph));
+        check(!twice.length, `${where}: one × before the glyph (${j(twice)})`);
+        check(
+          rest.filter((f) => f.name === "DateTimePicker").reduce((n, f) => n + f.clears, 0) === 1,
+          `${where}: a DateTimePicker has one ×, in its date half (${j(rest.slice(-2))})`,
+        );
+        check(rest.every((f) => !f.clears || f.middle < 0.6), `${where}: the × is centred in the field (${j(rest)})`);
+      }
+      // A lead of any kind takes the same 20px place.
+      await put(
+        p,
+        html`${Select({ id: "f-tone", name: "tone", options: letters, value: "a" })}${
+          ColorPicker({ id: "f-swatch", name: "swatch", value: "#10b981" })
+        }`,
+      );
+      const leads = await p.evaluate(() =>
+        ["#dcf .select__tone", "#dcf .color-picker__swatch"].map((s) =>
+          document.querySelector(s)?.getBoundingClientRect().width
+        )
+      );
+      check(j(leads) === "[20,20]", `closed field: a tone dot and a swatch take 20px each (${j(leads)})`);
+    });
+  }
+
+  /* The × empties the value, says so once, keeps focus in the field; a form
+     reset brings both back. */
+  await r3At(group, "form-field", { still: true }, async (p) => {
+    const changes: Record<string, string> = {
+      Select: "select:change",
+      Combobox: "combobox:change",
+      DatePicker: "datepicker:change",
+      MonthPicker: "monthpicker:change",
+      TimePicker: "timepicker:change",
+      ColorPicker: "color-picker:change",
+      DateTimePicker: "datetimepicker:change",
+    };
+    for (const [name, markup] of pickers("md")) {
+      await put(p, html`<form>${markup}</form>`);
+      const read = () =>
+        p.evaluate((CLEAR) => {
+          const x = [...document.querySelectorAll<HTMLElement>("#dcf form " + CLEAR.split(", ").join(", #dcf form "))];
+          return {
+            posts: [
+              ...new FormData(document.querySelector<HTMLFormElement>("#dcf form")!) as unknown as Iterable<
+                [string, string]
+              >,
+            ].map(([k, v]) => `${k}=${v}`).join("&"),
+            shown: x.filter((el) => el.offsetParent).length,
+            name: x[0]?.getAttribute("aria-label") ?? "",
+          };
+        }, CLEAR);
+      const before = await read();
+      await p.evaluate((type) => {
+        const w = window as unknown as { dcfHeard: number };
+        w.dcfHeard = 0;
+        document.querySelector("#dcf form")!.addEventListener(type, () => w.dcfHeard++);
+      }, changes[name]);
+      const x = await p.evaluateHandle(
+        (CLEAR) =>
+          [...document.querySelectorAll<HTMLElement>(CLEAR)].find((el) => el.closest("#dcf") && el.offsetParent)!,
+        CLEAR,
+      );
+      await (x as unknown as { click(): Promise<void> }).click();
+      await pause(120);
+      const after = {
+        ...await read(),
+        ...await p.evaluate(() => ({
+          heard: (window as unknown as { dcfHeard: number }).dcfHeard,
+          focus: document.activeElement !== document.body && !!document.activeElement?.closest("#dcf form"),
+        })),
+      };
+      check(
+        before.shown === 1 && before.name.startsWith("Clear") && /=./.test(before.posts),
+        `closed field: ${name} holding a value shows a named × (${j(before)})`,
+      );
+      check(
+        after.posts.split("&").every((pair) => !pair || pair.endsWith("=")) && after.shown === 0,
+        `closed field: ${name}'s × should empty what it posts and go (${j(after)})`,
+      );
+      check(after.heard === 1, `closed field: ${name}'s × should fire ${changes[name]} once (${after.heard})`);
+      check(after.focus, `closed field: ${name}'s × should leave focus in the field`);
+      await p.$eval("#dcf form", (el) => (el as HTMLFormElement).reset());
+      await pause(120);
+      const back = await read();
+      check(
+        back.posts === before.posts && back.shown === 1,
+        `closed field: a form reset should bring ${name}'s value and × back (${j({ before, back })})`,
+      );
+    }
+    // Disabled: a value, no ×.
+    await put(
+      p,
+      html`${ColorPicker({ id: "off-c", name: "c", value: "#10b981", clearable: true, disabled: true })}${
+        Combobox({ id: "off-b", name: "b", value: "a", clearable: true, disabled: true, options: letters })
+      }`,
+    );
+    const off = await p.$$eval(
+      "#dcf .color-picker__clear, #dcf .combobox__clear",
+      (els) => els.filter((el) => (el as HTMLElement).offsetParent).length,
+    );
+    check(off === 0, `closed field: a disabled field shows no × (${off})`);
+  });
+
+  /* A clearable colour field starts empty; one that is not starts with a colour. */
+  await r3At(group, "color-picker", { still: true }, async (p) => {
+    const start = await p.evaluate(() => {
+      const of = (id: string) => {
+        const root = document.getElementById(id)!.closest("[data-color-picker]")!;
+        return {
+          text: root.querySelector("[data-color-picker-text]")!.textContent,
+          posts: root.querySelector<HTMLInputElement>("[data-color-picker-value], .color-picker__native[name]")!.value,
+          width: document.getElementById(id)!.getBoundingClientRect().width,
+        };
+      };
+      return { empty: of("cat-cp-clear-empty"), compact: of("cat-cp-compact"), full: of("cat-cp-1") };
+    });
+    check(
+      start.empty.text === "Pick a colour" && start.empty.posts === "",
+      `color-picker: clearable without a value starts empty (${j(start.empty)})`,
+    );
+    check(
+      start.compact.text === "#8b5cf6" && start.compact.width < 80 && start.compact.width >= 44,
+      `color-picker: compact shows the swatch and chevron, the value kept in its text (${j(start.compact)})`,
+    );
+    await put(p, ColorPicker({ id: "plain", name: "plain" }));
+    const plain = await p.$eval("#plain-native", (el) => (el as HTMLInputElement).value);
+    check(plain === "#3b82f6", `color-picker: a field that cannot be cleared starts with a colour (${plain})`);
+  });
+
+  /* Typed text that is no colour is kept and explained. */
+  await r3At(group, "color-picker", { still: true }, async (p) => {
+    const field = "#c-field";
+    const type = async (text: string) => {
+      await p.click(field, { count: 3 });
+      await p.keyboard.type(text);
+    };
+    const read = () =>
+      p.evaluate(() => {
+        const line = document.getElementById("c-field-error")!;
+        const field = document.getElementById("c-field") as HTMLInputElement;
+        const trigger = document.getElementById("c")!;
+        const others = [...document.querySelectorAll<HTMLElement>("#dcf .form-field__error")];
+        return {
+          text: field.value,
+          invalid: field.getAttribute("aria-invalid"),
+          line: line.offsetParent ? line.textContent!.trim() : "",
+          inPanel: !!line.closest(".color-picker__panel"),
+          named: [field, trigger].every((el) =>
+            (el.getAttribute("aria-describedby") ?? "").split(" ").includes("c-field-error")
+          ),
+          trigger: document.getElementById("c-text")!.textContent,
+          frame: trigger.getAttribute("aria-invalid"),
+          native: document.querySelector<HTMLInputElement>("#c-native")!.value,
+          valid: document.querySelector<HTMLInputElement>("#c-native")!.validity.valid,
+          lines: others.filter((el) => el.offsetParent).map((el) => el.textContent) + "",
+          said: [...document.querySelectorAll("[data-ui-announcer]")].map((el) => el.textContent).join(" "),
+          open: trigger.getAttribute("aria-expanded"),
+        };
+      });
+    const says = "This is not a colour. Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), hsl().";
+    await put(
+      p,
+      html`<form>${ColorPicker({ id: "c", name: "c", value: "#3b82f6" })}<button id="go">Go</button></form>`,
+    );
+    await p.evaluate(() => {
+      document.querySelector("#dcf form")!.addEventListener("submit", (event) => {
+        event.preventDefault();
+        (event.target as HTMLElement).dataset.sent = "";
+      });
+    });
+    await p.click("#c");
+    await type("nonsense");
+    const typing = await read();
+    check(
+      typing.invalid === null && !typing.line,
+      `color-picker: half-typed text is not reported before the field is left (${j(typing)})`,
+    );
+    await p.keyboard.press("Enter");
+    await pause(700);
+    const kept = await read();
+    check(
+      kept.text === "nonsense" && kept.invalid === "true" && kept.line === says && kept.inPanel && kept.named &&
+        kept.native === "#3b82f6" && !kept.valid,
+      `color-picker: text that is no colour is kept, invalid, and the formats named (${j(kept)})`,
+    );
+    check(kept.said.includes(says), `color-picker: the message is announced (${kept.said})`);
+    // The panel shuts: the closed field still shows it.
+    await p.keyboard.press("Escape");
+    await pause(400);
+    const shut = await read();
+    check(
+      shut.open === "false" && shut.trigger === "nonsense" && shut.frame === "true" && shut.line === says &&
+        !shut.inPanel,
+      `color-picker: the closed field keeps the text and the message (${j(shut)})`,
+    );
+    // A plain form does not send it, and says it once.
+    await p.focus("#go");
+    await p.keyboard.press("Enter");
+    await pause(120);
+    const held = await read();
+    const sent = await p.$eval("#dcf form", (el) => "sent" in (el as HTMLElement).dataset);
+    const at = await p.evaluate(() => document.activeElement?.id);
+    check(
+      !sent && at === "c" && held.lines === says && !held.line,
+      `color-picker: a form holding such text is not sent, one message shows (${j({ sent, at, held })})`,
+    );
+    // Opened again: focus on the text to put right; the colour it was ends it all.
+    await p.keyboard.press("Enter");
+    await pause(120);
+    const again = await p.evaluate(() => document.activeElement?.id);
+    await type("#3b82f6");
+    await p.keyboard.press("Enter");
+    await pause(120);
+    const fixed = await read();
+    check(
+      again === "c-field" && fixed.invalid === null && fixed.frame === null && fixed.valid && !fixed.line &&
+        !fixed.lines && !fixed.named && fixed.trigger === "#3b82f6",
+      `color-picker: a colour ends the error, also the one it had (${again}, ${j(fixed)})`,
+    );
+    // Left by a press on a preset: the press still lands. A reset ends it too.
+    await put(
+      p,
+      html`<form>${ColorPicker({ id: "c", name: "c", value: "#3b82f6", presets: ["#10b981"] })}</form>`,
+    );
+    await p.click("#c");
+    await type("red");
+    await p.click("#c-panel [data-color-picker-preset]");
+    await pause(500);
+    const preset = await read();
+    check(
+      preset.native === "#10b981" && preset.text === "#10b981" && !preset.line && preset.invalid === null,
+      `color-picker: a preset pressed straight after wrong text is taken (${j(preset)})`,
+    );
+    await type("red");
+    await p.keyboard.press("Enter");
+    await pause(500);
+    const red = await read();
+    await p.$eval("#dcf form", (el) => (el as HTMLFormElement).reset());
+    await pause(100);
+    const reset = await read();
+    check(
+      red.invalid === "true" && reset.invalid === null && reset.text === "#3b82f6" && reset.valid && !reset.line,
+      `color-picker: a form reset ends the error (${j({ red, reset })})`,
+    );
+    // Exactly the formats the message names, and near misses.
+    const tries: [string, boolean][] = [
+      ["#1a2", true],
+      ["#1a2f", true],
+      ["#11aa22", true],
+      ["#11aa22ff", true],
+      ["rgb(17 170 34)", true],
+      ["rgb(17, 170, 34)", true],
+      ["hsl(127 82% 37%)", true],
+      ["green", false],
+      ["11aa22", false],
+      ["#11aa2", false],
+      ["rgb(1.2.3 0 0)", false],
+      ["hwb(120 7% 33%)", false],
+    ];
+    for (const [text, good] of tries) {
+      await type(text);
+      await p.keyboard.press("Enter");
+      const r = await read();
+      check((r.invalid === null) === good, `color-picker: "${text}" should ${good ? "" : "not "}be read as a colour`);
+    }
+    // In Form({ validate }): one message, on the closed field.
+    await put(
+      p,
+      Form({
+        id: "vf",
+        action: "?colour",
+        validate: true,
+        content: html`${
+          FormField({ id: "c", label: "Accent", control: (a) => ColorPicker({ ...a, name: "c", value: "#3b82f6" }) })
+        }<button id="go">Go</button>`,
+      }),
+    );
+    await p.click("#c");
+    await type("red");
+    await p.keyboard.press("Escape");
+    await pause(500);
+    await p.focus("#go");
+    await p.keyboard.press("Enter");
+    await pause(150);
+    const checked = await read();
+    check(
+      checked.lines === says && !checked.line && checked.frame === "true" && !p.url().includes("?colour"),
+      `color-picker: Form({ validate }) reports wrong text once and stays (${j(checked)}, ${p.url()})`,
+    );
+    // Inline: no trigger, so the text field is what is reported.
+    await put(
+      p,
+      html`<form>${
+        ColorPicker({ id: "in", name: "in", value: "#3b82f6", inline: true })
+      }<button id="go">Go</button></form>`,
+    );
+    await p.click("#in-field", { count: 3 });
+    await p.keyboard.type("red");
+    await p.keyboard.press("Enter");
+    await p.focus("#go");
+    await p.keyboard.press("Enter");
+    await pause(500);
+    const inline = await p.evaluate(() => ({
+      at: document.activeElement?.id,
+      text: document.querySelector<HTMLInputElement>("#in-field")!.value,
+      lines: [...document.querySelectorAll<HTMLElement>("#dcf .color-picker__error, #dcf .form-field__error")]
+        .filter((el) => el.offsetParent).map((el) => el.textContent!.trim()),
+    }));
+    check(
+      inline.at === "in-field" && inline.text === "red" && j(inline.lines) === j([says]),
+      `color-picker: an inline picker reports wrong text on its own field, once (${j(inline)})`,
+    );
+    // An emptied clearable field is cleared.
+    await put(p, html`<form>${ColorPicker({ id: "c", name: "c", value: "#3b82f6", clearable: true })}</form>`);
+    await p.click("#c");
+    await p.click(field, { count: 3 });
+    await p.keyboard.press("Backspace");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const emptied = await p.evaluate(() =>
+      new FormData(document.querySelector<HTMLFormElement>("#dcf form")!).get("c")
+    );
+    check(emptied === "", `color-picker: a clearable field emptied by hand holds no colour (${emptied})`);
+  });
+
+  /* A token's × sits against the token's border, at its own size. */
+  for (const rtl of [false, true]) {
+    await r3At(group, "combobox", { rtl, still: true }, async (p) => {
+      const { Chip } = await import("../../components/badge/badge.ts");
+      await put(
+        p,
+        html`${
+          (["sm", "md", "lg"] as const).map((size) =>
+            html`<div data-size="${size}">${
+              Combobox({ id: `t-${size}`, name: size, size, multi: true, value: ["a", "b"], options: letters })
+            }${Input({ id: `i-${size}`, size })}</div>`
+          )
+        }<div>${Chip({ label: "Design", removable: true })}</div><div class="cat-narrow">${
+          Combobox({
+            id: "t-long",
+            name: "long",
+            multi: true,
+            value: ["l"],
+            options: [{ value: "l", label: "A label far too long for one line of a field as narrow as this one" }],
+          })
+        }</div>`,
+      );
+      const seen = await p.evaluate((rtl) => {
+        const chips = [...document.querySelectorAll<HTMLElement>("#dcf .chip--removable")];
+        return {
+          chips: chips.map((chip) => {
+            const x = chip.querySelector<HTMLElement>(".chip__remove")!;
+            const a = chip.getBoundingClientRect();
+            const b = x.getBoundingClientRect();
+            const css = getComputedStyle(x);
+            return {
+              text: chip.textContent!.trim().slice(0, 10),
+              gap: rtl ? b.left - a.left - chip.clientLeft : a.right - chip.clientLeft - b.right,
+              size: [b.width, b.height],
+              round: parseFloat(css.borderTopLeftRadius) >= 12,
+              inside: b.top >= a.top + chip.clientTop - 0.1 && b.bottom <= a.bottom - chip.clientTop + 0.1,
+            };
+          }),
+          fields: [...document.querySelectorAll<HTMLElement>("#dcf [data-size]")].map((row) => [
+            row.dataset.size,
+            row.querySelector(".combobox__field")!.getBoundingClientRect().height,
+            row.querySelector(".input")!.getBoundingClientRect().height,
+          ]),
+        };
+      }, rtl);
+      const where = rtl ? " (right to left)" : "";
+      check(seen.chips.length === 8, `chip: eight removable chips on the page (${seen.chips.length})`);
+      for (const c of seen.chips) {
+        check(
+          Math.abs(c.gap) < 0.1 && c.size[0] === 24 && c.size[1] === 24 && c.round && c.inside,
+          `chip${where}: the × of "${c.text}" should meet the border, round, 24 by 24 and inside it (${j(c)})`,
+        );
+      }
+      check(
+        seen.fields.every(([, field, input]) => Math.abs(Number(field) - Number(input)) < 0.6),
+        `combobox${where}: a row of tokens keeps the field as high as an Input (${j(seen.fields)})`,
+      );
+    });
+  }
+
+  /* Forced colours: the frame, the glyph and the × are still there. */
+  await r3At(group, "form-field", { still: true }, async (p) => {
+    const cdp = await p.createCDPSession();
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await put(p, html`${pickers("md").map(([name, markup]) => html`<div data-field="${name}">${markup}</div>`)}`);
+    const flat = await p.evaluate(
+      (FIELD, CLEAR) =>
+        [...document.querySelectorAll<HTMLElement>("#dcf [data-field]")].filter((cell) => {
+          const frame = [...cell.querySelectorAll<HTMLElement>(FIELD)].find((el) => el.offsetParent)!;
+          const x = [...cell.querySelectorAll<HTMLElement>(CLEAR)].find((el) => el.offsetParent);
+          const css = getComputedStyle(frame);
+          return !matchMedia("(forced-colors: active)").matches || !x || parseFloat(css.borderTopWidth) < 1 ||
+            css.borderTopColor === css.backgroundColor || getComputedStyle(x).color === css.backgroundColor;
+        }).map((cell) => cell.dataset.field),
+      FIELD,
+      CLEAR,
+    );
+    check(!flat.length, `closed field: a frame or × is lost in forced colours (${j(flat)})`);
+  });
+
+  /* Without the script the native fields show, and nothing of the closed ones. */
+  await r3At(group, "form-field", { js: false }, async (p) => {
+    const seen = await p.$$eval(
+      "#cat-ff-closed .form-field",
+      (fields, FIELD, CLEAR) =>
+        fields.map((field) => ({
+          label: field.querySelector("label")?.textContent?.trim(),
+          native: [...field.querySelectorAll<HTMLElement>("select, input:not([type=hidden])")]
+            .filter((el) => el.offsetParent).map((el) => el.getAttribute("type") ?? el.tagName.toLowerCase()).join(),
+          drawn: [...field.querySelectorAll<HTMLElement>(`${FIELD}, ${CLEAR}`)]
+            .filter((el) => el.offsetParent && !el.matches(".combobox__field")).length,
+        })),
+      FIELD,
+      CLEAR,
+    );
+    check(
+      seen.map((f) => f.native).join(" ") === "text select text date month time color date,time" &&
+        seen.every((f) => !f.drawn),
+      `closed field: a page without the script shows the native fields alone (${j(seen)})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedDateField: the typeable date field.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedDateField(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Form } = await import("../../components/form/form.ts");
+  const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+  const today = "2026-09-14";
+  type Markup = ReturnType<typeof DatePicker>;
+
+  /** Put markup on the page, set up, and count what the form and the pickers say from now on. */
+  const put = async (p: Page, markup: Markup) => {
+    await p.evaluate((text) => {
+      document.querySelector("#dd-box")?.remove();
+      const box = document.createElement("div");
+      box.id = "dd-box";
+      box.style.cssText = "position:fixed;inset:0;z-index:9999;padding:24px;background:Canvas;overflow:auto";
+      box.innerHTML = text;
+      document.body.append(box);
+      const w = window as unknown as { ddHeard: string[]; ddSubmits: string[] };
+      w.ddHeard = [];
+      w.ddSubmits = [];
+      for (const name of ["datepicker:change", "datetimepicker:change"]) {
+        box.addEventListener(name, (e) => w.ddHeard.push(JSON.stringify((e as CustomEvent).detail)));
+      }
+      box.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const data = new FormData(e.target as HTMLFormElement) as unknown as Iterable<[string, string]>;
+        w.ddSubmits.push([...data].map(([k, v]) => `${k}=${v}`).join("&"));
+      });
+    }, render(markup));
+    await pause(60);
+  };
+  const heard = (p: Page) => p.evaluate(() => (window as unknown as { ddHeard: string[] }).ddHeard.splice(0).join("|"));
+  const sent = (p: Page) =>
+    p.evaluate(() => (window as unknown as { ddSubmits: string[] }).ddSubmits.splice(0).join("|"));
+  /** The parts as they read, the value that posts, where focus is. */
+  const look = (p: Page, id = "d") =>
+    p.evaluate((id) => {
+      const root = document.getElementById(id)!;
+      const parts = [...root.querySelectorAll<HTMLInputElement>("[data-datepicker-part]")];
+      return {
+        parts: parts.map((el) => el.value).join("/"),
+        value: [...root.querySelectorAll<HTMLInputElement>("[data-datepicker-start], [data-datepicker-end]")]
+          .map((el) => el.value).join(),
+        focus: document.activeElement?.id || document.activeElement?.getAttribute("data-day") || "",
+        month: root.querySelector(".datepicker__month")?.textContent ?? "",
+        open: root.classList.contains("is-open"),
+        error: root.closest(".form-field")?.querySelector(".form-field__error")?.textContent ?? "",
+      };
+    }, id);
+  const type = async (p: Page, selector: string, text: string) => {
+    await p.focus(selector);
+    await p.keyboard.type(text);
+  };
+  const paste = (p: Page, selector: string, text: string) =>
+    p.evaluate(
+      (selector, text) => {
+        const el = document.querySelector<HTMLInputElement>(selector)!;
+        el.focus();
+        const data = new DataTransfer();
+        data.setData("text", text);
+        el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      },
+      selector,
+      text,
+    );
+  const leave = async (p: Page) => {
+    await p.focus("#dd-out");
+    await pause(30);
+  };
+  const out = html`<button type="button" id="dd-out">Elsewhere</button>`;
+  const same = (got: unknown, want: unknown, what: string) =>
+    check(got === want, `datepicker (typed): ${what}: ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    // Straight through, with each separator and with none; a lone digit fills out.
+    for (const text of ["25122026", "25/12/2026", "25.12.2026", "25-12-2026", "25 12 2026"]) {
+      await put(p, DatePicker({ id: "d", name: "d", today }));
+      await type(p, "#d-day", text);
+      const at = await look(p);
+      same(`${at.parts} ${at.value}`, "25/12/2026 2026-12-25", `typing ${text}`);
+    }
+    same(await heard(p), '{"value":"2026-12-25"}', "one datepicker:change for a typed date");
+    await put(p, DatePicker({ id: "d", name: "d", today }));
+    await type(p, "#d-day", "4");
+    same((await look(p)).focus, "d-month", "a 4 in the day moves on");
+    await p.keyboard.type("1");
+    same((await look(p)).focus, "d-month", "a 1 in the month waits");
+    await p.keyboard.type("/2027");
+    same((await look(p)).value, "2027-01-04", "4, 1/, 2027");
+    await type(p, "#d-day", "x");
+    same((await look(p)).parts, "04/01/2027", "a letter changes nothing");
+
+    // Backspace empties a part, then walks back; arrows move, step and wrap; Home and End.
+    await p.focus("#d-year");
+    await p.keyboard.press("Backspace");
+    let at = await look(p);
+    same(`${at.parts}|${at.value}|${at.focus}`, "04/01/||d-year", "Backspace on the year");
+    await p.keyboard.press("Backspace");
+    same((await look(p)).focus, "d-month", "Backspace on an empty part");
+    await p.keyboard.press("ArrowDown");
+    same((await look(p)).parts, "04/12/", "↓ on January wraps");
+    await p.keyboard.press("ArrowUp");
+    await p.keyboard.press("ArrowLeft");
+    for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown");
+    same((await look(p)).parts, "31/01/", "↓ on day 1 wraps to the month's last");
+    await p.keyboard.press("End");
+    await p.keyboard.press("ArrowUp");
+    at = await look(p);
+    same(`${at.value}|${at.focus}`, "2026-01-31|d-year", "↑ on an empty year starts at today's");
+    await p.keyboard.press("Home");
+    same((await look(p)).focus, "d-day", "Home");
+
+    // Paste: the field's own order, ISO, a named month either way round; anything else is ignored.
+    for (
+      const [text, want] of [
+        ["25/12/2026", "2026-12-25"],
+        ["1.2.2027", "2027-02-01"],
+        ["25122025", "2025-12-25"],
+        ["2024-02-29", "2024-02-29"],
+        ["25 Dec 2026", "2026-12-25"],
+        ["January 5, 2027", "2027-01-05"],
+        ["next week", "2027-01-05"],
+        ["25/12/26", "2027-01-05"],
+      ]
+    ) {
+      await paste(p, "#d-month", text);
+      same((await look(p)).value, want, `pasting "${text}"`);
+    }
+
+    // Three formats: the order typed changes, what posts does not.
+    for (
+      const [format, text] of [["mm/dd/yyyy", "12/25/2026"], ["dd.mm.yyyy", "25.12.2026"], [
+        "yyyy-mm-dd",
+        "2026-12-25",
+      ]] as const
+    ) {
+      await put(
+        p,
+        html`<form>${DatePicker({ id: "d", name: "due", today, format })}<button id="go">Go</button></form>`,
+      );
+      await type(p, "#d [data-datepicker-part]", text);
+      await p.click("#go");
+      same(await sent(p), "due=2026-12-25", `${format} posts`);
+    }
+
+    // The calendar: a typed date turns it; a pick fills the parts and comes back; so does Escape.
+    await put(p, DatePicker({ id: "d", name: "d", today }));
+    await type(p, "#d-day", "25122026");
+    await p.keyboard.down("Alt");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.up("Alt");
+    at = await look(p);
+    same(`${at.open} ${at.month} ${at.focus}`, "true December 2026 2026-12-25", "Alt+↓ after typing");
+    await p.keyboard.press("Escape");
+    at = await look(p);
+    same(`${at.open} ${at.focus}`, "false d-year", "Escape returns to the part that opened it");
+    await p.keyboard.press("F4");
+    await p.keyboard.press("ArrowLeft");
+    await p.keyboard.press("Enter");
+    at = await look(p);
+    same(`${at.open} ${at.parts} ${at.value} ${at.focus}`, "false 24/12/2026 2026-12-24 d-day", "a pick");
+    await pause(250);
+    await p.click("#d-trigger");
+    await type(p, "#d-day", "03022027");
+    same((await look(p)).month, "February 2027", "a date typed while the calendar is open turns it");
+  });
+
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    // Each message, once the field is left and not before; it goes as soon as the date is right.
+    const field = (props: Partial<Parameters<typeof DatePicker>[0]>) =>
+      html`${
+        Form({
+          validate: true,
+          content: html`${
+            FormField({
+              id: "d",
+              label: "Due",
+              control: (a) => DatePicker({ ...a, name: "due", today, clearable: true, ...props }),
+            })
+          }<button id="go">Go</button><button type="reset" id="undo">Reset</button>`,
+        })
+      }${out}`;
+    const rules: [string, Partial<Parameters<typeof DatePicker>[0]>, string, string][] = [
+      ["required", { required: true }, "", "Enter a date."],
+      ["requiredMessage", { required: true, requiredMessage: "When?" }, "", "When?"],
+      ["half typed", {}, "2512", "Enter a full date."],
+      ["a two-digit year", {}, "251226", "Enter a full date."],
+      ["31 February", {}, "31022026", "That date does not exist."],
+      ["day 35", {}, "35122026", "That date does not exist."],
+      ["month 19", {}, "01192026", "That date does not exist."],
+      ["before min", { min: "2026-12-01" }, "25112026", "Pick 1 Dec 2026 or later."],
+      ["after max", { max: "2027-12-31" }, "01012028", "Pick 31 Dec 2027 or earlier."],
+      ["a closed weekday", { disabledWeekdays: [0] }, "20092026", "That day is not available."],
+      ["a closed date", { disabledDates: ["2026-09-17"] }, "17092026", "That day is not available."],
+      ["its own words", { messages: { impossible: "No such day." } }, "31022026", "No such day."],
+    ];
+    for (const [what, props, text, want] of rules) {
+      await put(p, field(props));
+      await p.focus("#d-day");
+      if (text) await p.keyboard.type(text);
+      const typing = (await look(p)).error;
+      await leave(p);
+      const left = await look(p);
+      same(`${typing}|${left.error}`, `|${want}`, what);
+      const kept = text === "01192026" ? "01/19/2026" : text === "35122026" ? "35/12/2026" : left.parts;
+      same(left.parts, kept, `${what}: the number stays as typed`);
+      await p.click("#go");
+      same(await sent(p), "", `${what}: a refused date is not sent`);
+    }
+    await put(p, field({ required: true }));
+    await leave(p);
+    await p.click("#go");
+    // (form.js holds messages until the press on Go has ended.)
+    await pause(60);
+    same((await look(p)).focus, "d-day", "a refused submit focuses the first part");
+    await p.keyboard.type("2512202");
+    same((await look(p)).error, "Enter a date.", "the message keeps its words while the date is typed");
+    await p.keyboard.type("6");
+    same((await look(p)).error, "", "and goes with the last digit");
+    await p.click("#go");
+    same(await sent(p), "due=2026-12-25", "a right date is sent");
+
+    // The ×, a reset.
+    await put(p, field({ value: "2026-09-16" }));
+    await p.click("#d [data-datepicker-clear]");
+    let at = await look(p);
+    same(`${at.parts}|${at.value}|${at.focus}`, "//||d-day", "the × empties the field");
+    check(
+      await p.$eval("#d [data-datepicker-clear]", (el) => (el as HTMLElement).hidden),
+      "datepicker (typed): the × stays on an empty field",
+    );
+    await p.keyboard.type("3102");
+    check(
+      await p.$eval("#d [data-datepicker-clear]", (el) => !(el as HTMLElement).hidden),
+      "datepicker (typed): no × on a half-typed date",
+    );
+    await leave(p);
+    await p.click("#undo");
+    await pause(60);
+    at = await look(p);
+    same(`${at.parts}|${at.value}|${at.error}`, "16/09/2026|2026-09-16|", "a reset");
+
+    // A server-side error goes once the date is edited into another right one, whichever part was typed in.
+    await put(p, field({ value: "2026-09-16", invalid: true }));
+    await type(p, "#d-year", "2027");
+    check(
+      await p.$eval("#d", (el) => !el.querySelector("[aria-invalid], .datepicker__field--invalid")),
+      "datepicker (typed): a server's error stays on a corrected date",
+    );
+
+    // Read-only: shown and posted, nothing typed, nothing to open.
+    await put(p, field({ value: "2026-09-16", readonly: true }));
+    await type(p, "#d-day", "25");
+    await p.keyboard.press("ArrowUp");
+    same((await look(p)).parts, "16/09/2026", "read-only");
+    check(!(await p.$("#d-trigger")), "datepicker (typed): a read-only field has a calendar button");
+
+    // calendar: false: every rule, no button, no key that opens anything.
+    await put(p, field({ calendar: false, max: "2026-09-14" }));
+    await type(p, "#d-day", "15092026");
+    await p.keyboard.press("F4");
+    await leave(p);
+    at = await look(p);
+    same(`${at.open} ${at.error}`, "false Pick 14 Sep 2026 or earlier.", "calendar: false");
+
+    // A Form that submits itself waits until the field is left.
+    await put(
+      p,
+      html`${Form({ autosubmit: true, content: DatePicker({ id: "d", name: "due", today }) })}${out}`,
+    );
+    await type(p, "#d-day", "25122026");
+    await pause(40);
+    const early = await sent(p);
+    await leave(p);
+    same(`${early}|${await sent(p)}`, "|due=2026-12-25", "autosubmit");
+  });
+
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    // A range: typed through, pasted whole, its own messages.
+    const range = (props = {}) =>
+      html`${
+        Form({
+          validate: true,
+          content: html`${
+            FormField({
+              id: "d",
+              label: "Stay",
+              control: (a) => DatePicker({ ...a, name: "stay", range: true, today, ...props }),
+            })
+          }<button id="go">Go</button>`,
+        })
+      }${out}`;
+    await put(p, range());
+    await type(p, "#d-day", "05/12/202609/12/2026");
+    same((await look(p)).value, "2026-12-05,2026-12-09", "a range typed through");
+    await p.click("#go");
+    same(await sent(p), "stay=2026-12-05&stay_end=2026-12-09", "a range posts");
+    await paste(p, "#d-day", "1/12/2026 – 3/12/2026");
+    same((await look(p)).value, "2026-12-01,2026-12-03", "a range pasted whole");
+    for (
+      const [what, props, first, second, want] of [
+        ["end before start", {}, "05122026", "01122026", "The end date is before the start date."],
+        ["no start", {}, "", "01122026", "Enter the start date."],
+        ["no end", { required: true }, "05122026", "", "Enter the end date."],
+      ] as const
+    ) {
+      await put(p, range(props));
+      await type(p, "#d-day", first);
+      await type(p, "#d-end-day", second);
+      await leave(p);
+      same((await look(p)).error, want, `a range with ${what}`);
+    }
+
+    // Escape after the first pick drops the half range, a second one closes.
+    await put(p, range({ value: "2026-09-08", valueEnd: "2026-09-10" }));
+    await p.click("#d-trigger");
+    await p.click('#d [data-day="2026-09-21"]');
+    const half = await look(p);
+    await p.keyboard.press("Escape");
+    const back = await look(p);
+    await p.keyboard.press("Escape");
+    const shut = await look(p);
+    same(
+      [half.value, half.open, back.value, back.parts, back.open, shut.value, shut.open].join(" "),
+      "2026-09-21, true 2026-09-08,2026-09-10 08/09/2026/10/09/2026 true 2026-09-08,2026-09-10 false",
+      "Escape after the first pick of a range",
+    );
+    await put(p, range());
+    await p.click("#d-trigger");
+    await p.click('#d [data-day="2026-09-21"]');
+    await p.click('#d [data-day="2026-09-23"]');
+    const whole = await look(p);
+    same(`${whole.value} ${whole.open} ${whole.focus}`, "2026-09-21,2026-09-23 false d-day", "a range picked");
+
+    // What a screen reader hears.
+    const tree = await p.accessibility.snapshot({ root: (await p.$("#d"))!, interestingOnly: false });
+    const names: string[] = [];
+    const walk = (node: typeof tree) => {
+      if (node?.role === "spinbutton") names.push(node.name ?? "");
+      node?.children?.forEach(walk);
+    };
+    walk(tree);
+    same(
+      names.join("; "),
+      "Stay Start date Day; Stay Start date Month; Stay Start date Year; " +
+        "Stay End date Day; Stay End date Month; Stay End date Year",
+      "the parts' names",
+    );
+    // A plain <label> outside a FormField names every part too.
+    await put(p, html`<label for="d">Due</label>${DatePicker({ id: "d", name: "d", today })}`);
+    same(
+      await p.$$eval("#d [data-datepicker-part]", (els) => els.map((el) => el.getAttribute("aria-labelledby")).join()),
+      "d-label d-day,d-label d-month,d-label d-year",
+      "a plain label",
+    );
+    await p.click("label[for=d]");
+    same((await look(p)).focus, "d-day", "a click on the label");
+  });
+
+  // Right to left: the frame mirrors, the date does not.
+  await r3At(group, "datepicker", { rtl: true, still: true }, async (p) => {
+    await put(p, DatePicker({ id: "d", name: "d", today, value: "2026-12-25" }));
+    const at = await p.evaluate(() => {
+      const x = (id: string) => document.getElementById(id)!.getBoundingClientRect().left;
+      return { parts: x("d-day") < x("d-month") && x("d-month") < x("d-year"), button: x("d-trigger") < x("d-day") };
+    });
+    check(at.parts && at.button, `datepicker (typed): right to left (${JSON.stringify(at)})`);
+    await p.focus("#d-day");
+    await p.keyboard.press("ArrowRight");
+    same((await look(p)).focus, "d-month", "→ on a right-to-left page");
+  });
+  // A time too, with AM/PM after it: only the field's frame, × and glyph mirror.
+  for (const page of ["timepicker", "datetimepicker"]) {
+    await r3At(group, page, { rtl: true, still: true }, async (p) => {
+      await put(
+        p,
+        page === "timepicker"
+          ? TimePicker({ id: "t", name: "t", value: "09:30", hour12: true, clearable: true })
+          : DateTimePicker({ id: "t", name: "t", value: "2026-12-25T09:30:00Z", clearable: true }),
+      );
+      const at = await p.evaluate((id) => {
+        const x = (el: Element | null) => el?.getBoundingClientRect().left ?? NaN;
+        const hour = document.getElementById(id)!;
+        const field = hour.closest(".timepicker__field")!;
+        const [sep, toggle, meridiem, clear] = [
+          ".timepicker__sep",
+          ".timepicker__toggle",
+          ".timepicker__meridiem",
+          ".timepicker__clear",
+        ].map((s) => field.querySelector(s));
+        const minute = document.getElementById(`${id}-minute`);
+        return {
+          parts: x(hour) < x(sep) && x(sep) < x(minute) && (!meridiem || x(minute) < x(meridiem)),
+          end: x(toggle) < x(hour) && (!clear || (x(toggle) < x(clear) && x(clear) < x(hour))),
+        };
+      }, page === "timepicker" ? "t" : "t-time");
+      check(at.parts && at.end, `${page}: a time is not drawn hour first right to left (${JSON.stringify(at)})`);
+    });
+  }
+
+  // On a touch screen the × takes room beside the time, not before it.
+  await r3At(group, "timepicker", { rtl: true, width: 390, touch: true, still: true }, async (p) => {
+    const starts: number[] = [];
+    for (const clearable of [false, true]) {
+      await put(p, TimePicker({ id: "t", name: "t", value: "09:30", clearable }));
+      starts.push(
+        await p.$eval(
+          "#t-minute",
+          (el) => el.closest(".timepicker__field")!.getBoundingClientRect().right - el.getBoundingClientRect().right,
+        ),
+      );
+    }
+    check(
+      Math.abs(starts[0] - starts[1]) < 0.6,
+      `timepicker: right to left on touch, the × moves the time off its start (${starts.join(" / ")}px)`,
+    );
+  });
+
+  // A dialog that starts with a date opens on the date's first part.
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    const { Modal } = await import("../../components/modal/modal.ts");
+    for (const picker of [DatePicker({ id: "d", name: "d", today }), DateTimePicker({ id: "d", name: "d" })]) {
+      await put(
+        p,
+        html`<button id="opens" data-modal-open="#dd-modal">Open</button>${
+          Modal({ id: "dd-modal", title: "Book", body: html`<form>${picker}</form>` })
+        }`,
+      );
+      await p.click("#opens");
+      await pause(150);
+      const at = await p.evaluate(() => document.activeElement?.id);
+      check(
+        at === "d-day" || at === "d-date-day",
+        `datepicker (typed): a dialog opens on #${at}, not on the first part`,
+      );
+      await p.evaluate(() => (document.getElementById("dd-modal") as HTMLDialogElement).close());
+    }
+  });
+
+  // A page in another language: the month is said in it, and pasted in it.
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    await p.evaluate(() => document.documentElement.setAttribute("lang", "fr"));
+    await put(p, DatePicker({ id: "d", name: "d", today, value: "2026-12-25" }));
+    same(await p.$eval("#d-month", (el) => el.getAttribute("aria-valuetext")), "12, décembre", "a French month");
+    await paste(p, "#d-day", "3 février 2027");
+    same((await look(p)).value, "2027-02-03", "a French date pasted");
+  });
+
+  // Touch: a number keypad, 16px, the field's height for each part, 44px for the buttons, and no keypad after a tap.
+  await r3At(group, "datepicker", { width: 390, touch: true, still: true }, async (p) => {
+    await put(p, DatePicker({ id: "d", name: "d", today, value: "2026-09-14", clearable: true }));
+    const at = await p.evaluate(() => {
+      const root = document.getElementById("d")!;
+      const field = root.querySelector(".datepicker__field")!.getBoundingClientRect();
+      const box = (s: string) => root.querySelector(s)!.getBoundingClientRect();
+      const parts = [...root.querySelectorAll<HTMLElement>("[data-datepicker-part]")];
+      return {
+        keypad: parts.every((el) => el.inputMode === "numeric"),
+        font: parts.every((el) => parseFloat(getComputedStyle(el).fontSize) >= 16),
+        high: parts.every((el) => el.getBoundingClientRect().height >= field.height - 3) && field.height >= 44,
+        toggle: Math.round(box("#d-trigger").width),
+        clear: Math.round(box("[data-datepicker-clear]").width),
+        apart: box("[data-datepicker-clear]").right <= box("#d-trigger").left + 0.5,
+      };
+    });
+    same(
+      JSON.stringify(at),
+      JSON.stringify({ keypad: true, font: true, high: true, toggle: 44, clear: 44, apart: true }),
+      "on a phone",
+    );
+    await p.tap("#d-trigger");
+    await p.tap('#d [data-day="2026-09-21"]');
+    await pause(60);
+    const after = await look(p);
+    same(`${after.parts} ${after.focus}`, "21/09/2026 d-trigger", "after a tap on a day no part has focus");
+    // A narrow range: the end drops to a line of its own, nothing runs out.
+    await p.setViewport({ width: 320, height: 800, hasTouch: true });
+    await put(p, DatePicker({ id: "d", name: "d", today, range: true, value: "2026-09-14", valueEnd: "2026-09-20" }));
+    const fits = await p.evaluate(() => {
+      const field = document.querySelector("#d .datepicker__field")!;
+      return field.scrollWidth <= field.clientWidth + 4 &&
+        document.getElementById("d-end-day")!.getBoundingClientRect().top >
+          document.getElementById("d-day")!.getBoundingClientRect().top + 20;
+    });
+    check(fits, "datepicker (typed): a range at 320 does not wrap its end date");
+  });
+
+  // Forced colours keep the part with focus visible.
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    const cdp = await p.createCDPSession();
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await put(p, DatePicker({ id: "d", name: "d", today }));
+    await p.focus("#d-month");
+    same(await p.$eval("#d-month", (el) => getComputedStyle(el).outlineStyle), "solid", "focus in forced colours");
+  });
+
+  // Without the script: the browser's own field, with the rules, and nothing of ours.
+  await r3At(group, "datepicker", { js: false }, async (p) => {
+    const shows = await p.$eval("#cat-dp-range", (root) => {
+      const on = (s: string) => [...root.querySelectorAll(s)].filter((el) => el.getClientRects().length).length;
+      const native = root.querySelector<HTMLInputElement>("[data-datepicker-start]")!;
+      return [
+        on(".datepicker__native"),
+        on(".datepicker__field, .datepicker__panel"),
+        native.type,
+        native.min,
+        native.required,
+      ]
+        .join();
+    });
+    same(shows, "2,0,date,2026-09-02,true", "no script");
+  });
+
+  // The date half of a date and time.
+  await r3At(group, "datetimepicker", { still: true }, async (p) => {
+    const moment = (props = {}) =>
+      html`${
+        Form({
+          validate: true,
+          content: html`${
+            FormField({
+              id: "w",
+              label: "When",
+              control: (a) => DateTimePicker({ ...a, name: "when", today, clearable: true, ...props }),
+            })
+          }<button id="go">Go</button><button type="reset" id="undo">Reset</button>`,
+        })
+      }${out}`;
+    const whole = () => p.$eval("#w [data-datetime-value]", (el) => (el as HTMLInputElement).value);
+    const said = () =>
+      p.$eval("#w", (el) => el.closest(".form-field")!.querySelector(".form-field__error")?.textContent ?? "");
+    await put(p, moment());
+    await type(p, "#w-date-day", "25122026");
+    await type(p, "#w-time", "0930");
+    same(await whole(), "2026-12-25T09:30:00Z", "a typed date and time");
+    const events = await heard(p);
+    check(
+      events.startsWith('{"value":"2026-12-25"}|') && events.endsWith('|{"value":"2026-12-25T09:30:00Z"}'),
+      `datetimepicker: the events of a typed date and time (${events})`,
+    );
+    await p.click("#w [data-datepicker-clear]");
+    same(`${await whole()}|${(await look(p, "w-date")).focus}`, "|w-date-day", "its ×");
+
+    await put(p, moment({ required: true }));
+    await p.focus("#w-date-day");
+    await p.focus("#w-time");
+    same(await said(), "", "an empty date on the way to the time");
+    await leave(p);
+    same(await said(), "Enter a date.", "a missing date, once the control is left");
+    await type(p, "#w-date-day", "31022026");
+    await leave(p);
+    same(await said(), "That date does not exist.", "an impossible date beside a time");
+    await type(p, "#w-date-day", "28");
+    await p.click("#go");
+    check(
+      /^Enter (a time|hours)/.test(await said()),
+      `datetimepicker: the missing time is not asked for ("${await said()}")`,
+    );
+    await put(p, moment({ value: "2026-09-20T08:00:00Z" }));
+    await type(p, "#w-date-day", "2");
+    await p.keyboard.press("Backspace");
+    await p.click("#undo");
+    await pause(60);
+    same(`${await whole()} ${(await look(p, "w-date")).parts}`, "2026-09-20T08:00:00Z 20/09/2026", "its reset");
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedFollowUps: follow-ups to the decided items (stored values, guards, density, no-script sort, WebKit time).
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedFollowUps(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { Button } = await import("../../components/button/button.ts");
+  const { Editor } = await import("../../components/editor/editor.ts");
+  const { Form } = await import("../../components/form/form.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Input } = await import("../../components/input/input.ts");
+  const { Modal } = await import("../../components/modal/modal.ts");
+  const json = (v: unknown) => JSON.stringify(v);
+  const put = async (p: Page, markup: Parameters<typeof render>[0]) => {
+    await p.evaluate((text) => {
+      document.querySelector("#d4u")?.remove();
+      const box = document.createElement("div");
+      box.id = "d4u";
+      box.className = "cat-case";
+      box.innerHTML = text;
+      document.querySelector("[data-catalogue]")!.prepend(box);
+      document.documentElement.style.scrollBehavior = "auto";
+      box.scrollIntoView({ block: "center", behavior: "instant" });
+    }, render(markup));
+    await pause(120);
+  };
+
+  /* 1: a stored value that is not offered shows whole, and is reported */
+  await r3At(group, "input", {}, async (p) => {
+    const field = (id: string, type: string, value: string, invalid = false) =>
+      FormField({
+        id,
+        label: id,
+        control: (a) =>
+          Input({
+            ...a,
+            name: id,
+            type,
+            value,
+            invalid,
+            domains: ["acme.com", "acme.io"],
+            countries: [{ code: "+1" }, { code: "+44" }],
+          }),
+      });
+    await put(
+      p,
+      Form({
+        id: "d4u-form",
+        validate: true,
+        content: html`${field("m", "email", "ada@other.example")}${field("t", "tel", "+33 1 23 45 67 89")}${
+          field("n", "email", "bob@other.example", true)
+        }${Button({ label: "Save", type: "submit" })}`,
+      }),
+    );
+    const read = () =>
+      p.evaluate(() =>
+        ["m", "t", "n"].map((id) => {
+          const el = document.getElementById(id) as HTMLInputElement;
+          const said = el.closest(".form-field")!.querySelector(".form-field__error")?.textContent ?? "";
+          return [el.value, el.getAttribute("aria-invalid"), said];
+        })
+      );
+    const before = await read();
+    await p.click("#d4u-form button[type=submit]");
+    await pause(80);
+    const after = await read();
+    check(
+      json(before) ===
+          '[["ada@other.example",null,""],["+33 1 23 45 67 89",null,""],["bob@other.example","true",""]]' &&
+        after[0][0] === "ada@other.example" && after[0][2]!.includes("acme.com, acme.io") &&
+        after[1][0] === "+33 1 23 45 67 89" && after[1][2]!.includes("not in the list") &&
+        after[2][2] === after[0][2] && after.every((f) => f[1] === "true"),
+      `follow-ups 1: a stored address or number that is not offered (${json({ before, after })})`,
+    );
+  });
+
+  // A domain matches whatever its case: stored, pasted, typed; here "Acme.org" is what is offered.
+  await r3At(group, "input", {}, async (p) => {
+    await put(
+      p,
+      Input({ id: "m", name: "m", type: "email", domains: ["first.com", "Acme.org"], value: "Me@ACME.ORG" }),
+    );
+    const read = () =>
+      p.evaluate(() =>
+        ["m", "m-domain-native"].map((id) => (document.getElementById(id) as HTMLInputElement).value).join("@")
+      );
+    const got = [await read()];
+    for (const how of ["insertFromPaste", "insertText"]) {
+      await p.evaluate((inputType) => {
+        const other = document.getElementById("m-domain-native") as HTMLSelectElement;
+        other.value = "first.com";
+        const el = document.getElementById("m") as HTMLInputElement;
+        el.value = "you@aCmE.oRg";
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, how);
+      got.push(await read());
+    }
+    check(
+      got.join() === "Me@Acme.org,you@Acme.org,you@Acme.org",
+      `follow-ups 1: a domain in another case, stored, pasted, typed (${got})`,
+    );
+  });
+
+  /* 2: without the script a whole value passes the field's own pattern */
+  await r3At(group, "input", { js: false }, async (p) => {
+    const passes = (id: string, values: string[]) =>
+      p.$eval(id, (el, list) =>
+        list.map((value) => {
+          (el as HTMLInputElement).value = value;
+          return (el as HTMLInputElement).checkValidity();
+        }).join(), values);
+    const mail = await passes("#cat-em-1", ["me", "me@acme.com", "me@", "me@a b", "me@a@b"]);
+    const tel = await passes("#cat-tel-1", ["20 7946 0958", "+44 20 7946 0958", "+1 (242) 555-0100", "+", "abcd"]);
+    check(
+      mail === "true,true,false,false,false" && tel === "true,true,true,false,false",
+      `follow-ups 2: what the split fields accept without the script (${json({ mail, tel })})`,
+    );
+  });
+
+  /* 3: an autosave quiets a guarded dialog, unless another field changed */
+  await r3At(group, "modal", { still: true }, async (p) => {
+    await p.evaluate(() => {
+      const real = globalThis.fetch;
+      globalThis.fetch = ((url: string, init: RequestInit) =>
+        String(url).includes("d4u-draft") ? Promise.resolve(new Response("")) : real(url, init)) as typeof fetch;
+    });
+    for (const mode of ["markdown", "html"] as const) {
+      await put(
+        p,
+        html`<button type="button" id="d4u-open" data-modal-open="#d4u-modal">Open</button>${
+          Modal({
+            id: "d4u-modal",
+            title: "Note",
+            guard: true,
+            body: html`${Input({ id: "d4u-title", name: "title" })}${
+              Editor({ id: "d4u-e", name: "e", mode, autosave: { action: "/d4u-draft", delay: 150 } })
+            }`,
+          })
+        }`,
+      );
+      const text = mode === "html" ? "#d4u-e-surface" : "#d4u-e";
+      const openIt = async () => {
+        await p.$eval("#d4u-open", (el) => (el as HTMLElement).click());
+        await pause(400);
+        await p.click(text);
+      };
+      /** Close by the ×: "closed", or "asked" (and then stay). */
+      const shut = async () => {
+        await p.click("#d4u-modal .modal__close");
+        await pause(400);
+        const asked = await p.evaluate(() =>
+          (document.querySelector("dialog[data-confirm-dialog]") as HTMLDialogElement).open
+        );
+        if (asked) {
+          await p.keyboard.press("Escape");
+          await pause(400);
+        }
+        const open = await p.$eval("#d4u-modal", (el) => (el as HTMLDialogElement).open);
+        return asked ? "asked" : open ? "open" : "closed";
+      };
+      await openIt();
+      await p.keyboard.type("draft");
+      const early = await shut();
+      await p.click(text);
+      await p.keyboard.type("x");
+      await pause(400);
+      const saved = await shut();
+      await openIt();
+      await p.click("#d4u-title");
+      await p.keyboard.type("T");
+      await p.click(text);
+      await p.keyboard.type("y");
+      await pause(400);
+      const other = await shut();
+      check(
+        early === "asked" && saved === "closed" && other === "asked",
+        `follow-ups 3 (${mode}): a guarded dialog before, after an autosave, and with another field changed (${
+          json({ early, saved, other })
+        })`,
+      );
+    }
+  });
+
+  /* 4: "Sort by" without the script is a disclosure of the header's URLs */
+  for (const [width, js] of [[390, false], [1280, false], [390, true]] as const) {
+    await r3At(group, "explorer", { js, width }, async (p) => {
+      const table = "#cat-explorer-files-table";
+      const shown = await p.$$eval(
+        `${table} :is(.data-table__sort-fold, .data-table__sort-pick)`,
+        (els) => els.filter((el) => el.getClientRects().length).map((el) => el.className).join(),
+      );
+      if (js || width > 768) {
+        check(!shown.includes("fold"), `follow-ups 4: at ${width}, script ${js}, the no-script Sort by shows`);
+        return;
+      }
+      check(!shown.includes("pick"), "follow-ups 4: the Sort by Select shows without the script");
+      await p.$eval(`${table} .data-table__sort-fold`, (el) => el.scrollIntoView({ block: "center" }));
+      await p.click(`${table} .data-table__sort-fold > summary`);
+      await pause(300);
+      const s = await p.$eval(table, (t) => {
+        const links = [...t.querySelectorAll<HTMLAnchorElement>(".data-table__sort-fold a")];
+        const box = t.querySelector(".data-table__sort-fold .dropdown__panel")!.getBoundingClientRect();
+        return {
+          links: links.filter((a) => a.getClientRects().length).map((a) =>
+            `${a.textContent!.trim()}=${a.getAttribute("href")}${a.getAttribute("aria-current") === "true" ? "*" : ""}`
+          ),
+          columns: t.querySelectorAll("thead .data-table__sort").length,
+          fits: box.left >= 0 && box.right <= innerWidth,
+        };
+      });
+      check(
+        s.links.length === 2 * s.columns && s.fits && s.links[0] === "Name, ascending=?sort=name&dir=asc*" &&
+          s.links[1] === "Name, descending=?sort=name&dir=desc" && s.links.filter((l) => l.endsWith("*")).length === 1,
+        `follow-ups 4: the no-script Sort by (${json(s)})`,
+      );
+    });
+  }
+
+  // Inside a caller's form the fields after the table still belong to that form.
+  await r3At(group, "data-table", { width: 390 }, async (p) => {
+    const { DataTable } = await import("../../components/data-table/data-table.ts");
+    await put(
+      p,
+      Form({
+        id: "d4u-form",
+        content: html`${
+          DataTable<{ id: string }>({
+            id: "d4u-table",
+            responsive: "cards",
+            columns: [{ key: "id", label: "Id", sortable: true }],
+            rows: [{ id: "1" }],
+            rowKey: (r) => r.id,
+            buildSortHref: (key, dir) => `?sort=${key}&dir=${dir}`,
+          })
+        }${Input({ id: "d4u-after", name: "after" })}${Button({ label: "Save", type: "submit" })}`,
+      }),
+    );
+    const owners = await p.evaluate(() => [
+      (document.getElementById("d4u-after") as HTMLInputElement).form?.id,
+      [...document.querySelectorAll<HTMLButtonElement>("#d4u button[type=submit]")].map((b) => b.form?.id).join(),
+      document.querySelectorAll("#d4u form").length,
+    ]);
+    check(
+      json(owners) === '["d4u-form","d4u-form",1]',
+      `follow-ups 4: the fields after a sortable table left their form (${json(owners)})`,
+    );
+  });
+
+  /* 5: rows that follow density, unchanged at the default */
+  for (
+    const [page, row, open, want] of [
+      ["timepicker", ".timepicker__slot", ".timepicker__list", [24, 27.5, 32]],
+      ["transfer", ".transfer__item", "", [25.5, 30, 34.5]],
+      ["datepicker", ".datepicker__preset", ".datepicker__panel", [25.5, 30, 34.5]],
+      ["datepicker", ".datepicker__apply", ".datepicker__panel", [25.5, 30, 34.5]],
+      ["breadcrumb", ".breadcrumb__menu-link", "details", [30.6, 36, 41.4]],
+    ] as const
+  ) {
+    await r3At(group, page, { still: true }, async (p) => {
+      if (open) {
+        await p.$$eval(open, (els) =>
+          els.forEach((el) => {
+            el.removeAttribute("hidden");
+            if (el.matches("details")) el.setAttribute("open", "");
+          }));
+        await pause(400);
+      }
+      const got: number[] = [];
+      for (const density of ["compact", "default", "comfortable"]) {
+        got.push(
+          await p.evaluate(
+            (sel, d) => {
+              document.documentElement.dataset.density = d;
+              const el = [...document.querySelectorAll<HTMLElement>(sel)].find((x) => x.getClientRects().length);
+              return el?.getBoundingClientRect().height ?? 0;
+            },
+            row,
+            density,
+          ),
+        );
+      }
+      check(
+        got.every((h, i) => Math.abs(h - want[i]!) < 0.6),
+        `follow-ups 5: ${row} at compact, default, comfortable is ${got}, not ${want}`,
+      );
+    });
+  }
+
+  /* 7 and 8: a clearable date through Input, and a birth date the browser fills in */
+  await r3At(group, "datepicker", {}, async (p) => {
+    await put(
+      p,
+      html`<input id="d4u-name">${
+        Input({ id: "d4u-born", name: "born", type: "date", autocomplete: "bday", clearable: true })
+      }`,
+    );
+    await p.focus("#d4u-name");
+    // As a browser's autofill writes: each part's value and its events, focus elsewhere.
+    const filled = await p.evaluate(() => {
+      for (const [part, value] of [["day", "7"], ["month", "1"], ["year", "1990"]]) {
+        const el = document.getElementById(`d4u-born-${part}`) as HTMLInputElement;
+        el.value = value;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      const v = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+      return [v("d4u-born-value"), v("d4u-born-day"), v("d4u-born-month"), document.activeElement?.id];
+    });
+    await p.click("#d4u .datepicker__clear");
+    const cleared = await p.$eval("#d4u-born-value", (el) => (el as HTMLInputElement).value);
+    check(
+      json(filled) === '["1990-01-07","07","01","d4u-name"]' && cleared === "",
+      `follow-ups 7, 8: a filled-in birth date and its × (${json({ filled, cleared })})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedHover: one hover token.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedHover(group: string): Promise<void> {
+  /** The ground an element paints with the pointer really on it, beside the page's tokens as colours, read there. */
+  const under = async (p: Page, selector: string) => {
+    await p.mouse.move(0, 0);
+    await p.evaluate(
+      (s) => document.querySelector(s)?.scrollIntoView({ block: "center", behavior: "instant" }),
+      selector,
+    );
+    await pause(100);
+    const box = await (await p.$(selector))?.boundingBox();
+    if (!box) return null;
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await pause(350);
+    return await p.evaluate((s) => {
+      const el = document.querySelector(s)!;
+      const probe = document.createElement("span");
+      el.parentElement!.append(probe);
+      const token = (name: string) => {
+        probe.style.backgroundColor = `var(${name})`;
+        return getComputedStyle(probe).backgroundColor;
+      };
+      const out = {
+        hovered: el.matches(":hover"),
+        ground: getComputedStyle(el).backgroundColor,
+        hover: token("--color-hover, var(--color-surface-sunken)"),
+        sunken: token("--color-surface-sunken"),
+        border: token("--color-border"),
+      };
+      probe.remove();
+      return out;
+    }, selector);
+  };
+  /** Marks the first visible match, so a check can point at it by one attribute. */
+  const mark = (p: Page, selector: string, name: string) =>
+    p.evaluate(
+      (s, n) => {
+        const el = [...document.querySelectorAll<HTMLElement>(s)].find((e) => e.getClientRects().length > 0);
+        el?.setAttribute("data-hover-probe", n);
+        return Boolean(el);
+      },
+      selector,
+      name,
+    );
+  const at = async (p: Page, selector: string, name: string) =>
+    (await mark(p, selector, name)) ? await under(p, `[data-hover-probe="${name}"]`) : null;
+  const ROW = ".data-table__table tbody tr:not(.data-table__detail, .data-table__group)";
+  const GHOST = `${ROW} .btn--ghost:not(:disabled, .dropdown__panel *, .data-table__row-actions *)`;
+
+  // One token moves every plain hover: set on :root, a menu link, a row and an outline button all take it.
+  for (const [name, selector] of [["menu", ".menu__link:not([aria-current])"], ["button", "main .btn--outline"]]) {
+    await r3At(group, name, {}, async (p) => {
+      await p.evaluate(() => document.documentElement.style.setProperty("--color-hover", "rgb(1, 2, 3)"));
+      const got = await at(p, selector, "root");
+      check(
+        got?.hovered && got.ground === "rgb(1, 2, 3)",
+        `${name}: ${selector} does not take a --color-hover set on :root (${JSON.stringify(got)})`,
+      );
+    });
+  }
+
+  // A region with a sunken surface of its own hovers in it, with nothing else set; the token on :root changes that, and
+  // the token on the region wins over :root.
+  await r3At(group, "list-group", {}, async (p) => {
+    await p.evaluate(() => {
+      const wrap = document.createElement("div");
+      wrap.id = "hover-region";
+      wrap.style.setProperty("--color-surface-sunken", "rgb(10, 200, 30)");
+      const part = (tag: string, name: string) => {
+        const el = document.createElement(tag);
+        el.className = name;
+        el.textContent = name;
+        if (el instanceof HTMLAnchorElement) el.href = "#hover-region";
+        return el;
+      };
+      const list = part("div", "list-group");
+      list.textContent = "";
+      list.append(part("a", "list-group__item"));
+      wrap.append(part("button", "btn btn--ghost"), part("a", "menu__link"), list);
+      document.querySelector("main")!.prepend(wrap);
+    });
+    const set = (selector: string, value: string) =>
+      p.evaluate(
+        (s, v) => document.querySelector<HTMLElement>(s)!.style.setProperty("--color-hover", v),
+        selector,
+        value,
+      );
+    const expect = async (colour: string, when: string) => {
+      for (const part of [".btn--ghost", ".menu__link", ".list-group__item"]) {
+        const got = await under(p, `#hover-region ${part}`);
+        check(got?.hovered && got.ground === colour, `hover region: ${part}, ${when}: ${got?.ground}, not ${colour}`);
+      }
+    };
+    await expect("rgb(10, 200, 30)", "with only --color-surface-sunken set on the region");
+    await set(":root", "rgb(1, 2, 3)");
+    await expect("rgb(1, 2, 3)", "with --color-hover set on :root");
+    await set("#hover-region", "rgb(200, 10, 90)");
+    await expect("rgb(200, 10, 90)", "with --color-hover set on the region too");
+  });
+
+  // A table row takes the token, and a ghost button on it the next step; on a phone's card it takes the token itself.
+  await r3At(group, "data-table", {}, async (p) => {
+    const cell = await at(p, `${ROW} > td:not(:has(*))`, "cell");
+    check(
+      cell?.hovered && cell.ground === cell.hover && cell.hover === cell.sunken,
+      `data-table: a hovered row does not paint the hover ground (${JSON.stringify(cell)})`,
+    );
+    const ghost = await at(p, GHOST, "ghost");
+    check(
+      ghost?.hovered && ghost.ground === ghost.border && ghost.border !== ghost.hover,
+      `data-table: a ghost button on a hovered row does not go one step further (${JSON.stringify(ghost)})`,
+    );
+  });
+  await r3At(group, "data-table", { width: 390 }, async (p) => {
+    const ghost = await at(p, `.data-table--cards ${GHOST}`, "ghost");
+    check(
+      ghost?.hovered && ghost.ground === ghost.hover,
+      `data-table at 390: a ghost button on a card does not take the hover ground (${JSON.stringify(ghost)})`,
+    );
+  });
+  await r3At(group, "list-group", {}, async (p) => {
+    const ghost = await at(p, ".list-group__item--stretched .btn--ghost:not(:disabled, .dropdown__panel *)", "ghost");
+    check(
+      ghost?.hovered && ghost.ground === ghost.border,
+      `list-group: a ghost button on a hovered row does not go one step further (${JSON.stringify(ghost)})`,
+    );
+  });
+
+  // The inverse ground and a theme's dark sidebar re-point the surface and nothing else: hovers follow.
+  await r3At(group, "hero", {}, async (p) => {
+    const page = await p.evaluate(() => {
+      const button = document.createElement("button");
+      button.className = "btn btn--ghost";
+      button.id = "hover-band";
+      button.textContent = "Ghost";
+      const band = document.querySelector('[data-ground="inverse"]');
+      band?.append(button);
+      return getComputedStyle(document.documentElement).getPropertyValue("--color-surface-sunken").trim();
+    });
+    const got = await under(p, "#hover-band");
+    const pageGround = await p.evaluate((value) => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = value;
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return colour;
+    }, page);
+    check(
+      got?.hovered && got.ground === got.sunken && got.ground !== pageGround,
+      `hero: a ghost button on an inverse ground hovers in the page's colour (${JSON.stringify(got)})`,
+    );
+  });
+  await r3Page(group, "navigation", "admin/tables.html", {}, async (p) => {
+    const link = await at(p, ".sidebar .menu__link:not([aria-current])", "side");
+    check(
+      link?.hovered && link.ground === link.sunken,
+      `admin: a link in the theme's dark sidebar hovers in the page's colour (${JSON.stringify(link)})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedOpenPanels: accessibility scans with a panel open.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+/**
+ * `true`: a serious or critical finding that axe-allowlist.json does not name
+ * fails the suite, as it does for a closed page. `false`: it is only written
+ * down (.test-output/catalogue/axe-open.json) and the block fails only for a
+ * panel it could not open.
+ */
+const OPEN_PANEL_AXE_ENFORCE = true;
+
+/** One thing a person does on the way to an open panel. A bare string is a click on that selector. */
+type OpenStep = string | { hover: string } | { double: string } | { right: string } | { key: string } | {
+  type: string;
+};
+/**
+ * One kind of panel: the page it is on (a component's name, or another demo
+ * page's path with the `group` whose turn it runs in), how it opens, and what
+ * is on screen once it has. The next panel is one more row.
+ */
+type OpenPanel = { kind: string; page: string; group?: string; width?: number; open: OpenStep[]; shown: string };
+
+const OPEN_PANELS: OpenPanel[] = [
+  /* Dropdown */
+  {
+    kind: "Dropdown, plain",
+    page: "dropdown",
+    open: ["[aria-controls=cat-dd-plain-panel]"],
+    shown: "#cat-dd-plain-panel",
+  },
+  {
+    kind: "Dropdown, search box",
+    page: "dropdown",
+    open: ["[aria-controls=cat-dd-long-panel]"],
+    shown: "#cat-dd-long-panel",
+  },
+  {
+    kind: "Dropdown, search box, sub-items open",
+    page: "dropdown",
+    open: ["[aria-controls=cat-dd-long-panel]", "[aria-controls=cat-dd-long-menu-sub-0]"],
+    shown: "#cat-dd-long-menu-sub-0",
+  },
+  {
+    kind: "Dropdown, menu items, submenu open",
+    page: "dropdown",
+    open: ["[aria-controls=cat-dd-items-panel]", "[aria-controls=cat-dd-items-menu-sub-1]"],
+    shown: "#cat-dd-items-menu-sub-1",
+  },
+  /* Select and Combobox */
+  { kind: "Select list, plain", page: "select", open: ["#cat-sel-few"], shown: "#cat-sel-few-list" },
+  { kind: "Select list, searchable", page: "select", open: ["#cat-sel-long"], shown: "#cat-sel-long-list" },
+  {
+    kind: "Select list, search with no match",
+    page: "select",
+    open: ["#cat-sel-long", { type: "zzz" }],
+    shown: "#cat-sel-long-list",
+  },
+  { kind: "Combobox list, single", page: "combobox", open: ["#cat-cb-nocaret"], shown: "#cat-cb-nocaret-list" },
+  { kind: "Combobox list, multi", page: "combobox", open: ["#cat-cb-hide"], shown: "#cat-cb-hide-list" },
+  {
+    kind: "Combobox list, create row",
+    page: "combobox",
+    open: ["#cat-cb-new", { type: "Quito" }],
+    shown: "#cat-cb-new-list [data-combobox-create]",
+  },
+  {
+    kind: "Combobox list, no matches",
+    page: "combobox",
+    open: ["#cat-cb-nocaret", { type: "zzz" }],
+    shown: "#cat-cb-nocaret-list",
+  },
+  {
+    kind: "Combobox create form",
+    page: "combobox",
+    open: ["[data-combobox-create-panel='#cat-cb-create-create'] [data-combobox-create-open]"],
+    shown: "#cat-cb-create-create",
+  },
+  /* Popover, dialogs, sheets */
+  { kind: "Popover", page: "popover", open: ["[data-popover-trigger][aria-controls=gh-card]"], shown: "#gh-card" },
+  { kind: "Modal with a form", page: "modal", open: ["[data-modal-open='#cat-modal-3']"], shown: "#cat-modal-3[open]" },
+  {
+    kind: "Modal with a form, a Select open in it",
+    page: "modal",
+    open: ["[data-modal-open='#cat-modal-3']", "#cat-modal-sel"],
+    shown: "#cat-modal-sel-list",
+  },
+  { kind: "Confirm dialog", page: "modal", open: ["#cat-confirm-title"], shown: "#confirm-dialog[open]" },
+  { kind: "Confirm dialog, type the word", page: "modal", open: ["#cat-confirm-type"], shown: "#confirm-dialog[open]" },
+  { kind: "Confirm dialog, hold", page: "modal", open: ["#cat-confirm-hold"], shown: "#confirm-dialog[open]" },
+  { kind: "Sheet, side", page: "sheet", open: ["#cat-sheet-end-open"], shown: "#cat-sheet-end[open]" },
+  { kind: "Sheet, bottom", page: "sheet", open: ["#cat-sheet-bottom-open"], shown: "#cat-sheet-bottom[open]" },
+  {
+    kind: "Sheet, a form on a phone",
+    page: "sheet",
+    width: 390,
+    open: ["#cat-sheet-form-open"],
+    shown: "#cat-sheet-form[open]",
+  },
+  {
+    kind: "Action sheet",
+    page: "action-strip",
+    width: 390,
+    open: ["[data-action-strip-more]"],
+    shown: "#action-sheet[open]",
+  },
+  {
+    kind: "Action strip unfolded",
+    page: "action-strip",
+    open: ["[aria-controls=cat-as-fold-items]"],
+    shown: "#cat-as-fold-items",
+  },
+  { kind: "Shortcuts dialog", page: "shortcuts", open: ["#cat-shortcuts-open"], shown: "#cat-shortcuts-dialog[open]" },
+  { kind: "Lock screen", page: "lock-screen", open: ["[data-lock-now='#cat-lock']"], shown: "#cat-lock[open]" },
+  { kind: "Lightbox", page: "lightbox", open: ["#cat-lb-thumb-0"], shown: "#cat-lb[open]" },
+  { kind: "Tour step", page: "tour", open: ["#cat-tour-start"], shown: "#cat-tour-1-card" },
+  /* Menus and navigation */
+  { kind: "Command palette", page: "command", open: ["[data-command-open='#site-palette']"], shown: "#site-palette" },
+  {
+    kind: "Command palette, no matches",
+    page: "command",
+    open: ["[data-command-open='#site-palette']", { type: "zzz" }],
+    shown: "#site-palette",
+  },
+  { kind: "Context menu", page: "context-menu", open: [{ right: "#cat-ctx-card" }], shown: "#cat-ctx-menu" },
+  {
+    kind: "Context menu, choices and a shortcut",
+    page: "context-menu",
+    open: [{ right: "#cat-ctx-model-card" }],
+    shown: "#cat-ctx-model",
+  },
+  { kind: "Menubar menu", page: "menubar", open: ["#cat-menubar-1-button-0"], shown: "#cat-menubar-1-menu-0" },
+  {
+    kind: "Menubar menu, submenu open",
+    page: "menubar",
+    open: ["#cat-menubar-1-button-0", "[aria-controls=cat-menubar-1-menu-0-list-sub-3]"],
+    shown: "#cat-menubar-1-menu-0-list-sub-3",
+  },
+  {
+    kind: "Navbar dropdown",
+    page: "navbar",
+    open: ["[aria-controls=cat-nav-dd-nav-panel-0]"],
+    shown: "#cat-nav-dd-nav-panel-0",
+  },
+  {
+    kind: "Navbar mega menu",
+    page: "navbar",
+    open: ["[aria-controls=cat-nav-mega-nav-panel-0]"],
+    shown: "#cat-nav-mega-nav-panel-0",
+  },
+  {
+    kind: "Navbar phone menu",
+    page: "navbar",
+    width: 390,
+    open: ["[aria-controls=cat-nav-dd-nav]"],
+    shown: "#cat-nav-dd-nav",
+  },
+  {
+    kind: "Navbar phone menu, a section open",
+    page: "navbar",
+    width: 390,
+    open: ["[aria-controls=cat-nav-mega-nav]", "[aria-controls=cat-nav-mega-nav-panel-0]"],
+    shown: "#cat-nav-mega-nav-panel-0",
+  },
+  {
+    kind: "Sidebar drawer",
+    page: "sidebar",
+    width: 390,
+    open: [".layout__drawer-toggle"],
+    shown: ".layout__body > .sidebar",
+  },
+  {
+    kind: "Sidebar rail flyout",
+    page: "sidebar",
+    open: ["[data-collapse='#cat-sb-2']", "[aria-controls=cat-sb-2-menu-sub-2]"],
+    shown: "#cat-sb-2 .menu__sublist--flyout",
+  },
+  {
+    kind: "Breadcrumb's folded menu",
+    page: "breadcrumb",
+    width: 390,
+    open: [".breadcrumb__more-button"],
+    shown: ".breadcrumb__menu[open] .breadcrumb__menu-list",
+  },
+  {
+    kind: "Rail layout's More sheet",
+    page: "frames/rail.html",
+    group: "navigation",
+    width: 390,
+    open: ["[data-sheet-open='#rail-more']"],
+    shown: "#rail-more[open]",
+  },
+  {
+    kind: "Docs layout's contents list",
+    page: "frames/docs.html",
+    group: "navigation",
+    width: 390,
+    open: [".layout__toc-toggle"],
+    shown: "#main-content-toc",
+  },
+  { kind: "Fab actions", page: "fab", open: ["#cat-fab-dial"], shown: "#cat-fab-dial-menu" },
+  /* Pickers */
+  { kind: "Date calendar", page: "datepicker", open: ["#cat-dp-1-trigger"], shown: "#cat-dp-1-panel" },
+  {
+    kind: "Date calendar, range with days off",
+    page: "datepicker",
+    open: ["#cat-dp-range-trigger"],
+    shown: "#cat-dp-range-panel",
+  },
+  { kind: "Month picker", page: "monthpicker", open: ["#cat-mp-1-trigger"], shown: "#cat-mp-1-panel" },
+  { kind: "Year picker", page: "monthpicker", open: ["#cat-yp-lg-trigger"], shown: "#cat-yp-lg-panel" },
+  { kind: "Time list", page: "timepicker", open: ["[aria-controls=tp-basic-list]"], shown: "#tp-basic-list" },
+  { kind: "Colour panel", page: "color-picker", open: ["#cat-cp-1"], shown: "#cat-cp-1-panel" },
+  { kind: "Colour panel with alpha", page: "color-picker", open: ["#cat-cp-alpha"], shown: "#cat-cp-alpha-panel" },
+  /* Tips */
+  { kind: "Tooltip (data-tip)", page: "tooltip", open: [{ hover: "#cat-tip-row [data-tip]" }], shown: "#ui-tip" },
+  { kind: "InfoTip", page: "tooltip", open: [{ hover: "[aria-describedby=cat-tip]" }], shown: "#cat-tip" },
+  /* Editor */
+  {
+    kind: "Editor link form",
+    page: "editor",
+    open: ["#note-editor [data-editor-cmd=link]"],
+    shown: "#note-editor [data-editor-popover]",
+  },
+  {
+    kind: "Editor slash list",
+    page: "editor",
+    open: ["#cat-ed-suggest-html-editor [data-editor-surface]", { key: "Control+End" }, { key: "Enter" }, {
+      type: "/",
+    }],
+    shown: "#cat-ed-suggest-html-slash",
+  },
+  {
+    kind: "Editor people list",
+    page: "editor",
+    open: ["#cat-ed-suggest-md", { type: " @" }],
+    shown: "#cat-ed-suggest-md-mention",
+  },
+  {
+    kind: "Editor selection toolbar",
+    page: "editor",
+    open: [{ double: "#cat-ed-bubble-editor [data-editor-surface] p" }],
+    shown: "#cat-ed-bubble-editor [data-editor-bubble]",
+  },
+  /* Data */
+  {
+    kind: "Row actions, strip",
+    page: "data-table",
+    open: ["[data-row-actions='#inv-row-INV-2047-strip']"],
+    shown: "#inv-row-INV-2047-strip",
+  },
+  {
+    kind: "Row actions, menu",
+    page: "data-table",
+    open: ["[data-row-actions='#cat-dt-menu-1-menu-panel']"],
+    shown: "#cat-dt-menu-1-menu-panel",
+  },
+  {
+    kind: "Table bulk bar",
+    page: "data-table",
+    open: ["#invoices [data-select-row]"],
+    shown: "#invoices [data-bulk-bar]",
+  },
+  {
+    kind: "Table Columns menu",
+    page: "data-table",
+    open: ["[aria-controls=orders-columns-panel]"],
+    shown: "#orders-columns-panel",
+  },
+  {
+    kind: "Kanban Move menu",
+    page: "kanban",
+    open: ["#cat-kanban-client-card-c1-move-toggle"],
+    shown: "#cat-kanban-client-card-c1-move-panel",
+  },
+  {
+    kind: "Card menu",
+    page: "card",
+    open: ["[aria-controls=cat-card-menu-menu-panel]"],
+    shown: "#cat-card-menu-menu-panel",
+  },
+  {
+    kind: "Explorer's phone folder picker",
+    page: "explorer",
+    width: 390,
+    open: ["#cat-explorer-files .explorer__picker-trigger"],
+    shown: "#cat-explorer-files .explorer__picker[open] > :not(summary)",
+  },
+  {
+    kind: "Explorer row menu",
+    page: "explorer",
+    open: ["[aria-controls=cat-explorer-files-act-brand-menu-panel]"],
+    shown: "#cat-explorer-files-act-brand-menu-panel",
+  },
+  /* Messages */
+  { kind: "Toast", page: "toast", open: ["#cat-toast-text"], shown: "#toast-region .toast" },
+  { kind: "Undo toast", page: "toast", open: ["#cat-undo-row-1 button[type=submit]"], shown: "#toast-region .toast" },
+  { kind: "Consent banner", page: "consent", open: [], shown: "#cat-consent-banner" },
+  {
+    kind: "Inbox popover",
+    page: "inbox",
+    open: ["[aria-controls=cat-inbox-float-panel]"],
+    shown: "#cat-inbox-float-panel",
+  },
+];
+
+type OpenFinding = {
+  page: string;
+  panel: string;
+  width: number;
+  scheme: "light" | "dark";
+  rule: string;
+  impact: string;
+  help: string;
+  helpUrl: string;
+  target: string;
+  html: string;
+  /** axe's own words for what it measured. */
+  why: string;
+  /** Inside what opened, as opposed to the page around it. */
+  inPanel: boolean;
+  allowlisted: boolean;
+};
+const openPanelFindings: OpenFinding[] = [];
+
+/**
+ * Opens every kind of panel the way a person does and runs the catalogue's
+ * axe pass on the whole page with it open, light then dark (the colour scheme
+ * changes under the open panel, so each panel is opened once).
+ */
+async function decidedOpenPanels(group: string): Promise<void> {
+  const rows = OPEN_PANELS.filter((row) => (row.group ?? entries.find((e) => e.name === row.page)?.group) === group);
+  if (!rows.length) return;
+
+  /** On screen, and at rest: no enter animation left to run. */
+  const settled = (p: Page, shown: string) =>
+    p.waitForFunction(
+      (sel) => {
+        const el = document.querySelector<HTMLElement>(sel);
+        if (!el || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+        const box = el.getBoundingClientRect();
+        if (!box.width || !box.height || box.right <= 0 || box.left >= innerWidth) return false;
+        return document.getAnimations().every((a) =>
+          // Longer than any entrance: a spinner, or a toast's countdown.
+          a.playState !== "running" || Number(a.effect?.getComputedTiming().endTime) > 2000 ||
+          !(a.effect as KeyframeEffect).target?.closest(sel)
+        );
+      },
+      { timeout: 4000, polling: 50 },
+      shown,
+    );
+  /** The first match on screen, centred without the page's smooth scroll, and where a pointer would press it. */
+  const reach = async (p: Page, sel: string) => {
+    const at = await p.evaluate((s) => {
+      const el = [...document.querySelectorAll<HTMLElement>(s)].find((e) => e.getClientRects().length);
+      if (!el) return null;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const box = el.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }, sel);
+    if (!at) throw new Error(`nothing on screen matches ${sel}`);
+    // A scroll closes a menu opened at the pointer: let this one be reported first.
+    await pause(60);
+    const covered = await p.evaluate(
+      ({ x, y }, s) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit?.closest(s) || hit?.closest("label") ? null : hit?.outerHTML.slice(0, 120) ?? "nothing";
+      },
+      at,
+      sel,
+    );
+    if (covered) throw new Error(`${sel} is covered by ${covered}`);
+    return at;
+  };
+  const step = async (p: Page, s: OpenStep) => {
+    if (typeof s === "string") {
+      const at = await reach(p, s);
+      await p.mouse.click(at.x, at.y);
+    } else if ("hover" in s) {
+      const at = await reach(p, s.hover);
+      await p.mouse.move(at.x, at.y);
+    } else if ("double" in s) {
+      const at = await reach(p, s.double);
+      await p.mouse.click(at.x, at.y, { count: 2 });
+    } else if ("right" in s) {
+      const at = await reach(p, s.right);
+      await p.mouse.click(at.x, at.y, { button: "right" });
+    } else if ("type" in s) await p.keyboard.type(s.type);
+    else {
+      const [key, ...held] = s.key.split("+").reverse() as KeyInput[];
+      for (const k of held) await p.keyboard.down(k);
+      await p.keyboard.press(key!);
+      for (const k of held) await p.keyboard.up(k);
+    }
+    await pause();
+  };
+
+  await pool(rows, async (row) => {
+    const path = row.group ? row.page : fileOf(row.page);
+    const width = row.width ?? 1280;
+    const p = await isolatedPage(browser);
+    try {
+      // Lanes are background tabs: focus has to work as it does in front.
+      await (await p.createCDPSession()).send("Emulation.setFocusEmulationEnabled", { enabled: true });
+      const media = (scheme: string) => p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      await media("light");
+      await p.setViewport({ width, height: 900, hasTouch: width < 768 });
+      await p.goto(`file://${root}/${path}`, { waitUntil: "networkidle0", timeout: 30000 });
+      // No colour on its way from light to dark when the scheme changes under the panel.
+      await p.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+      for (const s of row.open) await step(p, s);
+      await settled(p, row.shown);
+      await addAxe(p);
+
+      for (const scheme of ["light", "dark"] as const) {
+        await media(scheme);
+        await pause(100);
+        const found = await p.evaluate(async (shown) => {
+          // deno-lint-ignore no-explicit-any
+          const result = await (globalThis as any).axe.run(document, {
+            preload: false,
+            runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+            rules: { "color-contrast": { enabled: true } },
+            resultTypes: ["violations"],
+            elementRef: true,
+          });
+          type Node = { target: unknown[]; html: string; failureSummary?: string; element?: Element };
+          type Violation = { id: string; impact: string; help: string; helpUrl: string; nodes: Node[] };
+          return (result.violations as Violation[]).flatMap((v) =>
+            v.nodes.map((n) => ({
+              rule: v.id,
+              impact: v.impact,
+              help: v.help,
+              helpUrl: v.helpUrl,
+              target: n.target.map(String).join(" "),
+              html: n.html,
+              why: (n.failureSummary ?? "").replace(/\s+/g, " "),
+              inPanel: !!n.element?.closest(shown),
+            }))
+          );
+        }, row.shown);
+        // The scan is only worth its name if the panel was still there for it.
+        await settled(p, row.shown);
+        for (const f of found) {
+          const allowlisted = !!axeAllowed(f.rule, f.target);
+          openPanelFindings.push({ page: path, panel: row.kind, width, scheme, ...f, allowlisted });
+          if (OPEN_PANEL_AXE_ENFORCE && !allowlisted && (f.impact === "serious" || f.impact === "critical")) {
+            fail(`${path}: axe with "${row.kind}" open, ${scheme}: ${f.rule} (${f.impact}): ${f.help}: ${f.target}`);
+          }
+        }
+      }
+    } catch (e) {
+      fail(`${path}: "${row.kind}" could not be opened for its accessibility scan: ${e}`);
+    } finally {
+      await closeIsolated(p);
+    }
+  });
+  const order = new Map(OPEN_PANELS.map((row, i) => [row.kind, i]));
+  openPanelFindings.sort((a, b) => order.get(a.panel)! - order.get(b.panel)!);
+  await writeTextFile(`${outDir}/axe-open.json`, JSON.stringify(openPanelFindings, null, 2));
+}
+
+/* ---------------------------------------------------------------------------
+ * decidedReview: fixes from the review of the round's merged work.
+ * Decisions round (2026-12-25). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function decidedReview(group: string): Promise<void> {
+  const catalogue = "section[data-catalogue]";
+  // RXT: the leftover names, where a script switches or sends them.
+  await r3At(group, "color-picker", {}, async (p) => {
+    const root = `${catalogue} .color-picker--clearable:not(.is-empty):has([data-color-picker-clear]:not([hidden]))`;
+    const state = await p.$eval(root, (el) => {
+      const seen = () => ({
+        empty: el.classList.contains("is-empty"),
+        swatch: getComputedStyle(el.querySelector(".color-picker__swatch")!, "::after").content,
+      });
+      const before = seen();
+      (el.querySelector("[data-color-picker-clear]") as HTMLElement).click();
+      return { before, after: seen() };
+    });
+    check(
+      !state.before.empty && state.before.swatch !== "none" && state.after.empty && state.after.swatch === "none",
+      `color-picker: its × does not empty the swatch through .is-empty (${JSON.stringify(state)})`,
+    );
+  });
+
+  await r3At(group, "tree", {}, async (p) => {
+    const r = await p.evaluate((scope) => {
+      const tree = [...document.querySelectorAll(`${scope} [role=tree]`)].find((t) =>
+        t.querySelector(':scope > [aria-selected="true"], [role=treeitem][aria-selected="true"]')
+      )!;
+      const now = () => tree.querySelector<HTMLElement>('[role=treeitem][aria-selected="true"]')!;
+      const bar = (item: Element) => getComputedStyle(item.querySelector(":scope > .tree__row")!).boxShadow;
+      const old = now();
+      const next = [...tree.querySelectorAll<HTMLElement>('[role=treeitem][aria-selected="false"]')].find((i) =>
+        i.getAttribute("aria-disabled") !== "true" && i.offsetParent
+      )!;
+      const before = { old: bar(old), next: bar(next) };
+      document.addEventListener("click", (e) => e.preventDefault(), { once: true });
+      (next.querySelector(".tree__label") as HTMLElement).click();
+      return { before, after: { old: bar(old), next: bar(next) }, moved: now() === next };
+    }, catalogue);
+    check(
+      r.moved && r.before.old !== "none" && r.before.next === "none" && r.after.old === "none" &&
+        r.after.next === r.before.old,
+      `tree: the current look does not follow aria-selected to the clicked node (${JSON.stringify(r)})`,
+    );
+  });
+
+  // Every event that says something opened names what opened it the same way.
+  for (
+    const [name, selector] of [
+      ["modal", "[data-modal-open]"],
+      ["sheet", "[data-sheet-open]"],
+      ["lightbox", "[data-lightbox]"],
+    ]
+  ) {
+    await r3At(group, name, {}, async (p) => {
+      const heard = await p.evaluate(
+        async (event, sel) => {
+          const trigger = document.querySelector<HTMLElement>(sel)!;
+          const detail = new Promise<Record<string, unknown> | null>((done) => {
+            document.addEventListener(event, (e) => done((e as CustomEvent).detail), { once: true });
+            setTimeout(() => done(null), 2000);
+          });
+          trigger.focus();
+          trigger.click();
+          const d = await detail;
+          return { keys: Object.keys(d ?? {}), same: d?.trigger === trigger };
+        },
+        `${name}:open`,
+        `${catalogue} ${selector}`,
+      );
+      check(
+        heard.same && !heard.keys.includes("opener"),
+        `${name}: ${name}:open does not carry the control that opened it as detail.trigger (${JSON.stringify(heard)})`,
+      );
+    });
+  }
+
+  // One class on the page for every drag, and one rule for it.
+  await r3At(group, "sortable", {}, async (p) => {
+    const grip = (await p.$(`${catalogue} [data-sortable-handle]`))!;
+    await grip.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = (await grip.boundingBox())!;
+    const page = () =>
+      p.evaluate(() => ({
+        dragging: document.documentElement.classList.contains("is-dragging"),
+        select: getComputedStyle(document.documentElement).userSelect,
+      }));
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 30, { steps: 6 });
+    const during = await page();
+    await p.mouse.up();
+    await pause(500);
+    const after = await page();
+    check(
+      during.dragging && during.select === "none" && !after.dragging && after.select !== "none",
+      `sortable: html.is-dragging does not stop selection for the length of a drag (${
+        JSON.stringify({ during, after })
+      })`,
+    );
+  });
+
+  // The older touch areas, drawn by the shared press area now: the same size as before.
+  for (const density of ["default", "compact"]) {
+    await r3At(group, "data-table", { width: 820, touch: true }, async (p) => {
+      const r = await p.evaluate((d) => {
+        document.documentElement.dataset.density = d;
+        return [...document.querySelectorAll<HTMLElement>(".data-table__expand-toggle")].filter((t) => t.offsetParent)
+          .map((t) => {
+            const s = getComputedStyle(t, "::before");
+            const cell = t.closest("td")!.getBoundingClientRect();
+            const row = getComputedStyle(t.closest(".data-table")!).getPropertyValue("--data-table-row-height");
+            return { w: parseFloat(s.width), h: parseFloat(s.height), cell: cell.width, tall: cell.height, row };
+          });
+      }, density);
+      check(
+        r.length > 0 && r.every((t) => t.w === 40 && t.h > 24 && t.h <= t.tall + 0.5),
+        `data-table (${density}): a row's toggle answers in 40px of width and no further than its row (${
+          JSON.stringify(r.slice(0, 3))
+        })`,
+      );
+    });
+    await r3At(group, "command", { width: 390, touch: true }, async (p) => {
+      const r = await p.evaluate((d) => {
+        document.documentElement.dataset.density = d;
+        const esc = [...document.querySelectorAll<HTMLElement>(".command__esc")].find((e) => e.offsetParent)!;
+        const b = esc.getBoundingClientRect();
+        const row = esc.closest(".command__search")!.getBoundingClientRect();
+        return { w: b.width, h: b.height, area: getComputedStyle(esc, "::before").content, row: row.height };
+      }, density);
+      check(
+        r.w === 44 && r.h === 44 && r.area === "none",
+        `command (${density}): the × is one 44px button, not a smaller one with a press area over it (${
+          JSON.stringify(r)
+        })`,
+      );
+    });
+  }
+
+  // RXA: fields, pickers, the editor.
+  await reviewFieldFixes(group);
+}
+
+/** decidedReview, the fields and RXB's part: each check is one finding of the review. */
+async function reviewFieldFixes(group: string): Promise<void> {
+  const catalogue = "section[data-catalogue]";
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { Combobox } = await import("../../components/combobox/combobox.ts");
+  const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { Dropzone } = await import("../../components/dropzone/dropzone.ts");
+  const { Editor } = await import("../../components/editor/editor.ts");
+  const { FormField } = await import("../../components/form-field/form-field.ts");
+  const { Input } = await import("../../components/input/input.ts");
+  const { MonthPicker } = await import("../../components/monthpicker/monthpicker.ts");
+  const { Otp } = await import("../../components/otp/otp.ts");
+  const { Select } = await import("../../components/select/select.ts");
+  const { Skeleton } = await import("../../components/skeleton/skeleton.ts");
+  const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+  type Markup = Parameters<typeof render>[0];
+  const j = (value: unknown) => JSON.stringify(value);
+  const today = "2026-09-14";
+  const letters = ["a", "b", "c"].map((v) => ({ value: v, label: v.toUpperCase() }));
+
+  /** Markup of this block's own at the top of the page, set up by the bundle as it arrives; its forms never leave the page. */
+  const put = async (p: Page, markup: Markup) => {
+    await p.evaluate((text) => {
+      document.getElementById("rxa")?.remove();
+      const host = document.createElement("div");
+      host.id = "rxa";
+      host.innerHTML = text;
+      (document.querySelector("main") ?? document.body).prepend(host);
+      const w = window as unknown as { rxaSubmits: number };
+      w.rxaSubmits = 0;
+      host.addEventListener("submit", (event) => {
+        event.preventDefault();
+        w.rxaSubmits++;
+      });
+      scrollTo({ top: 0, behavior: "instant" });
+    }, render(markup));
+    await pause(120);
+  };
+  const submits = (p: Page) => p.evaluate(() => (window as unknown as { rxaSubmits: number }).rxaSubmits);
+  const focus = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => (el as HTMLElement).focus({ preventScroll: true }));
+  const press = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLElement).click());
+  const hear = (p: Page, type: string) =>
+    p.evaluate((name) => {
+      const w = window as unknown as { rxaHeard: unknown[] };
+      w.rxaHeard = [];
+      document.getElementById("rxa")!.addEventListener(name, (e) => w.rxaHeard.push((e as CustomEvent).detail));
+    }, type);
+  const heard = (p: Page) => p.evaluate(() => (window as unknown as { rxaHeard: unknown[] }).rxaHeard);
+  const autosubmit = (content: Markup) =>
+    html`<form data-autosubmit>${content}<a href="#x" id="rxa-out">Out</a></form>`;
+
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    // J2: Enter submits a filter bar with no button, whatever fields it holds.
+    const search = html`<input class="input" type="search" name="q" id="rxa-q" aria-label="Search">`;
+    const bars: [string, Markup][] = [
+      ["alone", search],
+      ["beside a DatePicker", html`${search}${DatePicker({ id: "rxa-d", name: "d", today })}`],
+      ["beside a TimePicker", html`${search}${TimePicker({ id: "rxa-t", name: "t" })}`],
+    ];
+    for (const [where, content] of bars) {
+      await put(p, autosubmit(content));
+      await focus(p, "#rxa-q");
+      await p.keyboard.type("oak");
+      const typed = await submits(p);
+      await p.keyboard.press("Enter");
+      await pause(60);
+      const n = await submits(p);
+      check(typed === 0 && n === 1, `autosubmit: Enter in a search box ${where} submits ${n} times (1 expected)`);
+    }
+    await put(p, autosubmit(html`${search}${DatePicker({ id: "rxa-d", name: "d", today, value: "2026-12-25" })}`));
+    await focus(p, "#rxa-d-day");
+    await p.keyboard.type("1");
+    await p.keyboard.press("Enter");
+    await pause(60);
+    const entered = await p.evaluate(() => (document.querySelector("#rxa-d-value") as HTMLInputElement).value);
+    check(
+      await submits(p) === 1 && entered === "2026-12-01",
+      `autosubmit: Enter in a date's day submits ${await submits(p)} times with "${entered}" (once, 2026-12-01)`,
+    );
+    // …and a button of the form's own keeps the browser's rule.
+    await put(p, autosubmit(html`${search}${DatePicker({ id: "rxa-d", name: "d", today })}<button>Go</button>`));
+    await focus(p, "#rxa-q");
+    await p.keyboard.press("Enter");
+    await pause(60);
+    check(await submits(p) === 1, `autosubmit: Enter in a form with a button submits ${await submits(p)} times (1)`);
+
+    // J4: a single Combobox submits once for a pick and once for its ×; a multi one for neither.
+    await put(p, autosubmit(Combobox({ id: "rxa-c", name: "c", options: letters, clearable: true })));
+    await focus(p, "#rxa-c");
+    await p.keyboard.type("b");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const picked = await submits(p);
+    await press(p, "#rxa [data-combobox-clear]");
+    await pause(80);
+    const cleared = await submits(p) - picked;
+    check(
+      picked === 1 && cleared === 1,
+      `autosubmit: a Combobox pick submits ${picked} times, its × ${cleared} (1, 1)`,
+    );
+    await put(p, autosubmit(Combobox({ id: "rxa-c", name: "c", options: letters, multi: true })));
+    await focus(p, "#rxa-c");
+    await p.keyboard.type("b");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    check(await submits(p) === 0, "autosubmit: a multi Combobox's pick submits the form");
+
+    // J5: the first digit of two is no date and no time.
+    await put(p, DatePicker({ id: "rxa-d", name: "d", today, value: "2026-12-25" }));
+    await hear(p, "datepicker:change");
+    await focus(p, "#rxa-d-day");
+    await p.keyboard.type("15");
+    const dates = await heard(p);
+    check(
+      j(dates) === j([{ value: "" }, { value: "2026-12-15" }]),
+      `datepicker: day 25 typed over with 15 says ${j(dates)}`,
+    );
+    await hear(p, "datepicker:change");
+    await focus(p, "#rxa-d-day");
+    await p.keyboard.type("2");
+    await focus(p, "#rxa-d-year");
+    const left = await heard(p);
+    check(
+      j(left.at(-1)) === j({ value: "2026-12-02" }),
+      `datepicker: a lone 2 left in the day is the 2nd (${j(left)})`,
+    );
+    await put(p, TimePicker({ id: "rxa-t", name: "t", value: "09:30" }));
+    await hear(p, "timepicker:change");
+    await focus(p, "#rxa-t-minute");
+    await p.keyboard.type("45");
+    const times = await heard(p);
+    check(j(times) === j([{ value: "" }, { value: "09:45" }]), `timepicker: 30 typed over with 45 says ${j(times)}`);
+    await hear(p, "timepicker:change");
+    await focus(p, "#rxa-t");
+    await focus(p, "#rxa-t-minute");
+    await p.keyboard.type("4");
+    await focus(p, "#rxa-t");
+    const back = await heard(p);
+    check(j(back.at(-1)) === j({ value: "09:04" }), `timepicker: a lone 4 left in the minutes is 04 (${j(back)})`);
+    // The first digit of a correction brings no message of its own.
+    await put(
+      p,
+      html`<form data-validate>${
+        FormField({
+          id: "rxa-d",
+          label: "Due",
+          control: (a) => DatePicker({ ...a, name: "d", today, value: "2026-12-25" }),
+        })
+      }<a href="#x" id="rxa-out">Out</a></form>`,
+    );
+    await focus(p, "#rxa-d-day");
+    await focus(p, "#rxa-out"); // left once: the field is live
+    await focus(p, "#rxa-d-day");
+    await p.keyboard.type("1");
+    const early = await p.evaluate(() => document.querySelector("#rxa .form-field__error")?.textContent ?? "");
+    check(early === "", `datepicker: the first digit of a new day is reported: "${early}"`);
+
+    // The filter bar waits until the picker is left, then submits once.
+    for (
+      const [what, field, part, next] of [
+        ["date", DatePicker({ id: "rxa-d", name: "d", today, value: "2026-12-25" }), "#rxa-d-day", "#rxa-d-month"],
+        ["time", TimePicker({ id: "rxa-d", name: "d", value: "09:30" }), "#rxa-d-minute", "#rxa-d"],
+      ] as [string, Markup, string, string][]
+    ) {
+      await put(p, autosubmit(field));
+      await focus(p, part);
+      await p.keyboard.type("1");
+      await focus(p, next);
+      await pause(60);
+      const inside = await submits(p);
+      await focus(p, "#rxa-out");
+      await pause(60);
+      const out = await submits(p);
+      await focus(p, part);
+      await p.keyboard.type("2");
+      await focus(p, "#rxa-out");
+      await pause(60);
+      check(
+        inside === 0 && out === 1 && await submits(p) === 2,
+        `autosubmit: a lone digit in a ${what} submits ${inside} times between its parts, ${out} once left, ${await submits(
+          p,
+        )} after a second one (0, 1, 2)`,
+      );
+    }
+
+    // J11, J17: a colour that may be cleared and must be given.
+    const colour = (form: "validate" | "plain") =>
+      html`<form ${form === "validate" ? html`data-validate` : ""}>${
+        FormField({
+          id: "rxa-cp",
+          label: "Label colour",
+          required: true,
+          control: (a) =>
+            ColorPicker({ ...a, name: "cp", value: "#ff0000", clearable: true, requiredMessage: "Choose a colour." }),
+        })
+      }<button id="rxa-go">Go</button></form>`;
+    for (const form of ["validate", "plain"] as const) {
+      await put(p, colour(form));
+      await hear(p, "color-picker:change");
+      const shown = await p.$eval("#rxa [data-color-picker-clear]", (el) => !(el as HTMLElement).hidden).catch(() =>
+        false
+      );
+      if (!shown) {
+        fail("color-picker: clearable and required shows no ×");
+        continue;
+      }
+      await press(p, "#rxa [data-color-picker-clear]");
+      const alpha = await heard(p) as { alpha: unknown }[];
+      await press(p, "#rxa-go");
+      await pause(60);
+      const read = () =>
+        p.evaluate(() => ({
+          invalid: document.querySelector("#rxa-cp")!.getAttribute("aria-invalid"),
+          text: document.querySelector("#rxa .form-field__error")?.textContent ?? "",
+        }));
+      const empty = { ...await read(), sent: await submits(p) };
+      await p.$eval("#rxa-cp-field", (el) => {
+        (el as HTMLInputElement).value = "#00ff00";
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await press(p, "#rxa-go");
+      await pause(60);
+      const given = { ...await read(), sent: await submits(p) };
+      check(
+        alpha.at(-1)?.alpha === null,
+        `color-picker: a cleared colour's alpha is ${j(alpha.at(-1)?.alpha)}, not null`,
+      );
+      check(
+        empty.invalid === "true" && empty.text === "Choose a colour." && empty.sent === 0 && given.invalid === null &&
+          given.text === "" && given.sent === 1,
+        `color-picker: an emptied required field in a ${form} form (${j({ empty, given })})`,
+      );
+    }
+
+    // RV-CSS 2: a date-time the server refused is not red once corrected.
+    const refused = (control: (a: { id: string }) => Markup) =>
+      html`<form data-validate>${
+        FormField({ id: "rxa-w", label: "Starts", error: "That slot is taken.", control })
+      }<a href="#x" id="rxa-out">Out</a></form>`;
+    const frames = (p: Page) =>
+      p.evaluate(() => {
+        const probe = document.createElement("i");
+        probe.style.color = "var(--color-danger)";
+        document.getElementById("rxa")!.append(probe);
+        const danger = getComputedStyle(probe).color;
+        probe.remove();
+        return {
+          red: [...document.querySelectorAll("#rxa .datepicker__field, #rxa .timepicker__field")].map((f) =>
+            getComputedStyle(f).borderTopColor === danger
+          ),
+          marks: document.querySelectorAll("#rxa [data-validate-group] input:not([type=hidden])[aria-invalid]").length,
+          text: document.querySelector("#rxa .form-field__error")?.textContent ?? "",
+        };
+      });
+    const corrections: [string, string, string][] = [["date", "#rxa-w-date-day", "16"], ["time", "#rxa-w-time", "11"]];
+    for (const [half, part, digits] of corrections) {
+      await put(p, refused((a) => DateTimePicker({ ...a, name: "w", today, value: "2026-09-20T09:00:00Z" })));
+      const before = await frames(p);
+      await focus(p, part);
+      await p.keyboard.type(digits);
+      await focus(p, "#rxa-out");
+      await pause(60);
+      const after = await frames(p);
+      check(
+        j(before.red) === "[true,true]" && j(after.red) === "[false,false]" && after.marks === 0 && after.text === "",
+        `datetimepicker: refused by the server, its ${half} corrected (${j({ before, after })})`,
+      );
+    }
+    await put(p, refused((a) => TimePicker({ ...a, name: "w", value: "09:00" })));
+    const wrong = await frames(p);
+    await focus(p, "#rxa-w-minute");
+    await p.keyboard.type("45");
+    await pause(60);
+    const right = await frames(p);
+    check(
+      j(wrong.red) === "[true]" && j(right.red) === "[false]" && right.text === "",
+      `timepicker: refused by the server, its minutes corrected (${j({ wrong, right })})`,
+    );
+
+    // RV-CSS 5: two states at once look the same on every field.
+    const kinds: [string, (state: { disabled?: boolean; readonly?: boolean }) => Markup, string][] = [
+      ["Input", (s) => Input({ id: "rxa-f", name: "f", value: "x", invalid: true, ...s }), "#rxa-f"],
+      [
+        "DatePicker",
+        (s) => DatePicker({ id: "rxa-f", name: "f", today, value: today, invalid: true, ...s }),
+        "#rxa .datepicker__field",
+      ],
+      [
+        "DatePicker week",
+        (s) => DatePicker({ id: "rxa-f", name: "f", today, week: true, value: "2026-W40", invalid: true, ...s }),
+        "#rxa .datepicker__trigger",
+      ],
+      [
+        "InputGroup",
+        (s) => Input({ id: "rxa-f", name: "f", value: "x", suffix: "kg", invalid: true, ...s }),
+        "#rxa .input-group",
+      ],
+      [
+        "NumberInput",
+        (s) => Input({ id: "rxa-f", name: "f", type: "number", value: "3", invalid: true, ...s }),
+        "#rxa .number-input",
+      ],
+      [
+        "MonthPicker",
+        (s) => MonthPicker({ id: "rxa-f", name: "f", today, value: "2026-09", invalid: true, ...s }),
+        "#rxa .datepicker__trigger",
+      ],
+      [
+        "TimePicker",
+        (s) => TimePicker({ id: "rxa-f", name: "f", value: "09:30", invalid: true, ...s }),
+        "#rxa .timepicker__field",
+      ],
+      ["ColorPicker", (s) => ColorPicker({ id: "rxa-f", name: "f", invalid: true, disabled: s.disabled }), "#rxa-f"],
+      [
+        "Combobox",
+        (s) => Combobox({ id: "rxa-f", name: "f", options: letters, invalid: true, disabled: s.disabled }),
+        "#rxa .combobox__field",
+      ],
+      [
+        "Select",
+        (s) => Select({ id: "rxa-f", name: "f", options: letters, invalid: true, disabled: s.disabled }),
+        "#rxa .combobox__field",
+      ],
+    ];
+    for (const state of ["disabled", "readonly"] as const) {
+      const looks: Record<string, string> = {};
+      for (const [name, make, frame] of kinds) {
+        if (state === "readonly" && ["ColorPicker", "Combobox", "Select"].includes(name)) continue; // none has it
+        await put(p, make({ [state]: true }));
+        looks[name] = await p.$eval(frame, (el) => {
+          const s = getComputedStyle(el);
+          return `${s.borderTopColor} on ${s.backgroundColor}`;
+        });
+      }
+      const odd = Object.entries(looks).filter(([, look]) => look !== looks.Input);
+      check(odd.length === 0, `${state} and invalid: not the Input's frame (${looks.Input}): ${j(odd)}`);
+    }
+
+    // The wrapper's focus frame: an invalid Select and Combobox stay red, a valid one takes the ring's.
+    for (const [name, make] of [["Select", Select], ["Combobox", Combobox]] as const) {
+      const look = async (invalid: boolean) => {
+        await put(p, make({ id: "rxa-f", name: "f", options: letters, invalid, openOn: "type" } as never));
+        await p.keyboard.press("Tab");
+        await focus(p, "#rxa-f");
+        await pause(60);
+        return await p.evaluate(() => {
+          const s = getComputedStyle(document.querySelector("#rxa .combobox__field")!);
+          const probe = document.createElement("i");
+          probe.style.color = "var(--color-danger)";
+          document.body.append(probe);
+          const danger = getComputedStyle(probe).color;
+          probe.remove();
+          return { style: s.outlineStyle, ring: s.outlineColor === danger, border: s.borderTopColor === danger };
+        });
+      };
+      const bad = await look(true);
+      const good = await look(false);
+      check(
+        bad.style === "solid" && bad.ring && bad.border && good.style === "solid" && !good.ring && !good.border,
+        `${name}: focused, invalid is ${j(bad)} and valid ${j(good)} (red ring and border; neither)`,
+      );
+    }
+
+    // L1: every part of a date is as wide as its text plus the same air, digits and letters alike.
+    const air = (p: Page) =>
+      p.evaluate(() =>
+        [...document.querySelectorAll<HTMLInputElement>("#rxa .datepicker__part, #rxa .timepicker__part")].map(
+          (part) => {
+            const s = getComputedStyle(part, part.value ? null : "::placeholder");
+            const probe = document.createElement("span");
+            probe.style.cssText = "position:absolute;white-space:pre";
+            probe.style.font = getComputedStyle(part).font;
+            probe.style.fontFamily = s.fontFamily;
+            probe.style.fontVariantNumeric = getComputedStyle(part).fontVariantNumeric;
+            probe.textContent = part.value || part.placeholder;
+            document.body.append(probe);
+            const text = probe.getBoundingClientRect().width;
+            probe.remove();
+            return Math.round((part.getBoundingClientRect().width - text) / 2 * 10) / 10;
+          },
+        )
+      );
+    const german = { dayPlaceholder: "TT", monthPlaceholder: "MM", yearPlaceholder: "JJJJ" };
+    const written: [string, Markup][] = [
+      ["14/09/2026", DatePicker({ id: "rxa-d", name: "d", value: "2026-09-14" })],
+      ["12/11/2026, month first", DatePicker({ id: "rxa-d", name: "d", value: "2026-12-11", format: "mm/dd/yyyy" })],
+      ["2026-12-25", DatePicker({ id: "rxa-d", name: "d", value: "2026-12-25", format: "yyyy-mm-dd" })],
+      ["TT.MM.JJJJ", DatePicker({ id: "rxa-d", name: "d", format: "dd.mm.yyyy", labels: german })],
+      ["DD/MM/YYYY", DatePicker({ id: "rxa-d", name: "d" })],
+      ["11:41", TimePicker({ id: "rxa-d", name: "d", value: "11:41" })],
+      ["--:--", TimePicker({ id: "rxa-d", name: "d" })],
+    ];
+    for (const [name, field] of written) {
+      await put(p, field);
+      const sides = await air(p);
+      check(
+        sides.length > 1 && Math.max(...sides) - Math.min(...sides) <= 0.8 && Math.min(...sides) > 0,
+        `${name}: the room beside each part is uneven or gone (${j(sides)}px)`,
+      );
+    }
+
+    // Otp: its own label goes to the first cell, not to the field out of sight.
+    await put(p, Otp({ id: "rxa-o", name: "o", label: "Code" }));
+    await p.click("#rxa .form-field__label");
+    const cell = await p.evaluate(() => document.activeElement!.id);
+    check(cell === "rxa-o-1", `otp: a click on the label focuses "${cell}", not the first cell`);
+
+    // Skeleton: a title takes a width like a line of text; without one it keeps its own.
+    await put(
+      p,
+      html`<div>${Skeleton({ variant: "title" })}${Skeleton({ variant: "title", width: "lg" })}${
+        Skeleton({ variant: "text", width: "lg" })
+      }</div>`,
+    );
+    const bones = await p.$$eval("#rxa .skeleton", (els) => els.map((el) => el.getBoundingClientRect().width));
+    const parent = await p.$eval("#rxa > div", (el) => el.getBoundingClientRect().width);
+    check(
+      Math.abs(bones[0] - parent * 0.6) < 1 && bones[1] === bones[2],
+      `skeleton: a title is ${bones[0]} of ${parent} wide, and ${bones[1]} at width lg, where a line is ${bones[2]}`,
+    );
+
+    // Dropzone: disabled, an upload cannot be removed either.
+    await put(
+      p,
+      Dropzone({
+        id: "rxa-z",
+        name: "z",
+        disabled: true,
+        files: [{ name: "a.pdf", removeHref: "/x" }, { name: "b.pdf", progress: 40 }],
+      }),
+    );
+    const removes = await p.$$eval(
+      "#rxa .dropzone__remove",
+      (els) => els.map((el) => (el as HTMLButtonElement).disabled),
+    );
+    check(removes.length === 2 && removes.every(Boolean), `dropzone: disabled, its Remove buttons are ${j(removes)}`);
+  });
+
+  // RV-CSS 6: at compact density a field is lower than the 44px its parts answer in; in the cells of a
+  // table's rows, a pixel or two apart, a tap on one field's parts must not land in the next row's.
+  await r3At(group, "data-table", { touch: true, width: 820, still: true }, async (p) => {
+    const r = await p.evaluate(() => {
+      document.documentElement.dataset.density = "compact";
+      const parts = [
+        ...document.querySelectorAll<HTMLElement>("#cat-dt-panels :is(.datepicker__part, .timepicker__part)"),
+      ];
+      const lost: string[] = [];
+      for (const part of parts) {
+        part.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        const b = part.getBoundingClientRect();
+        for (let y = b.top + 0.5; y < b.bottom; y++) {
+          const hit = document.elementFromPoint(b.left + b.width / 2, y);
+          if (hit?.closest("td") !== part.closest("td")) lost.push(`${part.id} at ${Math.round(y - b.top)}px`);
+        }
+      }
+      return { parts: parts.length, height: parts[0]?.getBoundingClientRect().height, lost };
+    });
+    check(
+      r.parts > 3 && r.lost.length === 0,
+      `data-table (compact, touch): a date's or a time's parts answer over the next row's field (${j(r)})`,
+    );
+  });
+
+  // The scan's row 1: with a mouse, each strip answers in 24px and is drawn 12px high.
+  await r3At(group, "color-picker", { still: true }, async (p) => {
+    await put(p, ColorPicker({ id: "rxa-cp", name: "cp", alpha: true, inline: true }));
+    const strips = await p.$$eval("#rxa input[type=range]", (els) =>
+      els.map((el) => {
+        const s = getComputedStyle(el);
+        const b = el.getBoundingClientRect();
+        return {
+          top: b.top,
+          bottom: b.bottom,
+          drawn: b.height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom),
+          clip: s.backgroundClip,
+          hits: [b.top + 1, b.bottom - 1].every((y) => document.elementFromPoint(b.left + 60, y) === el),
+        };
+      }));
+    check(
+      strips.length === 2 &&
+        strips.every((s) =>
+          s.bottom - s.top === 24 && s.drawn === 12 && s.hits &&
+          s.clip.split(",").every((c) => c.trim() === "content-box")
+        ) && strips[1].top >= strips[0].bottom,
+      `color-picker: the hue and alpha strips answer in 24px and are 12px high (${j(strips)})`,
+    );
+  });
+
+  // The scan's rows 3 and 4: an editor nothing names, and a task list's boxes.
+  await r3At(group, "editor", { still: true }, async (p) => {
+    await put(
+      p,
+      html`${Editor({ id: "rxa-e1", name: "e1", placeholder: "Leave a comment…" })}${
+        Editor({ id: "rxa-e2", name: "e2" })
+      }${
+        Editor({ id: "rxa-e3", name: "e3", placeholder: "Hint", ariaLabel: "Reply" })
+      }<label for="rxa-e4">Summary</label>${Editor({ id: "rxa-e4", name: "e4", placeholder: "Hint" })}`,
+    );
+    const names = await Promise.all(
+      ["#rxa-e1", "#rxa-e2", "#rxa-e3", "#rxa-e4"].map((s) =>
+        p.$eval(s, (el) => el.getAttribute("aria-label") ?? (el as HTMLTextAreaElement).labels[0]?.textContent)
+      ),
+    );
+    check(
+      j(names) === j(["Leave a comment…", "Editor", "Reply", "Summary"]),
+      `editor: Markdown fields are named ${j(names)} (the placeholder, the default, its own name, its label)`,
+    );
+    const list =
+      '<ul class="task-list"><li><input type="checkbox"> Plan</li><li><input type="checkbox" checked> Ship</li></ul>';
+    await put(p, Editor({ id: "rxa-e", name: "e", mode: "html", value: list }));
+    const read = () =>
+      p.$$eval("#rxa [data-editor-surface] input[type=checkbox]", (els) =>
+        els.map((el) => {
+          const b = el.getBoundingClientRect();
+          return {
+            w: b.width,
+            h: b.height,
+            top: b.top,
+            bottom: b.bottom,
+            drawn: getComputedStyle(el, "::before").width,
+            tick: getComputedStyle(el, "::after").content,
+            checked: (el as HTMLInputElement).checked,
+            hits: document.elementFromPoint(b.left + 2, b.top + 2) === el,
+          };
+        }));
+    const boxes = await read();
+    await p.mouse.click(
+      ...(await p.$eval("#rxa [data-editor-surface] input[type=checkbox]", (el) => {
+        const b = el.getBoundingClientRect();
+        return [b.left + 2, b.top + 2] as [number, number];
+      })),
+    );
+    const ticked = await read();
+    check(
+      boxes.length === 2 && boxes.every((b) => b.w === 24 && b.h === 24 && b.drawn === "16px" && b.hits) &&
+        boxes[1].top >= boxes[0].bottom - 0.5 && boxes[0].tick === "none" && boxes[1].tick !== "none" &&
+        !boxes[0].checked && ticked[0].checked && ticked[0].tick !== "none" && ticked[0].top === boxes[0].top,
+      `editor: a task's box is 16px in a 24px target, and its edge ticks it (${j({ boxes, ticked })})`,
+    );
+  });
+
+  // RXB: data, navigation, overlays, layouts.
+  // J3: rows to tick are not the field a dialog opens on, nor is one that needs a scroll (review's modal check).
+  await r3At(group, "modal", {}, async (p) => {
+    const on = await p.evaluate(() => {
+      const ui = (globalThis as unknown as { uiDialog: { open(el: Element): void } }).uiDialog;
+      const start = (body: string) => {
+        const dialog = document.createElement("dialog");
+        dialog.className = "modal";
+        dialog.innerHTML = `<button type="button" id="x">x</button><div class="modal__body">${body}</div>`;
+        document.body.append(dialog);
+        ui.open(dialog);
+        const id = document.activeElement?.id;
+        dialog.remove();
+        return id;
+      };
+      const table = '<div class="data-table"><input type="checkbox" id="all"></div>';
+      return [start(table), start(`${table}<input id="after">`), start('<input type="checkbox" id="agree">')];
+    });
+    check(
+      on.join() === "x,after,agree",
+      `modal: a data table's checkboxes are not a dialog's first field (${on.join()}, expected x,after,agree)`,
+    );
+  });
+
+  // Row 2: a sortable column seen as cards or tiles keeps its name for a screen reader (its link takes no focus: C-08).
+  for (const [name, width] of [["data-table", 390], ["explorer", 390], ["explorer", 1280]] as const) {
+    await r3At(group, name, { width }, async (p) => {
+      if (width === 1280) {
+        await p.$$eval(".explorer", (els) => els.forEach((el) => el.setAttribute("data-view", "grid")));
+        await pause(100);
+      }
+      const cdp = await p.createCDPSession();
+      const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+      const heads = nodes.filter((n) => n.role?.value === "columnheader");
+      const blank = heads.filter((n) => !String(n.name?.value ?? "").trim()).length;
+      const links = await p.$$eval(
+        ":is(.data-table--cards, .explorer) .data-table__sort",
+        (els) => els.filter((el) => getComputedStyle(el).visibility === "hidden").length,
+      );
+      check(
+        heads.length > 0 && links > 0 && blank === 0,
+        `${name} (${width}): ${blank} of ${heads.length} column headers have no name for a screen reader (${links} hidden sort links)`,
+      );
+    });
+  }
+
+  // RV-CSS 3: what only a pointer can use stays off paper.
+  for (
+    const [name, sel] of [
+      ["kanban", ".kanban__move"],
+      ["sortable", ".sortable__moves, .sortable__handle"],
+      ["card-grid", ".sortable__moves, .sortable__handle"],
+    ]
+  ) {
+    await r3At(group, name, { print: true }, async (p) => {
+      const n = await p.$$eval(
+        `${catalogue} :is(${sel})`,
+        (els) => [els.length, els.filter((el) => el.getClientRects().length).length],
+      );
+      check(n[0]! > 0 && n[1] === 0, `${name}: ${n[1]} of ${n[0]} move controls reach paper (styles/print.css)`);
+    });
+  }
+
+  // RV-CSS 4: on touch the ⋮ ends where the card's title does.
+  for (const [width, rtl] of [[390, false], [820, false], [820, true]] as const) {
+    await r3At(group, "kanban", { width, rtl, touch: true }, async (p) => {
+      const r = await p.evaluate((rtl) => {
+        const cards = [...document.querySelectorAll(".kanban__card--menu")].filter((c) => c.getClientRects().length);
+        return {
+          n: cards.length,
+          over: Math.max(...cards.map((card) => {
+            const button = card.querySelector(".kanban__move > button")!;
+            const b = button.getBoundingClientRect();
+            const half = parseFloat(getComputedStyle(button, "::before").width) / 2;
+            const t = card.firstElementChild!.getBoundingClientRect();
+            const middle = b.left + b.width / 2;
+            return rtl ? middle + half - t.left : t.right - (middle - half);
+          })),
+        };
+      }, rtl);
+      check(
+        r.n > 0 && r.over <= 0.5,
+        `kanban (${width}${rtl ? ", rtl" : ""}): the ⋮'s press area covers ${r.over}px of a card's title`,
+      );
+    });
+  }
+
+  // RV-CSS 7: a disabled row is grey all over in a contrast theme.
+  await r3At(group, "tree", {}, async (p) => {
+    const cdp = await p.createCDPSession();
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    const colours = await p.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.color = "GrayText";
+      document.body.append(probe);
+      const grey = getComputedStyle(probe).color;
+      probe.remove();
+      return [...document.querySelectorAll(".tree__item--disabled > .tree__row")].flatMap((row) =>
+        [row, ...row.querySelectorAll(".tree__icon, .tree__badge")].map((el) =>
+          getComputedStyle(el).color === grey ? "" : el.className
+        )
+      );
+    });
+    check(
+      colours.length > 2 && !colours.some(Boolean),
+      `tree: not GrayText in a disabled row under forced colours: ${colours.filter(Boolean).join(", ")}`,
+    );
+  });
+
+  // L3: an arrow with nowhere to go is fainter than its neighbour, at both ends and after a move.
+  for (const scheme of ["light", "dark"] as const) {
+    await r3At(group, "sortable", { scheme }, async (p) => {
+      const faint = () =>
+        p.$$eval(
+          "#cat-sortable-list [data-sortable-move]",
+          (els) => els.map((el) => [(el as HTMLButtonElement).disabled, Number(getComputedStyle(el).opacity) < 0.8]),
+        );
+      const before = await faint();
+      await p.$eval("#cat-sortable-list [data-sortable-move=down]", (el) => (el as HTMLElement).click());
+      await pause(400);
+      const after = await faint();
+      check(
+        [before, after].every((l) => l.filter(([off]) => off).length === 2 && l.every(([off, dim]) => off === dim)),
+        `sortable (${scheme}): a move button that is off does not look it (${JSON.stringify({ before, after })})`,
+      );
+    });
+  }
+
+  // L2: SidebarLayout({ side: "end" }): the drawer hangs from the end side, and is swiped shut towards it.
+  for (const [side, rtl] of [["start", false], ["end", false], ["start", true], ["end", true]] as const) {
+    await r3Page(group, "navigation", "frames/sidebar.html", { width: 390, height: 800, touch: true }, async (p) => {
+      const right = (side === "end") !== rtl;
+      const where = `sidebar layout, side ${side}${rtl ? ", rtl" : ""}`;
+      await p.evaluate(
+        (end, rtl) => {
+          document.documentElement.dir = rtl ? "rtl" : "ltr";
+          document.querySelector(".layout--sidebar")!.classList.toggle("layout--sidebar-end", end);
+        },
+        side === "end",
+        rtl,
+      );
+      const box = () =>
+        p.$eval(".layout__body > .sidebar", (el) => {
+          const r = el.getBoundingClientRect();
+          const s = getComputedStyle(el);
+          return {
+            left: r.left,
+            right: r.right,
+            shown: s.visibility === "visible",
+            open: el.classList.contains("is-open"),
+          };
+        });
+      const shut = await box();
+      check(
+        !shut.shown && (right ? shut.left >= 390 : shut.right <= 0),
+        `${where}: the closed drawer waits on the wrong side (${JSON.stringify(shut)})`,
+      );
+      await p.click(".layout__drawer-toggle");
+      await pause(600);
+      const open = await box();
+      check(
+        open.shown && (right ? Math.abs(open.right - 390) < 1 && open.left > 40 : Math.abs(open.left) < 1),
+        `${where}: the open drawer is on the wrong side (${JSON.stringify(open)})`,
+      );
+      // Away from its edge it stays; towards it, it closes.
+      const swipe = async (dx: number) => {
+        const x = (open.left + open.right) / 2;
+        await p.mouse.move(x, 700);
+        await p.mouse.down();
+        await p.mouse.move(x + dx, 700, { steps: 8 });
+        await p.mouse.up();
+        await pause(600);
+        return (await box()).open;
+      };
+      const away = await swipe(right ? -110 : 110);
+      const towards = away && await swipe(right ? 110 : -110);
+      check(
+        away && !towards,
+        `${where}: a swipe towards its edge should close the drawer, one away from it not (${away}, ${towards})`,
+      );
+    });
+  }
+
+  // A toggle that asks for the fade gets it on a page that wipes.
+  await r3At(group, "theme-toggle", {}, async (p) => {
+    const wiped = await p.evaluate(async () => {
+      document.documentElement.setAttribute("data-theme-transition", "wipe");
+      let calls = 0;
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = ((run: () => void) => (calls++, start(run))) as typeof start;
+      const press = async (id: string) => {
+        calls = 0;
+        document.getElementById(id)!.click();
+        await new Promise((done) => setTimeout(done, 900));
+        return calls;
+      };
+      return [await press("cat-theme-toggle-fade"), await press("cat-theme-toggle-icon")];
+    });
+    check(
+      wiped.join() === "0,1",
+      `theme-toggle: on a page that wipes, transition "fade" must fade and a plain toggle wipe (${wiped.join()})`,
+    );
+  });
+
+  // A page whose region has an id of its own still shows what names none.
+  await r3At(group, "toast", {}, async (p) => {
+    const shown = await p.evaluate(async () => {
+      const region = document.getElementById("toast-region")!;
+      document.querySelectorAll(".toast-region").forEach((el) => el !== region && el.remove());
+      region.id = "my-toasts";
+      const add = (markup: string) => {
+        const box = document.createElement("div");
+        box.innerHTML = markup;
+        document.body.append(box);
+        return box;
+      };
+      const toast = (text: string) => `<div class="toast"><div class="toast__body">${text}</div></div>`;
+      const box = add(
+        `<template id="rxb-t">${toast("opened")}</template><template data-toast-on="rxb:done">${
+          toast("heard")
+        }</template>
+        <button type="button" data-toast-open="#rxb-t"></button>
+        <ul><li><form data-undo="#rxb-u" data-action="?x" method="post"><button>Delete</button></form></li></ul>
+        <template id="rxb-u">${toast("undo<button data-undo-restore></button>")}</template>`,
+      );
+      await new Promise((done) => setTimeout(done, 100));
+      (box.querySelector("[data-toast-open]") as HTMLElement).click();
+      document.dispatchEvent(new CustomEvent("rxb:done"));
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).rapid ??= { swap: () => Promise.resolve(true) };
+      box.querySelector("form")!.requestSubmit();
+      await new Promise((done) => setTimeout(done, 100));
+      const said = [...region.querySelectorAll(".toast__body")].map((el) => el.textContent).join();
+      // Taken back, so no delete is left to send as the page goes.
+      region.querySelector<HTMLElement>("[data-undo-restore]")?.click();
+      return said;
+    });
+    check(
+      shown === "opened,heard,undo",
+      `toast: with a region of another id, toasts that name no region are lost (shown: ${shown || "none"})`,
+    );
+  });
+
+  // The time field in a table cell says its name.
+  await r3At(group, "data-table", {}, async (p) => {
+    const named = await p.$eval(
+      "#cat-dt-panel-timepicker",
+      (el) => (el.closest(".timepicker") ?? el).outerHTML.includes("A time in a cell"),
+    );
+    check(named, "data-table: the time field in a cell has no name (ariaLabel, not attrs)");
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * refactorSelection: one selection module for DataTable and CardGrid.
+ * Refactor round (2026-12-26). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function refactorSelection(group: string): Promise<void> {
+  // The contract, on plain markup of its own: a set (.t-set) of six items, item 6 holding a set nested in it.
+  await r3At(group, "card-grid", {}, async (p) => {
+    const r = await p.evaluate(async () => {
+      type Call = (config: Record<string, unknown>) => {
+        boxes: (root: Element, all?: boolean) => HTMLInputElement[];
+        settle: (root: Element) => void;
+      };
+      const kit = globalThis as unknown as { uiSelection: Call; uiLive: { announce: (text: string) => void } };
+      const said: string[] = [];
+      kit.uiLive.announce = (text) => said.push(text);
+      const make = (n: number) => {
+        const set = document.createElement("div");
+        set.className = "t-set";
+        const count = document.createElement("p");
+        count.setAttribute("data-label-count-other", "{n} picked");
+        set.append(count);
+        for (let i = 0; i < n; i++) {
+          const item = document.createElement("div");
+          item.className = "t-item";
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          item.append(box);
+          set.append(item);
+        }
+        return set;
+      };
+      const root = make(6);
+      const inner = make(2);
+      root.lastElementChild!.append(inner);
+      document.querySelector("main")!.append(root);
+
+      let held = false;
+      let changes = 0;
+      const calls = kit.uiSelection({
+        root: ".t-set",
+        box: ".t-item > input",
+        row: ".t-item",
+        on: "t-on",
+        shown: (box: Element) => !box.closest<HTMLElement>(".t-item")!.hidden,
+        shift: () => held,
+        count: "p",
+        one: "One picked",
+        other: "unused",
+        refresh: () => {},
+        said: (set: Element, el: Element) => text(el, calls.boxes(set, true).filter((b) => b.checked).length),
+        changed: () => changes++,
+      });
+      const { text } = calls as unknown as { text: (el: Element, n: number) => string };
+      const own = calls.boxes(root, true);
+      const items = [...root.querySelectorAll<HTMLElement>(":scope > .t-item")];
+      const ticked = () => own.map((b) => +b.checked).join("");
+      const quiet = () => new Promise((done) => setTimeout(done, 450));
+      const filtered = (on: Element) => on.dispatchEvent(new CustomEvent("filter:applied", { bubbles: true }));
+
+      const out: Record<string, unknown> = { own: own.length };
+      own[4].click();
+      held = true;
+      items[2].hidden = true;
+      own[1].click();
+      out.range = ticked();
+      out.classes = items.map((item) => +item.classList.contains("t-on")).join("");
+      out.nested = inner.querySelectorAll(":checked, .t-on").length;
+      await quiet();
+      out.said = said.splice(0).join("|");
+      // The other set has no last box yet, so Shift takes only the one.
+      inner.querySelectorAll("input")[1].click();
+      out.otherSet = [...inner.querySelectorAll("input")].map((b) => +b.checked).join("");
+      await quiet();
+      said.length = 0;
+
+      changes = 0;
+      filtered(root);
+      out.nothingGone = changes;
+      items[3].hidden = true;
+      filtered(items[0]);
+      out.filtered = ticked();
+      out.gone = changes;
+      await quiet();
+      out.saidGone = said.splice(0).join("|");
+      out.one = text(root.querySelector("p")!, 1);
+      root.remove();
+      return out;
+    });
+    const want = {
+      own: 6,
+      range: "010110",
+      classes: "010110",
+      nested: 0,
+      said: "3 picked",
+      otherSet: "01",
+      nothingGone: 0,
+      filtered: "010010",
+      gone: 1,
+      saidGone: "2 picked",
+      one: "One picked",
+    };
+    for (const [key, value] of Object.entries(want)) {
+      check(r[key] === value, `uiSelection: ${key} is ${JSON.stringify(r[key])}, expected ${JSON.stringify(value)}`);
+    }
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * refactorFlyout: one owner for the collapsed sidebar's flyout.
+ * Refactor round (2026-12-26). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function refactorFlyout(group: string): Promise<void> {
+  type Flyout = { open(el: Element): boolean; close(): void; isOpen(el: Element): boolean };
+  type Win = { uiCollapseSidebar: { flyout: Flyout } };
+  /** Every parent's sub-menu, and what is left of a flyout anywhere in the sidebar. */
+  const state = (p: Page, id: string) =>
+    p.evaluate((sel) => {
+      const sidebar = document.querySelector<HTMLElement>(sel)!;
+      const { flyout } = (window as unknown as Win).uiCollapseSidebar;
+      const subs = [...sidebar.querySelectorAll<HTMLElement>(".menu__sublist")];
+      const floating = subs.filter((el) => el.classList.contains("menu__sublist--flyout"));
+      return {
+        floating: floating.map((el) => el.id),
+        owned: subs.filter((el) => flyout.isOpen(el)).map((el) => el.id),
+        // Its own state, as the full sidebar shows it.
+        own: subs.map((el) => `${el.id}:${!el.hidden}:${el.classList.contains("is-open")}`).join(" "),
+        traces: sidebar.querySelectorAll(
+          ".menu__sublist--flyout, [data-flyout-restore], .menu__sublist > .menu__flyout-title, .menu__sublist[style*=left]",
+        ).length + (sidebar.classList.contains("sidebar--flyout-open") ? 1 : 0),
+        // Of the parents on the rail: one inside a sub-menu tells that sub-menu's own state.
+        expanded: [...sidebar.querySelectorAll('[data-toggle][aria-expanded="true"]')]
+          .filter((el) => !el.closest(".menu__sublist"))
+          .map((el) => el.getAttribute("aria-controls")).join(),
+      };
+    }, id);
+  const collapse = async (p: Page, id: string) => {
+    await p.$eval(`[data-collapse="${id}"]`, (el) => (el as HTMLElement).click());
+    await pause(100);
+  };
+  const parent = (sub: string) => `[aria-controls="${sub}"]`;
+
+  // A section with the current page in it: open in the full sidebar, whatever the rail showed meanwhile.
+  await r3Page(group, "navigation", "admin/settings.html", { still: true }, async (p) => {
+    const id = "#admin-sidebar";
+    const full = await state(p, id);
+    const sub = full.expanded;
+    check(!!sub && full.own.includes(`${sub}:true:true`), `flyout: the settings page opens no section (${full.own})`);
+    await collapse(p, id);
+    const rest = await state(p, id);
+    check(!rest.expanded && !rest.traces, `flyout: the rail at rest says one is open (${JSON.stringify(rest)})`);
+    await p.hover(parent(sub));
+    await pause(100);
+    const open = await state(p, id);
+    check(
+      open.floating.join() === sub && open.owned.join() === sub && open.expanded === sub,
+      `flyout: hovering the current section (${JSON.stringify(open)})`,
+    );
+    await p.mouse.move(900, 5);
+    await pause(500);
+    const left = await state(p, id);
+    check(
+      left.own === full.own && !left.traces && !left.expanded,
+      `flyout: leaving it changes the section's own state (${JSON.stringify(left)}, was ${full.own})`,
+    );
+    // Expanded again with it open.
+    await p.hover(parent(sub));
+    await pause(100);
+    await collapse(p, id);
+    const wide = await state(p, id);
+    check(
+      wide.own === full.own && !wide.traces && wide.expanded === sub,
+      `flyout: expanding the sidebar leaves flyout state behind (${JSON.stringify(wide)}, was ${full.own})`,
+    );
+    // Below the drawer's breakpoint with it open.
+    await collapse(p, id);
+    await p.evaluate(
+      (sel) => (window as unknown as Win).uiCollapseSidebar.flyout.open(document.getElementById(sel)!),
+      sub,
+    );
+    await p.setViewport({ width: 800, height: 900 });
+    await pause(200);
+    const drawer = await state(p, id);
+    check(
+      drawer.own === full.own && !drawer.traces && drawer.expanded === sub,
+      `flyout: narrowing to the drawer leaves flyout state behind (${JSON.stringify(drawer)})`,
+    );
+  });
+
+  // A section closed in the full sidebar: pressed, Escape.
+  await r3Page(group, "navigation", "admin/dashboard.html", { still: true }, async (p) => {
+    const id = "#admin-sidebar";
+    await collapse(p, id);
+    const rest = await state(p, id);
+    const sub = rest.own.split(":")[0]!;
+    // Pressed by a script, with no hover before it: open at once, not a tick later.
+    const pressed = await p.$eval(parent(sub), (el) => {
+      const list = document.getElementById(el.getAttribute("aria-controls")!)!;
+      const seen: boolean[] = [];
+      for (let i = 0; i < 2; i++) {
+        (el as HTMLElement).click();
+        seen.push((window as unknown as Win).uiCollapseSidebar.flyout.isOpen(list) && !list.hidden);
+      }
+      return seen.join();
+    });
+    check(pressed === "true,true", `flyout: a press on a rail parent does not end with it open (${pressed})`);
+    await p.keyboard.press("Escape");
+    // A real press: hover, focus and click, each of which could open it.
+    await p.click(parent(sub));
+    await pause(100);
+    const open = await state(p, id);
+    check(open.floating.join() === sub && open.expanded === sub, `flyout: pressed (${JSON.stringify(open)})`);
+    // From inside it: focus going back to the parent must not open it again.
+    await p.$eval(`#${sub} a`, (el) => (el as HTMLElement).focus({ preventScroll: true }));
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const shut = await state(p, id);
+    const focused = await p.evaluate(() => document.activeElement?.getAttribute("aria-controls"));
+    check(
+      shut.own === rest.own && !shut.traces && !shut.expanded && focused === sub,
+      `flyout: Escape after a press (${JSON.stringify(shut)}, focus on the parent of ${focused})`,
+    );
+    // A swap that replaces the menu under it.
+    const swapped = await p.evaluate(
+      (sel, sidebar) => {
+        const { flyout } = (window as unknown as Win).uiCollapseSidebar;
+        const list = document.getElementById(sel)!;
+        const menu = list.closest(".menu__list")!;
+        const fresh = menu.cloneNode(true);
+        flyout.open(list);
+        menu.replaceWith(fresh);
+        fresh.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { status: 200 } }));
+        return document.querySelector(sidebar)!.classList.contains("sidebar--flyout-open") || flyout.isOpen(list);
+      },
+      sub,
+      id,
+    );
+    check(!swapped, "flyout: a swap that replaced the menu leaves the sidebar raised");
+  });
+
+  // Several parents, nested ones, and the calls themselves.
+  await r3At(group, "sidebar", { still: true }, async (p) => {
+    const id = "#site-sidebar";
+    const calls = () =>
+      p.evaluate((sel) => {
+        const { flyout } = (window as unknown as Win).uiCollapseSidebar;
+        const top = [...document.querySelectorAll(`${sel} .sidebar__nav .menu__list > li > .menu__sublist`)];
+        const nested = document.querySelector(`${sel} .menu__sublist .menu__sublist`)!;
+        const out = [flyout.open(nested), flyout.open(top[0]!), flyout.open(top[1]!), flyout.isOpen(top[0]!)];
+        flyout.close();
+        flyout.close();
+        return { out: [...out, flyout.isOpen(top[1]!)].join(), top: top.slice(0, 2).map((el) => el.id) };
+      }, id);
+    const before = await state(p, id);
+    const wide = await calls();
+    check(
+      wide.out === "false,false,false,false,false" && (await state(p, id)).own === before.own,
+      `flyout: uiCollapseSidebar.flyout opens one in the full sidebar (${wide.out})`,
+    );
+    await collapse(p, id);
+    const rail = await calls();
+    const after = await state(p, id);
+    check(
+      rail.out === "false,true,true,false,false" && after.own === before.own && !after.traces,
+      `flyout: uiCollapseSidebar.flyout in the rail (${rail.out}, ${JSON.stringify(after)})`,
+    );
+    const [first, second] = rail.top as [string, string];
+    await p.hover(parent(first));
+    await pause(100);
+    await p.hover(parent(second));
+    await pause(100);
+    const both = await state(p, id);
+    check(
+      both.floating.join() === second && both.owned.join() === second && both.expanded === second,
+      `flyout: hovering a second parent leaves more than one open (${JSON.stringify(both)})`,
+    );
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * refactorPickers: the picker contract held in uiPicker.
+ * Refactor round (2026-12-26). Owned by one builder. Nothing outside this function changes with it.
+ * ------------------------------------------------------------------------- */
+async function refactorPickers(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { Combobox } = await import("../../components/combobox/combobox.ts");
+  const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { MonthPicker } = await import("../../components/monthpicker/monthpicker.ts");
+  const { Select } = await import("../../components/select/select.ts");
+  const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+  const today = "2026-09-14";
+  const options = ["a", "b"].map((v) => ({ value: v, label: v.toUpperCase() }));
+  const at = { id: "rp", name: "rp", clearable: true };
+
+  await r3At(group, "datepicker", { still: true }, async (p) => {
+    const put = async (text: string) => {
+      await p.evaluate((markup) => {
+        document.getElementById("rp-host")?.remove();
+        const host = document.createElement("div");
+        host.id = "rp-host";
+        host.innerHTML = markup;
+        (document.querySelector("main") ?? document.body).prepend(host);
+        scrollTo({ top: 0, behavior: "instant" });
+      }, text);
+      await pause(80);
+    };
+
+    // The shared parts, asked directly.
+    await put(
+      '<dialog open id="rp-box" tabindex="-1"><div id="rp-root" data-rp><button id="rp-field"></button>' +
+        '<button id="rp-x" hidden>×</button><div id="rp-panel" hidden></div>' +
+        '<input id="rp-date" type="date" min="2026-09-01" value="2026-09-14">' +
+        '<input id="rp-must" type="date" value="2026-09-14" data-validate-proxy="#rp-field"></div></dialog>' +
+        '<button id="rp-other"></button>',
+    );
+    const got = await p.evaluate(() => {
+      type Picker = {
+        clearable: (selector: string, o: unknown) => (root: Element, filled: unknown) => void;
+        left: (root: Element, event: unknown) => string;
+        blocked: (root: Element, trigger: Element | null) => boolean;
+        keep: (input: Element) => boolean;
+        open: (root: Element, o: unknown) => void;
+        close: (root: Element, o: unknown) => void;
+      };
+      const { uiPicker } = globalThis as unknown as { uiPicker: Picker };
+      const by = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+      const [root, x, field, panel] = [by("rp-root"), by<HTMLButtonElement>("rp-x"), by("rp-field"), by("rp-panel")];
+      const trigger = field as HTMLButtonElement;
+      let off = false;
+      let cleared = 0;
+      const show = uiPicker.clearable("[data-rp]", {
+        button: "#rp-x",
+        off: () => off,
+        clear: () => cleared++,
+        focus: () => field,
+      });
+      const shown = (filled: boolean, stopped: boolean, disabled: boolean) => {
+        off = stopped;
+        x.disabled = disabled;
+        show(root, filled);
+        return !x.hidden;
+      };
+      const shows = [
+        shown(true, false, false),
+        shown(false, false, false),
+        shown(true, true, false),
+        shown(true, false, true),
+      ];
+      off = true;
+      x.disabled = false;
+      x.click();
+      const refused = cleared;
+      off = false;
+      x.click();
+      const focused = document.activeElement === field;
+
+      const left = [root, field, null, by("rp-box"), by("rp-other")]
+        .map((relatedTarget) => uiPicker.left(root, { relatedTarget }));
+
+      const shell = { panel, trigger };
+      const opens = () => {
+        uiPicker.open(root, shell);
+        const open = !panel.hidden;
+        uiPicker.close(root, { ...shell, animate: false });
+        return open;
+      };
+      const open = [opens()];
+      trigger.disabled = true;
+      open.push(opens());
+      trigger.disabled = false;
+      root.setAttribute("data-timepicker-readonly", "");
+      open.push(opens());
+
+      const kept = ["rp-date", "rp-must"].map((id) => {
+        const input = by<HTMLInputElement>(id);
+        return [uiPicker.keep(input), input.type, input.value, input.getAttribute("data-initial")].join(" ");
+      });
+      return { shows, refused, cleared, focused, left, open, kept };
+    });
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    check(
+      same(got.shows, [true, false, false, false]),
+      `uiPicker.clearable: the × shows ${got.shows} for filled, empty, field off, button disabled (only the first)`,
+    );
+    check(
+      got.refused === 0 && got.cleared === 1 && got.focused,
+      `uiPicker.clearable: ${got.refused} clears while off, ${got.cleared} in all (0, 1); focus on the field: ${got.focused}`,
+    );
+    check(
+      same(got.left, ["", "", "away", "away", "on"]),
+      `uiPicker.left: ${JSON.stringify(got.left)} for the root, a part, nothing, a box around, another control`,
+    );
+    check(same(got.open, [true, false, false]), `uiPicker.open: ${got.open} for enabled, disabled, read-only`);
+    check(
+      same(got.kept, ["true hidden 2026-09-14 2026-09-14", "false date 2026-09-14 2026-09-14"]),
+      `uiPicker.keep: ${JSON.stringify(got.kept)} for a plain field and a required one's`,
+    );
+
+    // Every picker's ×, open or shut: gone with the value, the panel shut, focus on the field.
+    const pickers: [string, Parameters<typeof render>[0], string][] = [
+      ["Select", Select({ ...at, options, placeholder: "Pick", value: "b" }), "#rp"],
+      ["Combobox", Combobox({ ...at, options, value: "b" }), "#rp"],
+      ["DatePicker", DatePicker({ ...at, today, value: today }), "#rp-day"],
+      ["MonthPicker", MonthPicker({ ...at, today, value: "2026-03" }), "#rp-trigger"],
+      ["TimePicker", TimePicker({ ...at, value: "09:30" }), "#rp"],
+      ["DateTimePicker", DateTimePicker({ ...at, today, value: "2026-09-20T09:30:00Z" }), "#rp-date-day"],
+      ["ColorPicker", ColorPicker({ ...at, value: "#ff0000" }), "#rp"],
+    ];
+    const hook = '#rp-host button[class$="__clear"]';
+    for (const [name, markup, field] of pickers) {
+      for (const open of [false, true]) {
+        await put(render(html`<form>${markup}</form>`));
+        const before = await p.evaluate(
+          (x, open) => {
+            const button = document.querySelector<HTMLElement>(x);
+            const trigger = '[role="combobox"], [data-timepicker-toggle], button[aria-expanded]';
+            if (open) document.querySelector<HTMLElement>(`#rp-host :is(${trigger})`)?.click();
+            return {
+              shown: !!button && !button.hidden,
+              open: !!document.querySelector("#rp-host [data-picker-open]"),
+            };
+          },
+          hook,
+          open,
+        );
+        await p.$eval(hook, (el) => (el as HTMLElement).click());
+        await pause(30);
+        const after = await p.evaluate(
+          (x, field) => ({
+            gone: document.querySelector<HTMLElement>(x)!.hidden,
+            open: !!document.querySelector("#rp-host [data-picker-open]"),
+            value: String(new FormData(document.querySelector<HTMLFormElement>("#rp-host form")!).get("rp") ?? ""),
+            focus: document.activeElement?.matches(field) ?? false,
+          }),
+          hook,
+          field,
+        );
+        check(before.shown && before.open === open, `${name}: a filled field shows no ×, or its panel is not as set`);
+        check(
+          after.gone && !after.open && after.value === "" && after.focus,
+          `${name}: after its × (panel ${open ? "open" : "shut"}) ${JSON.stringify(after)}`,
+        );
+      }
+    }
+  });
+}
+
 const R3_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   review3Renames,
   review3Fields,
@@ -31772,10 +37893,29 @@ const R3_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   review3Docs,
   review3J,
   review3S,
+  decidedNames,
+  decidedTyped,
+  decidedSite,
+  decidedApp,
+  decidedFields,
+  decidedData,
+  decidedEditor,
+  decidedOverlays,
+  decidedNav,
+  decidedTouch,
+  decidedClosedField,
+  decidedDateField,
+  decidedFollowUps,
+  decidedHover,
+  decidedOpenPanels,
+  decidedReview,
+  refactorSelection,
+  refactorFlyout,
+  refactorPickers,
 };
 /** The older blocks, by name: each takes the group and skips the pages that are not in it. */
 const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
-  brevilyDesignFixes,
+  downstreamDesignFixes,
   designAsks,
   playbookAsks,
   auditAsks,
@@ -31799,7 +37939,7 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   sectionFiveFixes,
   motionEffects,
   editorMocksA,
-  brevilyAsks,
+  downstreamAsks,
   asks038,
   inputGroupLists,
   selectRefill,
@@ -31828,10 +37968,10 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   uiReviewMarketing,
   uiReviewPickers,
   cssRound,
-  brevilyRound5Nav,
-  brevilyRound5Forms,
-  brevilyRound5Auth,
-  brevilyRound5Display,
+  round5Nav,
+  round5Forms,
+  round5Auth,
+  round5Display,
 };
 const r3Run = (name: string, group: string) =>
   (R3_BLOCKS[name] ?? OLDER_BLOCKS[name] ?? (() => Promise.reject(new Error("no such block"))))(group).catch((e) =>
@@ -32178,7 +38318,8 @@ async function displayRound4(group: string): Promise<void> {
     if (
       !listed.open || !String(listed.focus).includes("shortcuts__filter") ||
       listed.groups.join() !== wantGroups.join() || !listed.rows.includes("Go to the board=g then b") ||
-      !listed.rows.includes("Open the palette=⌘ + K") || !listed.rows.includes("Next / previous card=j or k") ||
+      !listed.rows.some((r) => /^Open the palette=(⌘|Ctrl) K$/.test(r)) ||
+      !listed.rows.includes("Next / previous card=j or k") ||
       listed.rows.filter((r) => r.startsWith("Show keyboard shortcuts")).length !== 1
     ) {
       fail(`shortcuts: ? did not open the grouped list with keys drawn (${JSON.stringify(listed)})`);
@@ -32882,7 +39023,8 @@ for (const group of catalogueGroups) {
         emailFixed: !!q("#cat-em-2")?.closest(".input-group")?.querySelector(
           'input[type=hidden][name="email-domain"][value="acme.com"]',
         ),
-        telCountry: (q('[name="phone-country"]') as HTMLSelectElement)?.value,
+        telCountry: q("#cat-tel-1")?.closest(".input-group")?.querySelector<HTMLSelectElement>('[name="phone-country"]')
+          ?.value,
         telNumber: (q("#cat-tel-1") as HTMLInputElement)?.value,
         urlScheme: (q('[name="website-scheme"]') as HTMLInputElement)?.value,
         urlRest: (q("#cat-url-1") as HTMLInputElement)?.value,
@@ -33172,11 +39314,10 @@ for (const group of catalogueGroups) {
       type: (el as HTMLInputElement).type,
       boxes: el.getClientRects().length,
     }));
-    // It stays a date field so the browser can still check it (the trigger reports for it), and CSS keeps it
-    // off the page: a native date field beside the trigger would be a second control.
+    // The parts are the control: the native date field a page without the script shows is off the page.
     check(
-      dateField.type === "date" && dateField.boxes === 0,
-      `forms: the date half's field stays checkable and out of sight (${JSON.stringify(dateField)})`,
+      dateField.type === "hidden" && dateField.boxes === 0,
+      `forms: the date half's native field stays out of sight (${JSON.stringify(dateField)})`,
     );
     const whole = () => value("#dtp-basic [data-datetime-value]");
     check((await whole()) === "2026-09-20T09:00:00Z", `forms: datetime posts one UTC instant (${await whole()})`);
@@ -33184,10 +39325,13 @@ for (const group of catalogueGroups) {
     const preset = [
       await whole(),
       await value("#dtp-basic-time-value"),
-      await page.$eval("#dtp-basic [data-datepicker-label]", (e) => e.textContent),
+      await page.$$eval(
+        "#dtp-basic [data-datepicker-part]",
+        (all) => all.map((e) => (e as HTMLInputElement).value).join("/"),
+      ),
     ].join("|");
     check(
-      preset === "2026-09-15T09:00:00Z|09:00|15 Sep 2026",
+      preset === "2026-09-15T09:00:00Z|09:00|15/09/2026",
       `forms: "Tomorrow 09:00" preset sets both halves (${preset})`,
     );
     await (await page.$$("#dtp-basic [data-datetime-preset]"))[2].click();
@@ -33202,7 +39346,7 @@ for (const group of catalogueGroups) {
     await page.click("#dtp-form button[type=submit]");
     await pause();
     const dtpError = await page.$eval("#dtp-form", (f) => f.querySelector(".form-field__error")?.textContent);
-    check(dtpError === "Pick a date.", `forms: required datetime asks for the date first (${dtpError})`);
+    check(dtpError === "Enter a date.", `forms: required datetime asks for the date first (${dtpError})`);
 
     // local mode, in a zone with a half-hour offset
     {
@@ -33592,7 +39736,7 @@ for (const group of catalogueGroups) {
 
   await consoleGaps(page, group.id);
   await outsmartFixes(page, group.id);
-  await brevilyDesignFixes(group.id);
+  await downstreamDesignFixes(group.id);
   await designAsks(group.id);
   await playbookAsks(group.id);
   await auditAsks(group.id);
@@ -33616,7 +39760,7 @@ for (const group of catalogueGroups) {
   await sectionFiveFixes(group.id);
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
-  await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
+  await downstreamAsks(group.id).catch((e) => fail(`${group.id}: the downstream asks checks threw: ${e}`));
   await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
   await inputGroupLists(group.id).catch((e) => fail(`${group.id}: the input-group list checks threw: ${e}`));
   await selectRefill(group.id).catch((e) => fail(`${group.id}: the select refill checks threw: ${e}`));
@@ -33645,10 +39789,10 @@ for (const group of catalogueGroups) {
   await uiReviewMarketing(group.id).catch((e) => fail(`${group.id}: the UI review marketing checks threw: ${e}`));
   await uiReviewPickers(group.id).catch((e) => fail(`${group.id}: the pickers review checks threw: ${e}`));
   await cssRound(group.id).catch((e) => fail(`${group.id}: the CSS round checks threw: ${e}`));
-  await brevilyRound5Nav(group.id).catch((e) => fail(`${group.id}: the round 5 navigation checks threw: ${e}`));
-  await brevilyRound5Forms(group.id).catch((e) => fail(`${group.id}: the round 5 forms checks threw: ${e}`));
-  await brevilyRound5Auth(group.id).catch((e) => fail(`${group.id}: the round 5 auth checks threw: ${e}`));
-  await brevilyRound5Display(group.id).catch((e) => fail(`${group.id}: the round 5 display checks threw: ${e}`));
+  await round5Nav(group.id).catch((e) => fail(`${group.id}: the round 5 navigation checks threw: ${e}`));
+  await round5Forms(group.id).catch((e) => fail(`${group.id}: the round 5 forms checks threw: ${e}`));
+  await round5Auth(group.id).catch((e) => fail(`${group.id}: the round 5 auth checks threw: ${e}`));
+  await round5Display(group.id).catch((e) => fail(`${group.id}: the round 5 display checks threw: ${e}`));
   for (const name of Object.keys(R3_BLOCKS)) await r3Run(name, group.id);
 }
 

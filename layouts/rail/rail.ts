@@ -29,6 +29,7 @@ export const RAIL_LAYOUT_LABELS: RailLayoutLabels = {
 };
 
 export type RailItem = {
+  /** The URL the link goes to. */
   href: string;
   /** The link's accessible name and tooltip. Defaults to `label`; the rail shows only the icon, so give one of the two. */
   ariaLabel?: string;
@@ -40,6 +41,7 @@ export type RailItem = {
   label?: string;
   /** A kit icon by name, or markup. */
   icon: IconSlot;
+  /** Marks the current page (`aria-current="page"`); when the item is behind "More", that tab is marked too. */
   active?: boolean;
 };
 
@@ -66,9 +68,11 @@ export type RailTabBar = {
 export type RailLayoutProps = {
   /** One or two characters, or a mark. Hidden on the mobile tab bar. */
   brand?: Html | string;
+  /** The navigation links, in order: down the rail, or along the tab bar on a phone. */
   items: RailItem[];
   /** Pinned to the rail's end (settings, avatar). Hidden on mobile. */
   end?: Html;
+  /** The header across the top of the frame, above the rail and the content; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. */
   header?: Html;
   /**
    * A full-width second row under the header: an announcement or ticker
@@ -76,16 +80,18 @@ export type RailLayoutProps = {
    * the strip instead of widening the page.
    */
   subheader?: Html;
+  /** The page itself, in the `<main>` beside the rail. */
   content: Html;
   /**
    * Under the content, beside the rail (above the tab bar on a phone,
    * which pads it clear of the bar instead of the content).
    */
   footer?: Html;
-  /** @default "fluid" */
+  /** `boxed` caps the content and the footer at `--layout-max-width` and centres them (see {@link LayoutWidth}). @default "fluid" */
   width?: LayoutWidth;
   /** Header is sticky by default. */
   stickyHeader?: boolean;
+  /** The id of the `<main>`, for skip links and swaps. @default "main-content" */
   contentId?: string;
   /**
    * The phone tab bar: labels under the icons, and a "More" tab for what

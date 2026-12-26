@@ -17,7 +17,7 @@ export type BackToTopLabels = {
 export const BACK_TO_TOP_LABELS: BackToTopLabels = { label: "Back to top" };
 
 export type BackToTopProps = {
-  /** @default "back-to-top" */
+  /** The button's `id`. @default "back-to-top" */
   id?: string;
   /** Accessible name (and tooltip) of the button. @default `labels.label`, "Back to top" */
   ariaLabel?: string;
@@ -25,7 +25,7 @@ export type BackToTopProps = {
   labels?: Partial<BackToTopLabels>;
   /** Pixels scrolled before the button appears. @default 600 */
   threshold?: number;
-  /** @default "end" */
+  /** The bottom corner it is fixed to; `end` is the right in a left-to-right page. @default "end" */
   position?: BackToTopPosition;
   /**
    * In flow, always shown (a catalogue, a footer slot) instead of fixed

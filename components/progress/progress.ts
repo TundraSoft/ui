@@ -38,11 +38,11 @@ export const SPINNER_LABELS: SpinnerLabels = { loading: "Loading…" };
 export type ProgressProps = {
   /** How far along, from 0 to `max`. Leave it out for an indeterminate bar. */
   value?: number;
-  /** @default 100 */
+  /** The `value` at which the work is complete. @default 100 */
   max?: number;
   /** Status colour of the fill. */
   tone?: ProgressTone;
-  /** @default "md" */
+  /** The bar's thickness. @default "md" */
   size?: ProgressSize;
   /** Visible label, above the bar (beside it with `inline`). It names the bar. */
   label?: string;
@@ -139,7 +139,7 @@ export function Progress(props: ProgressProps): Html {
 export type ProgressRingProps = {
   /** How far along, from 0 to `max`. Leave it out for an indeterminate ring. */
   value?: number;
-  /** @default 100 */
+  /** The `value` at which the work is complete. @default 100 */
   max?: number;
   /** Status colour of the arc. */
   tone?: ProgressTone;
@@ -234,9 +234,9 @@ export function ProgressRing(props: ProgressRingProps): Html {
 export type MeterProps = {
   /** The measurement, from `min` to `max`. */
   value: number;
-  /** @default 0 */
+  /** The lowest end of the range. @default 0 */
   min?: number;
-  /** @default 100 */
+  /** The highest end of the range. @default 100 */
   max?: number;
   /** Below this the value is in the low part of the range. */
   low?: number;
@@ -249,7 +249,7 @@ export type MeterProps = {
    * `high` and `optimum` every value is good.
    */
   optimum?: number;
-  /** @default "md" */
+  /** The gauge's thickness. @default "md" */
   size?: ProgressSize;
   /** Visible label, above the gauge (beside it with `inline`). It names the gauge. */
   label?: string;
@@ -315,7 +315,7 @@ export function Meter(props: MeterProps): Html {
 export type SpinnerSize = ControlSize;
 
 export type SpinnerProps = {
-  /** @default "md" */
+  /** The ring's diameter: `sm` 1rem, `md` 1.5rem, `lg` 2.5rem. @default "md" */
   size?: SpinnerSize;
   /** The spinner's accessible name (it has no visible text) — say what is loading. @default `labels.loading` */
   ariaLabel?: string;

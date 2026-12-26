@@ -39,7 +39,8 @@ SortableHandle(props: SortableHandleProps): Html
 The drag handle on its own — a real `<button type="button">` with a grip
 icon — for an item you build yourself (a table row's first cell). It is
 script-only (`js-only`): a page without the script cannot drag, so it
-shows no handle. Only the handle sets `touch-action: none`, so a finger
+shows no handle. Move up and Move down buttons come with it (see
+`moveButtons`). Only the handle sets `touch-action: none`, so a finger
 anywhere else on the row still scrolls the page.
 
 ### `SortableList`
@@ -56,15 +57,19 @@ From the keyboard: focus a handle, Space or Enter lifts, the arrow keys
 move (Home / End jump), Space or Enter drops, Escape puts it back — each
 step announced through a polite live region in the wording of `labels`.
 A click on a handle lifts and drops the same way, which is how voice
-control and a screen reader's virtual cursor reach it.
+control and a screen reader's virtual cursor reach it. By a tap or a
+click: each item's Move up and Move down buttons (`moveButtons`).
 
 The order reaches the server as plain form fields: every item holds a
 hidden `<input name>` (default `order`), so the submitted values arrive
 in DOM order — put the list in a form (or point `form` at one) and read
-them with [`sortableOrder`](#sortableorder). `sortable:change` (`detail: { ids, id,
-from, to }`) fires on the list after a drop that changed the order;
-`autosubmit` submits the form then. With `fallback`, a page without the
-script gets Move up / Move down submit buttons instead of handles.
+them with [`sortableOrder`](#sortableorder). `sortable:change` (`detail: { id,
+from, to, fromIndex, toIndex, ids }`) fires on the list after a drop that
+changed the order: `from` and `to` are both the list's own id, `fromIndex`
+and `toIndex` the item's place before and after, `ids` the whole new
+order. It is cancelable: `preventDefault()` puts the item back.
+`autosubmit` submits the form after it, unless it was cancelled. With `fallback`, the Move
+up and Move down buttons also work on a page without the script.
 Supports `vertical`, `horizontal` and `grid` (see
 [`SortableOrientation`](#sortableorientation)). For table rows use [`sortableAttrs`](#sortableattrs),
 [`sortableItemAttrs`](#sortableitemattrs) and [`SortableHandle`](#sortablehandle).
@@ -76,9 +81,9 @@ sortableOrder(body: FormData | URLSearchParams | Readonly<Record<string, unknown
 ```
 
 The order a sortable posted, for a handler: the `name` values in the
-order they arrived (DOM order), with a no-script Move up / Move down
-button (`<name>-up` / `<name>-down`, see `SortableList({ fallback })`)
-applied when one of them submitted the form. Takes a `FormData`, a
+order they arrived (DOM order), with a Move up / Move down button a page
+without the script submitted (`<name>-up` / `<name>-down`, see `SortableList({ fallback })`)
+applied. Takes a `FormData`, a
 `URLSearchParams` or a parsed body object whose repeated field is an
 array (a single value may be a plain string).
 
@@ -110,8 +115,10 @@ Every piece of text the sortable speaks or shows, for translation.
 | `moved` | `string` | yes | `"{item} moved to position {position} of {total}."` | Announced after each arrow-key move. |
 | `dropped` | `string` | yes | `"{item} dropped at position {position} of {total}."` | Announced when the item is dropped, by key or pointer. |
 | `cancelled` | `string` | yes | `"Reorder cancelled. {item} is back at position {position} of {total}."` | Announced when Escape (or focus leaving) puts the item back, a drag too. |
-| `moveUp` | `string` | yes | `"Move {item} up"` | Accessible name of the no-script "move up" submit button. |
-| `moveDown` | `string` | yes | `"Move {item} down"` | Accessible name of the no-script "move down" submit button. |
+| `moveUp` | `string` | yes | `"Move {item} up"` | Accessible name of an item's "one place up" button in a vertical list. |
+| `moveDown` | `string` | yes | `"Move {item} down"` | Accessible name of its "one place down" button. |
+| `moveBack` | `string` | yes | `"Move {item} back"` | The same button in a row or a grid, where one place back is not up. |
+| `moveForward` | `string` | yes | `"Move {item} forward"` | The other one in a row or a grid. |
 
 ### `SortableOptions`
 
@@ -133,7 +140,9 @@ Every piece of text the sortable speaks or shows, for translation.
 | `name` | `string` |  | `"order"` | Name of the hidden order input. |
 | `form` | `string` |  |  | `form` attribute of the hidden input: the id of a form elsewhere on the page. |
 | `disabled` | `boolean` |  |  | The handle cannot be pressed or focused (its container is `disabled`). |
-| `labels` | `Partial<Pick<SortableLabels, "handle">>` |  |  | Wording of the handle's accessible name (see [`SortableLabels`](#sortablelabels)). |
+| `moveButtons` | `boolean` |  | `true` | "Move up" and "Move down" buttons beside the handle, so the item can be moved with a tap or a click and not only by dragging it (WCAG 2.5.7). They move it the way the keyboard does and are disabled at the ends. |
+| `orientation` | `SortableOrientation` |  | `"vertical"` | The container's orientation: in a row or a grid the buttons point sideways. |
+| `labels` | `Partial<Pick<SortableLabels, "handle" \| "moveUp" \| "moveDown" \| "moveBack" \| "moveForward">>` |  |  | Wording of the handle's and the buttons' accessible names (see [`SortableLabels`](#sortablelabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the button. |
 
 ### `SortableItem`
@@ -155,13 +164,14 @@ Every piece of text the sortable speaks or shows, for translation.
 | `form` | `string` |  |  | The id of the form the order belongs to, when the list is not inside it (`form` attribute on the hidden inputs and the fallback buttons). |
 | `orientation` | `SortableOrientation` |  | `"vertical"` | How the items flow — see [`SortableOrientation`](#sortableorientation). |
 | `handle` | `boolean` |  |  | A grip button per item (default). `false`: the whole item drags — by mouse at once, by touch after a short press-and-hold so a swipe still scrolls — and the item itself takes focus for the keyboard. |
-| `fallback` | `boolean` |  |  | Move up / Move down submit buttons per item for a page without the script, named `<name>-up` / `<name>-down` with the item's id as value ([`sortableOrder`](#sortableorder) applies them). Hidden once the script runs. |
+| `moveButtons` | `boolean` |  | `true` | "Move up" and "Move down" buttons on every item, so it can be moved with a tap or a click and not only by dragging it (WCAG 2.5.7). They move it the way the keyboard does (`sortable:change`, `autosubmit`) and are disabled at the ends. |
+| `fallback` | `boolean` |  |  | Make those buttons work on a page without the script: submit buttons named `<name>-up` / `<name>-down` with the item's id as value ([`sortableOrder`](#sortableorder) applies them). With `moveButtons: false` they show on such a page only. |
 | `autosubmit` | `boolean` |  |  | After a drop that changed the order, submit the form (`requestSubmit()`). |
 | `disabled` | `boolean` |  |  | Nothing drags; the handles are disabled. The order still posts. |
 | `lift` | `boolean` |  |  | Drag lift: the picked-up item grows and hangs from where it is held (see [`SortableOptions.lift`](#sortableoptions)). |
 | `ariaLabel` | `string` |  |  | Names the list when no visible heading does. |
 | `labelledBy` | `string` |  |  | Id of the element that labels the list. |
-| `labels` | `Partial<SortableLabels>` |  |  | Wording of handles, announcements and the fallback buttons, any subset replaced (see [`SortableLabels`](#sortablelabels)). |
+| `labels` | `Partial<SortableLabels>` |  |  | Wording of handles, announcements and the move buttons, any subset replaced (see [`SortableLabels`](#sortablelabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<ol>`. |
 
 ## Constants
@@ -174,7 +184,7 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 
 ### A checklist whose order is a form field
 
-Put the list in a `<form>` (or point `form` at one): every item carries a hidden `order` input, so the values arrive in DOM order — `sortableOrder(body)` reads them in a handler and also applies a no-script Move up / Move down press (`fallback`).
+Put the list in a `<form>` (or point `form` at one): every item carries a hidden `order` input, so the values arrive in DOM order — `sortableOrder(body)` reads them in a handler and also applies a Move up / Move down press from a page without the script (`fallback`; with the script those buttons move the item in place).
 
 ```ts
 SortableList({
@@ -198,11 +208,11 @@ SortableList({
     </button>
     <span class="sortable__content">Write the brief</span>
     <input type="hidden" name="order" value="brief" form="checklist-form" data-sortable-value="">
-    <span class="sortable__fallback">
-      <button type="submit" class="btn btn--ghost btn--sm btn--icon" name="order-up" value="brief" form="checklist-form" aria-label="Move Write the brief up" disabled="">
+    <span class="sortable__moves">
+      <button class="btn btn--ghost btn--sm btn--icon" type="submit" id="checklist-move-brief-up" name="order-up" value="brief" form="checklist-form" aria-label="Move Write the brief up" data-sortable-move="up" disabled="">
         <svg width="14" height="14" …>…</svg>
       </button>
-      <button type="submit" class="btn btn--ghost btn--sm btn--icon" name="order-down" value="brief" form="checklist-form" aria-label="Move Write the brief down">
+      <button class="btn btn--ghost btn--sm btn--icon" type="submit" id="checklist-move-brief-down" name="order-down" value="brief" form="checklist-form" aria-label="Move Write the brief down" data-sortable-move="down">
         <svg width="14" height="14" …>…</svg>
       </button>
     </span>
@@ -213,11 +223,11 @@ SortableList({
     </button>
     <span class="sortable__content">Design review</span>
     <input type="hidden" name="order" value="review" form="checklist-form" data-sortable-value="">
-    <span class="sortable__fallback">
-      <button type="submit" class="btn btn--ghost btn--sm btn--icon" name="order-up" value="review" form="checklist-form" aria-label="Move Design review up">
+    <span class="sortable__moves">
+      <button class="btn btn--ghost btn--sm btn--icon" type="submit" id="checklist-move-review-up" name="order-up" value="review" form="checklist-form" aria-label="Move Design review up" data-sortable-move="up">
         <svg width="14" height="14" …>…</svg>
       </button>
-      <button type="submit" class="btn btn--ghost btn--sm btn--icon" name="order-down" value="review" form="checklist-form" aria-label="Move Design review down">
+      <button class="btn btn--ghost btn--sm btn--icon" type="submit" id="checklist-move-review-down" name="order-down" value="review" form="checklist-form" aria-label="Move Design review down" data-sortable-move="down">
         <svg width="14" height="14" …>…</svg>
       </button>
     </span>
@@ -228,11 +238,11 @@ SortableList({
     </button>
     <span class="sortable__content">Launch</span>
     <input type="hidden" name="order" value="launch" form="checklist-form" data-sortable-value="">
-    <span class="sortable__fallback">
-      <button type="submit" class="btn btn--ghost btn--sm btn--icon" name="order-up" value="launch" form="checklist-form" aria-label="Move Launch up">
+    <span class="sortable__moves">
+      <button class="btn btn--ghost btn--sm btn--icon" type="submit" id="checklist-move-launch-up" name="order-up" value="launch" form="checklist-form" aria-label="Move Launch up" data-sortable-move="up">
         <svg width="14" height="14" …>…</svg>
       </button>
-      <button type="submit" class="btn btn--ghost btn--sm btn--icon" name="order-down" value="launch" form="checklist-form" aria-label="Move Launch down" disabled="">
+      <button class="btn btn--ghost btn--sm btn--icon" type="submit" id="checklist-move-launch-down" name="order-down" value="launch" form="checklist-form" aria-label="Move Launch down" data-sortable-move="down" disabled="">
         <svg width="14" height="14" …>…</svg>
       </button>
     </span>
@@ -266,6 +276,14 @@ SortableList({
     </button>
     <span class="sortable__content">Freeze the branch</span>
     <input type="hidden" name="step" value="freeze" data-sortable-value="">
+    <span class="sortable__moves js-only">
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-move-freeze-up" aria-label="Move Freeze the branch up" data-sortable-move="up" disabled="">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-move-freeze-down" aria-label="Move Freeze the branch down" data-sortable-move="down">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </li>
   <li class="sortable__item" data-sortable-item="suites" data-sortable-label="Run the suites">
     <button type="button" class="sortable__handle js-only" id="release-handle-suites" data-sortable-handle="" aria-label="Reorder Run the suites">
@@ -273,6 +291,14 @@ SortableList({
     </button>
     <span class="sortable__content">Run the suites</span>
     <input type="hidden" name="step" value="suites" data-sortable-value="">
+    <span class="sortable__moves js-only">
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-move-suites-up" aria-label="Move Run the suites up" data-sortable-move="up">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-move-suites-down" aria-label="Move Run the suites down" data-sortable-move="down">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </li>
   <li class="sortable__item" data-sortable-item="notes" data-sortable-label="Write the notes">
     <button type="button" class="sortable__handle js-only" id="release-handle-notes" data-sortable-handle="" aria-label="Reorder Write the notes">
@@ -280,13 +306,21 @@ SortableList({
     </button>
     <span class="sortable__content">Write the notes</span>
     <input type="hidden" name="step" value="notes" data-sortable-value="">
+    <span class="sortable__moves js-only">
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-move-notes-up" aria-label="Move Write the notes up" data-sortable-move="up">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-move-notes-down" aria-label="Move Write the notes down" data-sortable-move="down" disabled="">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </li>
 </ol>
 ```
 
 ### Dashboard tiles that save as they are dropped
 
-`autosubmit` calls `requestSubmit()` on the form after a drop that changed the order; with `data-action` on that form rAPId swaps the reply in. `sortable:change` (`detail: { ids, id, from, to }`) fires either way.
+`autosubmit` calls `requestSubmit()` on the form after a drop that changed the order; with `data-action` on that form rAPId swaps the reply in. `sortable:change` (`detail: { id, from, to, fromIndex, toIndex, ids }`) fires either way, and cancelling it puts the item back and submits nothing.
 
 ```ts
 SortableList({
@@ -313,6 +347,14 @@ SortableList({
     </button>
     <span class="sortable__content">Revenue</span>
     <input type="hidden" name="tile" value="revenue" form="tiles-form" data-sortable-value="">
+    <span class="sortable__moves sortable__moves--sideways js-only">
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-revenue-up" aria-label="Move Revenue back" data-sortable-move="up" disabled="">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-revenue-down" aria-label="Move Revenue forward" data-sortable-move="down">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </li>
   <li class="sortable__item" data-sortable-item="signups" data-sortable-label="Signups">
     <button type="button" class="sortable__handle js-only" id="tiles-handle-signups" data-sortable-handle="" aria-label="Reorder Signups">
@@ -320,6 +362,14 @@ SortableList({
     </button>
     <span class="sortable__content">Signups</span>
     <input type="hidden" name="tile" value="signups" form="tiles-form" data-sortable-value="">
+    <span class="sortable__moves sortable__moves--sideways js-only">
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-signups-up" aria-label="Move Signups back" data-sortable-move="up">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-signups-down" aria-label="Move Signups forward" data-sortable-move="down">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </li>
   <li class="sortable__item" data-sortable-item="churn" data-sortable-label="Churn">
     <button type="button" class="sortable__handle js-only" id="tiles-handle-churn" data-sortable-handle="" aria-label="Reorder Churn">
@@ -327,6 +377,14 @@ SortableList({
     </button>
     <span class="sortable__content">Churn</span>
     <input type="hidden" name="tile" value="churn" form="tiles-form" data-sortable-value="">
+    <span class="sortable__moves sortable__moves--sideways js-only">
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-churn-up" aria-label="Move Churn back" data-sortable-move="up">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-churn-down" aria-label="Move Churn forward" data-sortable-move="down">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </li>
   <li class="sortable__item" data-sortable-item="uptime" data-sortable-label="Uptime">
     <button type="button" class="sortable__handle js-only" id="tiles-handle-uptime" data-sortable-handle="" aria-label="Reorder Uptime">
@@ -334,6 +392,14 @@ SortableList({
     </button>
     <span class="sortable__content">Uptime</span>
     <input type="hidden" name="tile" value="uptime" form="tiles-form" data-sortable-value="">
+    <span class="sortable__moves sortable__moves--sideways js-only">
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-uptime-up" aria-label="Move Uptime back" data-sortable-move="up">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+      <button class="btn btn--ghost btn--sm btn--icon" type="button" id="tiles-move-uptime-down" aria-label="Move Uptime forward" data-sortable-move="down" disabled="">
+        <svg width="14" height="14" …>…</svg>
+      </button>
+    </span>
   </li>
 </ol>
 ```
@@ -391,6 +457,14 @@ DataTable<Step>({
               <svg width="16" height="16" …>…</svg>
             </button>
             <input type="hidden" name="order" value="freeze" form="release-steps-form" data-sortable-value="">
+            <span class="sortable__moves js-only">
+              <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-steps-handle-freeze-up" aria-label="Move Freeze the branch up" data-sortable-move="up">
+                <svg width="14" height="14" …>…</svg>
+              </button>
+              <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-steps-handle-freeze-down" aria-label="Move Freeze the branch down" data-sortable-move="down">
+                <svg width="14" height="14" …>…</svg>
+              </button>
+            </span>
           </td>
           <td class="">Freeze the branch</td>
           <td class="">Ada</td>
@@ -401,6 +475,14 @@ DataTable<Step>({
               <svg width="16" height="16" …>…</svg>
             </button>
             <input type="hidden" name="order" value="migrate" form="release-steps-form" data-sortable-value="">
+            <span class="sortable__moves js-only">
+              <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-steps-handle-migrate-up" aria-label="Move Run the migration up" data-sortable-move="up">
+                <svg width="14" height="14" …>…</svg>
+              </button>
+              <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-steps-handle-migrate-down" aria-label="Move Run the migration down" data-sortable-move="down">
+                <svg width="14" height="14" …>…</svg>
+              </button>
+            </span>
           </td>
           <td class="">Run the migration</td>
           <td class="">Grace</td>
@@ -411,6 +493,14 @@ DataTable<Step>({
               <svg width="16" height="16" …>…</svg>
             </button>
             <input type="hidden" name="order" value="announce" form="release-steps-form" data-sortable-value="">
+            <span class="sortable__moves js-only">
+              <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-steps-handle-announce-up" aria-label="Move Announce up" data-sortable-move="up">
+                <svg width="14" height="14" …>…</svg>
+              </button>
+              <button class="btn btn--ghost btn--sm btn--icon" type="button" id="release-steps-handle-announce-down" aria-label="Move Announce down" data-sortable-move="down">
+                <svg width="14" height="14" …>…</svg>
+              </button>
+            </span>
           </td>
           <td class="">Announce</td>
           <td class="">Margaret</td>
@@ -425,16 +515,16 @@ DataTable<Step>({
 
 Classes defined by `components/sortable/sortable.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.sortable`, `.sortable--grid`, `.sortable--horizontal`, `.sortable--whole`, `.sortable__content`, `.sortable__fallback`, `.sortable__handle`, `.sortable__item`
+`.btn`, `.is-dragging`, `.js`, `.sortable`, `.sortable--grid`, `.sortable--horizontal`, `.sortable--whole`, `.sortable__content`, `.sortable__handle`, `.sortable__item`, `.sortable__moves`, `.sortable__moves--no-script`, `.sortable__moves--sideways`
 
 ## Behaviour
 
 `components/sortable/sortable.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-label-cancelled`, `data-label-dropped`, `data-label-instructions`, `data-label-lifted`, `data-label-moved`, `data-sortable`, `data-sortable-active`, `data-sortable-autosubmit`, `data-sortable-disabled`, `data-sortable-dragging`, `data-sortable-grab`, `data-sortable-handle`, `data-sortable-help`, `data-sortable-ignore`, `data-sortable-item`, `data-sortable-label`, `data-sortable-lift`, `data-sortable-lifted`, `data-sortable-orientation`, `data-sortable-ready`, `data-sortable-settling`, `data-sortable-value`.
+Attributes it reads or writes: `data-label-cancelled`, `data-label-dropped`, `data-label-instructions`, `data-label-lifted`, `data-label-moved`, `data-sortable`, `data-sortable-active`, `data-sortable-autosubmit`, `data-sortable-disabled`, `data-sortable-grab`, `data-sortable-handle`, `data-sortable-help`, `data-sortable-ignore`, `data-sortable-item`, `data-sortable-label`, `data-sortable-lift`, `data-sortable-lifted`, `data-sortable-move`, `data-sortable-orientation`, `data-sortable-ready`, `data-sortable-settling`, `data-sortable-value`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
-| `sortable:change` |  | `ids`, `id`, `from`, `to` | on the container when an item has a new place |
+| `sortable:change` | yes | `id`, `from`, `to`, `fromIndex`, `toIndex`, `ids` | on the container when an item has a new place; cancelled, it goes back |

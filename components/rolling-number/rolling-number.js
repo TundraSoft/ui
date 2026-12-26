@@ -6,7 +6,7 @@
  * re-formats with the same Intl options (`data-format`, `data-locale`, else `<html lang>`),
  * keeps the columns of unchanged positions and rolls the changed ones;
  * the whole number pops once. New values come from `data-value` changing,
- * `uiRolling.set(el, n)`, a `rapid:push` on `data-live-channel` (the field
+ * `uiRollingNumber.set(el, n)`, a `rapid:push` on `data-live-channel` (the field
  * `data-live-key`), or a swap that brings in a RollingNumber with the same
  * id — it starts from the value the old one showed.
  *
@@ -225,5 +225,5 @@
     });
   });
 
-  globalThis.uiRolling = { set };
+  globalThis.uiRollingNumber = { set };
 })();

@@ -10,12 +10,14 @@ import { UnlockSequence, type UnlockSequenceProps } from "../../components/unloc
 export type AuthSequence = Omit<UnlockSequenceProps, "content" | "brand">;
 
 export type AuthLayoutProps = {
+  /** A name or mark above the card. */
   brand?: string | Html;
   /** The card / form. */
   content: Html;
   /** Marketing copy, testimonial, checklist — shown beside the form on
    * laptop+ when `split` is set; hidden on smaller screens. */
   narrative?: Html;
+  /** Splits the frame from 992px, with `narrative` beside the form; below that the narrative is hidden. */
   split?: boolean;
   /**
    * Play an unlock sequence around the card (`UnlockSequence`): doors,
@@ -25,7 +27,9 @@ export type AuthLayoutProps = {
    * still.
    */
   sequence?: AuthSequence;
+  /** The id of the `<main>`, for skip links and swaps. @default "main-content" */
   contentId?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

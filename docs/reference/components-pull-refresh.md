@@ -84,14 +84,14 @@ The scroll box's height step (`"self"` only), the `--pull-refresh-height` it set
 | `target` | `string` |  | the content region | CSS selector of the region the refresh replaces (the root's `data-target`). |
 | `action` | `string` |  |  | A GET route that renders the target fresh. With rAPId's runtime the refresh is `rapid.swap(action, target, { swap })`; without an action it is `rapid.refresh(target)`, which re-fetches only a region the runtime swapped in itself (a `data-load` region, say). Without the runtime the Refresh button is a plain link to it. |
 | `swap` | `"outer"` |  | replaces its content | How the reply replaces the target (rAPId's `data-swap`). |
-| `scroll` | `PullRefreshScroll` |  | `"self"` |  |
-| `size` | `PullRefreshSize` |  | `"md"` |  |
+| `scroll` | `PullRefreshScroll` |  | `"self"` | What scrolls; see [`PullRefreshScroll`](#pullrefreshscroll). |
+| `size` | `PullRefreshSize` |  | `"md"` | The most the scroll box grows before it scrolls (`scroll: "self"` only): `sm` 16rem, `md` 24rem, `lg` 36rem. |
 | `title` | `string \| Html` |  |  | A heading beside the Refresh button. |
 | `button` | `boolean` |  | `true` | Render the Refresh button in the head row. `false` when the page has one elsewhere (`PullRefreshButton`) — a refresh must stay reachable from the keyboard and by a screen reader, so never drop it outright. |
 | `threshold` | `number` |  | `64` | The pull, in px, past which letting go refreshes. |
 | `ariaLabel` | `string` |  | `title` when it is text, else `labels.region` | Accessible name of the scroll box (`"self"`). |
 | `labels` | `Partial<PullRefreshLabels>` |  |  | Built-in text; see `PullRefreshLabels`. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and the component's own attributes win. |
 
 ### `PullRefreshButtonProps`
 
@@ -99,8 +99,8 @@ The scroll box's height step (`"self"` only), the `--pull-refresh-height` it set
 | --- | --- | --- | --- | --- |
 | `for` | `string` | yes |  | The `PullRefresh` root id this button refreshes. |
 | `href` | `string` |  |  | A link for the no-JS page (usually the same `action`). Without it the button shows only with JS. |
-| `variant` | `ButtonVariant` |  | `"ghost"` |  |
-| `size` | `ButtonSize` |  | `"sm"` |  |
+| `variant` | `ButtonVariant` |  | `"ghost"` | The button's look. |
+| `size` | `ButtonSize` |  | `"sm"` | The button's size. |
 | `labels` | `Partial<PullRefreshLabels>` |  |  | Built-in text; only `button` is used here. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 

@@ -391,8 +391,8 @@
     if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
       event.stopPropagation();
-      const next = key === "ArrowDown" ? current + 1 : current < 0 ? -1 : current - 1;
-      activate(listbox, options, next, s.field);
+      const next = globalThis.uiListbox.next(options, key === "ArrowDown" ? 1 : -1, current);
+      if (next >= 0) activate(listbox, options, next, s.field);
     } else if ((key === "Enter" || (key === "Tab" && !event.shiftKey)) && current >= 0) {
       event.preventDefault();
       event.stopPropagation();

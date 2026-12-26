@@ -8,6 +8,7 @@ import { FloatingInput, Input } from "../../../components/input/input.ts";
 import { Toast } from "../../../components/toast/toast.ts";
 import { Badge } from "../../../components/badge/badge.ts";
 import { tipAttrs } from "../../../components/tooltip/tooltip.ts";
+import { CsrfField } from "../../../components/form/form.ts";
 import { Icon, type IconName } from "../../../shared/icons.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
@@ -188,6 +189,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           ["Invoice from Northwind", "Your export is ready", "Weekly digest"].map((title, i) =>
             SwipeRow({
               id: `cat-fx-act-${i}`,
+              csrfToken: routes.csrfToken,
               content: Card({ title, body: "Swipe either way.", attrs: { class: "card--flat" } }),
               fullSwipe: true,
               actions: {
@@ -226,7 +228,12 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
                     "data-target": `#cat-fx-fold-${i}`,
                     "data-swap": "outer",
                     ...effectAttrs({ fold: true }),
-                  })}>${Button({ label: "Delete", size: "sm", variant: "ghost", type: "submit" })}</form></li>
+                  })}>${CsrfField({ token: routes.csrfToken })}${Button({
+                    label: "Delete",
+                    size: "sm",
+                    variant: "ghost",
+                    type: "submit",
+                  })}</form></li>
               `
             )
         }</ul>${inert ? html`<template data-demo-fragment="?fx-delete" data-demo-delay="400"></template>` : ""}</div>`,

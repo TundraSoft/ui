@@ -4,9 +4,13 @@ import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 export type FocusLayoutProps = {
   /** Minimal: a logo and an exit link, typically. */
   header?: Html;
+  /** The page itself, in the one centred column. */
   content: Html;
+  /** Under the column, in a `<footer>`. Without it there is no footer. */
   footer?: Html;
+  /** `wide` widens the column from `--layout-focus-width` to `--layout-measure`. @default "narrow" */
   width?: "narrow" | "wide";
+  /** The id of the `<main>`, for skip links and swaps. @default "main-content" */
   contentId?: string;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;

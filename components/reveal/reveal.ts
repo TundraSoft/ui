@@ -19,19 +19,23 @@ export type RevealDelay = "0" | "1" | "2" | "3";
 export type RevealTag = "div" | "section" | "li" | "span";
 
 export type RevealProps = {
+  /** What arrives. */
   content: Html;
-  /** @default "rise" */
+  /** How it arrives (see {@link RevealEffect}). @default "rise" */
   effect?: RevealEffect;
   /** Where a `clip` reveal uncovers from; ignored by the other effects. @default "bottom" */
   from?: RevealFrom;
-  /** @default "0" */
+  /**
+   * How long it waits after it comes into view, in steps of 80 ms. Inside a
+   * staggered group its place in the group decides instead. @default "0"
+   */
   delay?: RevealDelay;
   /**
    * Reveal once and stay (default). `false` hides it again when it
    * scrolls out, so it replays on the way back.
    */
   once?: boolean;
-  /** @default "div" */
+  /** The element it renders as. @default "div" */
   tag?: RevealTag;
   /**
    * Start the block transparent until it is in view. Off by default, so
@@ -41,6 +45,7 @@ export type RevealProps = {
    * they do.) @default false
    */
   hide?: boolean;
+  /** Extra attributes on the element; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -75,7 +80,7 @@ export function Reveal(props: RevealProps): Html {
 export type RevealGroupProps = {
   /** Each item becomes its own `Reveal`. */
   items: Html[];
-  /** @default "rise" */
+  /** How each item arrives. @default "rise" */
   effect?: RevealEffect;
   /** Where each item of a `clip` group uncovers from. @default "bottom" */
   from?: RevealFrom;
@@ -85,6 +90,10 @@ export type RevealGroupProps = {
    * @default true
    */
   stagger?: boolean;
+  /**
+   * Reveals each item once and keeps it; `false` hides it again when it scrolls
+   * out, so it replays. @default true
+   */
   once?: boolean;
   /** Each item starts transparent (see `RevealProps.hide`). @default false */
   hide?: boolean;
@@ -121,16 +130,18 @@ const PARALLAX_FACTOR: Record<ParallaxSpeed, string> = { slow: "0.1", medium: "0
 export type ParallaxDirection = "both" | "down";
 
 export type ParallaxProps = {
+  /** What drifts. */
   content: Html;
-  /** @default "medium" */
+  /** How far it drifts against the scroll (see {@link ParallaxSpeed}). @default "medium" */
   speed?: ParallaxSpeed;
   /**
    * The narrowest viewport, in px, the block drifts at; below it it rests
    * (a picture that sits beside text only from 992px, say).
    */
   minWidth?: number;
-  /** @default "both" */
+  /** Which way it may drift (see {@link ParallaxDirection}). @default "both" */
   direction?: ParallaxDirection;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -188,8 +199,9 @@ export function LazySection(props: LazySectionProps): Html {
 export type ScrollProgressPosition = "top" | "bottom";
 
 export type ScrollProgressProps = {
+  /** The bar's id. */
   id?: string;
-  /** @default "top" */
+  /** Which edge of the screen the bar sits on. @default "top" */
   position?: ScrollProgressPosition;
   /**
    * A selector for the element whose reading the bar tracks — an article.
@@ -197,6 +209,7 @@ export type ScrollProgressProps = {
    * scroll-driven animations draws it with no script at all.
    */
   target?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -240,9 +253,12 @@ export type CountUpProps = {
   value: number;
   /** Where the count starts. @default 0 */
   from?: number;
-  /** @default "base" */
+  /**
+   * How long the count runs once the number is first seen: `fast` 0.6 s, `base`
+   * 1.2 s, `slow` 2 s. @default "base"
+   */
   duration?: CountUpDuration;
-  /** @default "number" */
+  /** How the number is written (see {@link CountUpFormat}). @default "number" */
   format?: CountUpFormat;
   /**
    * `Intl` locale for grouping and currency, in the markup and (as
@@ -255,8 +271,9 @@ export type CountUpProps = {
    * with its cents.
    */
   decimals?: number;
-  /** @default "span" */
+  /** The element it renders as. @default "span" */
   tag?: CountUpTag;
+  /** Extra attributes on the element; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -370,8 +387,9 @@ export const SCROLL_STEPS_LABELS: ScrollStepsLabels = { name: "Steps" };
 export type ScrollStepsProps = {
   /** Required: the step ids derive from it. */
   id: string;
+  /** The steps, in reading order; the first is current to begin with. */
   steps: ScrollStep[];
-  /** @default "md" */
+  /** How tall each step's scroll band is from 768px: 60, 80 or 100 vh for `sm`, `md`, `lg`. @default "md" */
   height?: ScrollStepsHeight;
   /** Which side the stage sits on at ≥ 768. @default "end" */
   stage?: "start" | "end";

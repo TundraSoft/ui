@@ -50,11 +50,11 @@ The text `RailLayout` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `href` | `string` | yes |  |  |
+| `href` | `string` | yes |  | The URL the link goes to. |
 | `ariaLabel` | `string` |  |  | The link's accessible name and tooltip. Defaults to `label`; the rail shows only the icon, so give one of the two. |
 | `label` | `string` |  |  | The words under the icon on the phone tab bar when `tabBar.showLabels` is on (the desktop rail stays icon-only), and in the "More" sheet. Also the link's name when there is no `ariaLabel`. |
 | `icon` | `IconSlot` | yes |  | A kit icon by name, or markup. |
-| `active` | `boolean` |  |  |  |
+| `active` | `boolean` |  |  | Marks the current page (`aria-current="page"`); when the item is behind "More", that tab is marked too. |
 
 ### `RailTabBar`
 
@@ -72,15 +72,15 @@ The phone (< 768px) tab bar.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `brand` | `Html \| string` |  |  | One or two characters, or a mark. Hidden on the mobile tab bar. |
-| `items` | `RailItem[]` | yes |  |  |
+| `items` | `RailItem[]` | yes |  | The navigation links, in order: down the rail, or along the tab bar on a phone. |
 | `end` | `Html` |  |  | Pinned to the rail's end (settings, avatar). Hidden on mobile. |
-| `header` | `Html` |  |  |  |
+| `header` | `Html` |  |  | The header across the top of the frame, above the rail and the content; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. |
 | `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
-| `content` | `Html` | yes |  |  |
+| `content` | `Html` | yes |  | The page itself, in the `<main>` beside the rail. |
 | `footer` | `Html` |  |  | Under the content, beside the rail (above the tab bar on a phone, which pads it clear of the bar instead of the content). |
-| `width` | `LayoutWidth` |  | `"fluid"` |  |
+| `width` | `LayoutWidth` |  | `"fluid"` | `boxed` caps the content and the footer at `--layout-max-width` and centres them (see [`LayoutWidth`](#layoutwidth)). |
 | `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
-| `contentId` | `string` |  |  |  |
+| `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps. |
 | `tabBar` | `RailTabBar` |  |  | The phone tab bar: labels under the icons, and a "More" tab for what does not fit. Without it the bar shows every item, icons only. On a phone the bar sits above the home indicator either way (`env(safe-area-inset-bottom)`, which needs `viewport-fit=cover` in the viewport meta) and its height is `--layout-tabbar-height` on `.layout--rail`, for anything else pinned to the bottom (a form's save bar reads it). |
 | `labels` | `Partial<RailLayoutLabels>` |  |  | Built-in text; see `RailLayoutLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |

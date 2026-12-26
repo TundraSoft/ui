@@ -1,13 +1,14 @@
 /** Catalogue cases for components/like-button — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
 import { LikeButton, type LikeButtonEffect, type LikeButtonSize } from "../../../components/like-button/like-button.ts";
+import { CsrfField } from "../../../components/form/form.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
 const effects: LikeButtonEffect[] = ["liquid", "pop", "burst"];
 const sizes: LikeButtonSize[] = ["sm", "md", "lg"];
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "like-button",
     cases: [
@@ -39,7 +40,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf(
         "pressed · a submit button in a form (posts like=0 to unlike)",
-        html`<form method="post" action="#" class="cluster">${
+        html`<form method="post" action="#" class="cluster">${CsrfField({ token: routes.csrfToken })}${
           LikeButton({ id: "cat-like-pressed", count: 9, pressed: true, shape: "heart" })
         }${LikeButton({ id: "cat-like-form", name: "like", count: 41 })}</form>`,
       ),

@@ -13,6 +13,7 @@ export const SCROLL_SPY_LABELS: ScrollSpyLabels = { name: "On this page" };
 
 /** One link of the spy; `href` is a hash to a section on the page. */
 export type ScrollSpyItem = {
+  /** The link's text. */
   label: string | Html;
   /** `"#section-id"` — the element the link follows and the spy watches. */
   href: string;
@@ -21,7 +22,9 @@ export type ScrollSpyItem = {
 };
 
 export type ScrollSpyProps = {
+  /** The `<nav>`'s id. */
   id: string;
+  /** The links, in page order; their `children` nest under them. */
   items: ScrollSpyItem[];
   /** The nav's accessible name. @default `labels.name` ("On this page") */
   ariaLabel?: string;

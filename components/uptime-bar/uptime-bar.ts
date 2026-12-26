@@ -38,7 +38,7 @@ export type UptimeDay = {
    * when there is no `text`.
    */
   label: string;
-  /** @default "success" */
+  /** The bar's colour; `warning` and `danger` mark an incident day. @default "success" */
   tone?: UptimeTone;
   /** Shorter hover text, when the label is long. */
   text?: string;
@@ -57,6 +57,7 @@ export type UptimeBarProps = {
   ariaLabel?: string;
   /** Captions under the first and last bar: "90 days ago", "Today". */
   start?: string;
+  /** The caption under the last bar. */
   end?: string;
   /** The start caption on a phone, where only the newest half of the bars shows ("45 days ago"). */
   phoneStart?: string;

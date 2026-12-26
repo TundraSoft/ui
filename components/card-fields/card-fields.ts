@@ -30,15 +30,15 @@ export type CardFieldsLabels = {
   expiryFormat: string;
   /** Brand shown beside the number for an Amex prefix. @default "Amex" */
   amex: string;
-  /** @default "Visa" */
+  /** Brand shown beside the number for a Visa prefix. @default "Visa" */
   visa: string;
-  /** @default "Mastercard" */
+  /** Brand shown beside the number for a Mastercard prefix. @default "Mastercard" */
   mastercard: string;
-  /** @default "Discover" */
+  /** Brand shown beside the number for a Discover prefix. @default "Discover" */
   discover: string;
-  /** @default "Diners" */
+  /** Brand shown beside the number for a Diners prefix. @default "Diners" */
   diners: string;
-  /** @default "JCB" */
+  /** Brand shown beside the number for a JCB prefix. @default "JCB" */
   jcb: string;
 };
 
@@ -94,6 +94,7 @@ export type CardFieldsProps = {
    * never echoed back into markup, whatever is passed.
    */
   values?: Partial<Record<"name" | "expiry", string>>;
+  /** Disables every field of the group, so none of them is posted. */
   disabled?: boolean;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;

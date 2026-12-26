@@ -39,14 +39,15 @@ the site's navigation belongs in `Menu` / `Sidebar`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string \| Html` | yes |  |  |
+| `label` | `string \| Html` | yes |  | The row's main text. |
 | `text` | `string \| Html` |  |  | A second, muted line under the label. |
 | `href` | `string` |  |  | Makes the row a link. |
 | `action` | `boolean` |  |  | Makes the row a `<button type="button">` (give it `attrs`); ignored with `href`. |
 | `active` | `boolean` |  |  | The selected row: accent bar and tint (the navigation components' current look), `aria-current="true"`. A ListGroup is a list of rows where one may be selected; for the site's navigation use `Menu` (or a `Sidebar`), which marks the page with `aria-current="page"`. |
 | `disabled` | `boolean` |  |  | Muted and inert (`aria-disabled`; a link loses its href). |
 | `icon` | `IconSlot` |  |  | Leading icon: markup, or an icon by name (built in or registered, drawn at 16px). |
-| `badge` | `Html` |  |  | Trailing badge (a `Badge`, a count). |
+| `badge` | `string \| number \| Html` |  |  | At the row's end: a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. |
+| `badgeTone` | `BadgeTone` |  | `"neutral"` | The tone of a text or number `badge`; an `Html` one keeps its own. |
 | `meta` | `string \| Html` |  |  | Small muted text at the end of the row — a time, a size. |
 | `actions` | `Html` |  |  | Controls at the row's end, beside a whole-row link or button (`href` or `action`): a `Button`, a `Dropdown`, a `CopyButton`. The row then renders as a stretched link: the label is the `<a>` (or `<button>`) and its hit area covers the whole row, hover included, while the actions sit above it and take their own clicks. Nothing interactive is nested inside the link. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. |
@@ -58,11 +59,11 @@ the site's navigation belongs in `Menu` / `Sidebar`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` |  |  |  |
-| `items` | `ListGroupItem[]` | yes |  |  |
-| `variant` | `ListGroupVariant` |  |  |  |
+| `id` | `string` |  |  | The list's `id`, on its root. |
+| `items` | `ListGroupItem[]` | yes |  | The rows, in order. |
+| `variant` | `ListGroupVariant` |  | `"default"` | `flush` drops the outer border and radius, for a list inside a card. |
 | `numbered` | `boolean` |  |  | Renders an `<ol>` with a counter in front of each row. |
-| `size` | `ListGroupSize` |  |  |  |
+| `size` | `ListGroupSize` |  | `"md"` | The rows' size: `sm` has smaller text and padding, `lg` the height of a large control. |
 | `dismissible` | `boolean` |  |  | Every row can be dismissed (shared/js/swipe.js, see `SwipeRow`): drag or flick it sideways past a third of its width — the layer behind it fills in and turns the danger colour — hover it for a × with a mouse, or press Delete on it; it flies off and folds away, and `swipe:dismiss` bubbles from it. With `dismissAction` on a row the dismissal is posted. Without the script the rows are plain rows. |
 | `csrfToken` | `string` |  |  | The CSRF token for the rows' `dismissAction` forms. |
 | `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |

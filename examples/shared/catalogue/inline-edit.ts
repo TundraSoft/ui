@@ -31,7 +31,7 @@ const links: Link[] = [
   { id: "l3", name: "Careers", target: "acme.com/jobs" },
 ];
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "inline-edit",
     cases: [
@@ -41,6 +41,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           <div class="stack">${sizes.map((size) =>
             InlineEdit({
               id: `cat-ie-${size}`,
+              csrfToken: routes.csrfToken,
               name: "title",
               value: sample[size].value,
               ariaLabel: sample[size].name,
@@ -54,6 +55,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "placeholder — an empty value reads as an invitation (#cat-ie-empty)",
         InlineEdit({
           id: "cat-ie-empty",
+          csrfToken: routes.csrfToken,
           name: "tagline",
           ariaLabel: "Tagline",
           placeholder: "Add a tagline",
@@ -64,6 +66,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "multiline — a textarea; Enter adds a line, Ctrl/Cmd+Enter saves (#cat-ie-notes)",
         InlineEdit({
           id: "cat-ie-notes",
+          csrfToken: routes.csrfToken,
           name: "notes",
           label: "Notes",
           multiline: true,
@@ -77,6 +80,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "required, maxLength, inputAttrs — native constraints, reported in the error slot by form.js (#cat-ie-required)",
         InlineEdit({
           id: "cat-ie-required",
+          csrfToken: routes.csrfToken,
           name: "handle",
           label: "Handle",
           value: "acme",
@@ -91,6 +95,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "error from the server — renders open with the message; Cancel goes back to savedValue (#cat-ie-error)",
         InlineEdit({
           id: "cat-ie-error",
+          csrfToken: routes.csrfToken,
           name: "slug",
           ariaLabel: "Slug",
           value: "spring sale",
@@ -104,6 +109,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           `blur ${blur} — focus leaving the editor ${onBlur[blur]} (#cat-ie-blur-${blur})`,
           InlineEdit({
             id: `cat-ie-blur-${blur}`,
+            csrfToken: routes.csrfToken,
             name: "label",
             ariaLabel: `Label, blur ${blur}`,
             value: "Draft",
@@ -125,6 +131,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               render: (row) =>
                 InlineEdit({
                   id: `cat-ie-cell-${row.id}`,
+                  csrfToken: routes.csrfToken,
                   name: "name",
                   value: row.name,
                   ariaLabel: `Name of ${row.target}`,
@@ -146,7 +153,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           label: "Project name",
           value: "Apollo",
           required: true,
-          csrfToken: "catalogue-token",
+          csrfToken: routes.csrfToken ?? "catalogue-token",
           action: "?rename",
           attrs: { "data-action": "?rename", "data-target": "#cat-ie-rapid", "data-swap": "outer" },
           labels: { edit: "Rename {label}", save: "Rename", cancel: "Keep", failed: "The name was not saved." },
@@ -156,6 +163,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "form: false — inside a form: a bare field and buttons, posted by the form around it (#cat-ie-inform in #cat-ie-form)",
         Form({
           id: "cat-ie-form",
+          csrfToken: routes.csrfToken,
           action: "?profile",
           attrs: { class: "stack" },
           content: html`${
@@ -180,7 +188,14 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf(
         "disabled — the value as text, nothing to open (#cat-ie-off)",
-        InlineEdit({ id: "cat-ie-off", name: "plan", ariaLabel: "Plan", value: "Enterprise", disabled: true }),
+        InlineEdit({
+          id: "cat-ie-off",
+          csrfToken: routes.csrfToken,
+          name: "plan",
+          ariaLabel: "Plan",
+          value: "Enterprise",
+          disabled: true,
+        }),
       ),
     ],
   };

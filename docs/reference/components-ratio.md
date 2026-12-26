@@ -35,9 +35,9 @@ A box's shape, width by height — the one vocabulary `Ratio` and `CardMedia` sh
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `ratio` | `RatioValue` |  | `"16x9"` |  |
+| `ratio` | `RatioValue` |  | `"16x9"` | The box's shape, width by height. |
 | `content` | `Html` | yes |  | What fills the box: an iframe, a video, an image. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 

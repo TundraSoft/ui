@@ -68,7 +68,8 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
 - **SidebarLayout** — `header?`, `subheader?`, `sidebar`, `sidebarId`, `content`, `aside?`, `footer?`, `side?`, `width?`
   (`LayoutWidth`), `headerWidth?`, `stickyHeader?`, `drawerToggle?`, `contentId?`, `attrs?`. Renders a `SidebarToggle`
   (class-only, so the sidebar never gets `hidden` and survives a resize) and a backdrop; the root carries
-  `data-layout-drawer="#<sidebarId>"`, and the page under an open drawer does not scroll.
+  `data-layout-drawer="#<sidebarId>"`, and the page under an open drawer does not scroll. `side: "end"` puts the sidebar
+  on the other side, and the drawer then slides in from there.
 - **RailLayout** — `brand?`, `items: RailItem[]` (`href`, `label`, `ariaLabel?`, `icon`, `active`), `end?`, `header?`,
   `subheader?`, `content`, `footer?`, `width?`, `stickyHeader?`, `contentId?`, `tabBar?`. A `footer` sits under the
   content beside the rail; on a phone it is what pads clear of the tab bar. On a phone the rail is a bottom tab bar,

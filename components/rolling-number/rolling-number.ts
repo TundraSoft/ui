@@ -11,6 +11,7 @@ import { inline } from "../../shared/inline.ts";
 export type RollingNumberEffect = "roll" | "odometer";
 
 export type RollingNumberProps = {
+  /** The element's id: a swap that brings in a number with the same id rolls from the value shown before. */
   id?: string;
   /** The number. What the markup prints is this, formatted. */
   value: number;
@@ -32,8 +33,9 @@ export type RollingNumberProps = {
   channel?: string;
   /** With `channel`: the field of the push's data that holds the number. @default "value" */
   key?: string;
-  /** @default "roll" */
+  /** How a changed number moves; see {@link RollingNumberEffect}. @default "roll" */
   effect?: RollingNumberEffect;
+  /** Extra attributes on the number's `<span>`; a `class` merges, and the component's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -41,7 +43,7 @@ export type RollingNumberProps = {
  * A number whose digits roll to a new value instead of snapping: each
  * changed digit turns over in its own column, up when the number grows,
  * down when it shrinks. It changes when its `data-value` attribute does,
- * when `uiRolling.set(el, n)` is called, when a push arrives on its
+ * when `uiRollingNumber.set(el, n)` is called, when a push arrives on its
  * `channel`, or when a swap replaces it with one of the same `id` (it rolls
  * from the value the old one showed). Screen readers read the plain
  * number; the columns are decoration. Without the script, or under

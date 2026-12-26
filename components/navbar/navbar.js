@@ -26,8 +26,9 @@
  * `hidden`, so a window widened after closing it still shows the links):
  * toggle.js opens it, uiLayer closes it on Escape; here a press outside the bar
  * or a pick of a link (or a `[data-action]`) inside it closes it too — the
- * page may stay (a fragment link, a rAPId swap) — and so does the window
- * growing past the phone width.
+ * page may stay (a fragment link, a rAPId swap) — and so do focus leaving it
+ * (not for its toggle, nor for a panel or a dialog opened from it) and the
+ * window growing past the phone width.
  *
  * Opt-ins, each set up per bar through uiInit: `data-navbar-scroll`
  * (`shadow`: data-navbar-scrolled where the browser has no scroll-driven
@@ -203,7 +204,26 @@
       const item = itemOf(owner);
       return !item || item.contains(target) || target.contains(item);
     });
+    if (!(target instanceof Element)) return;
+    document.querySelectorAll(".navbar__nav.is-open").forEach((menu) => {
+      if (!staysOpen(menu, target)) closeMenu(menu);
+    });
   });
+
+  /**
+   * Whether the open phone menu keeps while `target` has focus: it is in the
+   * menu or around it, is the menu's toggle, sits in a panel opened from the
+   * menu, or in a dialog over the page (focus comes back from there).
+   */
+  function staysOpen(menu, target) {
+    if (menu.contains(target) || target.contains(menu)) return true;
+    const toggle = target.closest("[data-toggle]");
+    if (toggle && globalThis.uiFind(toggle.getAttribute("data-toggle")) === menu) return true;
+    const dialog = target.closest("dialog:modal");
+    if (dialog && !dialog.contains(menu)) return true;
+    const from = globalThis.uiLayer.triggerOf(target);
+    return Boolean(from && menu.contains(from));
+  }
 
   // Escape in an open panel closes that panel before anything else hears
   // it: the capture phase runs ahead of toggle.js, which would otherwise

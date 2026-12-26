@@ -1,17 +1,25 @@
 /**
  * The demo site's map: every page, where it sits in the sidebar, and what
- * it says about itself. The sidebar is the site's only navigation, so this
- * file is the whole information architecture — groups, the sub-groups
+ * it says about itself. The sidebar and the ⌘K palette (the same pages, read
+ * from the sidebar's menu) are the site's only navigation, so this file is the whole information architecture — groups, the sub-groups
  * inside them, and the leaves (one page each). `build-demo.ts` throws when
  * a catalogued component is missing here or listed twice, so a new
  * component cannot ship without a page.
  */
+import type { Html } from "@tundralibs/rapid/ui";
+import type { CommandItem } from "../../../components/command/command.ts";
 import type { MenuItem } from "../../../components/menu/menu.ts";
 import { Icon, type IconName } from "../../../shared/icons.ts";
 import type { LayoutName } from "../../shared/layout-samples.ts";
 
 /** One component's page: its sidebar label, icon and one-line summary. */
-export type ComponentInfo = { label: string; icon: IconName; blurb: string };
+export type ComponentInfo = {
+  label: string;
+  icon: IconName;
+  blurb: string;
+  /** Other names people know it by; the palette finds the page by them (and by its file name). */
+  keywords?: string[];
+};
 
 export const COMPONENTS: Record<string, ComponentInfo> = {
   // Forms
@@ -34,6 +42,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   otp: {
     label: "One-time code",
     icon: "lock",
+    keywords: ["otp", "pin", "verification"],
     blurb: "Cells that advance as you type, spread a pasted or autofilled code, and can submit when full.",
   },
   "card-fields": {
@@ -44,6 +53,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   dropzone: {
     label: "Dropzone",
     icon: "upload",
+    keywords: ["upload"],
     blurb: "File upload over a native input, with per-file progress, done and error rows.",
   },
   "file-input": {
@@ -59,22 +69,26 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   editor: {
     label: "Editor",
     icon: "heading",
+    keywords: ["rich text", "markdown", "wysiwyg"],
     blurb: "Markdown or rich-text editing: a toolbar that toggles, a server-rendered preview, tables, uploads.",
   },
   select: {
     label: "Select",
     icon: "chevronDown",
+    keywords: ["dropdown"],
     blurb: "A searchable listbox over a native select, which keeps submitting the value with or without script.",
   },
   combobox: {
     label: "Combobox",
     icon: "search",
+    keywords: ["typeahead", "autocomplete", "tags"],
     blurb:
       "Type-ahead single or multiple choice, filtered in the page or by the server — creatable, and as a free-text tag field (`tags`).",
   },
   choice: {
     label: "Checkbox & radio",
     icon: "check",
+    keywords: ["checkbox", "radio"],
     blurb: "Checkboxes, radios and groups of them, with hints, errors, an indeterminate state and select-all.",
   },
   "choice-card": {
@@ -85,11 +99,13 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   switch: {
     label: "Switch",
     icon: "plug",
+    keywords: ["toggle"],
     blurb: "An on/off checkbox drawn as a switch, with a hint and state words.",
   },
   segmented: {
     label: "Segmented control",
     icon: "columns",
+    keywords: ["button group"],
     blurb: "A radio group drawn as one control, with a thumb that slides to the checked option.",
   },
   slider: {
@@ -111,7 +127,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     label: "Date picker",
     icon: "calendar",
     blurb:
-      "Single dates, ranges or whole ISO weeks, month and year navigation, presets — in the page or driven by the server.",
+      "A date or a range, typed or picked; whole ISO weeks; month and year navigation, presets — in the page or driven by the server.",
   },
   monthpicker: {
     label: "Month & year pickers",
@@ -121,7 +137,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   timepicker: {
     label: "Time picker",
     icon: "clock",
-    blurb: "Typeable hour and minute segments with a list of slots and a time zone chip.",
+    blurb: "Typeable hour and minute parts with a list of slots and a time zone chip.",
   },
   datetimepicker: {
     label: "Date & time picker",
@@ -147,6 +163,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   "data-table": {
     label: "Data table",
     icon: "table",
+    keywords: ["grid"],
     blurb: "Dense tables with sticky headers, sorting, selection with a bulk bar, row actions and grouping.",
   },
   explorer: {
@@ -171,11 +188,17 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "edit",
     blurb: "Click-to-edit text that is a small form underneath: saves in place, cancels with Escape.",
   },
-  badge: { label: "Badge & chip", icon: "tag", blurb: "Status labels, dots, counts and removable chips." },
+  badge: {
+    label: "Badge & chip",
+    icon: "tag",
+    keywords: ["chip", "tag", "pill"],
+    blurb: "Status labels, dots, counts and removable chips.",
+  },
   avatar: { label: "Avatar", icon: "user", blurb: "Pictures or initials, in sizes, stacks and with a presence dot." },
   stat: {
     label: "Stat",
     icon: "coin",
+    keywords: ["kpi", "metric"],
     blurb: "A metric with a trend, an icon, a note and a sparkline; can link to the list behind it.",
   },
   "description-list": {
@@ -193,12 +216,19 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   empty: {
     label: "Empty state",
     icon: "folder",
+    keywords: ["blank state"],
     blurb: "What a region says when there is nothing to show — or when loading it failed.",
   },
-  skeleton: { label: "Skeleton", icon: "image", blurb: "Placeholders shaped like the content that is on its way." },
+  skeleton: {
+    label: "Skeleton",
+    icon: "image",
+    keywords: ["placeholder", "loading"],
+    blurb: "Placeholders shaped like the content that is on its way.",
+  },
   progress: {
     label: "Progress & spinner",
     icon: "refresh",
+    keywords: ["spinner", "meter"],
     blurb: "Bars and rings for work in flight, known or unknown in length, a meter for measurements, and a spinner.",
   },
   "live-feed": {
@@ -253,9 +283,15 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   collapsible: {
     label: "Collapsible & accordion",
     icon: "chevronDown",
+    keywords: ["accordion", "disclosure", "faq"],
     blurb: "Disclosure on details/summary — works without JS — alone or as an accordion; a deep link opens a row.",
   },
-  wizard: { label: "Wizard", icon: "chevronsRight", blurb: "Numbered steps with done, current and pending states." },
+  wizard: {
+    label: "Wizard",
+    icon: "chevronsRight",
+    keywords: ["stepper", "steps"],
+    blurb: "Numbered steps with done, current and pending states.",
+  },
   prose: { label: "Prose", icon: "alignLeft", blurb: "Long-form typography for content you did not mark up yourself." },
   code: {
     label: "Code block",
@@ -286,6 +322,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   command: {
     label: "Command palette",
     icon: "search",
+    keywords: ["search"],
     blurb: "Search-to-act: a ⌘K palette, local or server-filtered.",
   },
   scrollspy: { label: "Scroll spy", icon: "eye", blurb: "Highlights the link for the section being read." },
@@ -311,7 +348,12 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     blurb: "Every variant and size, icons, loading, button groups and a copy button.",
   },
   toggle: { label: "Toggle", icon: "check", blurb: "Pressed/unpressed buttons, alone or in a group." },
-  fab: { label: "Floating action button", icon: "plus", blurb: "The page's main action, pinned to a corner." },
+  fab: {
+    label: "Floating action button",
+    icon: "plus",
+    keywords: ["floating action button"],
+    blurb: "The page's main action, pinned to a corner.",
+  },
   effects: {
     label: "Effects",
     icon: "star",
@@ -415,7 +457,12 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     blurb: "A right-click, long-press or Shift+F10 menu placed at the pointer.",
   },
   popover: { label: "Popover", icon: "info", blurb: "A panel anchored to a trigger, which flips to stay on screen." },
-  tooltip: { label: "Tooltip", icon: "help", blurb: "A short label on hover and focus, on any side." },
+  tooltip: {
+    label: "Tooltip",
+    icon: "help",
+    keywords: ["hint"],
+    blurb: "A short label on hover and focus, on any side.",
+  },
   // Feedback
   alert: {
     label: "Alert",
@@ -425,6 +472,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   toast: {
     label: "Toast",
     icon: "bell",
+    keywords: ["snackbar", "notification"],
     blurb: "Transient messages, from the page or from the server, in six positions.",
   },
   banner: { label: "Banner", icon: "info", blurb: "A page-wide notice at the top, dismissible." },
@@ -433,8 +481,18 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "shield",
     blurb: "Asks before analytics load, remembers the answer and clears cookies on refusal.",
   },
-  modal: { label: "Modal", icon: "maximize", blurb: "Native dialogs, plus a confirmation step for any button." },
-  sheet: { label: "Sheet", icon: "columns", blurb: "A dialog that slides in from an edge." },
+  modal: {
+    label: "Modal",
+    icon: "maximize",
+    keywords: ["dialog", "confirm"],
+    blurb: "Native dialogs, plus a confirmation step for any button.",
+  },
+  sheet: {
+    label: "Sheet",
+    icon: "columns",
+    keywords: ["drawer", "side panel"],
+    blurb: "A dialog that slides in from an edge.",
+  },
   tour: { label: "Tour", icon: "play", blurb: "A guided walk through the page, one spotlighted element at a time." },
   "live-status": {
     label: "Live status",
@@ -471,7 +529,12 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "home",
     blurb: "Columns of links, a newsletter form and the legal line.",
   },
-  carousel: { label: "Carousel", icon: "image", blurb: "Scroll-snap slides with buttons and dots on top." },
+  carousel: {
+    label: "Carousel",
+    icon: "image",
+    keywords: ["slider", "slideshow"],
+    blurb: "Scroll-snap slides with buttons and dots on top.",
+  },
   lightbox: { label: "Lightbox", icon: "maximize", blurb: "Images that open full screen, with next and previous." },
   reveal: {
     label: "Scroll effects",
@@ -718,27 +781,30 @@ export const ADMIN_PAGES: readonly { file: string; label: string; icon: IconName
 export const componentPath = (name: string): string => `components/${name}.html`;
 export const layoutPath = (name: string): string => `layouts/${name}.html`;
 
+/** A sidebar entry: a menu item whose words are plain text and whose icon is markup, so the palette can list it too. */
+export type SiteMenuItem = Omit<MenuItem, "children"> & { label: string; icon?: Html; children?: SiteMenuItem[] };
+
 /**
  * The sidebar menu for one page. `current` is the page's path from the
  * demo root, `base` the prefix that leads back to the root from it ("" or
  * "../"). The current leaf is marked, every group above it is rendered
  * open, everything else is closed.
  */
-export function siteMenu(current: string, base: string): MenuItem[] {
+export function siteMenu(current: string, base: string): SiteMenuItem[] {
   const icon = (name: IconName) => Icon(name, { size: 18 });
-  const leaf = (path: string, label: string, name: IconName): MenuItem => ({
+  const leaf = (path: string, label: string, name: IconName): SiteMenuItem => ({
     label,
     href: base + path,
     icon: icon(name),
     active: path === current,
   });
-  const group = (label: string, name: IconName | undefined, children: MenuItem[]): MenuItem => ({
+  const group = (label: string, name: IconName | undefined, children: SiteMenuItem[]): SiteMenuItem => ({
     label,
     icon: name && icon(name),
     children,
     expanded: children.some(holds),
   });
-  const holds = (item: MenuItem): boolean => Boolean(item.active || item.children?.some(holds));
+  const holds = (item: SiteMenuItem): boolean => Boolean(item.active || item.children?.some(holds));
 
   const components = COMPONENT_TREE.map((g) => {
     const leaves = (items: readonly string[]) =>
@@ -773,4 +839,26 @@ export function siteMenu(current: string, base: string): MenuItem[] {
       ADMIN_PAGES.map((p) => ({ label: p.label, href: `${base}admin/${p.file}.html`, icon: icon(p.icon) })),
     ),
   ];
+}
+
+/**
+ * The ⌘K palette's items: every link of a page's sidebar menu, in its
+ * order, under its top-level group, with the section it sits in as the
+ * hint. Read from the menu itself, so the two list the same pages.
+ */
+export function paletteItems(menu: SiteMenuItem[]): CommandItem[] {
+  const words = (href: string): string[] => {
+    const name = href.match(/components\/([a-z-]+)\.html$/)?.[1];
+    return name ? [name, ...(COMPONENTS[name]?.keywords ?? [])] : [];
+  };
+  const leaves = (item: SiteMenuItem, group: string, section?: string): CommandItem[] =>
+    item.children ? item.children.flatMap((child) => leaves(child, group, item.label)) : [{
+      label: item.label,
+      href: item.href,
+      icon: item.icon,
+      group,
+      meta: section,
+      keywords: words(item.href ?? ""),
+    }];
+  return menu.flatMap((item) => leaves(item, item.label));
 }

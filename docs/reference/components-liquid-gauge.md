@@ -17,7 +17,7 @@ LiquidGauge(props: LiquidGaugeProps): Html
 A meter drawn as a vessel of liquid — storage used, a goal reached, a
 battery. The surface rolls gently; a new value pours in with an
 overshoot or drains, and the percentage rolls to match. It changes when
-its `data-value` changes, through `uiGauge.set(el, value, valueText?)`, a push on
+its `data-value` changes, through `uiLiquidGauge.set(el, value, valueText?)`, a push on
 `channel`, or a swap that keeps its `id` (it pours from the old level).
 It is a `role="meter"`; without the script it is drawn at its level.
 
@@ -47,15 +47,15 @@ The vessel a `LiquidGauge` fills.
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Needed: the liquid's clip path is `<id>-liquid-clip`. |
 | `value` | `number` | yes |  | How full, 0–`max`. |
-| `max` | `number` |  | `100` |  |
+| `max` | `number` |  | `100` | The value that fills the vessel; `value` is held between 0 and it. |
 | `label` | `string` | yes |  | What it measures: the visible caption and the meter's name ("Storage used"). |
 | `detail` | `string \| Html` |  |  | A second line under the label ("6.4 of 10 GB"). |
-| `valueText` | `string` |  | the percentage | The meter's spoken value ("6.4 of 10 GB"). It describes `value`: when a script or a push moves the level, send the new words with it (`uiGauge.set(el, value, valueText)`, or `valueText` in the push), or the percentage is spoken. |
-| `shape` | `LiquidGaugeShape` |  | `"circle"` |  |
-| `size` | `LiquidGaugeSize` |  | `"md"` |  |
+| `valueText` | `string` |  | the percentage | The meter's spoken value ("6.4 of 10 GB"). It describes `value`: when a script or a push moves the level, send the new words with it (`uiLiquidGauge.set(el, value, valueText)`, or `valueText` in the push), or the percentage is spoken. |
+| `shape` | `LiquidGaugeShape` |  | `"circle"` | The shape of the vessel. |
+| `size` | `LiquidGaugeSize` |  | `"md"` | The vessel's height: `sm` 3rem, `md` 4.5rem, `lg` 6.5rem. |
 | `hideValue` | `boolean` |  |  | Hide the big percentage (the label still shows). |
 | `channel` | `string` |  |  | Follow a live channel: a `rapid:push` on it whose data has a numeric `value` (and optionally `detail` and `valueText` as text) moves the level. |
-| `attrs` | `Attrs` |  |  |  |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and the meter's own attributes win. |
 
 ## Usage
 

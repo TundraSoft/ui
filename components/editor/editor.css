@@ -12,13 +12,6 @@
   overflow: hidden;
 }
 
-/* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
-   on a button inside draws none. A browser without :has() keeps :focus-within. */
-.editor:has(:focus-visible) {
-  @mixin focus-ring var(--ring-offset-tight);
-  border-color: var(--color-primary);
-}
-
 /* Invalid from the server (the class) or the validator (aria-invalid on
    the surface or the textarea): the frame turns red, focused too. Two
    rules: a browser without :has() drops a whole list holding it. */
@@ -121,12 +114,12 @@
   height: 28px;
 }
 
-.editor__select .combobox:not(.combobox--open) .combobox__field:not(:focus-within) {
+.editor__select .combobox:not(.is-open) .combobox__field:not(:focus-within) {
   border-color: transparent;
   background: transparent;
 }
 
-.editor__select .combobox:not(.combobox--open) .combobox__field:not(:focus-within):hover {
+.editor__select .combobox:not(.is-open) .combobox__field:not(:focus-within):hover {
   background: var(--color-surface);
 }
 
@@ -226,9 +219,54 @@
 }
 
 .editor__surface ul.task-list > li {
+  /* As tall as its box answers, so two boxes never share a press. */
+  min-height: 24px;
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+}
+
+/* A 16px box in a 24px target, which takes no more room than the box. The
+   submitted markup is the plain <input>, so both are drawn on it. */
+.editor__surface ul.task-list > li > input[type="checkbox"] {
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  margin: calc(-1 * var(--space-1));
+  /* On the text's baseline, less what centres it on the capitals. */
+  translate: 0 3px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.editor__surface ul.task-list > li > input[type="checkbox"]::before {
+  content: "";
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.editor__surface ul.task-list > li > input[type="checkbox"]:checked::before {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.editor__surface ul.task-list > li > input[type="checkbox"]:checked::after {
+  content: "";
+  grid-area: 1 / 1;
+  inline-size: 5px;
+  block-size: 9px;
+  margin-block-start: -2px;
+  border: solid var(--color-primary-contrast);
+  border-width: 0 var(--border-width-thick) var(--border-width-thick) 0;
+  transform: rotate(45deg);
 }
 
 .editor__surface img {
@@ -575,14 +613,22 @@ html:not(.js) .editor__table-tools {
   min-height: 0;
 }
 
-/* Two columns need room: a phone keeps Write and Preview. The toolbar
-   is one row that scrolls sideways (it wrapped to four rows and took half
-   the editor), its tools at the 32px touch size. */
+/* Two columns need room: a phone keeps Write and Preview. */
 @media screen and (max-width: 575.98px) {
   .editor__view--split {
     display: none;
   }
 
+  .editor__toolbar :is(.editor__tool, .editor__view) {
+    min-width: 32px;
+    height: 32px;
+  }
+}
+
+/* On a phone, and wherever a finger does the pressing, the toolbar is one
+   row that scrolls sideways (it wrapped to four rows and took half the
+   editor). */
+@media screen and (max-width: 575.98px), screen and (pointer: coarse) {
   .editor__toolbar {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -603,10 +649,17 @@ html:not(.js) .editor__table-tools {
   .editor__toolbar > * {
     flex: none;
   }
+}
 
-  .editor__toolbar :is(.editor__tool, .editor__view) {
-    min-width: 32px;
-    height: 32px;
+/* A touch screen: 44px tools (the bubble's and the table row's too). */
+@media (pointer: coarse) {
+  .editor :is(.editor__tool, .editor__view) {
+    min-width: var(--control-height-lg-base);
+    height: var(--control-height-lg-base);
+  }
+
+  .editor__select .combobox__field {
+    height: var(--control-height-lg-base);
   }
 }
 
@@ -797,27 +850,27 @@ html:not(.js) .editor__table-tools {
 }
 
 .editor__cursor {
-  --cursor-color: var(--editor-cursor-1);
+  --editor-cursor-color: var(--editor-cursor-1);
 }
 
 .editor__cursor--2 {
-  --cursor-color: var(--editor-cursor-2);
+  --editor-cursor-color: var(--editor-cursor-2);
 }
 
 .editor__cursor--3 {
-  --cursor-color: var(--editor-cursor-3);
+  --editor-cursor-color: var(--editor-cursor-3);
 }
 
 .editor__cursor--4 {
-  --cursor-color: var(--editor-cursor-4);
+  --editor-cursor-color: var(--editor-cursor-4);
 }
 
 .editor__cursor--5 {
-  --cursor-color: var(--editor-cursor-5);
+  --editor-cursor-color: var(--editor-cursor-5);
 }
 
 .editor__cursor--6 {
-  --cursor-color: var(--editor-cursor-6);
+  --editor-cursor-color: var(--editor-cursor-6);
 }
 
 /* Physical left/top on purpose: the places are measured rects, not logical offsets. */
@@ -826,7 +879,7 @@ html:not(.js) .editor__table-tools {
   left: 0;
   top: 0;
   block-size: var(--cursor-h, 1.2em);
-  border-left: var(--border-width-thick) solid var(--cursor-color);
+  border-left: var(--border-width-thick) solid var(--editor-cursor-color);
   translate: var(--cursor-x, 0px) var(--cursor-y, 0px);
   transition: translate var(--transition-fast);
 }
@@ -836,10 +889,10 @@ html:not(.js) .editor__table-tools {
   left: calc(-1 * var(--border-width-thick));
   bottom: 100%;
   padding: 0 var(--space-1);
-  border: var(--border-width) solid var(--cursor-color);
+  border: var(--border-width) solid var(--editor-cursor-color);
   border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 0;
   background: var(--color-surface);
-  color: var(--cursor-color);
+  color: var(--editor-cursor-color);
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-base);
@@ -866,7 +919,7 @@ html:not(.js) .editor__table-tools {
   inline-size: var(--sel-w, 0px);
   block-size: var(--sel-h, 0px);
   border-radius: var(--radius-sm);
-  background: var(--cursor-color);
+  background: var(--editor-cursor-color);
   opacity: var(--editor-cursor-selection-opacity);
 }
 

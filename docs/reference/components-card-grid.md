@@ -70,6 +70,7 @@ Extends `Omit<CardProps, "select" | "handle">`.
 | `name` | `string` |  | `"order"` | Name of each card's hidden order field, posted in DOM order. |
 | `form` | `string` |  |  | Id of the form the order belongs to, when the grid is not inside it. |
 | `autosubmit` | `boolean` |  |  | Submit that form after a drop that changed the order. |
+| `moveButtons` | `boolean` |  | `true` | Buttons beside each handle that move the card one place back or on (`SortableHandle.moveButtons`). |
 | `labels` | `Partial<SortableLabels>` |  |  | Wording of the handles and the announcements (see `SortableLabels`). |
 
 ### `CardGridProps`
@@ -77,7 +78,7 @@ Extends `Omit<CardProps, "select" | "handle">`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required (§4): the grid is the swap target of its bulk form (`#<id>`), the form is `<id>-bulk`, a card without an `id` of its own is `<id>-<key>`, a handle `<id>-handle-<key>`. |
-| `items` | `CardGridItem[]` | yes |  |  |
+| `items` | `CardGridItem[]` | yes |  | The cards, in order, each drawn as a `Card` in a list item. |
 | `ariaLabel` | `string` |  |  | Names the list of cards. |
 | `selectable` | `boolean` |  |  | A checkbox on every card (but those with `selectable: false`). |
 | `selected` | `readonly string[]` |  |  | Keys rendered ticked (a reply that keeps a selection). |
@@ -86,7 +87,7 @@ Extends `Omit<CardProps, "select" | "handle">`.
 | `bulkAction` | `string` |  |  | URL the selection posts to. The bar sits in `<form method="post" id="<id>-bulk">` (a rAPId swap of `swapTarget`, `outer`); the cards are in no form — their checkboxes join it by their `form` attribute — so a card's own posting menu item keeps a form of its own. Without it the bar is a view concern and its buttons need their own wiring. |
 | `swapTarget` | `string` |  | `#<id>` | What the bulk form's reply replaces. |
 | `csrfToken` | `string` |  |  | `view.csrfToken`: a hidden field in the bulk form, for a submit without the runtime. |
-| `csrfField` | `string` |  | `"_csrf"` |  |
+| `csrfField` | `string` |  | `"_csrf"` | The name of the hidden CSRF field in the bulk form, sent with `csrfToken`. |
 | `sortable` | `boolean \| CardGridSortable` |  |  | Drag the cards into a new order (components/sortable, grid orientation): a grip in each card's header, by pointer or from the keyboard (Space lifts, the arrow keys move across and between rows). |
 | `gap` | `GridGap` |  | `"md"` | The gutter between cards, the `Grid`'s steps: `--space-2`, the `--card-grid-gap` token (default) or `--space-6`. |
 | `labels` | `Partial<CardGridLabels>` |  |  | Built-in text, any subset replaced — see [`CardGridLabels`](#cardgridlabels). |
@@ -117,8 +118,8 @@ CardGrid({
       data-confirm="They stop redirecting at once.">Delete</button>
   `,
   items: [
-    { key: "launch", label: "Launch post", title: "Launch post", subtitle: "brv.ly/launch" },
-    { key: "price", label: "Pricing page", title: "Pricing page", subtitle: "brv.ly/price" },
+    { key: "launch", label: "Launch post", title: "Launch post", subtitle: "lnk.test/launch" },
+    { key: "price", label: "Pricing page", title: "Pricing page", subtitle: "lnk.test/price" },
   ],
 })
 ```
@@ -149,7 +150,7 @@ CardGrid({
             </label>
             <div class="card__heading">
               <h3 class="card__title">Launch post</h3>
-              <div class="card__subtitle">brv.ly/launch</div>
+              <div class="card__subtitle">lnk.test/launch</div>
             </div>
           </div>
         </div>
@@ -164,7 +165,7 @@ CardGrid({
             </label>
             <div class="card__heading">
               <h3 class="card__title">Pricing page</h3>
-              <div class="card__subtitle">brv.ly/price</div>
+              <div class="card__subtitle">lnk.test/price</div>
             </div>
           </div>
         </div>
@@ -204,6 +205,14 @@ html`<form method="post" action="/dashboard/order">${
                 <svg width="16" height="16" …>…</svg>
               </button>
               <input type="hidden" name="order" value="clicks" data-sortable-value="">
+              <span class="sortable__moves sortable__moves--sideways js-only">
+                <button class="btn btn--ghost btn--sm btn--icon" type="button" id="widgets-handle-clicks-up" aria-label="Move Clicks back" data-sortable-move="up">
+                  <svg width="14" height="14" …>…</svg>
+                </button>
+                <button class="btn btn--ghost btn--sm btn--icon" type="button" id="widgets-handle-clicks-down" aria-label="Move Clicks forward" data-sortable-move="down">
+                  <svg width="14" height="14" …>…</svg>
+                </button>
+              </span>
               <div class="card__heading">
                 <h3 class="card__title">Clicks</h3>
               </div>
@@ -220,6 +229,14 @@ html`<form method="post" action="/dashboard/order">${
                 <svg width="16" height="16" …>…</svg>
               </button>
               <input type="hidden" name="order" value="countries" data-sortable-value="">
+              <span class="sortable__moves sortable__moves--sideways js-only">
+                <button class="btn btn--ghost btn--sm btn--icon" type="button" id="widgets-handle-countries-up" aria-label="Move Countries back" data-sortable-move="up">
+                  <svg width="14" height="14" …>…</svg>
+                </button>
+                <button class="btn btn--ghost btn--sm btn--icon" type="button" id="widgets-handle-countries-down" aria-label="Move Countries forward" data-sortable-move="down">
+                  <svg width="14" height="14" …>…</svg>
+                </button>
+              </span>
               <div class="card__heading">
                 <h3 class="card__title">Countries</h3>
               </div>

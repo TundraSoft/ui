@@ -23,7 +23,8 @@ focus on the first / last item; in the panel ↑ ↓ walk the items, Home /
 End jump, a letter jumps to the next item starting with it (or goes to
 the search box), → / ← open and close a submenu, Escape closes with
 focus back on the trigger, and the panel closes once focus moves out of
-the dropdown.
+the dropdown. `dropdown:open` and `dropdown:close` (`detail.trigger`)
+bubble from its root.
 
 ## Types
 
@@ -41,15 +42,15 @@ The words a `Dropdown` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
-| `trigger` | `string \| Html` | yes |  |  |
+| `id` | `string` | yes |  | The root's id; the panel, menu and search box take theirs from it (`<id>-panel`, `<id>-menu`, `<id>-search`). |
+| `trigger` | `string \| Html` | yes |  | What the trigger button holds: a string becomes an outline button with a chevron, `Html` is used as it is (style it with `triggerClass`). |
 | `content` | `Html` |  |  | The panel's content: any markup. Give `items` instead for a menu of actions. |
 | `items` | `MenuItem[]` |  |  | The panel as a menu (`role="menu"`) of the kit's shared item model — links, buttons with `attrs`, POSTs (`post`, with `csrfToken`), `danger` and `disabled` items, choices (`type: "checkbox" \| "radio"`), separators and `shortcut` hints (see `MenuItem`). Wins over `content`. |
 | `ariaLabel` | `string` |  | the trigger's text, when it is a string | Accessible name of the `items` menu. |
 | `csrfToken` | `string` |  |  | `view.csrfToken`, for `items` that `post`. |
 | `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
 | `size` | `ButtonSize` |  | `"md"` | Size of a plain-text trigger (`btn--sm` / `btn--lg`). |
-| `align` | `"start" \| "end"` |  |  |  |
+| `align` | `"start" \| "end"` |  | `"start"` | Which edge of the trigger the panel lines up with; `"end"` is the right, or the left in a right-to-left page. |
 | `triggerClass` | `string` |  |  | Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to make it the caret half of a split button inside a `ButtonGroup`. |
 | `searchable` | `boolean` |  | `true` | A search box above the content that filters its items as you type — the `<li>`s of a `Menu` (a parent stays while any child matches) or any `[data-dropdown-item]`. dropdown.js hides the box when the panel holds nothing to filter (a notifications panel, a form). It belongs to no form and is unnamed, so it never submits. |
 | `labels` | `Partial<DropdownLabels>` |  |  | Built-in text, any subset replaced (see [`DropdownLabels`](#dropdownlabels)). |
@@ -196,3 +197,10 @@ Classes defined by `components/dropdown/dropdown.css` — structural, token-driv
 `components/dropdown/dropdown.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-dropdown-clip`, `data-dropdown-empty`, `data-dropdown-focus-first`, `data-dropdown-item`, `data-dropdown-opened`, `data-dropdown-search`, `data-table`, `data-toggle`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `dropdown:close` |  | `trigger` | on the root when its panel closes, as its exit animation starts |
+| `dropdown:open` |  | `trigger` | on the root when its panel opens |

@@ -11,6 +11,7 @@ export type ToggleSize = "sm" | "md" | "lg";
 export type ToggleVariant = "subtle" | "outline";
 
 export type ToggleProps = {
+  /** The button's id. */
   id?: string;
   /** The visible label; with `icon` and `iconOnly` it becomes the accessible name. */
   label: string | Html;
@@ -22,12 +23,15 @@ export type ToggleProps = {
   pressed?: boolean;
   /** Cannot be pressed, and submits nothing (as a disabled Switch), pressed or not. */
   disabled?: boolean;
+  /** The toggle's height, padding and type size. @default "md" */
   size?: ToggleSize;
+  /** `outline` gives it a border; without it the toggle is transparent until pressed. @default "subtle" */
   variant?: ToggleVariant;
   /** Submitted as `name=value` while pressed (toggle.js keeps a hidden input in step). */
   value?: string;
   /** With `value`: the field name the pressed state submits under. */
   name?: string;
+  /** Extra attributes on the button; a `class` merges, and the toggle's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -70,13 +74,21 @@ export function Toggle(props: ToggleProps): Html {
 }
 
 export type ToggleGroupProps = {
+  /** The id of the group. */
   id: string;
   /** Accessible name of the group; wins over `labelledBy`. */
   ariaLabel?: string;
   /** Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. */
   labelledBy?: string;
+  /** The toggles, in order; an item's own `size` and `variant` win over the group's. */
   items: ToggleProps[];
+  /** The toggles' height and type size. @default "md" */
   size?: ToggleSize;
+  /**
+   * `subtle` sits them on one sunken tray; `outline` joins bordered buttons, and
+   * one item with `variant: "outline"` does that to the whole group.
+   * @default "subtle"
+   */
   variant?: ToggleVariant;
   /** Disables every toggle. */
   disabled?: boolean;

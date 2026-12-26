@@ -73,12 +73,12 @@ total hidden.
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Id of the field (its label's `for`). |
 | `name` | `string` |  | `"seats"` | The field's name, what the form posts. Give each plan its own when several carry seats. |
-| `min` | `number` |  | `1` |  |
-| `max` | `number` | yes |  |  |
-| `step` | `number` |  | `1` |  |
+| `min` | `number` |  | `1` | The lowest count the control allows. |
+| `max` | `number` | yes |  | The highest count the control allows. |
+| `step` | `number` |  | `1` | How much one step of the control adds. |
 | `value` | `number` |  | min | The count the page opens with (the server's, after a round trip). |
 | `label` | `string` |  | labels.seats | The control's label. |
-| `control` | `PricingSeatsControl` |  | `"slider"` |  |
+| `control` | `PricingSeatsControl` |  | `"slider"` | Which control sets the count (see [`PricingSeatsControl`](#pricingseatscontrol)). |
 | `period` | `string` |  | labels.totalPeriod | Words after the total: what `amount` is per. |
 
 ### `PricingColumns`
@@ -113,15 +113,15 @@ Extends `({ price: string | Html } | { amount: number })`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `name` | `string` | yes |  |  |
+| `name` | `string` | yes |  | The plan's name, a heading of `headingLevel`. |
 | `price` | `string \| Html` |  |  | The price as shown — "$12", "Free", "Let's talk". Required unless `amount` is set, which replaces it. |
 | `priceYearly` | `string \| Html` |  |  | The price under the yearly toggle; without it the plan shows `price` in both. |
 | `amount` | `number` |  |  | The price as a number, in the table's `currency`: printed with `Intl.NumberFormat` (no fraction digits when every amount of the plan is whole) as a `RollingNumber`, so the digits roll when the period changes. Replaces `price`. |
 | `amountYearly` | `number` |  | amount | The `amount` under the yearly toggle, in the same unit (per seat per month, say). |
 | `seats` | `PricingSeats` |  |  | A seat count whose total (`amount` × seats) rolls as it changes. Needs `amount`. |
 | `period` | `string` |  |  | "per seat / month" — the line under the price. |
-| `description` | `string \| Html` |  |  |  |
-| `features` | `PricingFeature[]` | yes |  |  |
+| `description` | `string \| Html` |  |  | A line under the name. |
+| `features` | `PricingFeature[]` | yes |  | What the plan offers, one row each; a feature it lacks is struck through. |
 | `action` | `Html` | yes |  | The call to action — a `Button({ href })`. |
 | `recommended` | `boolean` |  |  | The plan to steer towards: raised, accent-framed, badged (`badge`, else `labels.recommended`). The same word `CompareTable` uses. |
 | `badge` | `string` |  | labels.recommended on a `recommended` plan | A label on the card's top edge — "Most popular". |
@@ -144,8 +144,8 @@ Extends `({ price: string | Html } | { amount: number })`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  |  | The table's id; also the base of its feature hints' ids (`<id>-hint-<plan>-<feature>`). |
-| `plans` | `PricingPlan[]` | yes |  |  |
-| `columns` | `PricingColumns` |  | `"3"` |  |
+| `plans` | `PricingPlan[]` | yes |  | The plans, side by side, in order. |
+| `columns` | `PricingColumns` |  | `"3"` | How many plans sit in a row from 768px (one on a phone; `"4"` is two by two until 992px). |
 | `headingLevel` | `PricingHeadingLevel` |  | `3` | The plans' names' heading level — one below the section's title. |
 | `recommendedFirst` | `boolean` |  |  | On a phone (below 768px, where plans stack), list the recommended plan first. |
 | `toggle` | `PricingToggle` |  |  | A monthly / yearly switch above the plans: the kit's `Segmented` — real radios (they submit, they work without JS) under a sliding thumb; pricing.js mirrors the choice to `data-billing` on the root and the stylesheet shows the matching price. Without JS both prices show, labelled. |

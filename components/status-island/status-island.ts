@@ -21,15 +21,15 @@ export type StatusIslandLabels = {
 export const STATUS_ISLAND_LABELS: StatusIslandLabels = { expand: "Show details", collapse: "Hide details" };
 
 export type StatusIslandProps = {
-  /** @default "status-island" */
+  /** The island's id; its line is `<id>-text` and its detail `<id>-detail`. @default "status-island" */
   id?: string;
-  /** @default "idle" */
+  /** The state it renders in, see {@link StatusIslandState}; `idle` renders it hidden. @default "idle" */
   state?: StatusIslandState;
   /** The one line: "Uploading 3 files", "Published". */
   text?: string | Html;
   /** More, shown when the island is opened (a list of files, a link). */
   detail?: Html;
-  /** @default "top" */
+  /** Floats it at the top or the bottom middle of the screen. @default "top" */
   position?: StatusIslandPosition;
   /**
    * Follow a live channel: a `rapid:push` on it whose data carries
@@ -57,7 +57,7 @@ const ICONS = html`
  * pops, from one state to the next: it widens for a longer line, its icon
  * turns from a spinner into a tick, and with `detail` it opens into a
  * card. A page renders one; the server sets its state with a swap of the
- * whole island, a `channel` push, or `uiIsland.show(el, { state, text })`
+ * whole island, a `channel` push, or `uiStatusIsland.show(el, { state, text })`
  * from a script. `idle` hides it.
  *
  * It speaks through `uiLive.announce` rather than being a live region

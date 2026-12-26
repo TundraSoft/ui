@@ -67,18 +67,18 @@ an up arrow in the danger colour.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string` | yes |  |  |
-| `direction` | `StatTrendDirection` |  | `"flat"` |  |
-| `tone` | `StatTrendTone` |  | `positive` for up, `negative` for down, `neutral` for flat |  |
+| `label` | `string` | yes |  | The change as text (`+12.4%`). |
+| `direction` | `StatTrendDirection` |  | `"flat"` | Which way it went: the arrow, and the word read before `label`. |
+| `tone` | `StatTrendTone` |  | `positive` for up, `negative` for down, `neutral` for flat | Whether it is good news: the colour of the badge. |
 
 ### `StatProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `label` | `string \| Html` | yes |  |  |
-| `value` | `string \| Html` | yes |  |  |
+| `label` | `string \| Html` | yes |  | The figure's name, at the top of the tile; with `href` it is the link's text. |
+| `value` | `string \| Html` | yes |  | The figure, set large. |
 | `icon` | `IconSlot` |  |  | In the chip at the tile's top end: a kit icon by name, or your own markup. |
-| `tone` | `StatTone` |  |  |  |
+| `tone` | `StatTone` |  | `"neutral"` | The colour of the icon and sparkline. |
 | `trend` | `StatTrend` |  |  | A change beside the value, as a badge with an arrow — see [`StatTrend`](#stattrend). |
 | `sparkline` | `number[]` |  |  | A small trend line under the value, drawn on the server as an inline SVG (a polyline and a soft fill) from these points — no chart engine, the same bytes on every render. Two or more numbers; the line fills the tile's width. Say what it shows in `sparklineLabel`. |
 | `sparklineLabel` | `string` |  |  | Accessible name of the sparkline, e.g. "Daily signups, rising". Without it the drawing is decorative. |

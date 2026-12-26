@@ -7,6 +7,7 @@ import type { Tone } from "../../shared/vocabulary.ts";
 import { COMBOBOX_LABELS, ComboboxList, toneDot } from "../combobox/combobox.ts";
 import { nameAttrs } from "../form-field/form-field.ts";
 import type { InputSize } from "../input/input.ts";
+import { ClearButton } from "../../shared/clear.ts";
 
 /**
  * The text `Select` prints: its search box, and the words of the list it
@@ -45,8 +46,11 @@ export const SELECT_LABELS: SelectLabels = {
 };
 
 export type SelectOption = {
+  /** What the form posts when this option is picked. */
   value: string;
+  /** The text shown in the list and, once picked, in the closed field. */
   label: string;
+  /** Shown in the list but cannot be picked. */
   disabled?: boolean;
   /**
    * Rendered before the label in the list, and beside the value in the
@@ -268,12 +272,13 @@ export function Select(props: SelectProps): Html {
           },
         )}><span class="${cx("select__text", !current && "select__text--placeholder")}" data-select-text>${current
         ?.label ?? props.placeholder ?? ""}</span></button>${props.clearable
-        ? html`<button type="button" class="select__clear" aria-label="${l.clear}" data-select-clear${
-          renderAttrs({
-            hidden: props.value && current && !props.disabled ? undefined : "",
-            disabled: props.disabled ? "" : undefined,
-          })
-        }>${Icon("x", { size: 14 })}</button>`
+        ? ClearButton({
+          label: l.clear,
+          class: "select__clear",
+          hook: "data-select-clear",
+          filled: Boolean(props.value && current),
+          disabled: props.disabled,
+        })
         : ""}<span class="combobox__caret">${Icon("chevronDown", {
           size: 15,
         })}</span></div><div class="combobox__list combobox__list--popup" id="${listId}" hidden>${search}<div class="combobox__options" id="${listboxId}" role="listbox"${renderAttrs(

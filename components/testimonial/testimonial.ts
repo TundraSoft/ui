@@ -42,6 +42,7 @@ export type TestimonialProps = {
   id?: string;
   /** Text, or block markup (`<p>`s) — the marks hang on its first and last paragraph. */
   quote: string | Html;
+  /** Who said it, under the quote; without `id` the rating's id is made from it. */
   name: string;
   /** Title and company — "CTO, Northwind". */
   role?: string;
@@ -60,10 +61,11 @@ export type TestimonialProps = {
   href?: string;
   /** When it was said, as shown — "March 2026". */
   date?: string;
-  /** @default "card" */
+  /** How the quote is drawn (see {@link TestimonialVariant}). @default "card" */
   variant?: TestimonialVariant;
   /** Built-in text; see `TestimonialLabels`. */
   labels?: Partial<TestimonialLabels>;
+  /** Extra attributes on the `<figure>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -127,11 +129,13 @@ export function Testimonial(props: TestimonialProps): Html {
 export type TestimonialGridColumns = "2" | "3";
 
 export type TestimonialGridProps = {
+  /** The testimonials, in order; each is a `card` unless it sets `variant`. */
   items: TestimonialProps[];
-  /** @default "3" */
+  /** How many sit side by side from 992px up (one on a phone, two from 576px). @default "3" */
   columns?: TestimonialGridColumns;
   /** Built-in text of every item (an item's own `labels` win); see `TestimonialLabels`. */
   labels?: Partial<TestimonialLabels>;
+  /** Extra attributes on the grid; a `class` merges. */
   attrs?: Attrs;
 };
 

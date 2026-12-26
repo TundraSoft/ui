@@ -14,14 +14,16 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/color-pic
 ColorPicker(props: ColorPickerProps): Html
 ```
 
-A colour picker: a swatch button that opens a panel with a
+A colour picker: a field with the colour's swatch and value that opens a panel with a
 saturation/brightness square, a hue slider, an alpha slider when asked
 for, a text field in the chosen `format`, the contrast ratio of the
 colour against the page surface, and preset swatches. The form control
 is a native `<input type="color">` with `name` — what a no-JS page
 shows and posts — kept in step by color-picker.js (`change` fires on
 it; `color-picker:change` with `{ hex, rgb, hsl, alpha, value }` fires on
-the root). Square: drag or arrow keys (Shift: 10 steps). Escape closes
+the root). Typed text that is no colour stays as typed: the field turns
+invalid, says which formats it reads (`messages.invalid`, else `labels.invalid`) and holds the
+form back until it is a colour again. Square: drag or arrow keys (Shift: 10 steps). Escape closes
 and returns focus to the trigger.
 
 ## Types
@@ -48,26 +50,41 @@ The words a `ColorPicker` prints of its own (all of them for screen readers and 
 | `value` | `string` | yes | `"Colour value"` | Accessible name of the text field. |
 | `contrast` | `string` | yes | `"Contrast against the page surface"` | Tooltip of the contrast ratio. |
 | `presets` | `string` | yes | `"Presets"` | Accessible name of the group of preset swatches. |
+| `placeholder` | `string` | yes | `"Pick a colour"` | Shown in the field while no colour is picked (`clearable`). |
+| `clear` | `string` | yes | `"Clear colour"` | Accessible name of the × that empties the field (`clearable`). |
+| `required` | `string` | yes | `"Pick a colour."` | Reported while a `required` field that can be cleared holds no colour, unless `requiredMessage` words it. |
+| `invalid` | `string` | yes | `"This is not a colour. Use {formats}."` | Shown under the text field once it was left holding text that is no colour; `{formats}` is what it reads. |
+
+### `ColorPickerMessages`
+
+A `ColorPicker`'s own wording for what it reports, over the defaults in its `labels`.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `invalid` | `string` |  | `labels.invalid` | Text typed that is no colour; `{formats}` is filled with what the field reads. |
 
 ### `ColorPickerProps`
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required: the trigger carries it (the root when `inline`); the panel is `<id>-panel`, the native input `<id>-native`. |
-| `name` | `string` |  |  |  |
-| `value` | `string` |  | `"#3b82f6"` | Any CSS colour the script can parse: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`. It is shown and posted as given until the colour is changed; a change is written in `format`. |
-| `format` | `ColorFormat` |  | `"hex"` |  |
+| `name` | `string` |  |  | The field name the colour is posted under; without it nothing is posted. |
+| `value` | `string` |  | `"#3b82f6"`, or no colour with `clearable` | Any CSS colour the script can parse: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`. It is shown and posted as given until the colour is changed; a change is written in `format`. |
+| `format` | `ColorFormat` |  | `"hex"` | How a changed colour is written in the field and posted (see [`ColorFormat`](#colorformat)). |
 | `alpha` | `boolean` |  |  | An alpha slider. The posted value then carries the alpha (`#rrggbbaa`, `rgb(… / a)`); a no-JS page posts the native input's opaque colour. |
 | `presets` | `string[]` |  |  | Swatches under the picker, any parseable colour each. |
 | `inline` | `boolean` |  |  | Draw the panel in the flow, always open, with no trigger. |
+| `clearable` | `boolean` |  | `false` | The colour may be left out: the field starts empty without a `value`, shows a × while it holds one, and posts an empty string when it holds none; with `required` an emptied field is reported. A page without the script shows the native control, which always holds a colour. Ignored when `inline`. |
+| `compact` | `boolean` |  | `false`, the full field | A button as small as its swatch and chevron, for a toolbar: the value is not printed (a screen reader still hears it). |
 | `ariaLabel` | `string` |  | `labels.label`, "Colour" | Accessible name when no visible label names the picker; wins over `labelledBy`. |
 | `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it): the trigger, which adds the colour shown ("Accent #3b82f6"), the panel and the no-script native input take it as `aria-labelledby`. |
 | `describedBy` | `string` |  |  | Id(s) of the text that describes the field (a `FormField`'s help or error): `aria-describedby` on the trigger and the native input. |
 | `labels` | `Partial<ColorPickerLabels>` |  |  | Built-in text, any subset replaced (see [`ColorPickerLabels`](#colorpickerlabels)). |
-| `disabled` | `boolean` |  |  |  |
+| `disabled` | `boolean` |  |  | Disables the trigger, the panel's controls and the native input, so nothing is posted. |
 | `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field). |
-| `required` | `boolean` |  |  | Goes on the native input, as on every other field. A colour field always holds a colour (HTML has no empty one), so it is always met. |
-| `requiredMessage` | `string` |  |  | Shown if `required` ever fails (a page that empties the field itself). |
+| `required` | `boolean` |  |  | A colour must be given. Only a `clearable` field can be without one: the validator (and a plain form's own check) then reports on the trigger; any other colour field always holds a colour. |
+| `requiredMessage` | `string` |  | `labels.required` | This field's wording while it is `required` and holds no colour. |
+| `messages` | `ColorPickerMessages` |  |  | This field's own wording for its other rule; see [`ColorPickerMessages`](#colorpickermessages). |
 | `size` | `InputSize` |  | `"md"` | The trigger's height and type, as `Input({ size })`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
@@ -100,11 +117,14 @@ FormField({
 <div class="form-field">
   <label class="form-field__label" for="brand-native" id="brand-native-label">Brand colour</label>
   <div class="color-picker" data-color-picker="" data-color="#3b82f6" data-format="hex" data-label-area-value="Saturation {s}%, brightness {b}%">
-    <input type="color" class="color-picker__native" id="brand-native" name="brand" value="#3b82f6" aria-label="Colour">
+    <input type="color" class="color-picker__native" id="brand-native" name="brand" value="#3b82f6" data-validate-proxy="#brand" aria-label="Colour">
     <div class="color-picker__ui">
       <button type="button" class="color-picker__trigger" id="brand" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="brand-panel" aria-label="Colour" aria-labelledby="brand brand-text">
         <span class="color-picker__swatch" aria-hidden="true"></span>
         <span class="color-picker__text" id="brand-text" data-color-picker-text>#3b82f6</span>
+        <span class="color-picker__caret">
+          <svg width="15" height="15" …>…</svg>
+        </span>
       </button>
       <div class="color-picker__panel" id="brand-panel" role="dialog" aria-label="Colour" hidden="">
         <div class="color-picker__area" data-color-picker-area="" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -117,9 +137,10 @@ FormField({
           </label>
         </div>
         <div class="color-picker__fields">
-          <input type="text" class="input input--sm color-picker__field" data-color-picker-field="" value="#3b82f6" form="brand-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
+          <input type="text" class="input input--sm color-picker__field" id="brand-field" data-color-picker-field="" value="#3b82f6" form="brand-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
           <span class="color-picker__contrast" data-color-picker-contrast title="Contrast against the page surface"></span>
         </div>
+        <p class="color-picker__error" id="brand-field-error" data-color-picker-error hidden>This is not a colour. Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), hsl().</p>
         <div class="color-picker__presets" role="group" aria-label="Presets">
           <button type="button" class="color-picker__preset" data-color-picker-preset="" data-color="#3b82f6" aria-label="#3b82f6" title="#3b82f6"></button>
           <button type="button" class="color-picker__preset" data-color-picker-preset="" data-color="#10b981" aria-label="#10b981" title="#10b981"></button>
@@ -143,11 +164,14 @@ ColorPicker({ id: "tint", name: "tint", value: "#0f172a80", alpha: true, format:
 
 ```html
 <div class="color-picker" data-color-picker="" data-color="#0f172a80" data-format="hsl" data-alpha="" data-label-area-value="Saturation {s}%, brightness {b}%">
-  <input type="color" class="color-picker__native" id="tint-native" name="tint" aria-label="Colour">
+  <input type="color" class="color-picker__native" id="tint-native" name="tint" value="#0f172a" data-validate-proxy="#tint" aria-label="Colour">
   <div class="color-picker__ui">
     <button type="button" class="color-picker__trigger" id="tint" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="tint-panel" aria-label="Colour" aria-labelledby="tint tint-text">
       <span class="color-picker__swatch" aria-hidden="true"></span>
       <span class="color-picker__text" id="tint-text" data-color-picker-text>#0f172a80</span>
+      <span class="color-picker__caret">
+        <svg width="15" height="15" …>…</svg>
+      </span>
     </button>
     <div class="color-picker__panel" id="tint-panel" role="dialog" aria-label="Colour" hidden="">
       <div class="color-picker__area" data-color-picker-area="" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -164,9 +188,97 @@ ColorPicker({ id: "tint", name: "tint", value: "#0f172a80", alpha: true, format:
         </label>
       </div>
       <div class="color-picker__fields">
-        <input type="text" class="input input--sm color-picker__field" data-color-picker-field="" value="#0f172a80" form="tint-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
+        <input type="text" class="input input--sm color-picker__field" id="tint-field" data-color-picker-field="" value="#0f172a80" form="tint-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
         <span class="color-picker__contrast" data-color-picker-contrast title="Contrast against the page surface"></span>
       </div>
+      <p class="color-picker__error" id="tint-field-error" data-color-picker-error hidden>This is not a colour. Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), hsl().</p>
+    </div>
+  </div>
+</div>
+```
+
+### A colour that may be left out
+
+`clearable` starts empty without a `value`, shows a × while it holds a colour and posts an empty string when it holds none. A page without the script shows the native control, which always holds a colour.
+
+```ts
+ColorPicker({ id: "label-colour", name: "label_colour", ariaLabel: "Label colour", clearable: true })
+```
+
+```html
+<div class="color-picker color-picker--clearable is-empty" data-color-picker="" data-color="" data-format="hex" data-color-picker-clearable="" data-label-area-value="Saturation {s}%, brightness {b}%" data-label-placeholder="Pick a colour">
+  <input type="color" class="color-picker__native" id="label-colour-native" name="label_colour" data-validate-proxy="#label-colour" aria-label="Label colour">
+  <div class="color-picker__ui">
+    <button type="button" class="color-picker__trigger" id="label-colour" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="label-colour-panel" aria-label="Label colour" aria-labelledby="label-colour label-colour-text">
+      <span class="color-picker__swatch" aria-hidden="true"></span>
+      <span class="color-picker__text color-picker__text--placeholder" id="label-colour-text" data-color-picker-text>Pick a colour</span>
+      <span class="color-picker__caret">
+        <svg width="15" height="15" …>…</svg>
+      </span>
+    </button>
+    <button type="button" class="color-picker__clear" aria-label="Clear colour" data-color-picker-clear="" hidden="">
+      <svg width="14" height="14" …>…</svg>
+    </button>
+    <div class="color-picker__panel" id="label-colour-panel" role="dialog" aria-label="Label colour" hidden="">
+      <div class="color-picker__area" data-color-picker-area="" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <span class="color-picker__thumb"></span>
+      </div>
+      <div class="color-picker__sliders">
+        <label class="color-picker__slider">
+          <span class="sr-only">Hue</span>
+          <input type="range" class="color-picker__hue" data-color-picker-hue="" min="0" max="360" step="1" value="0" form="label-colour-search-scope" data-validate-skip="">
+        </label>
+      </div>
+      <div class="color-picker__fields">
+        <input type="text" class="input input--sm color-picker__field" id="label-colour-field" data-color-picker-field="" value="" form="label-colour-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
+        <span class="color-picker__contrast" data-color-picker-contrast title="Contrast against the page surface"></span>
+      </div>
+      <p class="color-picker__error" id="label-colour-field-error" data-color-picker-error hidden>This is not a colour. Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), hsl().</p>
+    </div>
+  </div>
+</div>
+```
+
+### In a toolbar
+
+`compact` shows the swatch and the chevron alone; the value stays in the button's accessible name.
+
+```ts
+ColorPicker({
+  id: "text-colour",
+  name: "text_colour",
+  value: "#8b5cf6",
+  compact: true,
+  ariaLabel: "Text colour",
+})
+```
+
+```html
+<div class="color-picker color-picker--compact" data-color-picker="" data-color="#8b5cf6" data-format="hex" data-label-area-value="Saturation {s}%, brightness {b}%">
+  <input type="color" class="color-picker__native" id="text-colour-native" name="text_colour" value="#8b5cf6" data-validate-proxy="#text-colour" aria-label="Text colour">
+  <div class="color-picker__ui">
+    <button type="button" class="color-picker__trigger" id="text-colour" data-color-picker-trigger="" aria-haspopup="dialog" aria-expanded="false" aria-controls="text-colour-panel" aria-label="Text colour" aria-labelledby="text-colour text-colour-text">
+      <span class="color-picker__swatch" aria-hidden="true"></span>
+      <span class="color-picker__text" id="text-colour-text" data-color-picker-text>#8b5cf6</span>
+      <span class="color-picker__caret">
+        <svg width="15" height="15" …>…</svg>
+      </span>
+    </button>
+    <div class="color-picker__panel" id="text-colour-panel" role="dialog" aria-label="Text colour" hidden="">
+      <div class="color-picker__area" data-color-picker-area="" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <span class="color-picker__thumb"></span>
+      </div>
+      <div class="color-picker__sliders">
+        <label class="color-picker__slider">
+          <span class="sr-only">Hue</span>
+          <input type="range" class="color-picker__hue" data-color-picker-hue="" min="0" max="360" step="1" value="0" form="text-colour-search-scope" data-validate-skip="">
+        </label>
+      </div>
+      <div class="color-picker__fields">
+        <input type="text" class="input input--sm color-picker__field" id="text-colour-field" data-color-picker-field="" value="#8b5cf6" form="text-colour-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
+        <span class="color-picker__contrast" data-color-picker-contrast title="Contrast against the page surface"></span>
+      </div>
+      <p class="color-picker__error" id="text-colour-field-error" data-color-picker-error hidden>This is not a colour. Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), hsl().</p>
     </div>
   </div>
 </div>
@@ -180,7 +292,7 @@ ColorPicker({ id: "accent", name: "accent", value: "#8b5cf6", inline: true })
 
 ```html
 <div class="color-picker color-picker--inline" id="accent" data-color-picker="" data-color="#8b5cf6" data-format="hex" data-label-area-value="Saturation {s}%, brightness {b}%">
-  <input type="color" class="color-picker__native" id="accent-native" name="accent" value="#8b5cf6" aria-label="Colour">
+  <input type="color" class="color-picker__native" id="accent-native" name="accent" value="#8b5cf6" data-validate-proxy="#accent-field" aria-label="Colour">
   <div class="color-picker__ui">
     <div class="color-picker__panel" id="accent-panel" role="group" aria-label="Colour">
       <div class="color-picker__area" data-color-picker-area="" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -193,9 +305,10 @@ ColorPicker({ id: "accent", name: "accent", value: "#8b5cf6", inline: true })
         </label>
       </div>
       <div class="color-picker__fields">
-        <input type="text" class="input input--sm color-picker__field" data-color-picker-field="" value="#8b5cf6" form="accent-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
+        <input type="text" class="input input--sm color-picker__field" id="accent-field" data-color-picker-field="" value="#8b5cf6" form="accent-search-scope" data-validate-skip="" aria-label="Colour value" autocomplete="off" spellcheck="false">
         <span class="color-picker__contrast" data-color-picker-contrast title="Contrast against the page surface"></span>
       </div>
+      <p class="color-picker__error" id="accent-field-error" data-color-picker-error hidden>This is not a colour. Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), hsl().</p>
     </div>
   </div>
 </div>
@@ -203,18 +316,18 @@ ColorPicker({ id: "accent", name: "accent", value: "#8b5cf6", inline: true })
 
 ## CSS hooks
 
-Classes defined by `components/color-picker/color-picker.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/color-picker/color-picker.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.color-picker`, `.color-picker--above`, `.color-picker--inline`, `.color-picker--lg`, `.color-picker--open`, `.color-picker--sm`, `.color-picker__alpha`, `.color-picker__area`, `.color-picker__contrast`, `.color-picker__field`, `.color-picker__fields`, `.color-picker__hue`, `.color-picker__native`, `.color-picker__panel`, `.color-picker__preset`, `.color-picker__presets`, `.color-picker__slider`, `.color-picker__sliders`, `.color-picker__swatch`, `.color-picker__thumb`, `.color-picker__trigger`, `.color-picker__ui`, `.js`
+`.color-picker`, `.color-picker--above`, `.color-picker--clearable`, `.color-picker--compact`, `.color-picker--disabled`, `.color-picker--inline`, `.color-picker--lg`, `.color-picker--sm`, `.color-picker__alpha`, `.color-picker__area`, `.color-picker__caret`, `.color-picker__clear`, `.color-picker__contrast`, `.color-picker__error`, `.color-picker__field`, `.color-picker__fields`, `.color-picker__hue`, `.color-picker__native`, `.color-picker__panel`, `.color-picker__preset`, `.color-picker__presets`, `.color-picker__slider`, `.color-picker__sliders`, `.color-picker__swatch`, `.color-picker__text`, `.color-picker__text--placeholder`, `.color-picker__thumb`, `.color-picker__trigger`, `.color-picker__ui`, `.is-empty`, `.js`
 
 ## Behaviour
 
 `components/color-picker/color-picker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-contrast`, `data-color-picker-disabled`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-format`, `data-label-area-value`, `data-pass`, `data-theme`.
+Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-clear`, `data-color-picker-clearable`, `data-color-picker-contrast`, `data-color-picker-error`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-required`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-format`, `data-label-area-value`, `data-label-placeholder`, `data-label-required`, `data-msg-required`, `data-pass`, `data-theme`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
-| `color-picker:change` |  | `hex`, `rgb`, `hsl`, `alpha`, `value` | on the root for every colour, while a slider is dragged too |
+| `color-picker:change` |  | `hex`, `rgb`, `hsl`, `alpha`, `value` | on the root for every colour, while a slider is dragged too; once cleared `alpha` is null and the rest are "" |

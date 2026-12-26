@@ -45,8 +45,8 @@ Messages the validator shows instead of the browser's (form.js reads them as `da
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `type` | `string` |  |  | Not a number. |
-| `min` | `string` |  |  |  |
-| `max` | `string` |  |  |  |
+| `min` | `string` |  |  | A value below `min`. |
+| `max` | `string` |  |  | A value above `max`. |
 | `step` | `string` |  |  | Off the grid, with `snap`. |
 
 ### `NumberInputFormat`
@@ -63,29 +63,29 @@ number, and without JS the field is plain).
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  |  |
-| `name` | `string` | yes |  |  |
+| `id` | `string` | yes |  | The id of the native `<input>`, so a label's `for` reaches it. |
+| `name` | `string` | yes |  | The field name the number is posted under. |
 | `value` | `number \| string` |  |  | The value. A string is rendered as given, so a stored `"19.00"` keeps its zeros; a number prints the way JavaScript prints it (`19`). |
 | `decimals` | `number` |  |  | Always show this many decimal places: the rendered value, every step and a typed value once the field is left (`decimals: 2` turns 19 into 19.00 and 19.5 into 19.50) — for money and other fixed-point amounts. Without it a stepped value keeps the places of the step or the value, whichever has more. |
-| `min` | `number` |  |  |  |
-| `max` | `number` |  |  |  |
+| `min` | `number` |  |  | The lowest value accepted; the − stepper stops there. |
+| `max` | `number` |  |  | The highest value accepted; the + stepper stops there. |
 | `step` | `number \| "any"` |  | `1` | How far − / + and ArrowDown / ArrowUp move the value: from the value that is there, clamped to `min`/`max` (with `min: 1, step: 1000`, 600 and + gives 1600). PageUp / PageDown move ten steps. Any value can be typed: the native field carries `step="any"`, so a typed 600 is not refused. `snap: true` makes `step` a grid instead (see there). `"any"` steps by 1. |
 | `snap` | `boolean` |  | `false` | Make `step` the native grid, counted from `min` (the browser's rule): a value off it is refused (`stepMismatch`) and the steppers land on it (600 + with `min: 1, step: 1000` gives 1001). For quantities sold in packs, not for amounts. |
-| `placeholder` | `string` |  |  |  |
-| `disabled` | `boolean` |  |  |  |
+| `placeholder` | `string` |  |  | Hint text while the field is empty; not a replacement for a label. |
+| `disabled` | `boolean` |  |  | Disables the field and both steppers; nothing is posted. |
 | `readonly` | `boolean` |  |  | The value is shown, not edited: the steppers are disabled and the field is read-only. |
-| `required` | `boolean` |  |  |  |
+| `required` | `boolean` |  |  | Native constraint: the field cannot be empty. |
 | `requiredMessage` | `string` |  |  | Shown when `required` fails, instead of the browser's wording. |
 | `invalid` | `boolean` |  |  | Reported invalid by the server — draws the danger frame. |
 | `describedBy` | `string` |  |  | Ids for the field's `aria-describedby` (a FormField's help or error). |
 | `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it) → `aria-labelledby`. |
 | `ariaLabel` | `string` |  |  | Accessible name when no visible label names the field; wins over `labelledBy`. |
 | `messages` | `NumberInputMessages` |  |  | Per-rule messages for the validator (`min`, `max`, `step`, `type`), as `Input({ messages })`. |
-| `autocomplete` | `string` |  |  |  |
+| `autocomplete` | `string` |  |  | The native `autocomplete` token, so the browser can fill the field. |
 | `inputAttrs` | `Attrs` |  |  | Attributes on the native `<input>` (`attrs` goes on the root); a `class` merges. |
-| `size` | `NumberInputSize` |  | `"md"` |  |
+| `size` | `NumberInputSize` |  | `"md"` | The control's height, `--control-height-<size>`. |
 | `unit` | `string` |  |  | A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. |
-| `format` | `NumberInputFormat` |  | `"plain"` |  |
+| `format` | `NumberInputFormat` |  | `"plain"` | `group` shows thousands separators while the field is not focused; the raw number is what posts. |
 | `scrub` | `boolean \| number` |  |  | Drag left or right on the field's label (a `FormField` label, or any `<label for>` naming it) or on the unit to change the value, like a design tool: one step per `scrub` pixels (`true` = 4), Shift for ten steps. Typing, the steppers and the arrow keys still work; without the script the label is a plain label. |
 | `labels` | `Partial<NumberInputLabels>` |  |  | Built-in text — the accessible names of the two steppers; see `NumberInputLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |

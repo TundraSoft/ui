@@ -46,8 +46,8 @@ formatTime12(value: string, am?: string, pm?: string): string
 TimePicker(props: TimePickerProps): Html
 ```
 
-A time: two typeable segments (hours, minutes; `hour12` adds AM/PM) and a popover of
-slots every `step` minutes. Keyboard first — digits fill a segment and
+A time: two typeable parts (hours, minutes; `hour12` adds AM/PM) and a popover of
+slots every `step` minutes. Keyboard first — digits fill a part and
 jump to the next, ↑/↓ step it, PageUp/PageDown move by `step`, `:`
 jumps to minutes, Alt+↓ opens the slots (where ↑/↓, Home/End and typed
 digits move, Enter picks). The value posts as ISO `HH:MM` under `name`.
@@ -55,8 +55,8 @@ digits move, Enter picks). The value posts as ISO `HH:MM` under `name`.
 Progressive: the markup's value input is a native `<input type="time">`
 carrying `name`, `min`, `max` and `required`, which is what a no-JS page
 shows and submits; timepicker.js turns it into a hidden input and keeps
-it in step with the segments, and reports `required` / `min` / `max`
-as a custom validity on the hours segment so `Form({ validate: true })`
+it in step with the parts, and reports `required` / `min` / `max`
+as a custom validity on the hours part so `Form({ validate: true })`
 shows it in the field's error slot. The server must check them too.
 `timepicker:change` (`detail.value`) fires on the root for every change a
 person makes.
@@ -75,6 +75,7 @@ is worded by `requiredMessage`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `incomplete` | `string` |  |  | Hours without minutes, or the other way round. Default `labels.incomplete`. |
+| `impossible` | `string` |  |  | Digits that are no time ("25:75"). Default `labels.impossible`. |
 | `min` | `string` |  |  | Before `min`; `{min}` is filled. Default `labels.min`. |
 | `max` | `string` |  |  | After `max`; `{max}` is filled. Default `labels.max`. |
 
@@ -84,17 +85,18 @@ The text `TimePicker` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `hours` | `string` | yes | `"Hours"` | Accessible name of the hours segment. |
-| `minutes` | `string` | yes | `"Minutes"` | Accessible name of the minutes segment. |
-| `placeholder` | `string` | yes | `"--"` | Placeholder of an empty segment. |
+| `hours` | `string` | yes | `"Hours"` | Accessible name of the hours part. |
+| `minutes` | `string` | yes | `"Minutes"` | Accessible name of the minutes part. |
+| `placeholder` | `string` | yes | `"--"` | Placeholder of an empty part. |
 | `toggle` | `string` | yes | `"Choose a time"` | Accessible name of the button that opens the slot list. |
 | `list` | `string` | yes | `"Times"` | Accessible name of the slot list of a picker with no name of its own. |
 | `listOf` | `string` | yes | `"{name}: times"` | Accessible name of the slot list of a named picker; `{name}` is its `ariaLabel`. |
 | `required` | `string` | yes |  | Reported (by timepicker.js) when `required` and nothing is entered. Default "Enter a time." |
 | `incomplete` | `string` | yes |  | Reported for hours without minutes, or the other way round. Default "Enter hours and minutes." |
+| `impossible` | `string` | yes |  | Reported for digits that are no time ("25:75"); they stay as typed and nothing is posted. Default "That time does not exist." |
 | `min` | `string` | yes |  | Reported for a time before `min`; `{min}` is filled. Default "Pick {min} or later." |
 | `max` | `string` | yes |  | Reported for a time after `max`; `{max}` is filled. Default "Pick {max} or earlier." |
-| `meridiem` | `string` | yes | `"AM or PM"` | `hour12`: accessible name of the AM/PM segment. |
+| `meridiem` | `string` | yes | `"AM or PM"` | `hour12`: accessible name of the AM/PM part. |
 | `am` | `string` | yes | `"AM"` | `hour12`: the morning half. |
 | `pm` | `string` | yes | `"PM"` | `hour12`: the afternoon half. |
 | `clear` | `string` | yes | `"Clear time"` | Accessible name of the × that empties the field (`clearable`). |
@@ -103,25 +105,25 @@ The text `TimePicker` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  | Required: goes on the hours segment (so a label's `for` reaches it); the minutes segment, the slot list and the value input derive theirs from it (`<id>-minute`, `<id>-list`, `<id>-value`). |
+| `id` | `string` | yes |  | Required: goes on the hours part (so a label's `for` reaches it); the minutes part, the slot list and the value input derive theirs from it (`<id>-minute`, `<id>-list`, `<id>-value`). |
 | `name` | `string` | yes |  | The hidden input that posts the value as ISO `HH:MM` (24-hour). |
 | `value` | `string` |  |  | ISO `HH:MM`, 24-hour. Anything else renders empty. |
 | `step` | `number` |  |  | Minutes between the slots in the popover (default 15). Typing and the arrow keys still reach any minute, and PageUp/PageDown move by this step; the list itself is never finer than five minutes (a slot per minute would be 1,440 options). |
 | `min` | `string` |  |  | Earliest time accepted, ISO `HH:MM`; earlier slots are not offered. |
 | `max` | `string` |  |  | Latest time accepted, ISO `HH:MM`. |
-| `required` | `boolean` |  |  |  |
+| `required` | `boolean` |  |  | A time must be entered; `requiredMessage` words the report. |
 | `requiredMessage` | `string` |  | `labels.required` | This field's wording for an empty required time. |
-| `disabled` | `boolean` |  |  |  |
-| `readonly` | `boolean` |  |  | The time shows and posts but cannot be changed: the segments are read-only and there is no slot list and no clear button. |
+| `disabled` | `boolean` |  |  | Disables the parts, the slot button and the value input; nothing is posted. |
+| `readonly` | `boolean` |  |  | The time shows and posts but cannot be changed: the parts are read-only and there is no slot list and no clear button. |
 | `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field). |
-| `describedBy` | `string` |  |  | Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment (and the no-script time field). |
-| `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it): the group's `aria-labelledby`, each segment's before its own name ("Start time Minutes"), and that of the native field a page without the script shows. |
+| `describedBy` | `string` |  |  | Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours part (and the no-script time field). |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the field (a FormField passes it): the group's `aria-labelledby`, each part's before its own name ("Start time Minutes"), and that of the native field a page without the script shows. |
 | `zone` | `string` |  |  | A chip after the value naming the zone the time is in (`"UTC"`). Text only — it converts nothing. |
 | `ariaLabel` | `string` |  |  | Accessible name for the whole control when nothing visible names it; wins over `labelledBy`. |
 | `align` | `"start" \| "end"` |  |  | Which edge of the field the slot list aligns to. |
-| `hour12` | `boolean` |  | `false` | A 12-hour clock: the hours segment runs 1–12 and an AM/PM segment follows the minutes (A or P, ↑/↓ or a click switch it); the slots read "9:30 AM". The value still posts as 24-hour ISO `HH:MM`, so the server reads the same field either way. |
+| `hour12` | `boolean` |  | `false` | A 12-hour clock: the hours part runs 1–12 and an AM/PM part follows the minutes (A or P, ↑/↓ or a click switch it); the slots read "9:30 AM". The value still posts as 24-hour ISO `HH:MM`, so the server reads the same field either way. |
 | `size` | `InputSize` |  | `"md"` | The field's height and type, as `Input({ size })`. |
-| `clearable` | `boolean` |  | `false` | A × in the field while it holds a time: it empties both segments, fires `change` and returns focus to the hours. |
+| `clearable` | `boolean` |  | `false` | A × in the field while it holds a time: it empties both parts, fires `change` and returns focus to the hours. |
 | `messages` | `TimePickerMessages` |  |  | This field's own validation wording, over the defaults in `labels`; see `TimePickerMessages`. |
 | `labels` | `Partial<TimePickerLabels>` |  |  | Built-in text, validation defaults included; see `TimePickerLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes for the root (a caller's `class` is merged). |
@@ -162,12 +164,11 @@ FormField({
   <div class="timepicker" data-timepicker="" data-validate-group="" data-timepicker-min="08:00" data-timepicker-max="18:00" data-timepicker-required="">
     <input id="pickup-value" class="input timepicker__native" type="time" name="pickup" value="09:30" step="60" min="08:00" max="18:00" required="" data-timepicker-value="">
     <div class="timepicker__field" role="group">
-      <span class="timepicker__icon" aria-hidden="true">
-        <svg width="15" height="15" …>…</svg>
+      <span class="timepicker__parts">
+        <input id="pickup" class="timepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="09" role="spinbutton" aria-label="Hours" aria-required="true" aria-valuemin="0" aria-valuemax="23" aria-valuenow="9" data-timepicker-part="hour" data-label-required="Enter a time." data-label-incomplete="Enter hours and minutes." data-label-impossible="That time does not exist." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
+        <span class="timepicker__sep" aria-hidden="true">:</span>
+        <input id="pickup-minute" class="timepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="30" role="spinbutton" aria-label="Minutes" aria-valuemin="0" aria-valuemax="59" aria-valuenow="30" data-timepicker-part="minute" data-validate-skip="">
       </span>
-      <input id="pickup" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="09" role="spinbutton" aria-label="Hours" aria-required="true" aria-valuemin="0" aria-valuemax="23" aria-valuenow="9" data-segment="hour" data-label-required="Enter a time." data-label-incomplete="Enter hours and minutes." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
-      <span class="timepicker__sep" aria-hidden="true">:</span>
-      <input id="pickup-minute" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="30" role="spinbutton" aria-label="Minutes" aria-valuemin="0" aria-valuemax="59" aria-valuenow="30" data-segment="minute" data-validate-skip="">
       <button type="button" class="timepicker__toggle" aria-label="Choose a time" aria-haspopup="listbox" aria-expanded="false" aria-controls="pickup-list" data-timepicker-toggle>
         <svg width="15" height="15" …>…</svg>
       </button>
@@ -381,12 +382,11 @@ TimePicker({ id: "send-at", name: "send_at", value: "14:00", zone: "UTC", ariaLa
 <div class="timepicker" data-timepicker="" data-validate-group="">
   <input id="send-at-value" class="input timepicker__native" type="time" name="send_at" value="14:00" step="60" aria-label="Send at" data-timepicker-value="">
   <div class="timepicker__field" role="group" aria-label="Send at">
-    <span class="timepicker__icon" aria-hidden="true">
-      <svg width="15" height="15" …>…</svg>
+    <span class="timepicker__parts">
+      <input id="send-at" class="timepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="14" role="spinbutton" aria-label="Hours" aria-valuemin="0" aria-valuemax="23" aria-valuenow="14" data-timepicker-part="hour" data-label-required="Enter a time." data-label-incomplete="Enter hours and minutes." data-label-impossible="That time does not exist." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
+      <span class="timepicker__sep" aria-hidden="true">:</span>
+      <input id="send-at-minute" class="timepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="00" role="spinbutton" aria-label="Minutes" aria-valuemin="0" aria-valuemax="59" aria-valuenow="0" data-timepicker-part="minute" data-validate-skip="">
     </span>
-    <input id="send-at" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="14" role="spinbutton" aria-label="Hours" aria-valuemin="0" aria-valuemax="23" aria-valuenow="14" data-segment="hour" data-label-required="Enter a time." data-label-incomplete="Enter hours and minutes." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
-    <span class="timepicker__sep" aria-hidden="true">:</span>
-    <input id="send-at-minute" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="00" role="spinbutton" aria-label="Minutes" aria-valuemin="0" aria-valuemax="59" aria-valuenow="0" data-segment="minute" data-validate-skip="">
     <span class="timepicker__zone">UTC</span>
     <button type="button" class="timepicker__toggle" aria-label="Choose a time" aria-haspopup="listbox" aria-expanded="false" aria-controls="send-at-list" data-timepicker-toggle>
       <svg width="15" height="15" …>…</svg>
@@ -785,13 +785,13 @@ TimePicker({ id: "send-at", name: "send_at", value: "14:00", zone: "UTC", ariaLa
 
 Classes defined by `components/timepicker/timepicker.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.input`, `.js`, `.timepicker`, `.timepicker--above`, `.timepicker--disabled`, `.timepicker--end`, `.timepicker--invalid`, `.timepicker--lg`, `.timepicker--open`, `.timepicker--readonly`, `.timepicker--sm`, `.timepicker__check`, `.timepicker__clear`, `.timepicker__field`, `.timepicker__icon`, `.timepicker__list`, `.timepicker__meridiem`, `.timepicker__native`, `.timepicker__segment`, `.timepicker__segment--invalid`, `.timepicker__sep`, `.timepicker__slot`, `.timepicker__toggle`, `.timepicker__zone`
+`.input`, `.js`, `.timepicker`, `.timepicker--above`, `.timepicker--disabled`, `.timepicker--end`, `.timepicker--invalid`, `.timepicker--lg`, `.timepicker--readonly`, `.timepicker--sm`, `.timepicker__check`, `.timepicker__clear`, `.timepicker__field`, `.timepicker__icon`, `.timepicker__list`, `.timepicker__meridiem`, `.timepicker__native`, `.timepicker__part`, `.timepicker__part--invalid`, `.timepicker__parts`, `.timepicker__sep`, `.timepicker__slot`, `.timepicker__toggle`, `.timepicker__zone`
 
 ## Behaviour
 
 `components/timepicker/timepicker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-active`, `data-datetimepicker`, `data-initial`, `data-label`, `data-label-am`, `data-label-incomplete`, `data-label-max`, `data-label-min`, `data-label-pm`, `data-label-required`, `data-msg`, `data-segment`, `data-step`, `data-timepicker`, `data-timepicker-clear`, `data-timepicker-error`, `data-timepicker-hour12`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-readonly`, `data-timepicker-required`, `data-timepicker-toggle`, `data-timepicker-value`, `data-validate`, `data-validate-skip`, `data-value`.
+Attributes it reads or writes: `data-active`, `data-datetimepicker`, `data-initial`, `data-label`, `data-label-am`, `data-label-impossible`, `data-label-incomplete`, `data-label-max`, `data-label-min`, `data-label-pm`, `data-label-required`, `data-msg`, `data-step`, `data-timepicker`, `data-timepicker-clear`, `data-timepicker-error`, `data-timepicker-hour12`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-part`, `data-timepicker-readonly`, `data-timepicker-required`, `data-timepicker-toggle`, `data-timepicker-value`, `data-validate-skip`, `data-value`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
