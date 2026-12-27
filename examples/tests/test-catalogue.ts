@@ -26780,6 +26780,11 @@ type R3Open = {
 };
 async function r3Open(path: string, opts: R3Open, measure: (p: Page) => Promise<void>, where: string): Promise<void> {
   const p = await browser.newPage();
+  // Tabs open side by side (a block's own lanes, other blocks): each one brought to the front takes the focus from
+  // the others, and a panel that closes when focus leaves it (a time list) then closed before it was measured.
+  // With this a tab keeps its focus whichever tab is in front.
+  // (Not through a CDP session of our own: a second one loses emulateMediaType("print") at the next load.)
+  await p.emulateFocusedPage(true);
   await p.emulateMediaFeatures([
     { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
     { name: "prefers-color-scheme", value: opts.scheme ?? "light" },
