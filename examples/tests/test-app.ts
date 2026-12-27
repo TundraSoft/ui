@@ -267,7 +267,7 @@ for (const name of layoutNames) {
 
   // Back button re-fetches the previous region state (no DOM cache).
   await page.goBack({ waitUntil: "networkidle0" }).catch(() => {});
-  await pause(400);
+  await waitForSwaps(page, 3, "data projects back");
   const back = await page.evaluate(() =>
     document.querySelector("#projects .pagination [aria-current=page]")?.textContent?.trim()
   );
@@ -1085,8 +1085,12 @@ for (
     }));
   let l = await locked();
   ok(l.modal && l.focus === "cat-lockidle-form-password", `lock screen: Lock now did not lock (${JSON.stringify(l)})`);
-  await pause(300);
-  const told = Number(await (await fetch(`${base}/fragments/lock`)).text());
+  const locks = async () => Number(await (await fetch(`${base}/fragments/lock`)).text());
+  let told = await locks();
+  for (let i = 0; i < 50 && told === before; i++) {
+    await pause(100);
+    told = await locks();
+  }
   ok(told === before + 1, `lock screen: the server was not told about the lock (${before} → ${told})`);
   const n = await swaps(lp);
   await lp.type("#cat-lockidle-form-password", "wrong");
