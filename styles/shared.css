@@ -1,0 +1,258 @@
+/*
+ * Shared definitions: one concept per section, joined by selector list.
+ * Imported into the components layer ahead of every component, so a
+ * component's own rule (same specificity, later) adjusts what it needs.
+ * A custom build that imports any component imports this file first.
+ * Rules: no :has(), no vendor pseudo-elements, no :popover-open in a
+ * list (one unsupported selector drops the whole rule).
+ */
+
+/* ---------------------------------------------------------- field frame */
+/* The time picker's field exists only with scripting (timepicker.css hides
+   it otherwise), so its member carries .js, the weight its own rule had. */
+.input,
+.input-group,
+.select__native,
+.combobox__field,
+.datepicker__trigger,
+.js .timepicker__field,
+.number-input,
+.otp__value,
+.otp__cell,
+.editor,
+.color-picker__native,
+.color-picker__trigger,
+.transfer__native,
+.transfer__list {
+  @mixin control-frame;
+}
+
+/* The resting inset shadow of a text field. */
+.input,
+.input-group,
+.js .timepicker__field,
+.number-input {
+  box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.04);
+}
+
+/* Focus: the frame takes the ring 1px out and the ink border. The
+   wrappers that read :has(:focus-visible) keep their own rules. The OTP
+   cell keeps its own accent border (otp.css). */
+.input:focus-visible,
+.select__native:focus-visible,
+.otp__value:focus-visible,
+.timepicker--open .timepicker__field {
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+.timepicker--open .timepicker__field {
+  @mixin focus-ring 1px;
+}
+
+@supports not selector(:has(*)) {
+  .input-group:focus-within,
+  .combobox__field:focus-within,
+  .timepicker__field:focus-within,
+  .number-input:focus-within,
+  .editor:focus-within {
+    @mixin focus-ring 1px;
+    border-color: var(--color-primary);
+  }
+}
+
+/* Disabled: the Input look for every field. The combobox and time picker
+   classes are doubled so disabled keeps winning over their invalid frame,
+   which comes later at (0,2,0). */
+.input:disabled,
+.select__native:disabled,
+.select--disabled .combobox__field,
+.combobox--disabled.combobox--disabled .combobox__field,
+.datepicker__trigger:disabled,
+.timepicker--disabled.timepicker--disabled .timepicker__field,
+.number-input--disabled,
+.color-picker__trigger:disabled,
+.editor--disabled {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  color: var(--color-disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------ floating panel surface */
+.dropdown__panel,
+.popover__panel,
+.context-menu,
+.menubar__panel,
+.breadcrumb__menu-list,
+.combobox__create,
+.datepicker__panel,
+.timepicker__list,
+.color-picker__panel,
+.editor__suggest,
+.editor__popover,
+.editor__bubble,
+.form-savebar {
+  @mixin float-surface;
+}
+
+/* ------------------------------------------------ escaped floating panel */
+/* uiFloat.escape() (shared/js/float.js) lifts a panel out of a clipping box
+   and places it through the CSSOM. Doubled class: each panel's own rule
+   sets the position, inset and translate this replaces. */
+.js .float-escaped.float-escaped {
+  position: fixed;
+  inset: auto;
+  translate: none;
+  margin: 0;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-4));
+  z-index: var(--z-popover);
+}
+
+.float-escaped > .popover__arrow {
+  display: none;
+}
+
+/* ---------------------------------------------------------- dialog shell */
+.modal__header,
+.sheet__header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.modal__title,
+.sheet__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.modal__body,
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+}
+
+.modal__footer,
+.sheet__footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+/* -------------------------------------------------- close and clear buttons */
+.alert__close,
+.banner__close,
+.toast__close,
+.modal__close,
+.sheet__close,
+.command__esc,
+.editor__upload-remove,
+.swipe-row__close,
+.swipe-row__toggle {
+  @mixin close-button;
+}
+
+.select__clear,
+.datepicker__clear,
+.timepicker__clear {
+  @mixin field-clear;
+}
+
+/* On a touch screen the small icon buttons keep their look and get a
+   44px target (the large control height): an empty ::before centred on
+   the button takes the taps around it. `:where()` for the position, so a
+   button its component places absolutely stays where it is. */
+@media (pointer: coarse) {
+  :where(.alert__close, .banner__close, .toast__close, .modal__close, .sheet__close, .command__esc, .editor__upload-remove, .swipe-row__close, .swipe-row__toggle, .chip__remove, .code__copy > .btn) {
+    position: relative;
+  }
+
+  .alert__close::before,
+  .banner__close::before,
+  .toast__close::before,
+  .modal__close::before,
+  .sheet__close::before,
+  .command__esc::before,
+  .editor__upload-remove::before,
+  .swipe-row__close::before,
+  .swipe-row__toggle::before,
+  .chip__remove::before,
+  .code__copy > .btn::before {
+    content: "";
+    position: absolute;
+    /* Physical on purpose: centred either way, no right-to-left rule. */
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--control-height-lg-base));
+    height: max(100%, var(--control-height-lg-base));
+    translate: -50% -50%;
+  }
+}
+
+/* ---------------------------------------------------------------- ink bar */
+/* Buttons on an inverse bar: the DataTable bulk bar, its row-actions strip,
+   the CardGrid bar. Outlined in the ink; danger keeps its fill; a disabled
+   button keeps the kit's disabled look. */
+.data-table__bulk .btn:where(:not(:disabled, [aria-disabled="true"]:not(.btn--loading))),
+.data-table__row-actions .btn:where(:not(:disabled, [aria-disabled="true"]:not(.btn--loading))),
+.card-grid__bar.is-active .btn:where(:not(:disabled, [aria-disabled="true"]:not(.btn--loading))) {
+  background: transparent;
+  border-color: var(--color-text-muted);
+  color: var(--color-text-inverse);
+  box-shadow: none;
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
+  }
+}
+
+.data-table__bulk .btn--danger:where(:not(:disabled, [aria-disabled="true"]:not(.btn--loading))),
+.data-table__row-actions .btn--danger:where(:not(:disabled, [aria-disabled="true"]:not(.btn--loading))),
+.card-grid__bar.is-active .btn--danger:where(:not(:disabled, [aria-disabled="true"]:not(.btn--loading))) {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-danger-contrast);
+}
+
+/* The two data-table bars' rest rule is only as heavy as .btn's own hover
+   (button.css, later), which would fill, re-outline and (a ghost button)
+   recolour a hovered button; they keep the ink look. Not under the hover
+   query below: a touch screen's :hover sticks after a tap. (The card grid's
+   rest rule is heavier and needs none of this.) */
+.data-table__bulk .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)),
+.data-table__row-actions .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)) {
+  background: transparent;
+  border-color: var(--color-text-muted);
+  color: var(--color-text-inverse);
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .data-table__bulk .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)),
+  .data-table__row-actions .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)),
+  .card-grid__bar.is-active .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)) {
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, var(--color-text-inverse) 12%, transparent);
+      color: var(--color-text-inverse);
+    }
+  }
+}

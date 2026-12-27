@@ -68,45 +68,38 @@ html:not(.js) .tooltip:focus-within .tooltip__content {
 
 /* Hoverable (WCAG 1.4.13): an open bubble takes the pointer, so it can be
    moved onto and read; one that is fading out does not. */
-.js .tooltip__content.is-open,
-.tooltip__content--shared.is-open {
+.js .tooltip__content.is-open {
   pointer-events: auto;
 }
 
-.js .tooltip__content.is-closing,
-.tooltip__content--shared.is-closing {
+.js .tooltip__content.is-closing {
   pointer-events: none;
 }
 
 /* A transparent bridge over the gap between the bubble and its trigger, on
    the side facing it (data-side, from float.js), so the pointer crossing
    it never leaves both. */
-.js .tooltip__content.is-open::before,
-.tooltip__content--shared.is-open::before {
+.js .tooltip__content.is-open::before {
   content: "";
   position: absolute;
 }
 
-.js .tooltip__content[data-side="top"]::before,
-.tooltip__content--shared[data-side="top"]::before {
+.js .tooltip__content[data-side="top"]::before {
   inset: 100% 0 auto;
   height: var(--space-2);
 }
 
-.js .tooltip__content[data-side="bottom"]::before,
-.tooltip__content--shared[data-side="bottom"]::before {
+.js .tooltip__content[data-side="bottom"]::before {
   inset: auto 0 100%;
   height: var(--space-2);
 }
 
-.js .tooltip__content[data-side="left"]::before,
-.tooltip__content--shared[data-side="left"]::before {
+.js .tooltip__content[data-side="left"]::before {
   inset: 0 auto 0 100%;
   width: var(--space-2);
 }
 
-.js .tooltip__content[data-side="right"]::before,
-.tooltip__content--shared[data-side="right"]::before {
+.js .tooltip__content[data-side="right"]::before {
   inset: 0 100% 0 auto;
   width: var(--space-2);
 }
@@ -116,37 +109,6 @@ html:not(.js) .tooltip:focus-within .tooltip__content {
    follow it instead of a fade per button. */
 .js .tooltip__content.is-open.is-instant {
   animation: none;
-}
-
-/* The shared [data-tip] bubble (tooltip.js): the same look, no trigger
-   markup of its own. Hidden until shown, like the enhanced bubble. */
-.tooltip__content--shared {
-  display: none;
-  position: fixed;
-  inset: auto;
-  translate: none;
-  text-wrap: pretty;
-  opacity: 1;
-  transition: none;
-}
-
-.tooltip__content--shared[popover] {
-  margin: 0;
-  border: 0;
-  overflow: visible;
-}
-
-.tooltip__content--shared.is-open {
-  display: block;
-  animation: ui-fade-in var(--duration-fast) var(--ease-out);
-}
-
-.tooltip__content--shared.is-open.is-instant {
-  animation: none;
-}
-
-.tooltip__content--shared.is-closing {
-  animation: ui-fade-out var(--duration-exit) var(--ease-out) forwards;
 }
 
 /* The arrow: a rotated square on the edge facing the trigger, at the
@@ -228,7 +190,7 @@ html:not(.js) .tooltip--end .tooltip__content {
   }
 
   &:focus-visible {
-    @mixin focus-ring 0;
+    outline-offset: 0;
   }
 }
 

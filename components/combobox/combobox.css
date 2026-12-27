@@ -29,7 +29,6 @@
   align-items: center;
   height: var(--control-height-md);
   padding-inline: var(--space-2) var(--space-3);
-  @mixin control-frame;
 }
 
 /* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
@@ -37,13 +36,6 @@
 .combobox__field:has(:focus-visible) {
   @mixin focus-ring 1px;
   border-color: var(--color-primary);
-}
-
-@supports not selector(:has(*)) {
-  .combobox__field:focus-within {
-    @mixin focus-ring 1px;
-    border-color: var(--color-primary);
-  }
 }
 
 /* Reported invalid by form.js (a required pick missing). The open frame
@@ -118,10 +110,6 @@
   animation: ui-drop-in var(--duration-enter) var(--ease-out);
 }
 
-.combobox__list[hidden] {
-  display: none;
-}
-
 .combobox__list.is-closing {
   animation: ui-drop-out var(--duration-exit) var(--ease-exit) forwards;
 }
@@ -194,10 +182,6 @@
   block-size: var(--space-2);
   border-radius: var(--radius-full);
   background: var(--combobox-tone);
-}
-
-[data-tone="neutral"] > .combobox__tone {
-  --combobox-tone: var(--color-text-subtle);
 }
 
 [data-tone="accent"] > .combobox__tone {
@@ -482,14 +466,8 @@
   flex-basis: var(--combobox-entry-min-width);
 }
 
-/* Combobox({ disabled }). */
-.combobox--disabled .combobox__field {
-  background: var(--color-surface-sunken);
-  border-color: var(--color-border);
-  color: var(--color-disabled-text);
-  cursor: not-allowed;
-}
-
+/* Combobox({ disabled }): the field's look is the shared disabled field
+   (styles/shared.css); its text and caret follow here. */
 .combobox--disabled .combobox__input,
 .combobox--disabled .combobox__caret {
   color: var(--color-disabled-text);
@@ -526,14 +504,13 @@
   }
 
   &:focus-visible {
-    @mixin focus-ring 0;
+    outline-offset: 0;
   }
 }
 
 /* createForm: the panel of fields under the field, placed (fixed) by
    combobox.js through uiFloat, as wide as the field. */
 .combobox__create {
-  @mixin float-surface;
   position: fixed;
   z-index: var(--z-popover);
   inline-size: max(var(--combobox-create-width, 18rem), 16rem);
@@ -544,10 +521,6 @@
   padding: var(--space-4);
   transform-origin: top left;
   animation: ui-float-in var(--duration-enter) var(--ease-out);
-}
-
-.combobox__create[hidden] {
-  display: none;
 }
 
 .combobox__create.is-closing {

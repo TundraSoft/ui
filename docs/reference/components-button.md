@@ -62,8 +62,8 @@ inert button — pair it with the visible text it copies.
 | --- | --- | --- | --- |
 | `id` | `string` |  |  |
 | `label` | `string | Html` |  |  |
-| `iconStart` | `Html` |  |  |
-| `iconEnd` | `Html` |  |  |
+| `iconStart` | `Html | IconName` |  | Before the label: markup, or an icon by name — built in or added with `registerIcons()` — drawn at the button's size (14 / 16 / 18px). |
+| `iconEnd` | `Html | IconName` |  | After the label; as `iconStart`. |
 | `iconOnly` | `boolean` |  | A square icon button: the icon is `iconStart` (or `iconEnd`), and `label` is kept for screen readers only (visually hidden) — it is the button's name unless `ariaLabel` is given. |
 | `ariaLabel` | `string` |  | The accessible name, when the visible label is not enough or there is none (an icon-only button). Wins over `attrs["aria-label"]`. |
 | `variant` | `ButtonVariant` |  |  |

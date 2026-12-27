@@ -110,6 +110,22 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           })
         }</form>`,
       ),
+      caseOf(
+        "toggle.billedYearly — on Yearly each plan says what the year costs (amountYearly × 12, × seats); descriptions of different lengths, prices still level across the row (#cat-pricing-billed)",
+        PricingTable({
+          id: "cat-pricing-billed",
+          toggle: { monthly: "Monthly", yearly: "Yearly", name: "cat-billed-billing", billedYearly: true },
+          plans: [
+            { ...amounts[0], description: "Free." },
+            {
+              ...amounts[1],
+              description: "Invoicing that chases itself, with reminders, card payments and up to ten people on it.",
+              seats: { id: "cat-billed-seats", name: "billed-seats", min: 1, max: 20, value: 2, control: "number" },
+            },
+            { ...amounts[2], amount: 59.5, amountYearly: 47 },
+          ],
+        }),
+      ),
       caseOf("columns 2 · no toggle", PricingTable({ plans: plans.slice(0, 2), columns: "2" })),
       caseOf(
         "columns 4 — two by two from 768px (the recommended plan's raise only from 992px, four across), four across from 992px (#cat-pricing-4)",

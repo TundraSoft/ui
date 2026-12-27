@@ -66,13 +66,23 @@ All in `tokens/default.css`, on `:root`, dark variants in the two blocks describ
   near-black, near-white in dark); `--color-accent`, `--color-accent-strong`, `--color-accent-contrast`,
   `--color-accent-inverse` (the hue); `--color-secondary`, `--color-secondary-strong`, `--color-secondary-contrast`.
 - Surfaces: `--color-canvas` (page ground), `--color-surface` (card ground), `--color-surface-alt`,
-  `--color-surface-sunken`, `--color-surface-inverse`, `--color-overlay`.
+  `--color-surface-sunken`, `--color-surface-inverse`, `--color-overlay`. At night `--color-surface-sunken` is expected
+  to sit a step _above_ the canvas (lighter), as the default palette's does: the quiet fills that use it (subtle
+  buttons, the neutral alert, hover grounds) vanish on a sunken that steps down. The small discs that must show whatever
+  the theme does have knobs of their own, `--compare-table-mark-ground` and `--timeline-marker-ground` (default: an 8%
+  tint of the text colour).
 - Text: `--color-text`, `--color-text-muted`, `--color-text-subtle` (the lightest legal text, ≥ 4.5:1),
   `--color-text-inverse`, `--color-disabled`, `--color-disabled-text`.
 - Borders: `--color-border`, `--color-border-subtle`, `--color-border-strong`, `--color-border-control` (form-control
   outline, ≥ 3:1).
 - Status, each with `-contrast`, `-soft` and `-soft-text`: `--color-success`, `--color-warning`, `--color-danger`,
   `--color-info`.
+- Status on an inverse ground: `--color-success-on-inverse`, `--color-warning-on-inverse`, `--color-danger-on-inverse`,
+  `--color-info-on-inverse`. Inside a `[data-ground="inverse"]` band (the inverse Hero, Section and SiteFooter, the
+  AuthLayout narrative) the status colours take these, and a status fill takes the band's ground as its text, so an
+  error message or a danger button keeps 4.5:1 there. The defaults are light tones (the band is dark in light mode) and
+  dark tones in the two dark blocks. A theme whose inverse ground is not near-black (light mode) or near-white (dark
+  mode) sets its own and checks them against that ground.
 - Media: `--color-media-scrim`, `--color-on-media` (text over images; fixed in both modes).
 - `--shadow-color` — an RGB triplet feeding the shadows.
 
@@ -84,6 +94,11 @@ does not bundle the fonts — add a font link if you want them.
 **Space and shape**: `--space-0 … 16`; `--radius-sm|md|lg|full`; `--border-width`, `--border-width-thick`;
 `--shadow-sm|md|lg|xl`, `--shadow-inset-top`; `--control-height-sm|md|lg` (30/36/44 — inputs and buttons align because
 heights are fixed, not padding-derived); `--container-max-width`.
+
+**Touch**: on a coarse pointer (a phone, a tablet) `--control-height-md-base` takes the 44px of
+`--control-height-lg-base`, so every default-size control is a 44px target; density still scales it, and a theme that
+sets `--control-height-md-base` itself keeps its own value. The small icon buttons (an alert's, a banner's, a toast's or
+a dialog's ×, a chip's remove, the CodeBlock copy) keep their look and take taps over 44px around their centre.
 
 **Density**: the three control heights are `calc(var(--control-height-<size>-base) * var(--density))` — bases of
 30/36/44px and a factor of `1` on `:root`. Put `data-density="compact"` (0.85 — a 36px control becomes 30.6px) or
@@ -109,7 +124,15 @@ that reads them; setting one changes no ring.
 [Charts](./UI-Charts.md).
 
 Some components expose their own knobs, documented on their reference page (for example `--data-table-max-height` on the
-scroll classes).
+scroll classes). A few a theme often reaches for:
+
+- `--hero-backdrop`, `--section-backdrop` (default `none`): an image layer — a gradient, a glow — painted over the
+  band's ground colour. The ground (`--hero-ground`, `--section-ground`) stays a plain colour, and that colour is what
+  the inverse tones (text, borders, buttons) are mixed against, so keep it close to the backdrop's average. The accent
+  Hero paints its own wash and has no backdrop.
+- `--data-table-shadow` (default `none`): a shadow on the table frame, `var(--shadow-sm)` for the card look. A flush
+  table and the phone cards layout draw none.
+- `--alert-edge-width` (default `--border-width-thick`): the alert's coloured side edge; `0` drops it.
 
 ---
 
@@ -141,7 +164,8 @@ Anything the base does not cover you build yourself, three rules apart:
    overrides nothing by accident and everything on purpose.
 2. Reuse the shared behaviours instead of re-solving them: `[data-toggle="#id"]` / `[data-toggle-class]` for show/hide,
    `[data-dismiss]` for close buttons, `[data-theme-toggle]`, the filter scope (`[data-filter-scope]`,
-   `[data-table-search]`, `[data-table-filter]`, `[data-filter-item]`), `[data-view-target]`.
+   `[data-table-search]`, `[data-table-filter]`, `[data-filter-item]`, `[data-filter-group]`), `[data-view-target]`,
+   `[data-show-when]` for parts of a form shown by another control's value, `[data-print-page]` for a print button.
 3. For rAPId, write templates the same way the base does — `html` / `template()` from `@tundralibs/rapid/ui`, `raw()`
    never on caller data — and compose base components inside them. Every base component is a plain exported function you
    can wrap.
@@ -163,6 +187,14 @@ system's `prefers-color-scheme`. The tokens honour that order in CSS, so `<html 
 with no script and no flash, and the toggle reads the same order, so its first click always flips what is on screen. The
 default is never stored. `createCoreTemplate({ htmlAttrs: { "data-theme-default": "dark" } })` renders it in a rAPId
 app. `color-scheme` follows too, so native controls and scrollbars match the palette.
+
+`ThemeToggle()` is the button: a moon while the page is light, a sun while it is dark, named "Dark mode" with
+`aria-pressed` while dark mode is on; `ThemeToggle({ text: true })` shows words that say what a click does ("Dark mode"
+/ "Light mode") and carries no `aria-pressed`, since its name changes instead. Any toggle can do the same: the script
+keeps `data-theme-current="dark|light"` on every `[data-theme-toggle]` (on load, on a click, on `theme:change`, when a
+script writes `data-theme`, and when the system setting changes) and `aria-pressed` on a plain button, and a child
+marked `data-theme-when="light"` or `"dark"` shows only in that mode. A toggle whose words change says
+`data-theme-toggle="next"`.
 
 The switch cross-fades the page's surfaces by default. `data-theme-transition="wipe"` on the toggle (or on `<html>`, for
 every toggle) grows the new palette as a circle from the button instead, over `--theme-wipe-duration` (450ms), through a
@@ -226,8 +258,9 @@ theme retunes the whole feel from the tokens alone — `--duration-enter: 160ms`
 - **Height** (collapsible, accordion) animates the panel's grid row from `0fr` to `1fr`, so nothing is measured.
 - **Indicators** (segmented thumb, tabs underline) are one surface that glides to the selected option; the selected
   tab's own border is the fallback until the script has measured.
-- **The theme toggle** cross-fades the palette with one beat of colour transitions on every element
-  (`html.theme-changing`) — not a View Transition, which would swallow clicks while it runs.
+- **The theme toggle** cross-fades the palette with one beat of colour transitions on the kit's surfaces
+  (`html.theme-changing`) — not a View Transition, which would swallow clicks while it runs. An app's own surface joins
+  with the `data-theme-fade` attribute or the `.theme-fade` class; anything else switches at once.
 - **Pressed** buttons and clickable cards scale to 97%; table rows carry a `view-transition-name` from their key, so a
   sorted table re-orders under rAPId's swap transition instead of cross-fading.
 - **Hover lifts** (clickable cards, feature cards, the FAB, rating stars, colour presets, lightbox thumbnails) apply

@@ -28,6 +28,10 @@
 }
 
 .empty__title {
+  /* Rendered as a heading (headingLevel), it keeps the span's look. */
+  font-family: inherit;
+  line-height: inherit;
+  color: inherit;
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-tight);
@@ -43,6 +47,8 @@
 
 .empty__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-2);
   margin-top: var(--space-1);
 }
@@ -50,7 +56,6 @@
 /* Inline: sits inside a table or list region that came back empty. */
 .empty--inline {
   flex-direction: row;
-  align-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
   border-style: dashed;

@@ -28,6 +28,13 @@
   --compare-table-plan-min: calc(var(--space-16) * 1.5);
   --compare-table-cell-padding: var(--space-2);
   --compare-table-mark-size: var(--space-5);
+  /* The "not included" disc: a faint tint of the text colour, so it shows
+     on the canvas and on the tinted plan column whether the theme's
+     sunken surface steps up or down at night. */
+  --compare-table-mark-ground: var(--color-surface-sunken);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    --compare-table-mark-ground: color-mix(in oklab, var(--color-text) 8%, transparent);
+  }
   /* The recommended column's ribbon: one line of the smallest type. */
   --compare-table-ribbon: calc(var(--font-size-2xs) * var(--line-height-tight) + 2 * var(--space-1));
   --compare-table-plans: 3;
@@ -270,10 +277,6 @@
   text-decoration-color: currentColor;
 }
 
-.compare-table__link:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 /* The help button: a 24px target around a small icon. */
 .compare-table__hint {
   display: inline-flex;
@@ -297,8 +300,9 @@
   color: var(--color-text);
 }
 
+/* The InfoTip's own ring sits flush (offset 0); this one keeps its gap. */
 .compare-table__hint:focus-visible {
-  @mixin focus-ring var(--ring-offset);
+  outline-offset: var(--ring-offset);
 }
 
 .compare-table__cell {
@@ -325,7 +329,7 @@
 }
 
 .compare-table__mark--no {
-  background: var(--color-surface-sunken);
+  background: var(--compare-table-mark-ground);
   color: var(--color-text-subtle);
 }
 

@@ -141,7 +141,9 @@ dialog::backdrop {
   /* A loading indicator that does not move is no longer an indicator.
      Keep spinners turning, just slowly. */
   .spinner,
-  .btn--loading::after {
+  .btn--loading::after,
+  .lightbox__figure[data-loading]::after,
+  .status-island__spinner {
     animation-duration: 1.5s !important;
     animation-iteration-count: infinite !important;
   }
@@ -149,6 +151,7 @@ dialog::backdrop {
   /* The same for work of unknown length: an indeterminate Progress bar
      or ProgressRing keeps moving, at the slow pace its stylesheet names. */
   .progress:indeterminate,
+  .dropzone__bar:indeterminate,
   .progress-ring--indeterminate .progress-ring__svg {
     animation-duration: var(--progress-reduced-pace, 3s) !important;
     animation-iteration-count: infinite !important;
@@ -160,7 +163,7 @@ dialog::backdrop {
      short duration back for them. Movement of any other kind stays off.
      (test-templates checks that every rule using a shared enter or exit
      keyframe names a surface in this list.) */
-  :is(.back-to-top, .action-strip__items, .banner, .bell__badge, .card-stack__card, .chat__jump, .color-picker__panel, .combobox__create, .combobox__list, .context-menu, .data-table__row, .datepicker__panel, .dropdown__panel, .editor__bubble, .editor__popover, .editor__suggest, .editor__upload, .fab-dial__menu, .fab-dial__menu > *, .input-expand__key, .lightbox__figure, .lightbox__image, .live-feed__item, .live-feed__new, .live-status__body, .loading-bar, .menu__sublist--flyout, .menubar__panel, .modal, .navbar__nav, .navbar__panel, .popover__panel, .presence__user, .pricing__save, .pull-refresh__cue, .repeater__row, .rolling-number__column, .sheet__panel, .stat__spark-tip, .status-island, .status-island__detail, .status-island__text, .streaming-text__word, .timepicker__list, .toast, .tooltip__content, .tour, .tour__card, .tour__spot, .tour__step, .tree__group, .is-arriving > *, .is-folding, .is-unfolding),
+  :is(.back-to-top, .lock-screen, .unlock__card, .action-strip__items, .banner, .bell__badge, .card-stack__card, .chat__jump, .color-picker__panel, .combobox__create, .combobox__list, .context-menu, .data-table__row, .datepicker__panel, .dropdown__panel, .editor__bubble, .editor__popover, .editor__suggest, .editor__upload, .fab-dial__menu, .fab-dial__menu > *, .input-expand__key, .lightbox__figure, .lightbox__image, .live-feed__item, .live-feed__new, .live-status__body, .loading-bar, .menu__sublist--flyout, .menubar__panel, .modal, .navbar__nav, .navbar__panel, .popover__panel, .presence__user, .pricing__save, .pull-refresh__cue, .repeater__row, .rolling-number__column, .sheet__panel, .stat__spark-tip, .status-island, .status-island__detail, .status-island__text, .streaming-text__word, .timepicker__list, .toast, .tooltip__content, .tour, .tour__card, .tour__spot, .tour__step, .tree__group, .is-arriving > *, .is-folding, .is-unfolding),
   :is(.modal, .sheet, .lightbox)::backdrop {
     animation-duration: var(--duration-exit) !important;
   }

@@ -1,0 +1,118 @@
+/*
+ * Show a part of a form only while another control holds a value: the
+ * card fields while "Card" is the payment method, an "Other" text box
+ * while "Other" is picked, the schedule fields while a switch is on.
+ *
+ *   <div data-show-when="[name=pay]" data-show-value="card">…</div>
+ *   <div data-show-when="#remind">…</div>
+ *
+ * `data-show-when` is a selector for the control(s) the panel follows,
+ * looked up in the panel's form first, then in the document: an id, or a
+ * radio group's `[name=…]`. `data-show-value` lists the values (separated
+ * by spaces) that show the panel. What counts as the control's value:
+ *
+ * - radios: the checked one's value;
+ * - checkboxes and switches: the value of each one that is checked;
+ * - a select (a kit Select's native control fires `change` on a pick):
+ *   its value, or every selected value of a multiple select;
+ * - any other field: its text.
+ *
+ * Without `data-show-value` the panel shows while the control holds
+ * anything at all: a checked box or switch, a checked radio, a non-empty
+ * select or field.
+ *
+ * A panel that does not apply is `hidden`, and every control inside it is
+ * disabled for as long as it is (`data-show-disabled` marks the ones this
+ * script disabled, so a control disabled by the page stays disabled): a
+ * hidden field is neither validated nor submitted. Panels are applied on
+ * load, in markup that arrives later (a swap), on every `input` and
+ * `change`, and after a form reset. Nothing is announced: the panel
+ * appears next to the control that was just changed. Without the script
+ * every panel shows.
+ */
+(() => {
+  const PANEL = "[data-show-when]";
+  const CONTROL = "input, select, textarea, button";
+  const MARK = "data-show-disabled";
+
+  /** The controls a panel follows: in its own form first, else anywhere. */
+  function controlsOf(panel) {
+    const selector = panel.getAttribute("data-show-when");
+    if (!selector) return [];
+    try {
+      const form = panel.closest("form");
+      const near = form ? [...form.querySelectorAll(selector)] : [];
+      return near.length ? near : [...document.querySelectorAll(selector)];
+    } catch {
+      return []; // not a selector
+    }
+  }
+
+  /** What the controls hold now: a list of values (empty = nothing). */
+  function valuesOf(controls) {
+    const out = [];
+    for (const c of controls) {
+      if (c.disabled && c.hasAttribute(MARK)) continue; // inside a panel that is itself shut
+      if (c.type === "radio" || c.type === "checkbox") {
+        if (c.checked) out.push(c.value || "on");
+      } else if (c.tagName === "SELECT") {
+        for (const o of c.selectedOptions) if (o.value) out.push(o.value);
+      } else if (typeof c.value === "string" && c.value.trim()) out.push(c.value.trim());
+    }
+    return out;
+  }
+
+  function applies(panel) {
+    const held = valuesOf(controlsOf(panel));
+    const wanted = (panel.getAttribute("data-show-value") ?? "").split(/\s+/).filter(Boolean);
+    return wanted.length ? held.some((v) => wanted.includes(v)) : held.length > 0;
+  }
+
+  /** Disable what a shut panel holds; give back what this script took. */
+  function syncControls(root) {
+    root.querySelectorAll(`${PANEL} :is(${CONTROL})`).forEach((c) => {
+      const shut = !!c.closest(`${PANEL}[hidden]`);
+      if (shut && !c.disabled) {
+        c.disabled = true;
+        c.setAttribute(MARK, "");
+      } else if (!shut && c.hasAttribute(MARK)) {
+        c.disabled = false;
+        c.removeAttribute(MARK);
+      } else return;
+      // A kit Select repaints its button from the native control.
+      if (c.matches("select.select__native")) c.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+    });
+  }
+
+  /** Every panel in `root`, outer ones first (a panel inside a shut one reads its control as empty). */
+  function applyAll(root = document) {
+    const panels = [...root.querySelectorAll(PANEL)];
+    if (root.matches?.(PANEL)) panels.unshift(root);
+    for (const panel of panels) {
+      panel.hidden = !applies(panel);
+      syncControls(panel);
+    }
+  }
+
+  const follows = (panel, target) => controlsOf(panel).includes(target);
+  for (const type of ["input", "change"]) {
+    document.addEventListener(type, (event) => {
+      const target = event.target;
+      if (!target?.matches?.(CONTROL)) return;
+      if ([...document.querySelectorAll(PANEL)].some((p) => follows(p, target))) applyAll();
+    });
+  }
+  // After a reset, once the browser has put the values back.
+  document.addEventListener("reset", () => setTimeout(() => applyAll(), 0));
+
+  let pending = false;
+  globalThis.uiInit(PANEL, () => {
+    // One pass for everything that arrived together.
+    if (pending) return;
+    pending = true;
+    queueMicrotask(() => {
+      pending = false;
+      applyAll();
+    });
+  });
+})();

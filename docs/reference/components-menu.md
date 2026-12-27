@@ -67,7 +67,7 @@ Extends `ActionConfirm`.
 | `id` | `string` |  |  |
 | `label` | `string | Html` | yes |  |
 | `href` | `string` |  |  |
-| `icon` | `string | Html` |  |  |
+| `icon` | `string | Html` |  | Before the label: markup, or an icon by name (built in or added with `registerIcons()`, drawn at 16px). Any other string is shown as text. |
 | `active` | `boolean` |  | The current page (`aria-current="page"`). |
 | `children` | `MenuItem[]` |  |  |
 | `expanded` | `boolean` |  | Render a parent with its sublist open (e.g. the section the current page lives in). menu.js also opens it when a child matches the URL. |

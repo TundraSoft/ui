@@ -95,6 +95,8 @@ The words a `DateTimePicker` prints of its own (its date and time halves have th
 | `required` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
 | `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  | Id(s) of the text that describes the field (a `FormField`'s help or error): both halves take it as `aria-describedby`. |
+| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`): the no-script date and time fields take it as `aria-labelledby`. |
 | `align` | `"start" | "end"` |  | Which edge the floating panels align to. |
 | `size` | `InputSize` |  | Both halves' height and type, as `Input({ size })`. @default "md" |
 | `hour12` | `boolean` |  | A 12-hour clock in the time half (see `TimePicker({ hour12 })`); the value stays ISO. @default false |

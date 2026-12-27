@@ -67,6 +67,13 @@
     --color-info-contrast: #0f1115;
     --color-info-soft: #122a33;
     --color-info-soft-text: #9fcde0;
+    /* Dark-first, so the dark palette also applies where the base's dark
+       blocks do not (a light system): the light inverse band needs the
+       dark status tones. */
+    --color-success-on-inverse: #14543a;
+    --color-warning-on-inverse: #6e4600;
+    --color-danger-on-inverse: #7d2620;
+    --color-info-on-inverse: #114a5e;
 
     --shadow-color: 0 0 0;
     --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.05);

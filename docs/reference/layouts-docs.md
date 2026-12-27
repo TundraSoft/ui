@@ -42,6 +42,7 @@ The text `DocsLayout` prints of its own.
 | `footer` | `Html` |  |  |
 | `stickyHeader` | `boolean` |  |  |
 | `contentId` | `string` |  |  |
+| `drawerIcon` | `Html` |  | The drawer button's glyph, in place of the three-line `menu` icon — so it does not read as a second copy of a Navbar's phone-menu button beside it (`Icon("columns", { size: 20 })`, say). It still turns into an `x` while the drawer is open. Or give the header's Navbar `toggle: false` and let the drawer be the phone's navigation. Default: the `menu` icon. |
 | `labels` | `Partial` |  | Built-in text; see `DocsLayoutLabels`. |
 | `attrs` | `Attrs` |  |  |
 

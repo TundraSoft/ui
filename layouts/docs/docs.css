@@ -6,10 +6,6 @@
  * content · laptop (992–1199): nav + content, TOC still a disclosure ·
  * wide (≥ 1200): three columns, TOC sticky, content measure capped.
  */
-.layout--docs .layout__body > .sidebar {
-  width: var(--layout-sidebar-width);
-}
-
 .layout--docs .layout__content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -35,10 +31,6 @@
   cursor: pointer;
 }
 
-.layout__toc-toggle:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .layout__toc-title {
   font-family: var(--font-family-mono);
   font-size: var(--font-size-2xs);
@@ -62,10 +54,6 @@
 
 .layout__toc-body a:hover {
   color: var(--color-text);
-}
-
-.layout__toc-body a:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 .layout__toc-body a.is-active,

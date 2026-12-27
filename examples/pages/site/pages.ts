@@ -49,7 +49,6 @@ export function overviewPage(counts: { components: number; cases: number; tokens
     });
   return html`${
     PageHeader({
-      attrs: { class: "mb-6" },
       title: "@tundralibs/ui",
       subtitle:
         "A token-driven HTML, CSS and JS component library — usable as plain assets on any page, and a first-class UI layer for rAPId apps. This site is built from it: every page, every control, and the sidebar you navigate with.",
@@ -217,7 +216,7 @@ export async function layoutPage(name: LayoutName, usage: UsageExample[], snippe
     .sort();
   const fn = `${name[0]!.toUpperCase()}${name.slice(1)}Layout`;
   const [phone, tablet, laptop, wide] = BANDS[name];
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: `${info.label} layout`, subtitle: info.blurb })}
+  return html`${PageHeader({ title: `${info.label} layout`, subtitle: info.blurb })}
     ${
     CodeBlock({
       code: `import { ${fn} } from "@tundralibs/ui/layouts/${name}";`,
@@ -306,7 +305,7 @@ const contractTable = (id: string, rows: Row[], label: string) =>
   });
 
 export function integrationPage(page: SitePage): Html {
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     Alert({
       variant: "info",
@@ -457,7 +456,7 @@ export function errorsPage(page: SitePage): Html {
     part: "usage",
     requestId: "req_7e11",
   }, errorView) as Html;
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     CodeBlock({
       code:

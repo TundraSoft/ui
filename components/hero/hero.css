@@ -14,7 +14,11 @@
   overflow: clip;
   overflow-clip-margin: var(--space-12);
   padding-block: var(--hero-padding-block);
-  background: var(--hero-ground);
+  /* --hero-backdrop (a theme knob, default none): an image layer — a
+     gradient, a glow — painted over the ground colour. The ground stays
+     the plain colour the inverse tones are mixed against. */
+  background-color: var(--hero-ground);
+  background-image: var(--hero-backdrop, none);
   color: var(--color-text);
 }
 

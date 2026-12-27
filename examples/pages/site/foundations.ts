@@ -134,7 +134,7 @@ export function tokensPage(page: SitePage, tokens: Token[]): Html {
   );
 
   return html`
-    ${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+    ${PageHeader({ title: page.label, subtitle: page.blurb })}
         ${Alert({
           variant: "info",
           title: "Values are live",
@@ -200,7 +200,7 @@ export async function typographyPage(page: SitePage, tokens: Token[]): Promise<H
   const css = await readTextFile("styles/typography.css");
   const classes = [...new Set([...css.matchAll(/^\.([a-z0-9-]+)/gm)].map((m) => m[1]!))].sort();
   const sizes = tokens.filter((t) => has(t, "--font-size-")).reverse();
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     section(
       "headings",
@@ -277,7 +277,7 @@ export async function typographyPage(page: SitePage, tokens: Token[]): Promise<H
 /* ------------------------------------------------------------- icons */
 
 export function iconsPage(page: SitePage): Html {
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     section(
       "set",
@@ -331,7 +331,7 @@ export async function utilitiesPage(page: SitePage): Promise<Html> {
     groups.push({ label: parts[i]!.trim(), classes });
   }
   const cell = (label: string) => html`<div class="site-cell">${label}</div>`;
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     section(
       "grid",
@@ -354,33 +354,54 @@ export async function utilitiesPage(page: SitePage): Promise<Html> {
           items: Array.from({ length: 4 }, (_, i) => GridCol({ span: 3, content: cell(`tile ${i + 1}`) })),
         })}
       `,
-      "Twelve minmax(0, 1fr) tracks; resize the window to watch the breakpoints (sm 576, md 768, lg 992, xl 1400).",
+      "Twelve minmax(0, 1fr) tracks; resize the window to watch the breakpoints (sm 576, md 768, lg 992, xl 1200, xxl 1400).",
     )
   }
     ${
     section(
       "compose",
-      "Composing with utilities",
+      "Composing with the helpers",
       html`
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-4 border rounded-md bg-surface">
-          <div class="d-flex align-items-center gap-2"><span class="site-dot"></span><strong>d-flex · gap-3 · p-4</strong></div>
-          <div class="d-flex gap-2">${Button({ label: "Cancel", variant: "outline", size: "sm" })}${Button({
+        <div class="site-compose stack stack--sm">
+          <div
+            class="cluster"><span class="site-dot"></span><strong class="text-truncate">cluster · stack · text-truncate</strong></div>
+          <div class="cluster">${Button({ label: "Cancel", variant: "outline", size: "sm" })}${Button({
             label: "Save",
             size: "sm",
           })}</div>
         </div>
-        <p class="mt-3 text-muted text-sm">
-          <span class="hide-md">Shown below 768px (<code>.hide-md-up</code> twin hidden).</span><span class="hide-md-up"
-          >Hidden below 768px with <code>.hide-md</code>.</span>
+        <p class="text-muted text-sm">
+          <span class="hide-md">This line has <code>.hide-md</code>: you are at 768px or wider.</span><span class="hide-md-up"
+          >This line has <code>.hide-md-up</code>: you are below 768px.</span>
         </p>
       `,
-      "Bootstrap-shaped names, token values, in their own cascade layer after components — so a utility beats a component rule and a theme beats both.",
+      "Ten helpers, each doing more than one thing, in their own cascade layer after components — so a helper beats a component rule and a theme beats both.",
+    )
+  }
+    ${
+    section(
+      "own-css",
+      "Everything else",
+      CodeBlock({
+        title: "In the page's own stylesheet",
+        language: "css",
+        code: `.invoice-summary {
+  margin-block-start: var(--space-6);
+  padding: var(--space-4);
+}`,
+      }),
+      html`
+        A margin, a gap, an alignment or a surface is a layout setting, not a kit class. Write it in the page's or the
+        theme's own stylesheet with the tokens, under a class named for what the thing is. Unlayered page CSS wins over the
+        kit without <code>!important</code>; the frame around the sample above is <code>.site-compose</code>, written
+        that way.
+      `,
     )
   }
     ${
     section(
       "classes",
-      "Every utility class",
+      "The ten helpers",
       html`${
         groups.map((g) =>
           html`
@@ -392,6 +413,7 @@ export async function utilitiesPage(page: SitePage): Promise<Html> {
           `
         )
       }`,
+      "The layer is closed at these ten: styles/utilities.css declares no other class.",
     )
   }`;
 }
@@ -427,7 +449,7 @@ export function motionPage(page: SitePage, tokens: Token[], keyframes: string[])
         <span class="site-token__meta"><code>${t.name}</code>${liveValue(t)}</span>
       </li>
     `;
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     Alert({
       variant: "neutral",
@@ -441,7 +463,7 @@ export function motionPage(page: SitePage, tokens: Token[], keyframes: string[])
       "curves",
       "Durations and easings",
       html`
-        <div class="d-flex gap-2 mb-3">${Button({
+        <div class="site-section__controls">${Button({
           label: "Play",
           iconStart: Icon("play", { size: 14 }),
           attrs: { "data-motion-lanes": "" },
@@ -494,10 +516,10 @@ export function themingPage(page: SitePage): Html {
           options: [{ value: "a", label: "Option A" }, { value: "b", label: "Option B" }],
           attrs: { "aria-label": `${label} select` },
         })}
-        <div class="d-flex gap-2">${Button({ label: "Save" })}${Button({ label: "Cancel", variant: "outline" })}</div>
+        <div class="cluster">${Button({ label: "Save" })}${Button({ label: "Cancel", variant: "outline" })}</div>
       </div>
     `;
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     section(
       "themes",
@@ -529,7 +551,7 @@ export function themingPage(page: SitePage): Html {
       "Dark mode",
       html`
         <div
-          class="d-flex flex-wrap align-items-center gap-3 mb-3">${Button({
+          class="site-section__controls">${Button({
             label: "Toggle dark mode",
             iconStart: Icon("moon", { size: 14 }),
             attrs: { "data-theme-toggle": "" },
@@ -571,7 +593,7 @@ export function themingPage(page: SitePage): Html {
     section(
       "switches",
       "Per-viewer preferences",
-      html`<div class="d-flex flex-column gap-3">${
+      html`<div class="stack stack--sm">${
         Switch({
           id: "pref-motion",
           label: "This page respects prefers-reduced-motion",
@@ -587,7 +609,5 @@ export function themingPage(page: SitePage): Html {
 /* ------------------------------------------------------ theme builder */
 
 export function themeBuilderPage(page: SitePage): Html {
-  return html`${
-    PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })
-  }${themeBuilderContent()}`;
+  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}${themeBuilderContent()}`;
 }

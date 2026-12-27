@@ -1,6 +1,6 @@
 /* Separator: a rule; a label splits it in two. It carries no outer
    margin: the room around it is the parent's gap (`.stack`, `.cluster`, a
-   toolbar) or a margin utility on it (`.my-4`). */
+   toolbar) or a margin the page's own stylesheet gives it. */
 .separator {
   display: flex;
   align-items: center;

@@ -68,6 +68,14 @@ export type DateTimePickerProps = {
   disabled?: boolean;
   /** Paint the error state (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
+  /** Id(s) of the text that describes the field (a `FormField`'s help or error): both halves take it as `aria-describedby`. */
+  describedBy?: string;
+  /**
+   * Id of the visible label that names the field (FormField passes it as
+   * `labelId`): the no-script date and time fields take it as
+   * `aria-labelledby`.
+   */
+  labelId?: string;
   /** Which edge the floating panels align to. */
   align?: "start" | "end";
   /** Both halves' height and type, as `Input({ size })`. @default "md" */
@@ -222,6 +230,8 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         disabled: props.disabled,
         size: props.size,
         weekStart: props.weekStart,
+        describedBy: props.describedBy,
+        labelId: props.labelId,
         labels: props.dateLabels,
       })}${TimePicker({
         id: `${props.id}-time`,
@@ -233,6 +243,8 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         required: props.required,
         disabled: props.disabled,
         invalid: props.invalid,
+        describedBy: props.describedBy,
+        labelId: props.labelId,
         zone: props.zone ?? l.utc,
         align: props.align,
         size: props.size,

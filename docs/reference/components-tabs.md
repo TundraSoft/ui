@@ -336,6 +336,6 @@ Classes defined by `components/tabs/tabs.css` — structural, token-driven; over
 
 `components/tabs/tabs.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-tabs-clip`, `data-tabs-ready`.
+Attributes it reads or writes: `data-more-end`, `data-more-start`, `data-tabs-clip`, `data-tabs-ready`.
 
 Events: `rapid:swapped`, `tabs:change`, `tabs:refresh`.

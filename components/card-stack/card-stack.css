@@ -64,10 +64,6 @@
   /* Vertical swipes still scroll the page; sideways ones are the deck's. */
   touch-action: pan-y;
   border-radius: var(--radius-lg);
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
 }
 
 .card-stack__cards {
@@ -164,10 +160,6 @@
   transition: none;
 }
 
-.card-stack__card[hidden] {
-  display: none;
-}
-
 .card-stack__body {
   min-width: 0;
   overflow-wrap: break-word;
@@ -241,10 +233,6 @@
   border-radius: var(--radius-lg);
   color: var(--color-text-muted);
   text-align: center;
-
-  &[hidden] {
-    display: none;
-  }
 }
 
 .card-stack__done-text {

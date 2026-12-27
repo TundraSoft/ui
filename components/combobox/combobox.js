@@ -561,18 +561,64 @@
   }
 
   /**
-   * A creatable multi field: text that was typed but never became a token
-   * goes when focus leaves the field or the create form is dismissed, so
-   * the field shows only real picks. (A tag field turns it into a token
-   * instead, unless `addOnBlur` is off; a single field keeps its own rule,
-   * which puts the picked label back.)
+   * Text typed into a field that picked nothing goes when focus leaves the
+   * field (or the create form is dismissed), so the field shows only real
+   * picks. A multi field empties its text box. A single field takes the
+   * option whose label is exactly the text, else puts back the pick it
+   * held before the typing (or empties, when it held none): it never
+   * shows text while the value it submits is empty. A tag field turns its
+   * text into a token instead, unless `addOnBlur` is off.
    */
   function dropQuery(root) {
     const input = inputOf(root);
-    if (!input || !isMulti(root) || !creatable(root) || isTags(root) || !input.value) return;
-    input.value = "";
-    filter(root);
-    syncValidity(root, false);
+    if (!input || isTags(root) || input.tagName !== "INPUT" || input.readOnly) return;
+    if (!input.value) {
+      // Emptied on purpose: the field holds nothing now, and that sticks.
+      if (!isMulti(root) && !root.querySelector("[data-combobox-value]")?.value) remember(root);
+      return;
+    }
+    if (isMulti(root)) {
+      input.value = "";
+      filter(root);
+      syncValidity(root, false);
+      return;
+    }
+    const hidden = root.querySelector("[data-combobox-value]");
+    if (hidden?.value || twinOf(root)?.value) return; // the text is the pick
+    if (!input.value.trim()) {
+      input.value = "";
+      remember(root);
+      return;
+    }
+    const match = optionFor(root, input.value);
+    if (match && match.getAttribute("aria-disabled") !== "true") {
+      pickSingle(root, match);
+      return;
+    }
+    const was = picks.get(root);
+    if (hidden) hidden.value = was?.value ?? "";
+    const twin = twinOf(root);
+    if (twin) twin.value = was?.twin ?? "";
+    input.value = was?.value || was?.twin ? was.label : "";
+    if (serverFiltered(root)) listbox.cancel(root);
+    else {
+      root.querySelectorAll(REAL).forEach((o) => (o.hidden = false));
+      const row = scrollerOf(root)?.querySelector(CREATE);
+      if (row) row.hidden = true;
+    }
+    markPicks(root);
+    refresh(root);
+    syncValidity(root, true);
+  }
+
+  /** A single field's last committed pick: what blurred, uncommitted text goes back to. */
+  const picks = new WeakMap();
+  function remember(root) {
+    const input = inputOf(root);
+    if (!input || isMulti(root) || input.tagName !== "INPUT") return;
+    const value = root.querySelector("[data-combobox-value]")?.value ?? "";
+    const twin = twinOf(root)?.value ?? "";
+    picks.set(root, { value, twin, label: value || twin ? input.value : "" });
   }
 
   /* --------------------------------------------------------------- picks */
@@ -609,6 +655,7 @@
     open(root, false);
     if (searching) input?.focus();
     syncValidity(root, true);
+    remember(root);
     if (created) emitCreate(root, value);
     // Wrappers (the Select) mirror the pick into their own control.
     root.dispatchEvent(
@@ -1140,8 +1187,8 @@
   // focus) leaves uncommitted text behind too: drop it once the press has
   // landed outside the field and its create form.
   document.addEventListener("pointerdown", (event) => {
-    for (const root of document.querySelectorAll("[data-combobox].combobox--multi[data-combobox-creatable]")) {
-      if (!inputOf(root)?.value || root.contains(event.target) || panelOf(root)?.contains(event.target)) continue;
+    for (const root of document.querySelectorAll("[data-combobox]:not([data-select-ui], [data-tag-input])")) {
+      if (root.contains(event.target) || panelOf(root)?.contains(event.target)) continue;
       dropQuery(root);
     }
   }, true);
@@ -1592,6 +1639,7 @@
         tone: t.getAttribute("data-tone"),
       })),
     });
+    remember(root);
     describe(root);
     syncValidity(root, false);
   }
@@ -1624,6 +1672,7 @@
     if (row) row.hidden = true;
     markPicks(root);
     refresh(root);
+    remember(root);
     describe(root);
     syncValidity(root, false);
     // An error on show that no longer holds goes (form.js re-checks on `change`).

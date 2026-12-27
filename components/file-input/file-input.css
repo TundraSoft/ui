@@ -68,10 +68,6 @@
   cursor: pointer;
 }
 
-.file-input__input:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 /* As wide as its cell and no wider: `width: 0` keeps the native control's
    own width out of the column's size (an avatar's column is the button).
    WebKit still sized an `auto` column by the control's intrinsic width
@@ -205,10 +201,6 @@
 .file-input__clear:hover:not(:disabled) {
   background: var(--color-surface-sunken);
   color: var(--color-text);
-}
-
-.file-input__clear:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 .file-input__clear:disabled {

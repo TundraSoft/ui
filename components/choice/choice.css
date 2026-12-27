@@ -28,7 +28,6 @@
   display: inline-grid;
   place-content: center;
   @mixin control-frame;
-  background: var(--color-surface);
   transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-base) var(--ease-spring), scale var(--duration-base) var(--ease-spring);
 }
@@ -101,10 +100,6 @@
 .choice__input:disabled,
 .choice__input:disabled ~ .choice__mark {
   opacity: 0.5;
-}
-
-.choice__input:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 .choice__input:disabled {

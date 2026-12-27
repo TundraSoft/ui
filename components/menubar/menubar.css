@@ -47,7 +47,7 @@
 }
 
 .menubar__button:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 .menubar__button--disabled {
@@ -70,7 +70,6 @@
   max-height: var(--dropdown-max-height);
   overflow-y: auto;
   padding: var(--space-2);
-  @mixin float-surface;
   transform-origin: top left;
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }

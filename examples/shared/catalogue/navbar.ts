@@ -5,7 +5,12 @@
  */
 import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
-import { Navbar, type NavbarLink, type NavbarMegaColumn } from "../../../components/navbar/navbar.ts";
+import {
+  Navbar,
+  type NavbarLink,
+  type NavbarMegaColumn,
+  type NavbarTogglePosition,
+} from "../../../components/navbar/navbar.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueCase } from "../catalogue.ts";
 
@@ -162,6 +167,27 @@ export function cases(): CatalogueCase[] {
         })}</div>
       `,
     ),
+    ...(["start", "end"] as NavbarTogglePosition[]).map((toggle) =>
+      caseOf(
+        `toggle: "${toggle}" — where the phone-menu button sits below 768px (#cat-nav-toggle-${toggle})`,
+        Navbar({
+          id: `cat-nav-toggle-${toggle}`,
+          brand: "Acme",
+          toggle,
+          links: [{ href: "#", label: "Home", active: true }, { href: "#", label: "Docs" }],
+          actions: Button({ label: "Sign in", size: "sm", variant: "outline" }),
+        }),
+      )
+    ),
+    caseOf(
+      "toggle: false — no phone-menu button; below 768px the page offers its navigation elsewhere (#cat-nav-toggle-none)",
+      Navbar({
+        id: "cat-nav-toggle-none",
+        brand: "Acme",
+        toggle: false,
+        links: [{ href: "#", label: "Home", active: true }, { href: "#", label: "Docs" }],
+      }),
+    ),
     caseOf(
       'scroll: "shadow" — the bar lifts with a shadow once the page has scrolled (#cat-nav-scroll)',
       Navbar({
@@ -232,13 +258,13 @@ export function cases(): CatalogueCase[] {
               label: "Solutions",
               href: "#cat-nav-iconbadge",
               mega: html`
-                <p class="p-3">Markup of your own in a mega panel.</p>
+                <p class="cat-mega-note">Markup of your own in a mega panel.</p>
               `,
             },
             {
               label: "Resources",
               mega: html`
-                <p class="p-3">No href: this link stays in the bar.</p>
+                <p class="cat-mega-note">No href: this link stays in the bar.</p>
               `,
             },
             { href: "#cat-nav-iconbadge", label: "Pricing" },

@@ -114,7 +114,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="size">Position size</label>
+  <label class="form-field__label" for="size" id="size-label">Position size</label>
   <div class="slider slider--value-only" data-slider>
     <div class="slider__head">
       <output class="slider__value" for="size" data-slider-output>150</output>

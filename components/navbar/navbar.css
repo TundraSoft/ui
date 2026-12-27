@@ -46,10 +46,6 @@
   &:hover {
     color: var(--color-primary);
   }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
 }
 
 /* The current link: ink, and an accent underline so it never reads as a
@@ -132,10 +128,6 @@
 .navbar__disclosure:hover,
 .navbar__disclosure[aria-expanded="true"] {
   color: var(--color-primary);
-}
-
-.navbar__disclosure:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 /* The open state is not colour alone: the chevron turns over. */
@@ -296,10 +288,6 @@
   color: var(--color-text);
 }
 
-.navbar__toggle:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 /* The toggle's face: `menu`, turning into `x` while what it opens is open.
    Both icons share one grid cell and swap by opacity and a small turn. */
 .navbar__toggle-icon {
@@ -389,6 +377,17 @@
 
   .navbar__toggle {
     display: inline-flex;
+  }
+
+  /* toggle: "end" — at the bar's trailing edge. `order` moves the box
+     only: in the Tab order it still comes right before the menu it opens. */
+  .navbar--toggle-end > .navbar__toggle {
+    order: 1;
+  }
+
+  /* toggle: false — the page offers its navigation another way here. */
+  .navbar--no-toggle > .navbar__nav {
+    display: none;
   }
 
   .navbar__menu-actions {
@@ -723,5 +722,22 @@
 @media (prefers-reduced-motion: reduce) {
   [data-navbar-scroll-host="hide"] {
     transition: none;
+  }
+}
+
+/* A touch screen: the phone-menu toggle (and SidebarToggle, which shares
+   its class) and a parent's disclosure button take a 44px target
+   (--control-height-lg-base). The toggle's negative block margin keeps the
+   bar's height; its face is the same icon either way. */
+@media (pointer: coarse) {
+  .navbar__toggle {
+    min-width: var(--control-height-lg-base);
+    min-height: var(--control-height-lg-base);
+    margin-block: calc((var(--control-height-md) - var(--control-height-lg-base)) / 2);
+  }
+
+  .navbar__disclosure {
+    min-width: var(--control-height-lg-base);
+    min-height: var(--control-height-lg-base);
   }
 }

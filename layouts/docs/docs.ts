@@ -1,5 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
+import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { SidebarToggle } from "../../components/sidebar/sidebar.ts";
 import { frameHeader } from "../header.ts";
@@ -35,6 +36,15 @@ export type DocsLayoutProps = {
   footer?: Html;
   stickyHeader?: boolean;
   contentId?: string;
+  /**
+   * The drawer button's glyph, in place of the three-line `menu` icon —
+   * so it does not read as a second copy of a Navbar's phone-menu button
+   * beside it (`Icon("columns", { size: 20 })`, say). It still turns into an
+   * `x` while the drawer is open. Or give the header's Navbar
+   * `toggle: false` and let the drawer be the phone's navigation.
+   * @default the `menu` icon
+   */
+  drawerIcon?: Html;
   /** Built-in text; see `DocsLayoutLabels`. */
   labels?: Partial<DocsLayoutLabels>;
   attrs?: Attrs;
@@ -55,6 +65,10 @@ export function DocsLayout(props: DocsLayoutProps): Html {
           SidebarToggle({
             targetId: props.navId,
             labels: { name: l.drawerToggle },
+            label: props.drawerIcon &&
+              html`<span class="navbar__toggle-icon" aria-hidden="true">${props.drawerIcon}${
+                Icon("x", { size: 20 })
+              }</span>`,
             attrs: { class: "layout__drawer-toggle" },
           })
         }${props.header ?? ""}`,

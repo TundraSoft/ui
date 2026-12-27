@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { inline } from "../../shared/inline.ts";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, type IconName, iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
 export type ButtonVariant =
@@ -18,8 +18,13 @@ export type ButtonSize = "sm" | "md" | "lg";
 export type ButtonProps = {
   id?: string;
   label?: string | Html;
-  iconStart?: Html;
-  iconEnd?: Html;
+  /**
+   * Before the label: markup, or an icon by name — built in or added with
+   * `registerIcons()` — drawn at the button's size (14 / 16 / 18px).
+   */
+  iconStart?: Html | IconName;
+  /** After the label; as `iconStart`. */
+  iconEnd?: Html | IconName;
   /**
    * A square icon button: the icon is `iconStart` (or `iconEnd`), and
    * `label` is kept for screen readers only (visually hidden) — it is the
@@ -138,7 +143,10 @@ export function Button(props: ButtonProps): Html {
   const label = props.iconOnly && props.label !== undefined
     ? html`<span class="sr-only">${props.label}</span>`
     : props.label;
-  let content = html`${props.iconStart}${label}${props.iconEnd}`;
+  const iconSize = props.size === "sm" ? 14 : props.size === "lg" ? 18 : 16;
+  const start = props.iconStart === undefined ? undefined : iconOf(props.iconStart, iconSize);
+  const end = props.iconEnd === undefined ? undefined : iconOf(props.iconEnd, iconSize);
+  let content = html`${start}${label}${end}`;
   // The hint describes the button (aria-describedby) and is no part of its
   // name: `hidden` content is left out of a name computed from content.
   // With an id it is wired here; otherwise button.js gives the hint an id.

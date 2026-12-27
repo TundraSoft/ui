@@ -90,6 +90,8 @@ import { usage as effectsUsage } from "./usage/effects.ts";
 import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
 import { usage as resendUsage } from "./usage/resend.ts";
 import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
+import { usage as unlockUsage } from "./usage/unlock.ts";
+import { usage as lockScreenUsage } from "./usage/lock-screen.ts";
 import { usage as kanbanUsage } from "./usage/kanban.ts";
 import { usage as pullRefreshUsage } from "./usage/pull-refresh.ts";
 import { usage as cardStackUsage } from "./usage/card-stack.ts";
@@ -111,6 +113,7 @@ import { usage as ratioUsage } from "./usage/ratio.ts";
 import { usage as figureUsage } from "./usage/figure.ts";
 import { usage as scrollspyUsage } from "./usage/scrollspy.ts";
 import { usage as backToTopUsage } from "./usage/back-to-top.ts";
+import { usage as themeToggleUsage } from "./usage/theme-toggle.ts";
 import { usage as contextMenuUsage } from "./usage/context-menu.ts";
 import { usage as menubarUsage } from "./usage/menubar.ts";
 import { usage as splitPaneUsage } from "./usage/split-pane.ts";
@@ -173,6 +176,8 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   rollingNumberUsage,
   resendUsage,
   uptimeBarUsage,
+  unlockUsage,
+  lockScreenUsage,
   kanbanUsage,
   pullRefreshUsage,
   cardStackUsage,
@@ -194,6 +199,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   figureUsage,
   scrollspyUsage,
   backToTopUsage,
+  themeToggleUsage,
   contextMenuUsage,
   menubarUsage,
   splitPaneUsage,
@@ -1248,7 +1254,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             autosubmit: true,
             layout: false,
             attrs: {
-              class: "d-flex gap-2",
+              class: "cluster",
               "data-action": "/links",
               "data-target": "#links",
               "data-swap": "outer",
@@ -2125,11 +2131,13 @@ const ownUsage: Record<string, UsageExample[]> = {
             items: [{ label: "Domains", href: "/domains", icon: Icon("globe", { size: 18 }) }],
           }],
           foot: html`
-            <div
-              class="card p-3 stack stack--sm"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
-                value: 62,
-                attrs: { "aria-label": "Links used" },
-              })}<a class="text-sm" href="/billing">Upgrade</a></div>
+            <div class="card">
+              <div
+                class="card__body stack stack--sm"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
+                  value: 62,
+                  attrs: { "aria-label": "Links used" },
+                })}<a class="text-sm" href="/billing">Upgrade</a></div>
+            </div>
           `,
           labels: { nav: "Console" },
           collapsible: { position: "edge" },
@@ -2714,7 +2722,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             items: [{ label: "Dashboard", href: "/", active: true }, { label: "Invoices", href: "/invoices" }],
           }),
           content: html`
-            ${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>…</p>
+            <div class="stack stack--lg">${PageHeader({ title: "Dashboard" })}<p>…</p></div>
           `,
         }),
     },

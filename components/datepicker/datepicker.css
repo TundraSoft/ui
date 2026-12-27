@@ -68,19 +68,12 @@ html:not(.js) .datepicker--client .datepicker__panel {
   transform-origin: bottom right;
 }
 
-.datepicker__trigger:disabled {
-  color: var(--color-disabled-text);
-  background: var(--color-surface-alt);
-  cursor: not-allowed;
-}
-
 .datepicker__trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   height: var(--control-height-md);
   padding-inline: var(--space-3);
-  @mixin control-frame;
   font: inherit;
   /* The size an Input's text is, so a date beside a text field reads as one row. */
   font-size: var(--font-size-base);
@@ -117,16 +110,11 @@ html:not(.js) .datepicker--client .datepicker__panel {
   inset-block-start: calc((var(--control-height-md) - var(--datepicker-clear-size)) / 2);
   inset-inline-start: auto;
   inset-inline-end: var(--space-1);
-  @mixin field-clear;
   width: var(--datepicker-clear-size);
   height: var(--datepicker-clear-size);
 
   &:focus-visible {
-    @mixin focus-ring 1px;
-  }
-
-  &[hidden] {
-    display: none;
+    outline-offset: 1px;
   }
 }
 
@@ -169,7 +157,6 @@ html:not(.js) .datepicker__clear {
      enter and exit keyframes own `transform`. */
   translate: var(--float-shift-x, 0px) 0;
   max-width: calc(100vw - 2 * var(--space-4));
-  @mixin float-surface;
   overflow: hidden;
   width: max-content;
 }
@@ -206,7 +193,7 @@ html:not(.js) .datepicker__clear {
   }
 
   &:focus-visible {
-    @mixin focus-ring 1px;
+    outline-offset: 1px;
   }
   transition: scale var(--duration-fast) var(--ease-out);
 

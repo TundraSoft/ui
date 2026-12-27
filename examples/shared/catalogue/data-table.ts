@@ -385,6 +385,29 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         responsive: "cards",
       }),
     ),
+    caseOf(
+      "fill — from 768px the destination column takes the spare width and ellipsizes (whole text in its title); a frame shadow from --data-table-shadow (#cat-dt-fill)",
+      DataTable<Record<string, unknown>>({
+        id: "cat-dt-fill",
+        attrs: { class: "cat-dt-shadow" },
+        columns: [
+          { key: "slug", label: "Short link", mono: true },
+          { key: "destination", label: "Destination", fill: true },
+          { key: "clicks", label: "Clicks", numeric: true },
+        ],
+        rows: [
+          {
+            id: "l1",
+            slug: "brv.ly/spring",
+            destination:
+              "https://example.com/campaigns/2026/spring-launch/landing-page?utm_source=newsletter&utm_medium=email&utm_campaign=spring",
+            clicks: 1240,
+          },
+          { id: "l2", slug: "brv.ly/docs", destination: "https://example.com/docs", clicks: 87 },
+        ],
+        rowKey: (r) => String(r.id),
+      }),
+    ),
     // Sections, tiny charts, cells edited in place, pushed rows: ./data-grid.ts.
     ...gridCases(routes, state),
   ];

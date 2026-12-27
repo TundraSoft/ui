@@ -63,7 +63,9 @@ const frame = (body: Html) =>
     content: body,
   });
 export const layout = asRapidLayout((body) => frame(body));
-out.shell = frame(html`${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>Page content goes here.</p>`);
+out.shell = frame(
+  html`<div class="stack stack--lg">${PageHeader({ title: "Dashboard" })}<p>Page content goes here.</p></div>`,
+);
 
 /* ------------------------------------------------ 2. sign in */
 type SignIn = { state: "clean" } | RapidFormError;
@@ -141,41 +143,44 @@ const statsRow = (s: { revenue: string; open: number; overdue: number }) =>
     ],
   });
 export const StatsFragment = template<{ revenue: string; open: number; overdue: number }>(statsRow, "StatsFragment");
-const dashboard = html`${
-  PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard", subtitle: "The last 30 days." })
-}<div id="stats" data-load data-action="/fragments/stats">${
-  SkeletonTable({ rows: 1, columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]] })
-}</div>${
-  Grid({
-    items: [
-      GridCol({
-        span: 8,
-        content: Card({
-          title: "Revenue",
-          body: Chart({
-            id: "revenue",
-            type: "area",
-            series: [{ name: "Revenue", data: [12, 19, 14, 22, 28, 25, 31] }],
-            categories: ["Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"],
+const dashboard = html`
+  <div
+    class="stack stack--lg">${PageHeader({
+      title: "Dashboard",
+      subtitle: "The last 30 days.",
+    })}<div><div id="stats" data-load data-action="/fragments/stats">${SkeletonTable({
+      rows: 1,
+      columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]],
+    })}</div>${Grid({
+      items: [
+        GridCol({
+          span: 8,
+          content: Card({
+            title: "Revenue",
+            body: Chart({
+              id: "revenue",
+              type: "area",
+              series: [{ name: "Revenue", data: [12, 19, 14, 22, 28, 25, 31] }],
+              categories: ["Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"],
+            }),
           }),
         }),
-      }),
-      GridCol({
-        span: 4,
-        content: Card({
-          title: "Activity",
-          body: Timeline({
-            items: [
-              { title: "INV-2048 paid", meta: "2 hours ago", status: "done" },
-              { title: "Reminder sent to Contoso", meta: "Yesterday", status: "done" },
-              { title: "Quarter close", meta: "30 Sep", status: "pending" },
-            ],
+        GridCol({
+          span: 4,
+          content: Card({
+            title: "Activity",
+            body: Timeline({
+              items: [
+                { title: "INV-2048 paid", meta: "2 hours ago", status: "done" },
+                { title: "Reminder sent to Contoso", meta: "Yesterday", status: "done" },
+                { title: "Quarter close", meta: "30 Sep", status: "pending" },
+              ],
+            }),
           }),
         }),
-      }),
-    ],
-  })
-}`;
+      ],
+    })}</div></div>
+`;
 out.dashboard = dashboard;
 out.stats = statsRow({ revenue: "$48,200", open: 12, overdue: 3 });
 
@@ -263,13 +268,12 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
 type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 export const InvoicesPage = template<InvoicesData>(
   (d) =>
-    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`${
+    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`<div class="stack stack--lg">${
       PageHeader({
-        attrs: { class: "mb-6" },
         title: "Invoices",
         actions: Button({ label: "New invoice", href: "/invoices/new" }),
       })
-    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}`,
+    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}</div>`,
   "InvoicesPage",
 );
 out.invoices = invoicesTable(

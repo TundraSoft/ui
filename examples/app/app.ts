@@ -67,6 +67,15 @@ import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts"
 import { presenceChannels } from "../shared/catalogue/presence.ts";
 import { mentionFragment } from "../shared/catalogue/editor-suggest.ts";
 import { demoHarnessJs } from "../pages/site/assets.ts";
+import { AuthLayout } from "../../layouts/auth/auth.ts";
+import { type UnlockEffect, UnlockOpen } from "../../components/unlock/unlock.ts";
+import {
+  UNLOCK_PASSWORD,
+  UNLOCK_REFUSAL,
+  unlockDemoCard,
+  unlockDemoForm,
+  unlockDemoFrame,
+} from "../shared/unlock-demo.ts";
 import {
   commandItems,
   consentSampleScript,
@@ -150,7 +159,7 @@ const shell = (active: string) =>
 const Home = template<{ assets: CoreAssets }>((data) =>
   html`
     ${PageHeader({
-      attrs: { class: "mb-6" },
+      attrs: { class: "app-page-header" },
       title: "Every layout and component, served by rAPId",
       subtitle: html`Assets: ${
         data.assets === "cdn"
@@ -247,6 +256,8 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
     checkHandle: "/fragments/check-handle",
     invite: "/forms/invite",
+    unlock: "/fragments/unlock",
+    lock: "/fragments/lock",
     month: (y, m) => `/components/forms?month=${y}-${String(m + 1).padStart(2, "0")}${range}`,
     day: (iso) => `/components/forms?day=${iso}${range}`,
     preset: (name) => `/components/forms?preset=${name}`,
@@ -284,7 +295,7 @@ const GroupPage = template<GroupData>((data) => {
     kanban: data.kanban,
   })
     .filter((e) => e.group === data.group);
-  return html`${PageHeader({ attrs: { class: "mb-6" }, title: group.title, subtitle: group.blurb })}${
+  return html`${PageHeader({ attrs: { class: "app-page-header" }, title: group.title, subtitle: group.blurb })}${
     catalogueHtml(entries)
   }`;
 }, "GroupPage");
@@ -293,7 +304,7 @@ const ComponentsIndex = Static(
   "ComponentsIndex",
   html`${
     PageHeader({
-      attrs: { class: "mb-6" },
+      attrs: { class: "app-page-header" },
       title: "Components",
       subtitle:
         "Every component in every variant, one page per group. The server-driven cases (tables, combobox, palette, date picker, toasts) are wired to real routes here.",
@@ -479,7 +490,7 @@ const FormsPage = template<SignupState>(
   (state, view) =>
     html`${
       PageHeader({
-        attrs: { class: "mb-6" },
+        attrs: { class: "app-page-header" },
         title: "Forms",
         subtitle:
           "Submit with mistakes to see RapidFormError rendered by FormErrorAlert and per-field errors — swapped in place. Without JavaScript the same route redirects (PRG).",
@@ -511,7 +522,7 @@ const ErrorsPage = Static(
   "ErrorsPage",
   html`${
     PageHeader({
-      attrs: { class: "mb-6" },
+      attrs: { class: "app-page-header" },
       title: "Error pages",
       subtitle:
         "templates/errors.ts replaces rAPId's inline-styled DefaultErrorPage — CSP-clean, on the library's tokens.",
@@ -738,6 +749,8 @@ const SanitizeFragment = template<{ html: string }>((d) => raw(demoSanitise(d.ht
 const AutosaveDraft = template<{ text: string }>((d) => html`${d.text}`, "AutosaveDraft");
 /** Editor autosave drafts by field name; the demo keeps them in memory. */
 const drafts = new Map<string, string>();
+// How often a LockScreen told the server it locked (LockScreen.lockAction).
+const locks = { count: 0 };
 
 /**
  * The tag picker's create route (`Combobox.createAction`): a new tag comes
@@ -753,6 +766,45 @@ const CardEditFragment = template<CardEditData>((d) => {
     : acmeForm(routes, { name: d.name, domain: d.domain }, d.error);
 }, "CardEditFragment");
 const acme = { name: "Acme Inc.", domain: "go.acme.com" };
+
+/* The unlock sequence and lock screen (catalogue #cat-unlock-*, #cat-lock*). */
+type UnlockReply =
+  | { kind: "open"; next?: string }
+  | { kind: "refused"; form: string; action: string }
+  | { kind: "frame"; id: string; effect: UnlockEffect; action: string };
+const UnlockFragment = template<UnlockReply>(
+  (d) =>
+    d.kind === "open"
+      ? UnlockOpen({ next: d.next })
+      : d.kind === "refused"
+      ? unlockDemoForm({ id: d.form, action: d.action, error: UNLOCK_REFUSAL })
+      : unlockDemoFrame({ id: d.id, effect: d.effect, action: "/fragments/unlock" }),
+  "UnlockFragment",
+);
+const unlockEffects: UnlockEffect[] = ["doors", "vanish", "disintegrate", "fold"];
+
+/** A whole sign-in page in AuthLayout({ sequence }): `/auth/unlock` (test-app.ts drives it). */
+const AuthUnlockPage = template<{ error?: boolean; effect: UnlockEffect; swap?: "open" | "refused" }>(
+  (d) =>
+    d.swap === "open" ? UnlockOpen({ next: "/auth/welcome" }) : d.swap === "refused"
+      ? unlockDemoForm({
+        id: "auth-unlock-form",
+        action: `/auth/unlock?effect=${d.effect}`,
+        error: UNLOCK_REFUSAL,
+        submit: "Sign in",
+      })
+      : AuthLayout({
+        brand: html`<span class="sidebar__brand-mark">L</span> Layouts`,
+        sequence: { id: "auth-unlock", effect: d.effect, arrive: !d.error, state: d.error ? "error" : "locked" },
+        content: unlockDemoCard({
+          id: "auth-unlock-form",
+          action: `/auth/unlock?effect=${d.effect}`,
+          error: d.error ? UNLOCK_REFUSAL : undefined,
+          submit: "Sign in",
+        }),
+      }),
+  "AuthUnlockPage",
+);
 
 const TagCreateFragment = template<{ name: string; kind: string; error?: string }>(
   (d) =>
@@ -800,6 +852,7 @@ const favicon =
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1c1c1e"/><text x="16" y="22" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">U</text></svg>`;
 
 const css = `/* Example-app chrome — not part of the library. */
+.app-page-header { margin-block-end: var(--space-6); }
 ${catalogueCss}`;
 
 /* ------------------------------------------------------------------- app */
@@ -1147,6 +1200,65 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     const error = !name ? "Name the tag." : taken ? `“${name}” exists already.` : undefined;
     return { status: error ? 422 : 200, content: { name, kind, error } };
   });
+  // The unlock demo: the catalogue's frames and lock screens post here
+  // (?f=<frame id>&effect=<effect>); "Start again" GETs the frame anew.
+  app.get("/fragments/unlock", { template: UnlockFragment }, (ctx) => {
+    const q = new URL(ctx.url).searchParams;
+    const effect = unlockEffects.find((e) => e === q.get("effect")) ?? "doors";
+    return { content: { kind: "frame" as const, id: q.get("f") ?? "unlock", effect, action: "/fragments/unlock" } };
+  });
+  app.post("/fragments/unlock", { template: UnlockFragment }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    const url = new URL(ctx.url);
+    const password = String(body.password ?? "");
+    if (password === "offline") return { status: 503, content: { kind: "open" as const } };
+    if (!ctx.isSwap) return { content: { kind: "open" as const }, redirect: "/components/feedback" };
+    if (password === UNLOCK_PASSWORD) return { content: { kind: "open" as const } };
+    const form = `${url.searchParams.get("f") ?? "unlock"}-form`;
+    return { status: 422, content: { kind: "refused" as const, form, action: `${url.pathname}${url.search}` } };
+  });
+  // LockScreen.lockAction: the browser locked; the demo only counts (test-app.ts reads it).
+  app.post("/fragments/lock", { template: Static("LockFragment", html``) }, () => {
+    locks.count++;
+    return { content: {} };
+  });
+  app.get("/fragments/lock", () => ({
+    content: String(locks.count),
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  }));
+  // A whole sign-in page with the unlock sequence: 200 + UnlockOpen({ next })
+  // on a swap, a redirect without JS, the form again (422) on a refusal.
+  app.get("/auth/unlock", { template: { render: AuthUnlockPage, title: "Sign in" }, layout: false }, (ctx) => {
+    const effect = unlockEffects.find((e) => e === new URL(ctx.url).searchParams.get("effect")) ?? "doors";
+    return { content: { effect } };
+  });
+  app.post("/auth/unlock", { template: { render: AuthUnlockPage, title: "Sign in" }, layout: false }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    const effect = unlockEffects.find((e) => e === new URL(ctx.url).searchParams.get("effect")) ?? "doors";
+    const ok = String(body.password ?? "") === UNLOCK_PASSWORD;
+    if (!ctx.isSwap) {
+      return ok
+        ? { content: { effect }, redirect: "/auth/welcome" }
+        : { status: 422, content: { effect, error: true } };
+    }
+    return ok
+      ? { content: { effect, swap: "open" as const } }
+      : { status: 422, content: { effect, swap: "refused" as const } };
+  });
+  app.get("/auth/welcome", {
+    template: {
+      render: Static(
+        "AuthWelcome",
+        html`
+          <main id="main-content" class="layout layout--focus">
+            <h1>Welcome back</h1>
+          </main>
+        `,
+      ),
+      title: "Welcome",
+    },
+    layout: false,
+  }, () => ({ content: {} }));
   // Editor.sanitizeAction: the HTML source comes in as `html`, the cleaned fragment goes back.
   app.post("/fragments/sanitize", { template: SanitizeFragment }, async (ctx) => {
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;

@@ -105,10 +105,6 @@
   padding-block-end: calc(var(--font-size-2xs) * var(--line-height-tight) + var(--space-1));
 }
 
-.avatar-group--fanout:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .avatar-group--fanout .avatar,
 .avatar-group--fanout .avatar:first-child {
   margin-inline-start: 0;

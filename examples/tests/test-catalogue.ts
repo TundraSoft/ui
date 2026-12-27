@@ -90,6 +90,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { PullRefreshButton } = await import("../../components/pull-refresh/pull-refresh.ts");
   const { ShortcutKeys } = await import("../../components/shortcuts/shortcuts.ts");
   const { StatusMark } = await import("../../components/status-mark/status-mark.ts");
+  const { ThemeToggle } = await import("../../components/theme-toggle/theme-toggle.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
@@ -121,6 +122,8 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     PullRefreshButton: PullRefreshButton({ for: "p" }),
     Icon: Icon("x"),
     ShortcutKeys: ShortcutKeys({ keys: "g b / ⌘+K" }),
+    ThemeToggle: ThemeToggle(),
+    ThemeToggleText: ThemeToggle({ text: true }),
   };
   for (const [name, markup] of Object.entries(inlines)) {
     const text = render(markup);
@@ -4469,7 +4472,9 @@ async function issueAsks(group: string): Promise<void> {
     );
     // Hand-written source with everything a whitelist must stop.
     const hostile = '<p>Hi <b onclick="window.__owned=1">there</b></p><script>window.__owned=2<\/script>' +
-      '<img src="x" onerror="window.__owned=3"><a href="javascript:window.__owned=4">link</a>';
+      '<img src="x" onerror="window.__owned=3"><a href="javascript:window.__owned=4">link</a>' +
+      // A tag named after an Object.prototype key is not on the whitelist (it threw here once).
+      '<p><constructor title="x">kept text</constructor></p>';
     await ed.$eval("#cat-ed-source-editor textarea.editor__source", (el, hostile) => {
       (el as HTMLTextAreaElement).value = hostile;
       el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -4486,7 +4491,8 @@ async function issueAsks(group: string): Promise<void> {
     const owned = await ed.evaluate(() => (window as unknown as { __owned?: number }).__owned ?? null);
     check(
       afterKey === hostile && back.view === null && back.surface !== "none" && back.tools > 0 &&
-        back.live.includes("there") && !/<script|onerror|onclick|javascript:/i.test(back.live) &&
+        back.live.includes("there") && back.live.includes("kept text") && !/<constructor/i.test(back.live) &&
+        !/<script|onerror|onclick|javascript:/i.test(back.live) &&
         !/<script|onerror|onclick|javascript:/i.test(back.text) && owned === null,
       `forms: hand-written HTML came back into the editor uncleaned (${
         JSON.stringify({ afterKey: afterKey === hostile, back, owned }).slice(0, 700)
@@ -4606,10 +4612,11 @@ async function issueAsks(group: string): Promise<void> {
       };
     });
     check(
-      bare.barClass === "d-flex gap-2 align-items-center" && bare.barDirection === "row" &&
+      bare.barClass === "cat-filter-bar" && bare.barDirection === "row" &&
         bare.barTall < bare.controlHeight * 2 && bare.tops.length === 3 &&
         bare.tops.every((top) => Math.abs(top - bare.tops[0]) <= 2) &&
-        bare.outClass === "d-inline" && bare.outDisplay === "inline" && bare.buttonWidth < bare.parentWidth / 2 &&
+        bare.outClass === "cat-inline-form" && bare.outDisplay === "inline" &&
+        bare.buttonWidth < bare.parentWidth / 2 &&
         bare.csrf && bare.plainClass === "form",
       `forms: Form({ layout: false }) (${JSON.stringify(bare)})`,
     );
@@ -6833,7 +6840,7 @@ async function sectionCompareLogoChat(group: string): Promise<void> {
         `section: the title scale is out of order at ${width}px (${JSON.stringify(t)})`,
       );
       check(
-        t.labelled.length === 7 && t.labelled.every(Boolean),
+        t.labelled.length === 8 && t.labelled.every(Boolean),
         `section: a titled section is not labelled by its title (${JSON.stringify(t.labelled)})`,
       );
       check(t.over <= 0, `section: overflows a ${width}px viewport by ${t.over}px`);
@@ -17690,7 +17697,8 @@ async function actionCollapseRound4(group: string): Promise<void> {
         staggered: new Set(delays).size > 1,
       };
     });
-    if (!motion.names.includes("action-strip-reveal") || !motion.moves || motion.end > 250 || !motion.staggered) {
+    // The ground's sweep is the shared ui-sweep-in keyframes (styles/motion.css) since the CSS round.
+    if (!motion.names.includes("ui-sweep-in") || !motion.moves || motion.end > 250 || !motion.staggered) {
       fail(
         `action-strip collapse: the icons swipe out from the ⋮, staggered, within 250ms (${JSON.stringify(motion)})`,
       );
@@ -24071,7 +24079,7 @@ async function printLayer(group: string): Promise<void> {
       document.documentElement.dataset.theme = "dark";
       const probe = document.createElement("div");
       probe.id = "print-probe";
-      probe.className = "d-flex";
+      probe.className = "cluster";
       probe.dataset.print = "hide";
       probe.textContent = "An app's own toolbar";
       document.getElementById("main-content")!.prepend(probe);
@@ -24109,7 +24117,7 @@ async function printLayer(group: string): Promise<void> {
     );
     check(
       paper.probe === "none",
-      `print: data-print="hide" leaves an element off paper, utilities or not (${paper.probe})`,
+      `print: data-print="hide" leaves an element off paper, even one a helper class (.cluster) displays (${paper.probe})`,
     );
     check(
       paper.caps.length > 0 && paper.caps.every((c) => c === "none"),
@@ -24164,6 +24172,2257 @@ async function printLayer(group: string): Promise<void> {
     await p.select("#site-theme-native", "base");
     await p.evaluate(() => localStorage.clear());
     await p.close();
+  }
+}
+
+/**
+ * The CSS consolidation round (2026-12-21): one check per bug it fixed,
+ * each measured the way the bug showed (a computed style, a box, an
+ * animation sampled mid-way), each failing against the bundle before the
+ * round. B02 and B06 are static and live in test-templates.ts; B05 was
+ * dead code, not a bug. Each check opens a tab of its own, so a media
+ * emulation (scripting off, print, reduced motion, touch) never leaks.
+ */
+async function cssRound(group: string): Promise<void> {
+  const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
+  type Open = {
+    width?: number;
+    height?: number;
+    rtl?: boolean;
+    reduced?: boolean;
+    js?: boolean;
+    print?: boolean;
+    touch?: boolean;
+    scheme?: "light" | "dark";
+    /** No transitions: the state under test, not a frame of the way to it. */
+    still?: boolean;
+  };
+  const at = async (name: string, opts: Open, measure: (p: Page) => Promise<void>) => {
+    if (groupOf(name) !== group) return;
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+      { name: "prefers-color-scheme", value: opts.scheme ?? "light" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: opts.height ?? 900, hasTouch: !!opts.touch });
+    if (opts.js === false) await p.setJavaScriptEnabled(false);
+    if (opts.print) await p.emulateMediaType("print");
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (CSS round): pageerror: ${e}`));
+    // file:// pages share one localStorage: start from the defaults.
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    await p.bringToFront();
+    if (opts.still) await p.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+    if (opts.rtl) await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await measure(p).catch((e) => fail(`${group}: CSS round, ${name} threw: ${e}`));
+    await p.close();
+  };
+  /** Holds `:hover` on an element through DevTools: a touch page has no pointer that could. */
+  const forceHover = async (p: Page, selector: string) => {
+    const cdp = await p.createCDPSession();
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    const { root: doc } = await cdp.send("DOM.getDocument");
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: doc.nodeId, selector });
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
+  };
+  /**
+   * Puts the mouse on an element, near its start edge (a row strip's end
+   * fade covers the end of its last button), and says whether it took.
+   */
+  const hover = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const b = (await (await p.$(selector))!.boundingBox())!;
+    await p.mouse.move(b.x + Math.min(6, b.width / 4), b.y + b.height / 2);
+    return p.$eval(selector, (el) => el.matches(":hover"));
+  };
+  /** Ground, edge and text of an element: the parts of a look a state changes. */
+  const look = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => {
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, border: cs.borderTopColor, color: cs.color };
+    });
+  /** A colour a token or an expression computes to, read off a probe inside `host`. */
+  const colourOf = (p: Page, host: string, background: string) =>
+    p.$eval(host, (el, background) => {
+      const probe = document.createElement("span");
+      probe.style.setProperty("background", background);
+      // Out of the flow: a probe that moved the buttons would move them from under the pointer.
+      probe.style.setProperty("position", "absolute");
+      el.append(probe);
+      const c = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return c;
+    }, background);
+  /**
+   * Each bar button disabled beside a copy of itself outside any bar: the
+   * kit's own disabled look for that button is what the bar must show.
+   */
+  const disabledLooks = (p: Page, selectors: string[]) =>
+    p.evaluate((selectors) => {
+      const host = document.getElementById("main-content")!;
+      const read = (el: Element) => {
+        const cs = getComputedStyle(el);
+        return `${cs.backgroundColor} / ${cs.borderTopColor} / ${cs.color}`;
+      };
+      return selectors.map((sel) => {
+        const el = document.querySelector(sel)!;
+        const copy = el.cloneNode(true) as HTMLElement;
+        copy.removeAttribute("id");
+        host.prepend(copy);
+        for (const b of [el, copy]) {
+          if (b.tagName === "A") b.setAttribute("aria-disabled", "true");
+          else b.setAttribute("disabled", "");
+        }
+        const out = { sel, bar: read(el), kit: read(copy) };
+        copy.remove();
+        return out;
+      });
+    }, selectors);
+
+  // B01: with scripting off, a .js-only control is not drawn, whatever
+  // display its component's own rule gives it.
+  for (
+    const name of [
+      "input",
+      "form",
+      "datetimepicker",
+      "data-table",
+      "card-grid",
+      "navbar",
+      "sidebar",
+      "action-strip",
+      "effects",
+      "alert",
+      "hero",
+    ]
+  ) {
+    for (const width of [1280, 375]) {
+      await at(name, { width, js: false }, async (p) => {
+        const shown = await p.$$eval(
+          ".js-only",
+          (els) =>
+            els.filter((el) => getComputedStyle(el).display !== "none").map((el) =>
+              `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} (${getComputedStyle(el).display})`
+            ),
+        );
+        check(
+          shown.length === 0,
+          `${group}: B01 ${name} at ${width}px with scripting off: every .js-only control computes display none (shown: ${
+            [...new Set(shown)].join(", ")
+          })`,
+        );
+      });
+    }
+  }
+
+  // B03: buttons on an ink bar. Data-table bulk bar and row strip.
+  await at("data-table", { still: true }, async (p) => {
+    await p.$eval("#invoices", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click("#invoices tbody tr .data-table__select input");
+    await p.waitForFunction(() => !document.querySelector<HTMLElement>("#invoices .data-table__bulk")!.hidden, {
+      timeout: 3000,
+    });
+    const plain = "#invoices .data-table__bulk .btn:not(.btn--danger)";
+    const danger = "#invoices .data-table__bulk .btn--danger";
+    const wash = await colourOf(
+      p,
+      "#invoices .data-table__bulk",
+      "color-mix(in oklab, var(--color-text-inverse) 12%, transparent)",
+    );
+    const strong = await colourOf(p, "#invoices .data-table__bulk", "var(--color-danger-strong)");
+    check(await hover(p, plain), `${group}: B03 the mouse is on the bulk bar's plain button`);
+    const plainHover = await look(p, plain);
+    check(
+      plainHover.bg === wash,
+      `${group}: B03 a hovered bulk-bar button takes the 12% ink wash, like the row strip (${plainHover.bg}, expected ${wash})`,
+    );
+    check(await hover(p, danger), `${group}: B03 the mouse is on the bulk bar's danger button`);
+    const dangerHover = await look(p, danger);
+    check(
+      dangerHover.bg === strong && dangerHover.border === strong,
+      `${group}: B03 a hovered danger button on the bulk bar keeps its fill, the danger hover (${
+        JSON.stringify(dangerHover)
+      }, expected ${strong})`,
+    );
+    await p.mouse.move(0, 0);
+    for (const r of await disabledLooks(p, [plain, danger])) {
+      check(
+        r.bar === r.kit,
+        `${group}: B03 a disabled bulk-bar button has the kit's disabled look (${r.sel}: ${r.bar}, kit ${r.kit})`,
+      );
+    }
+
+    // The row-actions strip.
+    await p.$eval("#cat-dt-strip", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.$eval('#cat-dt-strip [data-row-actions="#cat-dt-strip-row-1-strip"]', (el) => (el as HTMLElement).click());
+    await p.waitForFunction(() => {
+      const s = document.querySelector<HTMLElement>("#cat-dt-strip-row-1-strip");
+      return !!s && !s.hidden && s.getAnimations().length === 0;
+    }, { timeout: 3000 });
+    const strip = "#cat-dt-strip-row-1-strip";
+    const sDanger = `${strip} .btn--danger`;
+    const sPlain = `${strip} .data-table__row-actions-items .btn:not(.btn--danger):not(.btn--icon)`;
+    const sStrong = await colourOf(p, strip, "var(--color-danger-strong)");
+    check(await hover(p, sDanger), `${group}: B03 the mouse is on the row strip's danger button`);
+    const sDangerHover = await look(p, sDanger);
+    check(
+      sDangerHover.bg === sStrong,
+      `${group}: B03 a hovered danger button in the row strip keeps its fill, the danger hover (${sDangerHover.bg}, expected ${sStrong})`,
+    );
+    await p.mouse.move(0, 0);
+    for (const r of await disabledLooks(p, [sPlain])) {
+      check(
+        r.bar === r.kit,
+        `${group}: B03 a disabled row-strip button has the kit's disabled look (${r.bar}, kit ${r.kit})`,
+      );
+    }
+  });
+  // On a touch screen :hover sticks after a tap, and the wash is for a fine
+  // pointer only: a hovered plain or ghost bulk-bar button keeps its rest
+  // look, not .btn:hover's fill or .btn--ghost:hover's dark text.
+  await at("data-table", { still: true, touch: true }, async (p) => {
+    const media = await p.evaluate(() => ({
+      coarse: matchMedia("(pointer: coarse)").matches,
+      hover: matchMedia("(hover: hover)").matches,
+    }));
+    check(
+      media.coarse && !media.hover,
+      `${group}: B03 the touch tab reports a coarse pointer (${JSON.stringify(media)})`,
+    );
+    await p.evaluate(() => {
+      document.querySelector<HTMLInputElement>("#invoices tbody tr .data-table__select input")!.click();
+      const buttons = document.querySelectorAll("#invoices .data-table__bulk .btn:not(.btn--danger)");
+      buttons[0].id = "css-round-plain";
+      buttons[1].id = "css-round-ghost";
+      buttons[1].classList.add("btn--ghost");
+    });
+    await p.waitForFunction(() => !document.querySelector<HTMLElement>("#invoices .data-table__bulk")!.hidden, {
+      timeout: 3000,
+    });
+    for (const id of ["css-round-plain", "css-round-ghost"]) {
+      const rest = await look(p, `#${id}`);
+      await forceHover(p, `#${id}`);
+      const hovered = await look(p, `#${id}`);
+      check(
+        rest.bg === "rgba(0, 0, 0, 0)" && JSON.stringify(hovered) === JSON.stringify(rest),
+        `${group}: B03 on a touch screen a hovered ${id.slice(10)} bulk-bar button keeps the ink look (rest ${
+          JSON.stringify(rest)
+        }, hovered ${JSON.stringify(hovered)})`,
+      );
+    }
+  });
+  // The card grid's bar.
+  await at("card-grid", { still: true }, async (p) => {
+    await p.evaluate(() => {
+      const box = document.querySelector<HTMLInputElement>(".card-grid .card__select-input")!;
+      box.scrollIntoView({ block: "center", behavior: "instant" });
+      box.click();
+      box.closest(".card-grid")!.id ||= "css-round-grid";
+      box.closest(".card-grid")!.setAttribute("data-css-round", "");
+    });
+    await p.waitForSelector("[data-css-round] .card-grid__bar.is-active", { timeout: 3000 });
+    const bar = "[data-css-round] .card-grid__bar.is-active";
+    const danger = `${bar} .btn--danger`;
+    const fill = await colourOf(p, bar, "var(--color-danger)");
+    check(await hover(p, danger), `${group}: B03 the mouse is on the card-grid bar's danger button`);
+    const hovered = await look(p, danger);
+    check(
+      hovered.bg === fill,
+      `${group}: B03 a hovered danger button on the card-grid bar keeps its fill (${hovered.bg}, expected ${fill})`,
+    );
+    await p.mouse.move(0, 0);
+    for (const r of await disabledLooks(p, [`${bar} .btn--outline`])) {
+      check(
+        r.bar === r.kit,
+        `${group}: B03 a disabled card-grid bar button has the kit's disabled look (${r.bar}, kit ${r.kit})`,
+      );
+    }
+  });
+
+  // B04: a toned badge set in mono keeps its tone's text colour.
+  await at("badge", {}, async (p) => {
+    const c = await p.evaluate(() => {
+      const b = document.querySelector<HTMLElement>(".badge.badge--success:not(.badge--mono)")!;
+      const tone = getComputedStyle(b).color;
+      b.classList.add("badge--mono");
+      return { tone, mono: getComputedStyle(b).color };
+    });
+    check(
+      c.mono === c.tone,
+      `${group}: B04 a success badge with badge--mono keeps the success text colour (${c.mono}, expected ${c.tone})`,
+    );
+  });
+
+  /**
+   * Starts an animation by clicking `trigger`, then holds it half way and
+   * reads `property` of `target`: a keyframe end that falls back to the
+   * element's own computed value (none) jumps, it never reads half way.
+   */
+  const midway = (p: Page, trigger: string, target: string, property: string) =>
+    p.evaluate(
+      async (trigger, target, property) => {
+        document.querySelector<HTMLElement>(trigger)!.click();
+        const el = document.querySelector<HTMLElement>(target)!;
+        await new Promise((r) => requestAnimationFrame(r));
+        const anim = el.getAnimations().find((a) => a instanceof CSSAnimation) as CSSAnimation | undefined;
+        if (!anim) return { name: "none", value: getComputedStyle(el).getPropertyValue(property), duration: 0 };
+        const duration = Number(anim.effect!.getComputedTiming().duration);
+        anim.pause();
+        anim.currentTime = duration / 2;
+        const value = getComputedStyle(el).getPropertyValue(property);
+        anim.finish();
+        return { name: anim.animationName, value, duration };
+      },
+      trigger,
+      target,
+      property,
+    );
+  /** The four inset() edges of a clip-path, in the units it was written in. */
+  const insets = (v: string) => (v.match(/^inset\((.*)\)$/)?.[1] ?? "").split(/\s+/).map((n) => parseFloat(n));
+  const between = (n: number | undefined) => n !== undefined && n > 0 && n < 100;
+
+  // B07: the collapsed ActionStrip sweeps its clip both ways, mirrored in
+  // right to left, and only fades under reduced motion (in RTL too).
+  for (const rtl of [false, true]) {
+    await at("action-strip", { rtl }, async (p) => {
+      const strip = await p.evaluate(() => {
+        const s = document.querySelector(".action-strip--collapse")!;
+        s.id ||= "css-round-strip";
+        return s.id;
+      });
+      const more = `#${strip} > .action-strip__more`, items = `#${strip} > .action-strip__items`;
+      const edge = rtl ? 1 : 3;
+      const open = await midway(p, more, items, "clip-path");
+      check(
+        between(insets(open.value)[edge]),
+        `${group}: B07 ${
+          rtl ? "right to left, " : ""
+        }an opening collapsed ActionStrip is half revealed half way (${open.name}: ${open.value})`,
+      );
+      await pause();
+      const close = await midway(p, more, items, "clip-path");
+      check(
+        between(insets(close.value)[edge]),
+        `${group}: B07 ${
+          rtl ? "right to left, " : ""
+        }a closing collapsed ActionStrip is half hidden half way (${close.name}: ${close.value})`,
+      );
+    });
+  }
+  await at("action-strip", { rtl: true, reduced: true }, async (p) => {
+    const strip = await p.evaluate(() => {
+      const s = document.querySelector(".action-strip--collapse")!;
+      s.id ||= "css-round-strip";
+      return s.id;
+    });
+    const open = await midway(p, `#${strip} > .action-strip__more`, `#${strip} > .action-strip__items`, "clip-path");
+    check(
+      open.name === "ui-fade-in",
+      `${group}: B07 right to left with reduced motion, an opening collapsed ActionStrip fades in, it does not sweep (${open.name})`,
+    );
+  });
+
+  // B08: the row-actions strip in right to left opens from the row's end
+  // (the left) and closes on the exit timing.
+  await at("data-table", { rtl: true }, async (p) => {
+    await p.$eval("#cat-dt-strip", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const kebab = '#cat-dt-strip [data-row-actions="#cat-dt-strip-row-1-strip"]';
+    const strip = "#cat-dt-strip-row-1-strip";
+    const open = await midway(p, kebab, strip, "clip-path");
+    check(
+      open.name === "ui-sweep-in-rtl" && between(insets(open.value)[1]) && insets(open.value)[3] === 0,
+      `${group}: B08 right to left, the row strip's clip opens from the left (${open.name}: ${open.value})`,
+    );
+    await pause();
+    const exit = await p.evaluate(() => {
+      const v = getComputedStyle(document.documentElement).getPropertyValue("--duration-exit").trim();
+      return v.endsWith("ms") ? parseFloat(v) / 1000 : parseFloat(v);
+    });
+    const close = await midway(p, `${strip} [data-row-actions-close]`, strip, "clip-path");
+    check(
+      close.name === "ui-sweep-out-rtl" && between(insets(close.value)[1]) &&
+        Math.abs(close.duration / 1000 - exit) < 0.001,
+      `${group}: B08 right to left, the row strip closes towards the left on --duration-exit (${close.name}: ${close.value}, ${close.duration}ms, expected ${
+        exit * 1000
+      }ms)`,
+    );
+  });
+
+  // B09: under reduced motion a loading spinner still turns, slowly.
+  const turning = (spin: { iterations: string; duration: string }) =>
+    spin.iterations === "infinite" && parseFloat(spin.duration) >= 1;
+  await at("status-island", { reduced: true }, async (p) => {
+    const spin = await p.$eval(".status-island__spinner", (el) => {
+      const cs = getComputedStyle(el);
+      return { iterations: cs.animationIterationCount, duration: cs.animationDuration };
+    });
+    check(
+      turning(spin),
+      `${group}: B09 under reduced motion the status island's spinner keeps turning (${JSON.stringify(spin)})`,
+    );
+  });
+  await at("lightbox", { reduced: true }, async (p) => {
+    const spin = await p.$eval(".lightbox__figure", (el) => {
+      el.setAttribute("data-loading", "");
+      const cs = getComputedStyle(el, "::after");
+      return { iterations: cs.animationIterationCount, duration: cs.animationDuration };
+    });
+    check(
+      turning(spin),
+      `${group}: B09 under reduced motion a loading lightbox image's spinner keeps turning (${JSON.stringify(spin)})`,
+    );
+  });
+
+  // B10: a pending upload row's bar (a <progress> with no value) shows a
+  // travelling segment, under reduced motion too (slowly).
+  for (const reduced of [false, true]) {
+    await at("dropzone", { reduced }, async (p) => {
+      const bar = await p.evaluate(() => {
+        const row = document.createElement("div");
+        row.className = "dropzone__file dropzone__file--pending";
+        row.innerHTML = '<progress id="css-round-bar" class="dropzone__bar"></progress>';
+        document.getElementById("main-content")!.prepend(row);
+        row.scrollIntoView({ block: "center", behavior: "instant" });
+        const el = document.getElementById("css-round-bar")!;
+        const anim = el.getAnimations().find((a) => a instanceof CSSAnimation) as CSSAnimation | undefined;
+        const cs = getComputedStyle(el);
+        if (anim) {
+          // Held where the segment is under way, for the paint check.
+          anim.pause();
+          anim.currentTime = Number(anim.effect!.getComputedTiming().duration) / 2;
+        }
+        const box = el.getBoundingClientRect();
+        return {
+          name: cs.animationName,
+          iterations: cs.animationIterationCount,
+          duration: parseFloat(cs.animationDuration),
+          box: { x: box.x, y: box.y, width: box.width, height: box.height },
+        };
+      });
+      const shot = await p.screenshot({ clip: bar.box, encoding: "base64" });
+      const inked = await p.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext("2d")!;
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, Math.floor(img.height / 2), img.width, 1).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 300) n++;
+        return n;
+      }, shot as string);
+      check(
+        bar.name === "progress-travel" && bar.iterations === "infinite" && (!reduced || bar.duration >= 2) &&
+          inked > 0,
+        `${group}: B10 ${
+          reduced ? "under reduced motion " : ""
+        }a pending upload row's bar runs a travelling segment that shows (${bar.name} ${bar.duration}s × ${bar.iterations}, ${inked} inked pixels half way)`,
+      );
+    });
+  }
+
+  // B11: right to left, the status island's progress fills from the right.
+  await at("status-island", { rtl: true }, async (p) => {
+    const origins = await p.$$eval(".status-island__progress", (els) =>
+      els.map((el) => {
+        const v = getComputedStyle(el).transformOrigin;
+        const w = el.getBoundingClientRect().width;
+        return { v, end: v.startsWith("100%") || (w > 0 && Math.abs(parseFloat(v) - w) < 1) };
+      }));
+    check(
+      origins.length > 0 && origins.every((o) => o.end),
+      `${group}: B11 right to left, the status island's progress grows from the right (${
+        origins.map((o) => o.v).join(", ")
+      })`,
+    );
+  });
+
+  // B12: right to left, a hovered Stat link's arrow nudges to the left.
+  await at("stat", { rtl: true, still: true }, async (p) => {
+    check(await hover(p, "a.stat__link"), `${group}: B12 the mouse is on the Stat link`);
+    const t = await p.$eval("a.stat__link .stat__link-icon", (el) => getComputedStyle(el).translate);
+    check(
+      parseFloat(t) < 0,
+      `${group}: B12 right to left, a hovered Stat link's arrow moves towards the left (translate ${t})`,
+    );
+  });
+
+  // B13: on a phone a cards table with filters and selection still shows
+  // its "Select all" row (no catalogue case has all three: built here).
+  await at("data-table", { width: 375, height: 812 }, async (p) => {
+    const r = await p.evaluate(async () => {
+      const t = document.getElementById("cat-dt-all")!;
+      t.classList.add("data-table--cards");
+      await new Promise((r) => requestAnimationFrame(r));
+      const th = t.querySelector("thead th.data-table__select")!;
+      const b = th.getBoundingClientRect();
+      return { cls: t.className, w: Math.round(b.width), h: Math.round(b.height) };
+    });
+    check(
+      /data-table--filters/.test(r.cls) && /data-table--selectable/.test(r.cls) && r.w > 16 && r.h > 16,
+      `${group}: B13 a phone cards table with filters and selection shows its Select all (${r.w}×${r.h}; ${r.cls})`,
+    );
+  });
+
+  // B14: a selected row's sticky cells (select, pinned, actions) take the
+  // selected tint like the rest of the row.
+  await at("data-table", {}, async (p) => {
+    const rows = await p.evaluate(() =>
+      ["cat-dt-1", "cat-dt-pin"].map((id) => {
+        const tr = document.querySelector(`#${id} tr.data-table__row--selected`);
+        if (!tr) return { id, cells: [] as string[], tint: "" };
+        const plain = [...tr.children].find((c) =>
+          !/data-table__(select|cell--pinned|actions|expand)\b/.test(c.className)
+        )!;
+        const tint = getComputedStyle(plain).backgroundColor;
+        const cells = [
+          ...tr.querySelectorAll(
+            ":scope > .data-table__select, :scope > .data-table__cell--pinned, :scope > .data-table__actions",
+          ),
+        ]
+          .map((c) =>
+            `${c.className.match(/data-table__(select|cell--pinned|actions)/)![1]} ${
+              getComputedStyle(c).backgroundColor
+            }`
+          );
+        return { id, cells, tint };
+      })
+    );
+    for (const r of rows) {
+      check(
+        r.cells.length > 0 && r.cells.every((c) => c.endsWith(r.tint)),
+        `${group}: B14 #${r.id}: a selected row's sticky cells take the selected tint ${r.tint} (${
+          r.cells.join(", ") || "no selected row"
+        })`,
+      );
+    }
+  });
+
+  // B15: one disabled look on every field, the Input's; disabled still
+  // wins over invalid.
+  const disabledFields: [string, string, string?][] = [
+    ["select", ".select--disabled .combobox__field"],
+    ["combobox", ".combobox--disabled .combobox__field", "combobox--invalid"],
+    ["monthpicker", ".datepicker__trigger:disabled", "datepicker__trigger--invalid"],
+    ["timepicker", ".timepicker--disabled .timepicker__field", "timepicker--invalid"],
+    ["number-input", ".number-input--disabled", "number-input--invalid"],
+    ["otp", ".otp__cell:disabled"],
+    ["color-picker", ".color-picker__trigger:disabled"],
+    ["editor", ".editor--disabled"],
+  ];
+  for (const [name, selector, invalid] of disabledFields) {
+    await at(name, { still: true }, async (p) => {
+      const r = await p.evaluate(
+        (selector, invalid) => {
+          const read = (el: Element) => {
+            const cs = getComputedStyle(el);
+            return [cs.backgroundColor, cs.borderTopColor, cs.color, cs.boxShadow, cs.opacity, cs.cursor].join(" | ");
+          };
+          const probe = document.createElement("input");
+          probe.className = "input";
+          probe.disabled = true;
+          document.getElementById("main-content")!.prepend(probe);
+          const el = document.querySelector(selector)!;
+          const own = read(el);
+          const input = read(probe);
+          let both = "";
+          if (invalid) {
+            // The invalid class goes on the component's root, or on the trigger itself.
+            const root = el.closest(`.${invalid.replace("--invalid", "")}`) ?? el;
+            root.classList.add(invalid);
+            both = getComputedStyle(el).borderTopColor;
+          }
+          return { own, input, both, border: getComputedStyle(probe).borderTopColor };
+        },
+        selector,
+        invalid ?? "",
+      );
+      check(
+        r.own === r.input,
+        `${group}: B15 ${name}: a disabled ${selector} looks like a disabled Input (${r.own}; Input ${r.input})`,
+      );
+      if (invalid) {
+        check(
+          r.both === r.border,
+          `${group}: B15 ${name}: disabled wins over ${invalid} (border ${r.both}, expected ${r.border})`,
+        );
+      }
+    });
+  }
+
+  // B16: a compose placeholder waiting for its part has the skeleton's ground.
+  await at("skeleton", {}, async (p) => {
+    const g = await p.evaluate(() => {
+      const d = document.createElement("div");
+      d.setAttribute("data-part", "css-round");
+      d.setAttribute("data-compose", "");
+      d.setAttribute("aria-busy", "true");
+      document.getElementById("main-content")!.append(d);
+      return {
+        part: getComputedStyle(d).backgroundColor,
+        skeleton: getComputedStyle(document.querySelector(".skeleton")!).backgroundColor,
+      };
+    });
+    check(
+      g.part === g.skeleton,
+      `${group}: B16 an empty compose placeholder has the skeleton's ground (${g.part}, skeleton ${g.skeleton})`,
+    );
+  });
+
+  // B17 / B22: a row of actions wraps on a 320px phone instead of widening the page.
+  await at("card", { width: 320, height: 700 }, async (p) => {
+    const w = await p.evaluate(async () => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML =
+        `<div class="card__header"><div class="card__heading"><h3 class="card__title">Quarterly report</h3></div><div class="card__actions">${
+          ["Share with team", "Export as PDF", "Archive report", "Delete"].map((t) =>
+            `<button class="btn btn--sm btn--outline" type="button">${t}</button>`
+          ).join("")
+        }</div></div><div class="card__body">Body</div>`;
+      document.getElementById("main-content")!.prepend(card);
+      await new Promise((r) => requestAnimationFrame(r));
+      return { doc: document.documentElement.scrollWidth, view: innerWidth };
+    });
+    check(w.doc <= w.view, `${group}: B17 a card header with four actions wraps them at 320px (page ${w.doc}px wide)`);
+  });
+  await at("empty", { width: 320, height: 800 }, async (p) => {
+    const w = await p.evaluate(async () => {
+      const a = document.querySelector<HTMLElement>(".empty:not(.empty--inline) .empty__actions")!;
+      const btn = a.querySelector(".btn")!;
+      while (a.children.length < 3) a.append(btn.cloneNode(true));
+      for (const b of a.children) b.textContent = "Import from CSV";
+      await new Promise((r) => requestAnimationFrame(r));
+      const r = a.getBoundingClientRect(), e = a.closest(".empty")!.getBoundingClientRect();
+      return {
+        doc: document.documentElement.scrollWidth,
+        view: innerWidth,
+        centred: Math.abs((r.left + r.right) - (e.left + e.right)) < 2,
+      };
+    });
+    check(
+      w.doc <= w.view && w.centred,
+      `${group}: B22 three long Empty actions wrap, centred, at 320px (page ${w.doc}px wide, centred ${w.centred})`,
+    );
+  });
+
+  // B18: a numeric column's heading and its sort link sit at the cell's end.
+  await at("data-table", {}, async (p) => {
+    const h = await p.$eval("#invoices th.data-table__num", (th) => {
+      const t = th.getBoundingClientRect();
+      const a = th.querySelector("a, .data-table__sort")!.getBoundingClientRect();
+      return { align: getComputedStyle(th).textAlign, start: a.left - t.left, end: t.right - a.right };
+    });
+    check(
+      h.align === "end" && h.end < h.start,
+      `${group}: B18 a numeric column's heading is end-aligned, its sort link at the end (${h.align}; ${
+        Math.round(h.start)
+      }px from the start, ${Math.round(h.end)}px from the end)`,
+    );
+  });
+
+  // B19: a secondary button on an inverse ground takes the remapped fill,
+  // with a readable label, light and dark (no demo shows one: added here).
+  for (const scheme of ["light", "dark"] as const) {
+    await at("hero", { scheme, still: true }, async (p) => {
+      const r = await p.evaluate(() => {
+        const rgb = (s: string) => {
+          const c = document.createElement("canvas").getContext("2d")!;
+          c.fillStyle = s;
+          c.fillRect(0, 0, 1, 1);
+          return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const lum = (s: string) =>
+          rgb(s).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+            .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const contrast = (a: string, b: string) => {
+          const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const make = () => {
+          const b = document.createElement("button");
+          b.className = "btn btn--secondary";
+          b.type = "button";
+          b.textContent = "Secondary";
+          return b;
+        };
+        const inside = make(), outside = make();
+        document.querySelector('[data-ground="inverse"]')!.prepend(inside);
+        document.getElementById("main-content")!.prepend(outside);
+        const i = getComputedStyle(inside), o = getComputedStyle(outside);
+        return {
+          fill: i.backgroundColor,
+          page: o.backgroundColor,
+          same: rgb(i.backgroundColor).join() === rgb(o.backgroundColor).join(),
+          label: contrast(i.color, i.backgroundColor),
+        };
+      });
+      check(
+        !r.same && r.label >= 4.5,
+        `${group}: B19 ${scheme}, a secondary button on an inverse ground takes the remapped fill, not the page's (${r.fill} vs ${r.page}), its label ≥ 4.5:1 (${
+          r.label.toFixed(2)
+        })`,
+      );
+    });
+  }
+
+  // B20 / B23: the collapsed rail. A head button keeps room for its icon;
+  // a Dropdown panel in the head is drawn as in the expanded sidebar.
+  await at("sidebar", { still: true }, async (p) => {
+    const read = () =>
+      p.evaluate(() => {
+        const panel = document.getElementById("cat-sb-full-org-panel")!;
+        return [
+          ...panel.querySelectorAll(".menu__link, .menu__link-label, .menu__badge, .menu__caret, .menu__shortcut"),
+        ]
+          .map((el) => {
+            const cs = getComputedStyle(el), b = el.getBoundingClientRect();
+            return `${el.className} ${cs.display} ${cs.position} ${cs.justifyContent} ${Math.round(b.width)}x${
+              Math.round(b.height)
+            }`;
+          });
+      });
+    await p.evaluate(() => {
+      const panel = document.getElementById("cat-sb-full-org-panel")!;
+      panel.innerHTML = '<div class="dropdown__body"><ul class="menu__list">' +
+        '<li><a class="menu__link" href="#"><span class="menu__link-label">Acme Inc.</span><span class="menu__badge">3</span><span class="menu__shortcut"><kbd class="kbd__key">1</kbd></span></a></li>' +
+        '<li><button class="menu__link" type="button"><span class="menu__link-label">Open recent</span><span class="menu__caret" aria-hidden="true">›</span></button></li>' +
+        "</ul></div>";
+      panel.hidden = false;
+    });
+    const expanded = await read();
+    const rail = await p.evaluate(() => {
+      const sb = document.getElementById("cat-sb-full")!;
+      sb.classList.add("sidebar--collapsed");
+      const btn = document.getElementById("cat-sb-full-create")!;
+      const probe = document.createElement("span");
+      probe.style.setProperty("padding-inline", "var(--space-2)");
+      btn.after(probe);
+      const want = getComputedStyle(probe).paddingInlineStart;
+      probe.remove();
+      const svg = btn.querySelector("svg")!;
+      return {
+        pad: getComputedStyle(btn).paddingInlineStart,
+        want,
+        icon: Math.round(svg.getBoundingClientRect().width),
+        iconWant: Number(svg.getAttribute("width")),
+      };
+    });
+    check(
+      rail.pad === rail.want && rail.icon === rail.iconWant,
+      `${group}: B20 a collapsed rail's head button pads by --space-2 and its icon keeps its size (padding ${rail.pad}, expected ${rail.want}; icon ${rail.icon}px, expected ${rail.iconWant}px)`,
+    );
+    const collapsed = await read();
+    const changed = collapsed.filter((c, i) => c !== expanded[i]);
+    check(
+      expanded.length >= 7 && changed.length === 0,
+      `${group}: B23 a Dropdown panel in a collapsed rail's head is drawn as in the expanded sidebar (changed: ${
+        changed.join(" · ")
+      }; expanded: ${expanded.join(" · ")})`,
+    );
+  });
+
+  // B21: on paper the uptime and heatmap days are drawn at rest, even where
+  // the entrance never ran (print emulated before the page loads).
+  for (
+    const [name, list, day, motion] of [
+      ["uptime-bar", "uptime", ".uptime__day", "transform"],
+      ["activity-heatmap", "heatmap", ".heatmap__day", "scale"],
+    ] as const
+  ) {
+    await at(name, { width: 1440, height: 300, print: true }, async (p) => {
+      const d = await p.evaluate(
+        (list, day, motion) => {
+          const waiting = document.querySelector(`.${list}--rise:not(.is-in)`) ?? (() => {
+            const all = document.querySelectorAll(`.${list}`);
+            const last = all[all.length - 1];
+            last.classList.add(`${list}--rise`);
+            return last;
+          })();
+          const cs = getComputedStyle(waiting.querySelector(day)!);
+          return { opacity: cs.opacity, motion: cs.getPropertyValue(motion) };
+        },
+        list,
+        day,
+        motion,
+      );
+      check(
+        d.opacity === "1" && d.motion === "none",
+        `${group}: B21 printed before its entrance, a ${day} is drawn at rest (opacity ${d.opacity}, ${motion} ${d.motion})`,
+      );
+    });
+  }
+
+  // B24: on a phone a cards table drops its frame. The cards line up with
+  // the column (no inline padding) and keep the block padding as the gap to
+  // the toolbar and footer, which become plain rows; inside a frame of its
+  // own (an Explorer, a flush Card body, a flush table) the inset stays.
+  await at("data-table", { width: 375, height: 812 }, async (p) => {
+    const f = await p.$eval("#cat-dt-cards", (t) => {
+      const probe = document.createElement("span");
+      probe.style.position = "absolute";
+      probe.style.paddingTop = "var(--space-3)";
+      t.append(probe);
+      const space3 = getComputedStyle(probe).paddingTop;
+      probe.remove();
+      const cs = getComputedStyle(t), s = getComputedStyle(t.querySelector(".data-table__scroll")!);
+      const foot = t.querySelector(":scope > .data-table__footer");
+      const fs = foot ? getComputedStyle(foot) : undefined;
+      return {
+        frame: [cs.borderTopColor, cs.borderTopLeftRadius, cs.backgroundColor, s.backgroundColor],
+        scroll: [s.paddingTop, s.paddingLeft],
+        footer: fs ? [fs.paddingLeft, fs.borderTopWidth, fs.backgroundColor] : ["no footer"],
+        space3,
+      };
+    });
+    check(
+      JSON.stringify(f.frame) === JSON.stringify(["rgba(0, 0, 0, 0)", "0px", "rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]),
+      `${group}: B24 below 768px a cards table has no frame (border, radius, ground, scroll ground: ${
+        f.frame.join(", ")
+      })`,
+    );
+    check(
+      f.scroll[0] === f.space3 && f.scroll[1] === "0px",
+      `${group}: B24 below 768px a cards table's scroll box keeps --space-3 (${f.space3}) above its cards and none beside them (${
+        f.scroll.join(", ")
+      })`,
+    );
+    check(
+      JSON.stringify(f.footer) === JSON.stringify(["0px", "0px", "rgba(0, 0, 0, 0)"]),
+      `${group}: B24 below 768px a cards table's footer is a plain row (padding-left, border-top, ground: ${
+        f.footer.join(", ")
+      })`,
+    );
+  });
+  await at("explorer", { width: 375, height: 812 }, async (p) => {
+    const e = await p.$eval("#cat-explorer-files-table", (t) => {
+      const probe = document.createElement("span");
+      probe.style.position = "absolute";
+      probe.style.paddingLeft = "var(--space-3)";
+      t.append(probe);
+      const space3 = getComputedStyle(probe).paddingLeft;
+      probe.remove();
+      return {
+        cards: t.classList.contains("data-table--cards"),
+        pad: getComputedStyle(t.querySelector(".data-table__scroll")!).paddingLeft,
+        space3,
+      };
+    });
+    check(
+      e.cards && e.pad === e.space3 && e.pad !== "0px",
+      `${group}: B24 below 768px a cards table inside a framed Explorer keeps its --space-3 inset (${
+        JSON.stringify(e)
+      })`,
+    );
+  });
+}
+
+/**
+ * Round 5, navigation / layouts / theme (Brevily UI-04, 06, 16, 17, 18, 21,
+ * 32, 33, 38): the tab strip's edge fade, the Navbar toggle's place, the
+ * theme toggle's state, the cross-fade hook, bleed reaching the footer, a
+ * head dropdown above the content, Escape inside a drawer, touch targets.
+ */
+async function brevilyRound5Nav(group: string): Promise<void> {
+  const { html, raw, render } = await import("@tundralibs/rapid/ui");
+  const { Dropdown } = await import("../../components/dropdown/dropdown.ts");
+  const { Popover, PopoverTrigger } = await import("../../components/popover/popover.ts");
+  const { Select } = await import("../../components/select/select.ts");
+  const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+  const { Sheet } = await import("../../components/sheet/sheet.ts");
+  const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
+  type Open = { width?: number; height?: number; touch?: boolean };
+  const open = async (file: string, opts: Open, measure: (p: Page) => Promise<void>) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-color-scheme", value: "light" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: opts.height ?? 900, hasTouch: !!opts.touch });
+    p.on("pageerror", (e) => fail(`${file} (round 5 nav): pageerror: ${e}`));
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    await p.goto(`file://${root}/${file}`, { waitUntil: "networkidle0", timeout: 30000 });
+    await p.bringToFront();
+    await measure(p).catch((e) => fail(`${group}: round 5 nav, ${file} threw: ${e}`));
+    await p.close();
+  };
+  const at = (name: string, opts: Open, measure: (p: Page) => Promise<void>) =>
+    groupOf(name) === group ? open(fileOf(name), opts, measure) : Promise.resolve();
+  const frames = (name: string, opts: Open, measure: (p: Page) => Promise<void>) =>
+    group === "navigation" ? open(`frames/${name}.html`, opts, measure) : Promise.resolve();
+  const settle = (p: Page, ms = 120) => p.evaluate((t) => new Promise((r) => setTimeout(r, t)), ms);
+  const T = 44;
+
+  // UI-04: a strip longer than its box fades the end that holds more.
+  await at("tabs", {}, async (p) => {
+    const read = () =>
+      p.evaluate(() =>
+        ["#cat-tabs-overflow", "#cat-tablinks-overflow", "#cat-tabs-1"].map((id) => {
+          const list = document.querySelector<HTMLElement>(`${id} .tabs__list`)!;
+          return {
+            id,
+            start: list.hasAttribute("data-more-start"),
+            end: list.hasAttribute("data-more-end"),
+            mask: getComputedStyle(list).maskImage,
+            bar: getComputedStyle(list, "::after").width,
+          };
+        })
+      );
+    const [tabs, links, fits] = await read();
+    check(
+      !tabs.start && tabs.end && tabs.mask !== "none" && links.end && !fits.end && !fits.start && fits.mask === "none",
+      `${group}: UI-04 an overflowing tab strip fades its end and a strip that fits does not (${
+        JSON.stringify([tabs, links, fits])
+      })`,
+    );
+    check(
+      parseFloat(tabs.bar) > 0,
+      `${group}: UI-04 the sliding underline still shows on a fading strip (${tabs.bar})`,
+    );
+    await p.$eval("#cat-tabs-overflow .tabs__list", (el) => (el.scrollLeft = el.scrollWidth));
+    await settle(p);
+    const [scrolled] = await read();
+    check(
+      scrolled.start && !scrolled.end,
+      `${group}: UI-04 scrolled to its end, the strip fades its start instead (${JSON.stringify(scrolled)})`,
+    );
+    // The last tab picked by the keyboard: the strip follows and the fade with it.
+    await p.$eval("#cat-tabs-overflow .tabs__list", (el) => (el.scrollLeft = 0));
+    await p.focus("#cat-tabs-overflow .tabs__tab");
+    await p.keyboard.press("End");
+    await settle(p);
+    const [ended] = await read();
+    check(
+      ended.start && !ended.end,
+      `${group}: UI-04 End brings the last tab in and moves the fade (${JSON.stringify(ended)})`,
+    );
+    const vertical = await p.evaluate(() =>
+      [...document.querySelectorAll(".tabs--vertical > .tabs__list")].filter((l) =>
+        l.hasAttribute("data-more-start") || l.hasAttribute("data-more-end")
+      ).length
+    );
+    check(vertical === 0, `${group}: UI-04 a vertical tab list never fades (${vertical})`);
+  });
+  // UI-38: a tab is a 44px target at a coarse pointer, whatever its size.
+  await at("tabs", { touch: true }, async (p) => {
+    const short = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".tabs > .tabs__list > .tabs__tab")]
+        .filter((t) => t.offsetParent && t.getBoundingClientRect().height < 43.5).map((t) => t.id || t.textContent)
+    );
+    check(short.length === 0, `${group}: UI-38 every tab is 44px tall on a touch screen (short: ${short.join(", ")})`);
+  });
+
+  // UI-16 / UI-17: the toggle at the end, or none.
+  for (const touch of [false, true]) {
+    await at("navbar", { width: 375, touch }, async (p) => {
+      const r = await p.evaluate(() => {
+        const box = (sel: string) => {
+          const r = document.querySelector(sel)?.getBoundingClientRect();
+          return r ? { left: r.left, right: r.right, width: r.width, height: r.height } : null;
+        };
+        const nav = (id: string) => document.getElementById(id)!;
+        return {
+          startToggle: box("#cat-nav-toggle-start .navbar__toggle"),
+          startActions: box("#cat-nav-toggle-start .navbar__actions"),
+          endToggle: box("#cat-nav-toggle-end .navbar__toggle"),
+          endActions: box("#cat-nav-toggle-end .navbar__actions"),
+          endBar: box("#cat-nav-toggle-end"),
+          startHeight: nav("cat-nav-toggle-start").offsetHeight,
+          // What the bar needs anyway: a 44px control (every default control
+          // is 44px at a coarse pointer) or its tallest other item, plus its
+          // own block padding and borders.
+          startNeeds: (() => {
+            const bar = nav("cat-nav-toggle-start");
+            const cs = getComputedStyle(bar);
+            const tallest = Math.max(
+              44,
+              ...[...bar.querySelectorAll<HTMLElement>(".navbar__brand, .navbar__actions > *")].map((el) =>
+                el.offsetHeight
+              ),
+            );
+            return tallest + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) +
+              parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+          })(),
+          noneToggle: !!document.querySelector("#cat-nav-toggle-none .navbar__toggle"),
+          noneNav: getComputedStyle(document.querySelector("#cat-nav-toggle-none .navbar__nav")!).display,
+          // The toggle stays right before its menu in the Tab order.
+          order: (() => {
+            const t = document.querySelector("#cat-nav-toggle-end .navbar__toggle")!;
+            return t.nextElementSibling?.classList.contains("navbar__nav") ?? false;
+          })(),
+        };
+      });
+      if (!touch) {
+        check(
+          r.startToggle!.left < r.startActions!.left && r.endToggle!.left > r.endActions!.right - 1 &&
+            r.endBar!.right - r.endToggle!.right < 24 && r.order,
+          `${group}: UI-16 toggle "end" sits at the bar's trailing edge, "start" after the brand (${
+            JSON.stringify(r)
+          })`,
+        );
+        check(
+          !r.noneToggle && r.noneNav === "none",
+          `${group}: UI-17 toggle false renders no button and no phone menu (${JSON.stringify(r)})`,
+        );
+      } else {
+        check(
+          r.startToggle!.width >= T - 0.5 && r.startToggle!.height >= T - 0.5,
+          `${group}: UI-38 the phone-menu toggle is a 44px target on a touch screen (${JSON.stringify(r.startToggle)})`,
+        );
+        check(
+          r.startHeight <= Math.max(61, r.startNeeds + 1),
+          `${group}: UI-38 the bigger toggle does not make the bar taller (${r.startHeight}px, its other controls need ${r.startNeeds}px)`,
+        );
+      }
+    });
+  }
+
+  // UI-21: the toggle shows the mode — on load, on a click, on any change.
+  await at("theme-toggle", {}, async (p) => {
+    const state = () =>
+      p.evaluate(() => {
+        const t = (id: string) => document.getElementById(id)!;
+        const shown = (el: Element, when: string) =>
+          getComputedStyle(el.querySelector(`[data-theme-when="${when}"]`)!).display !== "none";
+        const icon = t("cat-theme-toggle-icon");
+        const text = t("cat-theme-toggle-text");
+        const own = t("cat-theme-toggle-own");
+        return {
+          theme: document.documentElement.dataset.theme ?? null,
+          iconCurrent: icon.getAttribute("data-theme-current"),
+          iconPressed: icon.getAttribute("aria-pressed"),
+          moon: shown(icon, "light"),
+          sun: shown(icon, "dark"),
+          textPressed: text.hasAttribute("aria-pressed"),
+          textWords: text.innerText.trim(),
+          ownWords: own.innerText.trim(),
+          ownPressed: own.hasAttribute("aria-pressed"),
+          all: [...document.querySelectorAll("[data-theme-toggle]")].every((el) =>
+            el.getAttribute("data-theme-current") === (icon.getAttribute("data-theme-current"))
+          ),
+        };
+      });
+    const light = await state();
+    check(
+      light.iconCurrent === "light" && light.iconPressed === "false" && light.moon && !light.sun &&
+        !light.textPressed && light.textWords === "Dark mode" && light.ownWords === "Go dark" && !light.ownPressed &&
+        light.all,
+      `${group}: UI-21 on load every toggle says the page is light — moon, not pressed, words for what comes next (${
+        JSON.stringify(light)
+      })`,
+    );
+    await p.click("#cat-theme-toggle-icon");
+    await settle(p, 300);
+    const dark = await state();
+    check(
+      dark.theme === "dark" && dark.iconCurrent === "dark" && dark.iconPressed === "true" && !dark.moon && dark.sun &&
+        dark.textWords === "Light mode" && dark.ownWords === "Go light" && dark.all,
+      `${group}: UI-21 after a click every toggle follows to dark (${JSON.stringify(dark)})`,
+    );
+    // A script that writes data-theme itself, and theme:change: the toggles follow.
+    await p.evaluate(() => (document.documentElement.dataset.theme = "light"));
+    await settle(p);
+    const back = await state();
+    check(
+      back.iconCurrent === "light" && back.iconPressed === "false" && back.moon && back.all,
+      `${group}: UI-21 the toggles follow a data-theme written by a script (${JSON.stringify(back)})`,
+    );
+    // UI-06: an app surface opts into the cross-fade.
+    const fade = await p.evaluate(() => {
+      const el = document.createElement("div");
+      el.setAttribute("data-theme-fade", "");
+      const cls = document.createElement("div");
+      cls.className = "theme-fade";
+      const plain = document.createElement("div");
+      document.body.append(el, cls, plain);
+      document.documentElement.classList.add("theme-changing");
+      const read = (n: Element) => getComputedStyle(n).transitionProperty;
+      const out = { attr: read(el), cls: read(cls), plain: read(plain) };
+      document.documentElement.classList.remove("theme-changing");
+      el.remove();
+      cls.remove();
+      plain.remove();
+      return out;
+    });
+    check(
+      fade.attr.includes("background-color") && fade.cls.includes("background-color") &&
+        !fade.plain.includes("background-color"),
+      `${group}: UI-06 [data-theme-fade] and .theme-fade join the theme cross-fade, nothing else does (${
+        JSON.stringify(fade)
+      })`,
+    );
+  });
+
+  // UI-18: bleed reaches the footer; the other layouts keep theirs.
+  await frames("stacked", {}, async (p) => {
+    const read = () =>
+      p.evaluate(() => {
+        const foot = document.querySelector<HTMLElement>(".layout__footer")!;
+        const cs = getComputedStyle(foot);
+        return {
+          pad: cs.paddingLeft,
+          top: cs.paddingTop,
+          border: cs.borderTopWidth,
+          width: foot.offsetWidth,
+          vw: document.documentElement.clientWidth,
+        };
+      });
+    const before = await read();
+    await p.evaluate(() => {
+      const layout = document.querySelector(".layout")!;
+      layout.classList.remove("layout--boxed");
+      layout.classList.add("layout--bleed");
+    });
+    // Reduced motion leaves every transition at a hair's length: let it end.
+    await settle(p);
+    const bleed = await read();
+    check(
+      before.pad !== "0px" && bleed.pad === "0px" && bleed.top === "0px" && bleed.border === "0px" &&
+        bleed.width === bleed.vw,
+      `${group}: UI-18 a bleed StackedLayout's footer spans the viewport with no padding or rule (${
+        JSON.stringify({ before, bleed })
+      })`,
+    );
+  });
+
+  const mount = (p: Page, sidebar: string, markup: string) =>
+    p.evaluate(
+      (sel, m) => {
+        const bar = document.querySelector(sel)!;
+        const head = document.createElement("div");
+        head.className = "sidebar__head";
+        head.setAttribute("data-dropdown-clip", "");
+        head.innerHTML = m;
+        bar.querySelector(".sidebar__brand")?.after(head) ?? bar.prepend(head);
+      },
+      sidebar,
+      markup,
+    );
+  const workspace = render(
+    Dropdown({
+      id: "r5-ws",
+      trigger: "Workspace",
+      searchable: false,
+      items: [{ label: "Acme", href: "#" }, { label: "A much longer workspace name", href: "#" }],
+    }),
+  );
+
+  // UI-32: a head dropdown paints above the content beside the sidebar.
+  await frames("sidebar", { width: 1280 }, async (p) => {
+    await mount(p, "#demo-sidebar", workspace);
+    await settle(p);
+    await p.click("#r5-ws .dropdown__trigger, #r5-ws button");
+    await settle(p, 300);
+    const r = await p.evaluate(() => {
+      const bar = document.getElementById("demo-sidebar")!;
+      const panel = document.querySelector<HTMLElement>("#r5-ws .dropdown__panel")!;
+      const b = bar.getBoundingClientRect();
+      const pr = panel.getBoundingClientRect();
+      // A point of the panel past the sidebar's edge, if it reaches past it.
+      const x = Math.min(pr.right - 4, b.right + 8);
+      const y = pr.top + pr.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return {
+        raised: bar.classList.contains("sidebar--panel-open"),
+        z: getComputedStyle(bar).zIndex,
+        past: pr.right > b.right,
+        onTop: !!hit && panel.contains(hit),
+      };
+    });
+    check(
+      r.raised && r.z !== "auto" && (!r.past || r.onTop),
+      `${group}: UI-32 a Dropdown open in the sidebar head lifts the sidebar above the content (${JSON.stringify(r)})`,
+    );
+    await p.keyboard.press("Escape");
+    await settle(p, 400);
+    const lowered = await p.$eval("#demo-sidebar", (el) => el.classList.contains("sidebar--panel-open"));
+    check(!lowered, `${group}: UI-32 the sidebar steps back down once the dropdown has closed`);
+  });
+
+  // UI-33: in the drawer, the first Escape closes what is open inside it,
+  // the second the drawer. Dropdown, Popover, Select and a DatePicker.
+  const inDrawer: { name: string; markup: string; opener: string; isOpen: string }[] = [
+    { name: "Dropdown", markup: workspace, opener: "#r5-ws button", isOpen: "#r5-ws .dropdown__panel:not([hidden])" },
+    {
+      name: "Popover",
+      markup: render(
+        Popover({
+          id: "r5-pop",
+          trigger: PopoverTrigger({ controls: "r5-pop", label: "Plan" }),
+          content: html`<p>Team plan</p>`,
+        }),
+      ),
+      opener: "[data-popover-trigger]",
+      isOpen: "#r5-pop:not([hidden])",
+    },
+    {
+      name: "Select",
+      markup: render(
+        Select({
+          id: "r5-sel",
+          name: "s",
+          ariaLabel: "Plan",
+          options: [{ value: "a", label: "A" }, { value: "b", label: "B" }],
+        }),
+      ),
+      opener: "#r5-sel",
+      isOpen: "#r5-sel-list:not([hidden])",
+    },
+    {
+      name: "DatePicker",
+      markup: render(DatePicker({ id: "r5-date", name: "d", today: "2026-12-21" })),
+      opener: ".datepicker__trigger",
+      isOpen: ".datepicker--open",
+    },
+  ];
+  for (const c of inDrawer) {
+    await frames("sidebar", { width: 390, height: 800 }, async (p) => {
+      await mount(p, "#demo-sidebar", c.markup);
+      await settle(p);
+      await p.click('[data-toggle="#demo-sidebar"]');
+      await settle(p, 400);
+      await p.$eval(c.opener, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.click(c.opener);
+      await settle(p, 300);
+      const drawer = () => p.$eval("#demo-sidebar", (el) => el.classList.contains("is-open"));
+      const inner = () => p.evaluate((s) => !!document.querySelector(s), c.isOpen);
+      const opened = { drawer: await drawer(), inner: await inner() };
+      await p.keyboard.press("Escape");
+      await settle(p, 400);
+      const first = { drawer: await drawer(), inner: await inner() };
+      await p.keyboard.press("Escape");
+      await settle(p, 400);
+      const second = { drawer: await drawer(), inner: await inner() };
+      check(
+        opened.drawer && opened.inner && first.drawer && !first.inner && !second.drawer,
+        `${group}: UI-33 ${c.name} in the drawer — the first Escape closes it, the second the drawer (${
+          JSON.stringify({ opened, first, second })
+        })`,
+      );
+    });
+  }
+
+  // The same inside a Sheet: the first Escape closes the panel only.
+  for (const c of inDrawer.slice(1)) {
+    await frames("sidebar", { width: 1280 }, async (p) => {
+      const sheet = render(Sheet({ id: "r5-sheet", title: "Filters", body: raw(c.markup) }));
+      await p.evaluate((m) => {
+        const box = document.createElement("div");
+        box.innerHTML = m + '<button type="button" id="r5-sheet-open" data-sheet-open="#r5-sheet">Filters</button>';
+        document.querySelector("main")!.append(box);
+      }, sheet);
+      await settle(p);
+      await p.click("#r5-sheet-open");
+      await settle(p, 400);
+      await p.click(`#r5-sheet ${c.opener}`);
+      await settle(p, 300);
+      const sheetOpen = () => p.$eval("#r5-sheet", (el) => (el as HTMLDialogElement).open);
+      const inner = () => p.evaluate((s) => !!document.querySelector(`#r5-sheet ${s}`), c.isOpen);
+      const opened = { sheet: await sheetOpen(), inner: await inner() };
+      await p.keyboard.press("Escape");
+      await settle(p, 400);
+      const first = { sheet: await sheetOpen(), inner: await inner() };
+      check(
+        opened.sheet && opened.inner && first.sheet && !first.inner,
+        `${group}: UI-33 ${c.name} in a Sheet — the first Escape closes it, not the sheet (${
+          JSON.stringify({ opened, first })
+        })`,
+      );
+    });
+  }
+
+  // UI-38: the drawer's close button and toggles are 44px targets on touch.
+  await frames("docs", { width: 390, height: 800, touch: true }, async (p) => {
+    const sizes = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".navbar__toggle")].filter((b) => b.offsetParent).map((b) => {
+        const r = b.getBoundingClientRect();
+        return [Math.round(r.width), Math.round(r.height)];
+      })
+    );
+    check(
+      sizes.length >= 2 && sizes.every(([w, h]) => w >= T && h >= T),
+      `${group}: UI-38 the docs drawer button and the menu button are 44px targets (${JSON.stringify(sizes)})`,
+    );
+    await p.tap('[data-toggle="#docs-sidebar"]');
+    await settle(p, 400);
+    const close = await p.$eval("#docs-sidebar .sidebar__close", (el) => {
+      const r = el.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height)];
+    });
+    check(close[0] >= T && close[1] >= T, `${group}: UI-38 the drawer's close button is a 44px target (${close})`);
+  });
+}
+
+/**
+ * Round 5, forms and behaviours (Brevily UI-05, UI-12, UI-22, UI-24, UI-26,
+ * UI-27, UI-28, UI-34, UI-37): a combobox drops text that picked nothing,
+ * a FormField's label names the no-script native controls, the save bar's
+ * Cancel link, filter groups, show-by-value panels, the print button, and
+ * the pricing table's yearly line and level heads.
+ */
+async function brevilyRound5Forms(group: string): Promise<void> {
+  const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
+  type Open = { width?: number; js?: boolean; print?: boolean };
+  const at = async (name: string, opts: Open, measure: (p: Page) => Promise<void>) => {
+    if (groupOf(name) !== group) return;
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-color-scheme", value: "light" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: 900 });
+    if (opts.js === false) await p.setJavaScriptEnabled(false);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 5 forms): pageerror: ${e}`));
+    p.on("dialog", (d) => d.accept());
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    await p.bringToFront();
+    if (opts.print) await p.emulateMediaType("print");
+    await measure(p).catch((e) => fail(`${group}: round 5 forms, ${name} threw: ${e}`));
+    await p.close();
+  };
+  const field = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (input) => {
+      const root = input.closest("[data-combobox]")!;
+      return {
+        text: (input as HTMLInputElement).value,
+        value: root.querySelector<HTMLInputElement>("[data-combobox-value]")?.value ?? null,
+        tokens: root.querySelectorAll(".combobox__field .combobox__token").length,
+      };
+    });
+  const typeIn = async (p: Page, id: string, text: string) => {
+    await p.$eval(`#${id}`, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click(`#${id}`);
+    // Backspace on an empty multi field would take its last token.
+    if (await p.$eval(`#${id}`, (el) => ((el as HTMLInputElement).select(), (el as HTMLInputElement).value !== ""))) {
+      await p.keyboard.press("Backspace");
+    }
+    if (text) await p.keyboard.type(text);
+  };
+
+  // UI-05: text that picked nothing does not stay once focus leaves.
+  await at("combobox", {}, async (p) => {
+    await typeIn(p, "cat-cb-1", "Gra");
+    await p.keyboard.press("Enter");
+    let f = await field(p, "cat-cb-1");
+    check(
+      f.text === "Grace" && f.value === "g",
+      `UI-05: the single combobox did not pick Grace (${JSON.stringify(f)})`,
+    );
+    await typeIn(p, "cat-cb-1", "xyz");
+    await p.keyboard.press("Tab");
+    f = await field(p, "cat-cb-1");
+    check(
+      f.text === "Grace" && f.value === "g",
+      `UI-05: a single combobox should put back its pick when typed text picked nothing and Tab left (${
+        JSON.stringify(f)
+      })`,
+    );
+    // A press on something that takes no focus.
+    await typeIn(p, "cat-cb-1", "qqq");
+    await p.mouse.click(5, 450);
+    f = await field(p, "cat-cb-1");
+    check(
+      f.text === "Grace" && f.value === "g",
+      `UI-05: a single combobox should put back its pick after a click elsewhere (${JSON.stringify(f)})`,
+    );
+    // The exact label of an option is that option.
+    await typeIn(p, "cat-cb-1", "ada");
+    await p.keyboard.press("Tab");
+    f = await field(p, "cat-cb-1");
+    check(
+      f.text === "Ada" && f.value === "a",
+      `UI-05: typed text equal to a label should pick it (${JSON.stringify(f)})`,
+    );
+    // Emptied on purpose: empty stays empty, and later junk empties too.
+    await typeIn(p, "cat-cb-1", "");
+    await p.keyboard.press("Tab");
+    await typeIn(p, "cat-cb-1", "nope");
+    await p.keyboard.press("Tab");
+    f = await field(p, "cat-cb-1");
+    check(f.text === "" && f.value === "", `UI-05: a cleared single combobox should stay empty (${JSON.stringify(f)})`);
+    // Multi, not creatable: the text box empties; the tokens stay.
+    await typeIn(p, "cat-cb-3", "zz");
+    await p.keyboard.press("Tab");
+    f = await field(p, "cat-cb-3");
+    check(
+      f.text === "" && f.tokens === 2,
+      `UI-05: a multi combobox should empty its text on Tab (${JSON.stringify(f)})`,
+    );
+    await typeIn(p, "cat-cb-3", "zz");
+    await p.mouse.click(5, 450);
+    f = await field(p, "cat-cb-3");
+    check(
+      f.text === "" && f.tokens === 2,
+      `UI-05: a multi combobox should empty its text on a click elsewhere (${JSON.stringify(f)})`,
+    );
+  });
+
+  // UI-12 / UI-34: without the script, the label names the native controls.
+  await at("form-field", { js: false }, async (p) => {
+    // The page as a no-script visitor has it; scripts back on only to run axe.
+    await p.setJavaScriptEnabled(true);
+    await p.addScriptTag({ content: axeSource });
+    const found = await p.evaluate(async () => {
+      // deno-lint-ignore no-explicit-any
+      const axe = (globalThis as any).axe;
+      const result = await axe.run("#cat-ff-natives", {
+        preload: false,
+        runOnly: { type: "rule", values: ["select-name", "label", "aria-input-field-name"] },
+        resultTypes: ["violations"],
+      });
+      return (result.violations as AxeViolation[]).map((v) =>
+        `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`
+      );
+    });
+    check(found.length === 0, `UI-12: axe finds unnamed native controls with scripting off: ${found.join(" | ")}`);
+    const cdp = await p.createCDPSession();
+    await cdp.send("DOM.enable");
+    await cdp.send("Accessibility.enable");
+    const { root: doc } = await cdp.send("DOM.getDocument");
+    const nameOf = async (selector: string) => {
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: doc.nodeId, selector });
+      const { nodes } = await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+      return String(nodes[0]?.name?.value ?? "");
+    };
+    const names = {
+      select: await nameOf("#cat-ff-nat-select-native"),
+      time: await nameOf("#cat-ff-nat-time-value"),
+      date: await nameOf("#cat-ff-nat-date-value"),
+      dtTime: await nameOf("#cat-ff-nat-dt-time-value"),
+    };
+    check(
+      names.select === "Rule location" && names.time === "Send at" && names.date === "Starts on" &&
+        names.dtTime === "Publish",
+      `UI-12: the no-script native controls should be named by their field's label (${JSON.stringify(names)})`,
+    );
+    const described = await p.$eval("#cat-ff-nat-select-native", (el) => el.getAttribute("aria-describedby"));
+    check(
+      described === "cat-ff-nat-select-help",
+      `UI-34: the native select should be described by the help (${described})`,
+    );
+  });
+  await at("form-field", {}, async (p) => {
+    const button = await p.$eval("#cat-ff-nat-select", (el) => el.getAttribute("aria-describedby"));
+    check(
+      button === "cat-ff-nat-select-help",
+      `UI-34: the Select's button should be described by the help (${button})`,
+    );
+  });
+
+  // UI-24, UI-26, UI-27 on the Form page.
+  await at("form", {}, async (p) => {
+    // The save bar's Cancel link: no Discard, and following it clears the unsaved mark.
+    await p.$eval("#cat-form-savebar-cancel-name", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click("#cat-form-savebar-cancel-name");
+    await p.keyboard.type(" Lovelace");
+    const bar = await p.$eval("#cat-form-savebar-cancel", (form) => ({
+      dirty: form.hasAttribute("data-dirty"),
+      reset: !!form.querySelector("[data-form-savebar] [type=reset]"),
+      cancel: form.querySelector("[data-form-savebar-cancel]")?.getAttribute("href") ?? null,
+    }));
+    check(
+      bar.dirty && !bar.reset && bar.cancel === "#cat-form",
+      `UI-24: the save bar should show a Cancel link instead of Discard (${JSON.stringify(bar)})`,
+    );
+    // A real press: it moves focus off the field first (its `change` lands
+    // before the click), as it does for a person.
+    // Once the bar has finished coming in (a moving target takes the press on the bar).
+    await p.waitForFunction(
+      () =>
+        !document.querySelector("#cat-form-savebar-cancel [data-form-savebar]")!.getAnimations({ subtree: true })
+          .length,
+      { timeout: 3000 },
+    );
+    await p.click("#cat-form-savebar-cancel [data-form-savebar-cancel]");
+    check(
+      !(await p.$eval("#cat-form-savebar-cancel", (f) => f.hasAttribute("data-dirty"))),
+      "UI-24: following Cancel should clear the unsaved mark, so leaving does not ask",
+    );
+
+    // UI-26: a filter group goes when none of its items matches.
+    await p.evaluate(() => {
+      const host = document.createElement("div");
+      host.id = "r5-filter";
+      host.setAttribute("data-filter-scope", "");
+      host.innerHTML = `<input type="search" data-table-search aria-label="Search">
+        <section data-filter-group id="r5-g1"><h3>Billing</h3><p data-filter-item>Refunds</p><p data-filter-item>Invoices</p></section>
+        <section data-filter-group id="r5-g2"><h3>Links</h3><p data-filter-item>Custom domains</p></section>`;
+      document.getElementById("main-content")!.append(host);
+    });
+    const search = async (text: string) =>
+      await p.$eval("#r5-filter input", (input, text) => {
+        (input as HTMLInputElement).value = text;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        return ["r5-g1", "r5-g2"].map((id) => document.getElementById(id)!.hidden);
+      }, text);
+    const one = await search("domain");
+    const none = await search("zzz");
+    const all = await search("");
+    check(
+      JSON.stringify([one, none, all]) === JSON.stringify([[true, false], [true, true], [false, false]]),
+      `UI-26: a [data-filter-group] should hide while none of its items is visible (domain/zzz/none: ${
+        JSON.stringify([one, none, all])
+      })`,
+    );
+
+    // UI-27: show by value.
+    const state = () =>
+      p.evaluate(() => {
+        const shown = (id: string) => !document.getElementById(id)!.hidden;
+        const off = (name: string) => document.querySelector<HTMLInputElement>(`[name="${name}"]`)!.disabled;
+        return {
+          card: shown("cat-show-card"),
+          invoice: shown("cat-show-invoice"),
+          other: shown("cat-show-region-other"),
+          gift: shown("cat-show-gift-note"),
+          remind: shown("cat-show-remind-when"),
+          cardOff: off("card_name"),
+          poOff: off("po"),
+          countryOff: off("country"),
+          valid: document.querySelector<HTMLFormElement>("#cat-show-when")!.checkValidity(),
+        };
+      });
+    const first = await state();
+    check(
+      first.card && !first.invoice && !first.other && !first.gift && !first.remind && !first.cardOff && first.poOff &&
+        first.countryOff,
+      `UI-27: the panels should open as their controls stand (${JSON.stringify(first)})`,
+    );
+    await p.$eval("#cat-show-pay-invoice", (el) => (el as HTMLElement).click());
+    const invoice = await state();
+    check(
+      !invoice.card && invoice.invoice && invoice.cardOff && !invoice.poOff && invoice.valid,
+      `UI-27: picking Invoice should swap the panels and take the hidden required field out of validation (${
+        JSON.stringify(invoice)
+      })`,
+    );
+    // A kit Select: pick through its list.
+    await p.$eval("#cat-show-region", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click("#cat-show-region");
+    await p.waitForSelector("#cat-show-region-list:not([hidden])", { timeout: 3000 });
+    await p.$eval("#cat-show-region-list [data-value='other']", (el) => (el as HTMLElement).click());
+    const other = await state();
+    check(
+      other.other && !other.countryOff && !other.valid,
+      `UI-27: picking "Somewhere else" in a kit Select should show the required Country field (${
+        JSON.stringify(other)
+      })`,
+    );
+    await p.$eval("#cat-show-gift", (el) => (el as HTMLElement).click());
+    await p.$eval("#cat-show-remind", (el) => (el as HTMLElement).click());
+    const ticked = await state();
+    check(
+      ticked.gift && ticked.remind,
+      `UI-27: a checkbox and a switch should show their panels (${JSON.stringify(ticked)})`,
+    );
+    await p.$eval("#cat-show-when", (f) => (f as HTMLFormElement).reset());
+    await new Promise((r) => setTimeout(r, 100));
+    const reset = await state();
+    check(
+      reset.card && !reset.invoice && !reset.other && !reset.gift && !reset.remind && !reset.cardOff,
+      `UI-27: a reset should bring the panels back to the rendered values (${JSON.stringify(reset)})`,
+    );
+    const announced = await p.evaluate(() =>
+      [...document.querySelectorAll("[aria-live], [role=status]")].some((el) => /result/i.test(el.textContent ?? ""))
+    );
+    check(!announced, "UI-27: a show-by-value change should announce nothing");
+  });
+  await at("form", { js: false }, async (p) => {
+    const hidden = await p.$$eval("[data-show-when]", (els) => els.filter((el) => (el as HTMLElement).hidden).length);
+    check(hidden === 0, `UI-27: without the script every panel shows (${hidden} hidden)`);
+  });
+
+  // UI-28: the print button.
+  await at("button", {}, async (p) => {
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).__printed = 0;
+      // deno-lint-ignore no-explicit-any
+      globalThis.print = () => void (globalThis as any).__printed++;
+    });
+    await p.$eval("#cat-btn-print", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click("#cat-btn-print");
+    // deno-lint-ignore no-explicit-any
+    const printed = await p.evaluate(() => (globalThis as any).__printed);
+    check(printed === 1, `UI-28: a click on [data-print-page] should call print() once (${printed})`);
+    await p.emulateMediaType("print");
+    const onPaper = await p.$eval("#cat-btn-print", (el) => getComputedStyle(el).display);
+    check(onPaper === "none", `UI-28: the print button should be left off paper (${onPaper})`);
+  });
+
+  // UI-37 / UI-22: the yearly line, and prices level across a row.
+  await at("pricing", {}, async (p) => {
+    const read = () =>
+      p.$$eval("#cat-pricing-billed .pricing__plan", (plans) =>
+        plans.map((plan) => {
+          const line = plan.querySelector<HTMLElement>("[data-pricing-billed]");
+          // What is read: the rolling number's own reading, not its digit strips.
+          const words = (el: HTMLElement) => {
+            const copy = el.cloneNode(true) as HTMLElement;
+            copy.querySelectorAll(".rolling-number__digits").forEach((d) => d.remove());
+            return copy.textContent!.replace(/\s+/g, " ").trim();
+          };
+          // Measured from the plan's own top: the recommended plan stands proud of the row.
+          const top = plan.getBoundingClientRect().top;
+          return {
+            line: line ? (getComputedStyle(line).display === "none" ? "hidden" : words(line)) : null,
+            amountTop: Math.round(plan.querySelector(".pricing__amount")!.getBoundingClientRect().top - top),
+            actionTop: Math.round(plan.querySelector(".pricing__action")!.getBoundingClientRect().top - top),
+          };
+        }));
+    await p.$eval("#cat-pricing-billed", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const monthly = await read();
+    check(
+      JSON.stringify(monthly.map((m) => m.line)) === JSON.stringify([null, "hidden", "hidden"]),
+      `UI-37: the yearly line should be hidden on Monthly, and absent on a free plan (${JSON.stringify(monthly)})`,
+    );
+    check(
+      new Set(monthly.map((m) => m.amountTop)).size === 1 && new Set(monthly.map((m) => m.actionTop)).size === 1,
+      `UI-22: prices and actions should be level across the row however descriptions wrap (${JSON.stringify(monthly)})`,
+    );
+    await p.$eval("#cat-pricing-billed [data-pricing-period][value=yearly]", (el) => (el as HTMLElement).click());
+    await new Promise((r) => setTimeout(r, 300));
+    const yearly = await read();
+    check(
+      yearly[1].line === "$456 billed yearly" && yearly[2].line === "$564.00 billed yearly",
+      `UI-37: on Yearly each plan should say what the year costs (amountYearly × 12 × seats) (${
+        JSON.stringify(yearly)
+      })`,
+    );
+    await p.$eval("#cat-billed-seats", (el) => {
+      (el as HTMLInputElement).value = "3";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await p.waitForFunction(
+      () =>
+        document.querySelector("#cat-pricing-billed .pricing__plan:nth-child(2) [data-pricing-billed]")!
+          .getAttribute("aria-atomic") && document.querySelector(
+            "#cat-pricing-billed .pricing__plan:nth-child(2) [data-pricing-billed] [data-rolling-number]",
+          )!.getAttribute("data-value") === "684",
+      { timeout: 3000 },
+    ).catch(() => fail("UI-37: the yearly line should follow the seat count (2 → 3 seats: $684)"));
+  });
+  await at("pricing", { js: false }, async (p) => {
+    const line = await p.$eval(
+      "#cat-pricing-billed .pricing__plan:nth-child(3) [data-pricing-billed]",
+      (el) => getComputedStyle(el).display,
+    );
+    check(line !== "none", `UI-37: without the script the yearly line should show under the two prices (${line})`);
+  });
+}
+
+/**
+ * Round 5, sign-in and locking (UI-35, UI-36): the UnlockSequence's four
+ * effects reach their end state and clean up, a refusal brings the card and
+ * focus back, reduced motion moves nothing, forced colours keep the door
+ * edge, right to left mirrors the doors and the dust, the no-JS render
+ * posts, and the LockScreen locks on demand and when idle, holds through
+ * Escape and a refusal, and unlocks with the page's own input intact.
+ */
+async function brevilyRound5Auth(group: string): Promise<void> {
+  if (group !== "feedback") return;
+  type Opts = { reduced?: boolean; rtl?: boolean; forced?: boolean; js?: boolean };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+      { name: "forced-colors", value: opts.forced ? "active" : "none" },
+    ]);
+    await p.setViewport({ width: 1280, height: 900 });
+    if (opts.js === false) await p.setJavaScriptEnabled(false);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 5 auth): pageerror: ${e}`));
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    await p.bringToFront();
+    if (opts.rtl) await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    return p;
+  };
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  /** Types a password into a frame's form and submits it. */
+  const submit = (p: Page, id: string, password: string) =>
+    p.evaluate(
+      (id, password) => {
+        const frame = document.getElementById(id)!;
+        frame.scrollIntoView({ block: "center", behavior: "instant" });
+        const input = frame.querySelector<HTMLInputElement>('.unlock__card input[type="password"]')!;
+        input.value = password;
+        input.closest("form")!.requestSubmit();
+      },
+      id,
+      password,
+    );
+  const read = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const frame = document.getElementById(id)!;
+      const card = frame.querySelector<HTMLElement>(".unlock__card")!;
+      const cs = getComputedStyle(card);
+      const active = document.activeElement;
+      return {
+        state: frame.getAttribute("data-unlock"),
+        say: frame.querySelector("[data-unlock-say]")!.textContent,
+        dust: frame.querySelectorAll(".unlock__dust").length,
+        dusted: card.classList.contains("is-dusted"),
+        cardShown: cs.visibility === "visible" && cs.opacity === "1",
+        focus: active === frame.querySelector(".unlock__seal")
+          ? "seal"
+          : active instanceof HTMLInputElement && card.contains(active)
+          ? active.type
+          : active?.tagName ?? "",
+        alert: !frame.querySelector<HTMLElement>("[data-unlock-alert]")!.hidden,
+        doors: [...frame.querySelectorAll(".unlock__door")].map((d) => getComputedStyle(d).transform),
+      };
+    }, id);
+
+  // Each effect: a right password plays the opening, nothing is left behind.
+  const p = await open("unlock");
+  for (const id of ["cat-unlock-doors", "cat-unlock-vanish", "cat-unlock-dust", "cat-unlock-fold"]) {
+    await submit(p, id, "letmein");
+    await sleep(120);
+    const during = await read(p, id);
+    check(
+      during.state === "verifying" && during.say === "Verifying…" && during.focus === "seal",
+      `unlock: ${id} did not go verifying with focus on the seal (${JSON.stringify(during)})`,
+    );
+    if (id === "cat-unlock-dust") {
+      const dust = await p.$eval("#cat-unlock-dust", (frame) => {
+        const layer = frame.querySelector<HTMLElement>(".unlock__dust");
+        return layer && {
+          hidden: layer.getAttribute("aria-hidden"),
+          inert: layer.inert,
+          tiles: layer.children.length,
+          named: layer.querySelectorAll("[id], [name], [for], [data-action], [role]").length,
+          cardHidden: getComputedStyle(frame.querySelector(".unlock__card")!).visibility === "hidden",
+        };
+      });
+      check(
+        dust && dust.hidden === "true" && dust.inert && dust.tiles >= 24 && dust.named === 0 && dust.cardHidden,
+        `unlock: disintegrate did not cut the card into inert, aria-hidden tiles with no ids or names (${
+          JSON.stringify(dust)
+        })`,
+      );
+    }
+    await sleep(2200);
+    const end = await read(p, id);
+    check(
+      end.state === "open" && end.say === "Unlocked" && end.dust === 0 && !end.dusted && !end.cardShown,
+      `unlock: ${id} did not finish open and clean (${JSON.stringify(end)})`,
+    );
+    if (id === "cat-unlock-doors") {
+      check(
+        end.doors.length === 2 && end.doors.every((t) => t !== "none" && t !== "matrix(1, 0, 0, 1, 0, 0)"),
+        `unlock: the doors did not slide apart on open (${end.doors.join(" | ")})`,
+      );
+    }
+  }
+
+  // A refusal (422) brings the card back and focus to the password; a
+  // failed request (503) does too and shows the alert; the dust is gone.
+  for (
+    const [id, password, alert] of [["cat-unlock-vanish", "nope", false], ["cat-unlock-dust", "offline", true]] as const
+  ) {
+    // "Start again" swaps a fresh frame in (the demo's stand-in reply).
+    await p.$eval(`#${id}`, (frame) => {
+      frame.closest(".cat-unlock")!.querySelector<HTMLElement>(".cat-unlock__tools .btn")!.click();
+    });
+    await sleep(400);
+    await submit(p, id, password);
+    await sleep(1400);
+    const r = await read(p, id);
+    check(
+      r.state === "error" && r.say === "Still locked" && r.cardShown && r.focus === "password" && r.dust === 0 &&
+        !r.dusted && r.alert === alert,
+      `unlock: a ${password} refusal on ${id} did not restore the card, focus and alert (${JSON.stringify(r)})`,
+    );
+  }
+  await axePass(p, "components/unlock.html (refused)");
+  await p.close();
+
+  // Reduced motion: the state still changes, no tiles, the seal stays put,
+  // and nothing waits out the minimum.
+  const rm = await open("unlock", { reduced: true });
+  await submit(rm, "cat-unlock-doors", "nope");
+  const seal = await rm.$eval("#cat-unlock-doors", (frame) => ({
+    state: frame.getAttribute("data-unlock"),
+    transform: getComputedStyle(frame.querySelector(".unlock__seal")!).transform,
+  }));
+  // The stand-in reply takes 300ms; with motion the frame would hold it to
+  // 560ms, so at 450ms only a frame that skips the wait has refused.
+  await sleep(450);
+  const quick = await read(rm, "cat-unlock-doors");
+  check(
+    seal.transform === "none" && quick.state === "error",
+    `unlock: reduced motion moved the seal or waited (${JSON.stringify(seal)}, then ${quick.state})`,
+  );
+  await submit(rm, "cat-unlock-dust", "letmein");
+  const noDust = await rm.$eval("#cat-unlock-dust", (f) => f.querySelectorAll(".unlock__dust").length);
+  check(noDust === 0, `unlock: reduced motion still cut the card into tiles (${noDust})`);
+  await rm.close();
+
+  // Right to left: the start door is on the right, opens rightwards, and
+  // the dust drifts left.
+  const rtl = await open("unlock", { rtl: true });
+  const doors = await rtl.$eval("#cat-unlock-doors", (frame) => {
+    const box = frame.getBoundingClientRect();
+    const start = frame.querySelector(".unlock__door--start")!.getBoundingClientRect();
+    return { right: start.left >= box.left + box.width / 2 - 1 };
+  });
+  await submit(rtl, "cat-unlock-dust", "letmein");
+  await sleep(60);
+  const drift = await rtl.$eval("#cat-unlock-dust", (frame) => {
+    const xs = [...frame.querySelectorAll(".unlock__dust > *")].map((tile) => {
+      const frames = tile.getAnimations()[0]?.effect instanceof KeyframeEffect
+        ? (tile.getAnimations()[0].effect as KeyframeEffect).getKeyframes()
+        : [];
+      return parseFloat(String(frames.at(-1)?.transform ?? "").replace(/^translate\(/, ""));
+    });
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
+  });
+  await submit(rtl, "cat-unlock-doors", "letmein");
+  await sleep(2200);
+  const away = await rtl.$eval(
+    "#cat-unlock-doors .unlock__door--start",
+    (d) => new DOMMatrix(getComputedStyle(d).transform).m41,
+  );
+  check(
+    doors.right && drift < 0 && away > 0,
+    `unlock: right to left did not mirror the doors and the dust (start door on the right: ${doors.right}, dust x ${drift}, start door moved ${away}px)`,
+  );
+  await rtl.close();
+
+  // Forced colours keep the doors' meeting edge.
+  const fc = await open("unlock", { forced: true });
+  const edge = await fc.$eval("#cat-unlock-doors .unlock__door--start", (d) => {
+    const cs = getComputedStyle(d);
+    return { width: cs.borderInlineEndWidth, color: cs.borderInlineEndColor, ground: cs.backgroundColor };
+  });
+  check(
+    parseFloat(edge.width) > 0 && edge.color !== edge.ground && edge.color !== "rgba(0, 0, 0, 0)",
+    `unlock: forced colours lost the door edge (${JSON.stringify(edge)})`,
+  );
+  await fc.close();
+
+  // Without script the frame is a plain form that posts, card on show.
+  const nojs = await open("unlock", { js: false });
+  const plain = await nojs.$eval("#cat-unlock-doors", (frame) => {
+    const form = frame.querySelector("form")!;
+    const card = getComputedStyle(frame.querySelector(".unlock__card")!);
+    return {
+      method: form.method,
+      action: form.getAttribute("action"),
+      shown: card.visibility === "visible" && card.opacity === "1",
+      styled: frame.outerHTML.includes("style="),
+    };
+  });
+  check(
+    plain.method === "post" && !!plain.action && plain.shown && !plain.styled,
+    `unlock: the no-JS render is not a plain posting form on show (${JSON.stringify(plain)})`,
+  );
+  await nojs.close();
+
+  // LockScreen: lock on demand, Escape holds, a refusal keeps it, the right
+  // password unlocks, focus comes back and the page's draft survived.
+  const lp = await open("lock-screen");
+  await lp.evaluate(() => {
+    const w = window as unknown as { lockLog: string[] };
+    w.lockLog = [];
+    for (const t of ["lock:locked", "lock:unlocked"]) {
+      document.addEventListener(t, (e) => w.lockLog.push(`${t}:${(e as CustomEvent).detail?.reason}`));
+    }
+  });
+  await lp.type("#cat-lock-draft", "half a sentence");
+  await lp.click('[data-lock-now="#cat-lock"]');
+  await sleep(500);
+  const state = () =>
+    lp.evaluate(() => {
+      const d = document.getElementById("cat-lock") as HTMLDialogElement;
+      return {
+        modal: d.matches(":modal"),
+        frame: d.querySelector("[data-unlock]")!.getAttribute("data-unlock"),
+        focus: document.activeElement?.id || document.activeElement?.className || "",
+        draft: (document.getElementById("cat-lock-draft") as HTMLInputElement).value,
+        slot: d.querySelectorAll("[data-lock-slot] form").length,
+        log: (window as unknown as { lockLog: string[] }).lockLog.join(","),
+      };
+    });
+  let s = await state();
+  check(
+    s.modal && s.frame === "locked" && s.focus === "cat-lockpw-form-password" && s.slot === 1 &&
+      s.log === "lock:locked:demand",
+    `lock-screen: Lock now did not open the modal with focus in a fresh form (${JSON.stringify(s)})`,
+  );
+  await axePass(lp, "components/lock-screen.html (locked)");
+  await lp.keyboard.press("Escape");
+  await lp.keyboard.press("Escape");
+  await sleep(200);
+  s = await state();
+  check(s.modal, `lock-screen: Escape closed a locked screen (${JSON.stringify(s)})`);
+  await lp.type("#cat-lockpw-form-password", "wrong");
+  await lp.keyboard.press("Enter");
+  await sleep(1300);
+  s = await state();
+  check(
+    s.modal && s.frame === "error" && s.focus === "cat-lockpw-form-password",
+    `lock-screen: a refusal did not keep it locked with focus on the password (${JSON.stringify(s)})`,
+  );
+  await lp.type("#cat-lockpw-form-password", "letmein");
+  await lp.keyboard.press("Enter");
+  await sleep(2200);
+  s = await state();
+  const back = await lp.evaluate(() => document.activeElement?.getAttribute("data-lock-now"));
+  check(
+    !s.modal && s.slot === 0 && s.draft === "half a sentence" && back === "#cat-lock" &&
+      s.log === "lock:locked:demand,lock:unlocked:demand",
+    `lock-screen: the right password did not unlock, empty the form, return focus and keep the draft (${
+      JSON.stringify({ ...s, back })
+    })`,
+  );
+
+  // Idle: with nothing pressed for the limit, it locks itself.
+  await lp.evaluate(() => {
+    document.getElementById("cat-lock-idle")!.setAttribute("data-lock-idle", "0.002");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await sleep(400);
+  const idle = await lp.evaluate(() => ({
+    modal: document.getElementById("cat-lock-idle")!.matches(":modal"),
+    log: (window as unknown as { lockLog: string[] }).lockLog.at(-1),
+  }));
+  check(
+    idle.modal && idle.log === "lock:locked:idle",
+    `lock-screen: an idle page did not lock itself (${JSON.stringify(idle)})`,
+  );
+  await lp.close();
+}
+
+/**
+ * Brevily round 5, display rows (UI-11 … UI-41): entrances that can be
+ * turned off, the DataTable fill column and frame shadow, status text on
+ * an inverse ground, Empty headings, ListGroup rows with actions, the
+ * alert edge knob, larger text classes, touch sizes, paragraph wrapping,
+ * band backdrops and the quiet disc fills. Each check fails on 0.40.0.
+ */
+async function brevilyRound5Display(group: string): Promise<void> {
+  const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
+  type Open = { width?: number; height?: number; touch?: boolean; scheme?: "light" | "dark" };
+  const at = async (name: string, opts: Open, measure: (p: Page) => Promise<void>) => {
+    if (groupOf(name) !== group) return;
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: opts.scheme ?? "light" }]);
+    await p.setViewport({ width: opts.width ?? 1280, height: opts.height ?? 900, hasTouch: !!opts.touch });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 5 display): pageerror: ${e}`));
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    await p.bringToFront();
+    await measure(p).catch((e) => fail(`${group}: round 5 display, ${name} threw: ${e}`));
+    await p.close();
+  };
+  /** WCAG contrast of two CSS colours (any syntax: a canvas turns them into sRGB). */
+  const contrastIn = (p: Page, fg: string, bg: string) =>
+    p.evaluate(
+      (fg, bg) => {
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        // The foreground is painted over the background, so a translucent
+        // fill counts as what the eye sees.
+        const rgb = (...layers: string[]) => {
+          ctx.clearRect(0, 0, 1, 1);
+          for (const c of layers) {
+            ctx.fillStyle = c;
+            ctx.fillRect(0, 0, 1, 1);
+          }
+          return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const lum = (c: number[]) => {
+          const [r, g, b] = c.map((v) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const [a, b] = [lum(rgb(bg, fg)), lum(rgb(bg))];
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      },
+      fg,
+      bg,
+    );
+
+  // UI-11: entrance: false — a list below the fold never gets the rise
+  // state (its bars would be invisible until scrolled to, and on paper).
+  for (
+    const [name, id, cls] of [
+      ["uptime-bar", "cat-uptime-still", "uptime--rise"],
+      ["activity-heatmap", "cat-heatmap-still", "heatmap--rise"],
+    ] as const
+  ) {
+    await at(name, { height: 320 }, async (p) => {
+      const s = await p.$eval(`#${id}`, (el, cls) => ({
+        below: el.getBoundingClientRect().top > innerHeight,
+        rise: el.classList.contains(cls),
+        still: el.hasAttribute("data-uptime-still") || el.hasAttribute("data-heatmap-still"),
+      }), cls);
+      check(
+        s.below && s.still && !s.rise,
+        `${group}: UI-11 ${name} with entrance: false below the fold has no ${cls} (${JSON.stringify(s)})`,
+      );
+    });
+  }
+
+  // UI-14 / UI-15: the fill column takes the spare width and ellipsizes
+  // from 768px, its title holds the whole text; the frame reads
+  // --data-table-shadow (none by default).
+  await at("data-table", {}, async (p) => {
+    const s = await p.$eval("#cat-dt-fill", (t) => {
+      const box = t.querySelector(".data-table__scroll")!;
+      const cell = t.querySelector("td.data-table__cell--fill") as HTMLElement;
+      const cs = getComputedStyle(cell);
+      return {
+        overflow: box.scrollWidth - box.clientWidth,
+        cut: cell.scrollWidth > cell.clientWidth,
+        ellipsis: cs.textOverflow,
+        title: (cell.getAttribute("title") ?? "").length,
+        text: (cell.textContent ?? "").trim().length,
+        shadow: getComputedStyle(t).boxShadow,
+        plain: getComputedStyle(document.getElementById("cat-dt-empty")!).boxShadow,
+      };
+    });
+    check(
+      s.overflow <= 0 && s.cut && s.ellipsis === "ellipsis" && s.title > 0 && s.title === s.text,
+      `${group}: UI-14 a fill column cuts its text short inside the box, its title the whole text (${
+        JSON.stringify(s)
+      })`,
+    );
+    check(
+      s.shadow !== "none" && s.plain === "none",
+      `${group}: UI-15 --data-table-shadow draws the frame shadow, none by default (${s.shadow} / ${s.plain})`,
+    );
+  });
+  await at("data-table", { width: 375, height: 800 }, async (p) => {
+    const w = await p.$eval("#cat-dt-fill td.data-table__cell--fill", (c) => getComputedStyle(c).textOverflow);
+    check(w !== "ellipsis", `${group}: UI-14 below 768px the fill column is a plain column (${w})`);
+  });
+
+  // UI-19: status text, a success note and a danger button on an inverse
+  // band clear 4.5:1 in every sample theme, light and dark.
+  await at("section", {}, async (p) => {
+    for (const theme of ["base", "console", "ledger", "portal", "sunset"]) {
+      await p.select("#site-theme-native", theme);
+      await pause(400);
+      // "unset": no choice made, on a light system (Console is dark-first there).
+      for (const mode of ["light", "dark", "unset"]) {
+        await p.evaluate((mode) => {
+          if (mode === "unset") delete document.documentElement.dataset.theme;
+          else document.documentElement.dataset.theme = mode;
+        }, mode);
+        await pause(250);
+        const c = await p.$eval("#cat-section-status", (band) => {
+          const cs = (sel: string) => getComputedStyle(band.querySelector(sel)!);
+          const btn = cs(".btn--danger");
+          return {
+            ground: getComputedStyle(band).backgroundColor,
+            error: cs(".form-field__error").color,
+            ok: cs("#cat-section-status-ok").color,
+            btnText: btn.color,
+            btnFill: btn.backgroundColor,
+          };
+        });
+        const ratios = {
+          error: await contrastIn(p, c.error, c.ground),
+          ok: await contrastIn(p, c.ok, c.ground),
+          button: await contrastIn(p, c.btnText, c.btnFill),
+        };
+        check(
+          Object.values(ratios).every((r) => r >= 4.5),
+          `${group}: UI-19 ${theme} ${mode}: status text on the inverse band is 4.5:1 or better (${
+            Object.entries(ratios).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")
+          })`,
+        );
+      }
+    }
+    await p.evaluate(() => delete document.documentElement.dataset.theme);
+    await p.select("#site-theme-native", "base");
+    await p.evaluate(() => localStorage.clear());
+  });
+
+  // UI-40: a band's backdrop is an image layer over its ground colour.
+  await at("section", {}, async (p) => {
+    const s = await p.evaluate(() => {
+      const band = getComputedStyle(document.getElementById("cat-section-status")!);
+      const plain = getComputedStyle(document.getElementById("cat-section-inverse")!);
+      return { image: band.backgroundImage, ground: band.backgroundColor, plain: plain.backgroundImage };
+    });
+    check(
+      s.image.includes("gradient") && s.ground !== "rgba(0, 0, 0, 0)" && s.plain === "none",
+      `${group}: UI-40 --section-backdrop paints over the ground, none by default (${JSON.stringify(s)})`,
+    );
+  });
+
+  // UI-41: the quiet discs show when the theme's sunken surface is the
+  // canvas itself (a sunken that steps down at night lands there).
+  for (
+    const [name, sel] of [["compare-table", ".compare-table__mark--no"], [
+      "timeline",
+      ".timeline__item--neutral .timeline__marker",
+    ]]
+  ) {
+    await at(name, { scheme: "dark" }, async (p) => {
+      const s = await p.evaluate((sel) => {
+        const root = document.documentElement;
+        root.dataset.theme = "dark";
+        root.style.setProperty("--color-surface-sunken", getComputedStyle(root).getPropertyValue("--color-canvas"));
+        root.style.setProperty("--color-surface", getComputedStyle(root).getPropertyValue("--color-canvas"));
+        const el = document.querySelector(sel)!;
+        const under = getComputedStyle(document.body).backgroundColor;
+        return { disc: getComputedStyle(el).backgroundColor, under };
+      }, sel);
+      const ratio = await contrastIn(p, s.disc, s.under);
+      check(
+        ratio > 1.1,
+        `${group}: UI-41 the ${name} disc shows on a sunken that equals the canvas (${s.disc} on ${s.under}, ${
+          ratio.toFixed(2)
+        }:1)`,
+      );
+    });
+  }
+
+  // UI-23: a heading title keeps the span's look.
+  await at("empty", {}, async (p) => {
+    const s = await p.evaluate(() => {
+      const h = document.querySelector("#cat-empty-heading h3.empty__title")!;
+      const span = document.querySelector(".empty:not(.empty--inline):not(.empty--page) span.empty__title")!;
+      const k = (el: Element) => {
+        const cs = getComputedStyle(el);
+        return [cs.fontFamily, cs.fontSize, cs.fontWeight, cs.lineHeight, cs.color].join(" | ");
+      };
+      return { h: k(h), span: k(span), inline: !!document.querySelector("#cat-empty-heading div.empty__body > h4") };
+    });
+    check(
+      s.h === s.span && s.inline,
+      `${group}: UI-23 headingLevel renders a heading with the span's look (${s.h} vs ${s.span}; inline ${s.inline})`,
+    );
+  });
+
+  // UI-25: a link row with actions: the whole row is the link's target,
+  // the actions take their own clicks, nothing interactive inside the link.
+  await at("list-group", {}, async (p) => {
+    const s = await p.$eval("#cat-lg-actions", (list) => {
+      list.scrollIntoView({ block: "center", behavior: "instant" });
+      const row = list.querySelector(".list-group__item--stretched")!;
+      const meta = row.querySelector(".list-group__meta")!.getBoundingClientRect();
+      const btn = row.querySelector(".list-group__actions .btn")!;
+      const b = btn.getBoundingClientRect();
+      const link = row.querySelector("a.list-group__link")!;
+      return {
+        metaHit: document.elementFromPoint(meta.left + 2, meta.top + meta.height / 2) === link,
+        btnHit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(".btn") === btn,
+        nested: link.querySelector("a, button, input") !== null,
+      };
+    });
+    check(
+      s.metaHit && s.btnHit && !s.nested,
+      `${group}: UI-25 the row's link covers the row, its actions sit above it (${JSON.stringify(s)})`,
+    );
+    const row = "#cat-lg-actions .list-group__item--stretched";
+    const before = await p.$eval(row, (el) => getComputedStyle(el).backgroundColor);
+    const b = (await (await p.$(`${row} .list-group__meta`))!.boundingBox())!;
+    await p.mouse.move(b.x + 2, b.y + b.height / 2);
+    await pause(250);
+    const after = await p.$eval(row, (el) => getComputedStyle(el).backgroundColor);
+    check(before !== after, `${group}: UI-25 the row takes the hover tint (${before} → ${after})`);
+    await p.mouse.click(b.x + 2, b.y + b.height / 2);
+    await pause(100);
+    check(p.url().endsWith("#link-spring"), `${group}: UI-25 a click on the row follows its link (${p.url()})`);
+  });
+
+  // UI-29: the alert's side edge is its own knob.
+  await at("alert", {}, async (p) => {
+    const s = await p.evaluate(() => ({
+      off: getComputedStyle(document.getElementById("cat-alert-edgeless")!).borderInlineStartWidth,
+      on: getComputedStyle(document.querySelector(".alert:not(#cat-alert-edgeless)")!).borderInlineStartWidth,
+    }));
+    check(
+      s.off === "0px" && s.on !== "0px",
+      `${group}: UI-29 --alert-edge-width drops the edge (${JSON.stringify(s)})`,
+    );
+  });
+
+  // UI-30 / UI-39: larger text classes; paragraphs wrap pretty.
+  await at("timeline", {}, async (p) => {
+    const s = await p.evaluate(() => {
+      const probe = (cls: string, token: string) => {
+        const el = document.createElement("span");
+        el.className = cls;
+        const ref = document.createElement("span");
+        ref.style.setProperty("font-size", `var(${token})`);
+        document.body.append(el, ref);
+        const out = getComputedStyle(el).fontSize === getComputedStyle(ref).fontSize;
+        el.remove();
+        ref.remove();
+        return out;
+      };
+      const para = document.createElement("p");
+      document.body.append(para);
+      // deno-lint-ignore no-explicit-any
+      const wrap = (getComputedStyle(para) as any).textWrapStyle ??
+        getComputedStyle(para).getPropertyValue("text-wrap-style");
+      para.remove();
+      return { lg: probe("text-lg", "--font-size-lg"), xl: probe("text-xl", "--font-size-xl"), wrap };
+    });
+    check(s.lg && s.xl, `${group}: UI-30 .text-lg / .text-xl use the large type tokens (${JSON.stringify(s)})`);
+    check(s.wrap === "pretty", `${group}: UI-39 a paragraph wraps pretty (${s.wrap})`);
+  });
+
+  // UI-38: on a touch screen the default control is 44px tall and the
+  // small close buttons take taps 18px from their centre; a mouse keeps 36.
+  for (const touch of [false, true]) {
+    await at("alert", { touch, width: touch ? 390 : 1280, height: 800 }, async (p) => {
+      const s = await p.evaluate(() => {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.textContent = "Go";
+        document.getElementById("main-content")!.prepend(btn);
+        const close = document.querySelector(".alert__close") as HTMLElement;
+        close.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = close.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + 18);
+        const out = {
+          coarse: matchMedia("(pointer: coarse)").matches,
+          height: btn.getBoundingClientRect().height,
+          closeBox: Math.round(r.height),
+          hit: hit?.closest(".alert__close") === close,
+        };
+        btn.remove();
+        return out;
+      });
+      check(
+        touch ? s.coarse && s.height === 44 && s.closeBox < 44 && s.hit : !s.coarse && s.height === 36 && !s.hit,
+        `${group}: UI-38 ${touch ? "touch" : "mouse"}: control height and close-button target (${JSON.stringify(s)})`,
+      );
+    });
   }
 }
 
@@ -25950,6 +28209,11 @@ for (const group of catalogueGroups) {
   await uiReviewStructure(group.id).catch((e) => fail(`${group.id}: the UI review structure checks threw: ${e}`));
   await uiReviewMarketing(group.id).catch((e) => fail(`${group.id}: the UI review marketing checks threw: ${e}`));
   await uiReviewPickers(group.id).catch((e) => fail(`${group.id}: the pickers review checks threw: ${e}`));
+  await cssRound(group.id).catch((e) => fail(`${group.id}: the CSS round checks threw: ${e}`));
+  await brevilyRound5Nav(group.id).catch((e) => fail(`${group.id}: the round 5 navigation checks threw: ${e}`));
+  await brevilyRound5Forms(group.id).catch((e) => fail(`${group.id}: the round 5 forms checks threw: ${e}`));
+  await brevilyRound5Auth(group.id).catch((e) => fail(`${group.id}: the round 5 auth checks threw: ${e}`));
+  await brevilyRound5Display(group.id).catch((e) => fail(`${group.id}: the round 5 display checks threw: ${e}`));
 }
 
 await browser.close();

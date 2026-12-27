@@ -76,6 +76,14 @@ down and back on the way up.
 - `"shadow"`
 - `"hide"`
 
+### `NavbarTogglePosition`
+
+Where the phone-menu toggle sits below 768px: `start` right after the
+brand, `end` at the bar's trailing edge, after the actions.
+
+- `"start"`
+- `"end"`
+
 ### `NavbarOverflow`
 
 What happens to top-level links that do not fit the bar from 768px: `more` folds them into a trailing "More" panel.
@@ -97,6 +105,7 @@ type NavbarOverflow = "more"
 | `scroll` | `NavbarScroll` |  | The sticky bar reacts to the page scrolling. `shadow`: a shadow once the page has scrolled (a CSS scroll-driven animation where the browser has one, navbar.js otherwise). `hide`: it slides up out of view while the page scrolls down and comes back as soon as it scrolls up — never while focus is inside it, a panel or the phone menu is open; focus arriving in it brings it back. Inside a layout header the header moves. |
 | `indicator` | `boolean` |  | From 768px a bar under the current top-level link that glides to the link the pointer is over and back (keyboard focus moves it at once). |
 | `overflow` | `NavbarOverflow` |  | `more`: from 768px, top-level links that do not fit fold into a trailing "More" panel (`labels.more`), last first, and come back as room returns (navbar.js measures). Without the script nothing folds. |
+| `toggle` | `NavbarTogglePosition | "false"` |  | The phone-menu toggle (below 768px). `"end"` moves it to the bar's trailing edge, after the actions; it stays first in the Tab order, right before the menu it opens. `false` renders no toggle: the links and `menuActions` are then not shown below 768px at all — for a page that offers its navigation elsewhere there (a drawer, a tab bar). Default: "start". |
 | `labels` | `Partial` |  | Replaces any of the built-in text. |
 | `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
 
@@ -437,7 +446,7 @@ Navbar({
 
 Classes defined by `components/navbar/navbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-closing`, `.js`, `.js-only`, `.layout__header`, `.navbar`, `.navbar--indicator`, `.navbar--scroll-shadow`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__link-badge`, `.navbar__link-icon`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__more`, `.navbar__more-group`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`, `.navbar__toggle-icon`
+`.is-closing`, `.js`, `.js-only`, `.layout__header`, `.navbar`, `.navbar--indicator`, `.navbar--no-toggle`, `.navbar--scroll-shadow`, `.navbar--toggle-end`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__link-badge`, `.navbar__link-icon`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__more`, `.navbar__more-group`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`, `.navbar__toggle-icon`
 
 ## Behaviour
 

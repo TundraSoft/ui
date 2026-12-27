@@ -28,20 +28,8 @@
   height: var(--control-height-md);
   padding-block: 0;
   padding-inline: var(--space-3) calc(var(--space-3) * 2 + 15px);
-  @mixin control-frame;
   color: var(--color-text);
   font-size: var(--font-size-base);
-}
-
-.select__native:focus-visible {
-  @mixin focus-ring 1px;
-  border-color: var(--color-primary);
-}
-
-.select__native:disabled {
-  background: var(--color-surface-alt);
-  color: var(--color-disabled-text);
-  cursor: not-allowed;
 }
 
 .js .select__native {
@@ -56,6 +44,12 @@ html:not(.js) .select__ui {
    is a hand, the text sits at the start and ellipsizes. */
 .select__ui .combobox__field {
   cursor: pointer;
+}
+
+/* A disabled Select keeps the not-allowed cursor of the shared disabled
+   field, which the rule above (same weight, later) would replace. */
+.select--disabled .combobox__field {
+  cursor: not-allowed;
 }
 
 .select__button {
@@ -122,11 +116,6 @@ html:not(.js) .select__ui {
   font-size: var(--font-size-lg);
 }
 
-.select--disabled .combobox__field {
-  background: var(--color-surface-alt);
-  color: var(--color-disabled-text);
-}
-
 .select--invalid .select__native,
 .select--invalid .combobox__field {
   border-color: var(--color-danger);
@@ -158,13 +147,8 @@ html:not(.js) .select__ui {
   margin-inline-end: var(--space-1);
 }
 
-.select__tone[hidden] {
-  display: none;
-}
-
 /* clearable: a × before the caret while the field holds a value. */
 .select__clear {
-  @mixin field-clear;
   flex: 0 0 auto;
   min-width: 24px;
   min-height: 24px;
@@ -172,11 +156,7 @@ html:not(.js) .select__ui {
   @mixin press 0.9;
 
   &:focus-visible {
-    @mixin focus-ring 0;
-  }
-
-  &[hidden] {
-    display: none;
+    outline-offset: 0;
   }
 }
 

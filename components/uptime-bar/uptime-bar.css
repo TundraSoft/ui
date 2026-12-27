@@ -45,7 +45,6 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 
   &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
     z-index: 1;
   }
 }
@@ -98,7 +97,7 @@
  * the bars grow from their foot left to right, then incident days ring
  * twice. A list already on screen at load just stands.
  */
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .uptime--rise:not(.is-in) .uptime__day {
     opacity: 0;
     transform: scaleY(0.2);

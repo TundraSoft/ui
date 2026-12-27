@@ -3,6 +3,7 @@ import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
 import { Card } from "../../../components/card/card.ts";
 import { FeatureGrid } from "../../../components/feature-grid/feature-grid.ts";
+import { FormField } from "../../../components/form-field/form-field.ts";
 import { Input } from "../../../components/input/input.ts";
 import { Section } from "../../../components/section/section.ts";
 import { Icon } from "../../../shared/icons.ts";
@@ -133,6 +134,37 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ground: "inverse",
           width: "wide",
           spacing: "lg",
+        }),
+      ),
+      caseOf(
+        "ground inverse — status text keeps 4.5:1 (the on-inverse tones): a field error, a success note, a danger button; a --section-backdrop gradient over the ground (#cat-section-status)",
+        Section({
+          id: "cat-section-status",
+          title: "Join the beta",
+          attrs: { class: "cat-band-backdrop" },
+          content: html`
+            <div class="cat-row">
+              <div class="cat-col">${FormField({
+                id: "cat-section-status-email",
+                label: "Work email",
+                error: "Enter an email address with an @.",
+                control: ({ id, describedBy }) =>
+                  Input({
+                    id,
+                    name: "email",
+                    type: "email",
+                    invalid: true,
+                    attrs: { "aria-describedby": describedBy },
+                  }),
+              })}</div>
+              <div class="cat-col stack">
+                <p class="form-field__valid" id="cat-section-status-ok">Saved two minutes ago.</p>
+                ${Button({ label: "Leave the beta", variant: "danger" })}
+              </div>
+            </div>
+          `,
+          ground: "inverse",
+          spacing: "sm",
         }),
       ),
       caseOf(

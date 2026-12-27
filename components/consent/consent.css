@@ -18,10 +18,6 @@
   pointer-events: none;
 }
 
-.consent[hidden] {
-  display: none;
-}
-
 .consent__card {
   display: flex;
   align-items: center;

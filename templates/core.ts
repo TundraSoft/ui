@@ -12,6 +12,7 @@ import { LoadingBar, type LoadingBarProps } from "../components/loading-bar/load
 import { ConfirmModal, type ConfirmModalProps } from "../components/modal/modal.ts";
 import { ActionSheet, type ActionSheetProps } from "../components/action-strip/action-strip.ts";
 import { ShortcutsDialog, type ShortcutsDialogProps } from "../components/shortcuts/shortcuts.ts";
+import { LockScreen, type LockScreenProps } from "../components/lock-screen/lock-screen.ts";
 import { ToastRegion, type ToastRegionProps } from "../components/toast/toast.ts";
 import { type Attrs, renderAttrs } from "../shared/attrs.ts";
 import { resolveLabels } from "../shared/labels.ts";
@@ -131,6 +132,15 @@ export type CoreOptions = {
    */
   shortcutsDialog?: boolean | ShortcutsDialogProps;
   /**
+   * Render a `LockScreen` on every page: it covers the app in place after
+   * `idle` minutes without input, on a `[data-lock-now]` click, or at once
+   * when the server says the session is locked (`locked: true`). Its props
+   * name who is signed in and carry the unlock form, so it is usually a
+   * function of the request; return `undefined` for a page without one
+   * (signed out). Off by default.
+   */
+  lockScreen?: LockScreenProps | ((data: RapidCoreData, view: RapidView) => LockScreenProps | undefined);
+  /**
    * Render a `ConsentBanner` on every page (hidden until consent.js finds
    * no stored choice) — the analytics loaders run only after Accept.
    */
@@ -197,6 +207,12 @@ function htmlPage(p: {
   }${p.head}${raw("</head>")}<body${renderAttrs(p.bodyAttrs)}>${p.body}${raw("</body></html>")}`;
 }
 
+/** The page's `LockScreen`, when the core renders one for this request. */
+function lockScreenOf(option: CoreOptions["lockScreen"], data: RapidCoreData, view: RapidView): Html | string {
+  const props = typeof option === "function" ? option(data, view) : option;
+  return props ? LockScreen(props) : "";
+}
+
 /**
  * Builds the document shell — `Application.initialize({ ui: { core:
  * createCoreTemplate({...}) } })`. Head/meta/viewport, this library's
@@ -224,6 +240,8 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
     : "";
 
   return template<RapidCoreData>((data, view) => {
+    // The shortcuts dialog, then the lock screen (when this request has one).
+    const dialogs = html`${shortcutsDialog}${lockScreenOf(options.lockScreen, data, view)}`;
     const css = assets === "cdn"
       ? html`<link rel="stylesheet" href="${UI_CSS.url}" integrity="${UI_CSS.integrity}" crossorigin="anonymous">`
       : html`<link rel="stylesheet" href="${view.asset(`${prefix}/${UI_CSS.file}`)}">`;
@@ -249,7 +267,7 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
         ${skipLink}${loadingBar}${data
           .body}${options.toastRegion === false ? "" : ToastRegion(
             typeof options.toastRegion === "object" ? options.toastRegion : {},
-          )}${confirmDialog}${actionSheet}${shortcutsDialog}${options.consent
+          )}${confirmDialog}${actionSheet}${dialogs}${options.consent
           ? ConsentBanner(options.consent)
           : ""}<script src="${view
           .runtimePath}"

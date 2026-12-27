@@ -20,7 +20,7 @@ focusing a bar dims the others and shows its text in the detail line or
 a tooltip (uptime-bar.js; the bars are one Tab stop, the arrow keys walk
 them). Bars below the fold rise left to right the first time they come
 into view and incident days ring twice; nothing moves under reduced
-motion. On a phone only the newest half shows.
+motion or with `entrance: false`. On a phone only the newest half shows.
 
 ## Types
 
@@ -70,6 +70,7 @@ Where a day's text shows while it is hovered or focused.
 | `phoneStart` | `string` |  | The start caption on a phone, where only the newest half of the bars shows ("45 days ago"). |
 | `detail` | `UptimeDetail` |  | Where a hovered or focused day's text goes: `"slot"` (default) — the line under the bars (`<id>-detail`, holding `idle` until then); `"tip"` — the kit's tooltip on the bar. |
 | `idle` | `string` |  | What the detail line says while no day is picked. |
+| `entrance` | `boolean` |  | `false` keeps the bars still: no rise when a list below the fold comes into view, no incident rings (`data-uptime-still`). @default true |
 | `labels` | `Partial` |  | Built-in text; see `UptimeBarLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -142,4 +143,4 @@ Classes defined by `components/uptime-bar/uptime-bar.css` — structural, token-
 
 `components/uptime-bar/uptime-bar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-tip`, `data-uptime`, `data-uptime-detail`, `data-uptime-idle`, `data-uptime-text`.
+Attributes it reads or writes: `data-tip`, `data-uptime`, `data-uptime-detail`, `data-uptime-idle`, `data-uptime-still`, `data-uptime-text`.

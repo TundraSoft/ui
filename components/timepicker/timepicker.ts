@@ -99,8 +99,14 @@ export type TimePickerProps = {
   disabled?: boolean;
   /** Paint the error state (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
-  /** Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment. */
+  /** Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment (and the no-script time field). */
   describedBy?: string;
+  /**
+   * Id of the visible label that names the field (FormField passes it as
+   * `labelId`): the native field a page without the script shows takes it
+   * as `aria-labelledby`.
+   */
+  labelId?: string;
   /** A chip after the value naming the zone the time is in (`"UTC"`). Text only — it converts nothing. */
   zone?: string;
   /** Accessible name for the whole control when no `<label for>` points at it. */
@@ -325,6 +331,8 @@ export function TimePicker(props: TimePickerProps): Html {
         disabled: props.disabled ? "" : undefined,
         "aria-invalid": props.invalid ? "true" : undefined,
         "aria-label": name,
+        "aria-labelledby": props.labelId,
+        "aria-describedby": props.describedBy,
         "data-timepicker-value": "",
       })}><div class="timepicker__field" role="group" ${renderAttrs({
         "aria-label": name,

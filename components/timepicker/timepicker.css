@@ -29,18 +29,11 @@
   gap: var(--space-1);
   height: var(--control-height-md);
   padding-inline: var(--space-3) var(--space-1);
-  @mixin control-frame;
   color: var(--color-text);
   font-size: var(--font-size-base);
   font-variant-numeric: tabular-nums;
-  box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.04);
   cursor: text;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.timepicker--open .timepicker__field {
-  @mixin focus-ring 1px;
-  border-color: var(--color-primary);
 }
 
 /* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
@@ -48,13 +41,6 @@
 .timepicker__field:has(:focus-visible) {
   @mixin focus-ring 1px;
   border-color: var(--color-primary);
-}
-
-@supports not selector(:has(*)) {
-  .timepicker__field:focus-within {
-    @mixin focus-ring 1px;
-    border-color: var(--color-primary);
-  }
 }
 
 /* Server-rendered error, or the validator's mark on the hours segment
@@ -65,14 +51,6 @@
 
 .timepicker__field:has(.timepicker__segment[aria-invalid="true"]) {
   border-color: var(--color-danger);
-}
-
-.timepicker--disabled .timepicker__field {
-  background: var(--color-surface-sunken);
-  border-color: var(--color-border);
-  color: var(--color-disabled-text);
-  box-shadow: none;
-  cursor: not-allowed;
 }
 
 .timepicker__icon {
@@ -153,7 +131,7 @@
   }
 
   &:focus-visible {
-    @mixin focus-ring -1px;
+    outline-offset: -1px;
   }
 
   &:disabled {
@@ -163,12 +141,11 @@
 
 /* `clearable`: the × before the toggle, the same 28px target. */
 .timepicker__clear {
-  @mixin field-clear;
   min-width: 28px;
   min-height: 28px;
 
   &:focus-visible {
-    @mixin focus-ring -1px;
+    outline-offset: -1px;
   }
 }
 
@@ -222,7 +199,6 @@
   max-height: var(--dropdown-max-height);
   overflow-y: auto;
   padding: var(--space-1);
-  @mixin float-surface;
 
   &:focus {
     outline: none;

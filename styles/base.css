@@ -50,6 +50,16 @@
   display: inline-flex;
 }
 
+/* With scripting off a component's own `display` would otherwise win over
+   the base layer's `.js-only { display: none }`: !important in this layer
+   beats any later layer's normal declaration. A browser without the
+   `scripting` media feature keeps the rule above alone. */
+@media (scripting: none) {
+  .js-only {
+    display: none !important;
+  }
+}
+
 /* Density — compact rows and controls for dense screens, roomier ones
    for touch. Only the control heights read --density (tokens/default.css);
    spacing tokens are left alone so a theme's rhythm survives. The heights

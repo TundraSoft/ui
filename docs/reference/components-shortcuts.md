@@ -215,7 +215,7 @@ html`<button type="button" class="btn btn--ghost" data-shortcuts-open>Shortcuts 
 
 Classes defined by `components/shortcuts/shortcuts.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.kbd`, `.kbd--sm`, `.kbd__key`, `.kbd__plus`, `.modal`, `.shortcut-keys`, `.shortcut-keys__word`, `.shortcuts__empty`, `.shortcuts__filter`, `.shortcuts__group`, `.shortcuts__groups`, `.shortcuts__heading`, `.shortcuts__keys`, `.shortcuts__label`, `.shortcuts__list`, `.shortcuts__row`
+`.kbd`, `.kbd--sm`, `.kbd__key`, `.kbd__plus`, `.modal`, `.shortcut-keys`, `.shortcut-keys__word`, `.shortcuts__empty`, `.shortcuts__filter`, `.shortcuts__groups`, `.shortcuts__heading`, `.shortcuts__keys`, `.shortcuts__label`, `.shortcuts__list`, `.shortcuts__row`
 
 ## Behaviour
 

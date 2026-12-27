@@ -110,7 +110,8 @@ The text `TimePicker` prints of its own.
 | `required` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
 | `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
-| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment. |
+| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment (and the no-script time field). |
+| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`): the native field a page without the script shows takes it as `aria-labelledby`. |
 | `zone` | `string` |  | A chip after the value naming the zone the time is in (`"UTC"`). Text only — it converts nothing. |
 | `ariaLabel` | `string` |  | Accessible name for the whole control when no `<label for>` points at it. |
 | `align` | `"start" | "end"` |  | Which edge of the field the slot list aligns to. |
@@ -153,7 +154,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="pickup">Pickup</label>
+  <label class="form-field__label" for="pickup" id="pickup-label">Pickup</label>
   <div class="timepicker" data-timepicker="" data-validate-group="" data-timepicker-min="08:00" data-timepicker-max="18:00" data-timepicker-required="">
     <input id="pickup-value" class="input timepicker__native" type="time" name="pickup" value="09:30" step="60" min="08:00" max="18:00" required="" data-timepicker-value="">
     <div class="timepicker__field" role="group">
@@ -778,7 +779,7 @@ TimePicker({ id: "send-at", name: "send_at", value: "14:00", zone: "UTC", ariaLa
 
 ## CSS hooks
 
-Classes defined by `components/timepicker/timepicker.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/timepicker/timepicker.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
 `.input`, `.js`, `.timepicker`, `.timepicker--above`, `.timepicker--disabled`, `.timepicker--end`, `.timepicker--invalid`, `.timepicker--lg`, `.timepicker--open`, `.timepicker--sm`, `.timepicker__check`, `.timepicker__clear`, `.timepicker__field`, `.timepicker__icon`, `.timepicker__list`, `.timepicker__meridiem`, `.timepicker__native`, `.timepicker__segment`, `.timepicker__segment--invalid`, `.timepicker__sep`, `.timepicker__slot`, `.timepicker__toggle`, `.timepicker__zone`
 

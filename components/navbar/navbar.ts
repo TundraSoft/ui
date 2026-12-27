@@ -94,6 +94,12 @@ export const NAVBAR_LABELS: NavbarLabels = {
  */
 export type NavbarScroll = "shadow" | "hide";
 
+/**
+ * Where the phone-menu toggle sits below 768px: `start` right after the
+ * brand, `end` at the bar's trailing edge, after the actions.
+ */
+export type NavbarTogglePosition = "start" | "end";
+
 /** What happens to top-level links that do not fit the bar from 768px: `more` folds them into a trailing "More" panel. */
 export type NavbarOverflow = "more";
 
@@ -144,6 +150,15 @@ export type NavbarProps = {
    * room returns (navbar.js measures). Without the script nothing folds.
    */
   overflow?: NavbarOverflow;
+  /**
+   * The phone-menu toggle (below 768px). `"end"` moves it to the bar's
+   * trailing edge, after the actions; it stays first in the Tab order, right
+   * before the menu it opens. `false` renders no toggle: the links and
+   * `menuActions` are then not shown below 768px at all — for a page that
+   * offers its navigation elsewhere there (a drawer, a tab bar).
+   * @default "start"
+   */
+  toggle?: NavbarTogglePosition | false;
   /** Replaces any of the built-in text. */
   labels?: Partial<NavbarLabels>;
   /** Extra attributes on the `<nav>`; a `class` merges. */
@@ -323,6 +338,12 @@ export function Navbar(props: NavbarProps): Html {
     return html`<a class="navbar__link" href="${link.href}">${link.label}</a>`;
   });
 
+  const navInner = html`${links}${more && moreItem(props.links ?? [], `${navId}-panel-more`, labels)}${
+    props.menuActions && html`<div class="navbar__menu-actions">${props.menuActions}</div>`
+  }`;
+  // toggle: false — the links stay in the bar from 768px; nothing opens them below.
+  const bareNav = html`<div class="navbar__nav" id="${navId}">${navInner}</div>`;
+
   return html`
     <nav ${classAttrs(
       "navbar",
@@ -336,15 +357,14 @@ export function Navbar(props: NavbarProps): Html {
       }),
       props.scroll && `navbar--scroll-${props.scroll}`,
       props.indicator && "navbar--indicator",
+      props.toggle === "end" && "navbar--toggle-end",
+      props.toggle === false && hasMenu && "navbar--no-toggle",
     )}>${props.brand &&
-      html`<div class="navbar__brand">${props.brand}</div>`}${hasMenu &&
-      html`
+      html`<div class="navbar__brand">${props.brand}</div>`}${hasMenu && (props.toggle === false ? bareNav : html`
         <button type="button" class="navbar__toggle js-only" data-toggle="#${navId}" data-toggle-class
           aria-expanded="false" aria-controls="${navId}" aria-label="${labels.toggle}">${toggleGlyph()}</button><div
-          class="navbar__nav" id="${navId}">${links}${more &&
-            moreItem(props.links ?? [], `${navId}-panel-more`, labels)}${props.menuActions &&
-            html`<div class="navbar__menu-actions">${props.menuActions}</div>`}</div>
-      `}<div class="navbar__spacer"></div>${props.actions &&
+          class="navbar__nav" id="${navId}">${navInner}</div>
+      `)}<div class="navbar__spacer"></div>${props.actions &&
       html`<div class="navbar__actions">${props.actions}</div>`}</nav>
   `;
 }

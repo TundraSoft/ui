@@ -71,8 +71,10 @@
   padding: var(--layout-gutter);
 }
 
+/* `--layout-footer-padding` retunes the footer's padding on its own (a
+   theme, or one page's root); StackedLayout's bleed sets it to 0. */
 .layout__footer {
-  padding: var(--space-6) var(--layout-gutter);
+  padding: var(--layout-footer-padding, var(--space-6) var(--layout-gutter));
   border-top: var(--border-width) solid var(--color-border);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);

@@ -42,6 +42,7 @@ The text `PricingTable` prints of its own.
 | `excluded` | `string` | yes | What a screen reader hears after a feature a plan lacks. Default "Not included". |
 | `recommended` | `string` | yes | The badge on a `recommended` plan that sets no `badge`. Default "Recommended". |
 | `hint` | `string` | yes | Name of a feature's help button; `{feature}` is its label. Default "About {feature}". |
+| `billedYearly` | `string` | yes | The line under a plan's price while Yearly is picked (`toggle.billedYearly`); `{amount}` is what the year costs. Default "{amount} billed yearly". |
 
 ### `PricingPeriod`
 
@@ -131,6 +132,7 @@ The heading level of the plans' names.
 | `note` | `string` |  | A note beside the yearly option — "save 20%". Always shown. |
 | `value` | `PricingPeriod` |  | The period the page opens on — what the server read from the submitted `name`, so a `?billing=yearly` round trip renders yearly. Default: "monthly". |
 | `save` | `string | "true"` |  | A badge that pops in beside the switch while yearly is picked and leaves when monthly is: its text, or `true` for `labels.save` with the saving worked out from the plans' `amount` / `amountYearly` (the recommended plan's, else the largest). Without the script it shows. |
+| `billedYearly` | `boolean` |  | A line under the price of each plan with `amount` and an `amountYearly` above zero, shown only while Yearly is picked: what is charged once a year, `amountYearly` × 12 (× the seat count of a plan with `seats`, kept current as it changes), in the table's currency and locale and worded by `labels.billedYearly`. Without the script, where both prices show, it shows under them. @default false |
 
 ### `PricingTableProps`
 
@@ -484,10 +486,10 @@ html`<form method="post" action="/checkout">${
 
 Classes defined by `components/pricing/pricing.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.badge`, `.btn`, `.is-entering`, `.js`, `.pricing`, `.pricing--2`, `.pricing--3`, `.pricing--4`, `.pricing--recommended-first`, `.pricing__action`, `.pricing__amount`, `.pricing__badge`, `.pricing__description`, `.pricing__feature`, `.pricing__feature--off`, `.pricing__feature-icon`, `.pricing__feature-label`, `.pricing__features`, `.pricing__head`, `.pricing__name`, `.pricing__period`, `.pricing__plan`, `.pricing__plan--recommended`, `.pricing__plans`, `.pricing__price`, `.pricing__price--live`, `.pricing__price--static`, `.pricing__save`, `.pricing__seats`, `.pricing__seats-label`, `.pricing__seats-row`, `.pricing__switch`, `.pricing__toggle`, `.pricing__toggle-note`, `.pricing__total`, `.pricing__total-value`, `.tooltip`
+`.badge`, `.btn`, `.is-entering`, `.js`, `.pricing`, `.pricing--2`, `.pricing--3`, `.pricing--4`, `.pricing--recommended-first`, `.pricing__action`, `.pricing__amount`, `.pricing__badge`, `.pricing__billed`, `.pricing__description`, `.pricing__feature`, `.pricing__feature--off`, `.pricing__feature-icon`, `.pricing__feature-label`, `.pricing__features`, `.pricing__head`, `.pricing__name`, `.pricing__period`, `.pricing__plan`, `.pricing__plan--recommended`, `.pricing__plans`, `.pricing__price`, `.pricing__price--live`, `.pricing__price--static`, `.pricing__save`, `.pricing__seats`, `.pricing__seats-label`, `.pricing__seats-row`, `.pricing__switch`, `.pricing__toggle`, `.pricing__toggle-note`, `.pricing__total`, `.pricing__total-value`, `.tooltip`
 
 ## Behaviour
 
 `components/pricing/pricing.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-amount-monthly`, `data-billing`, `data-pricing`, `data-pricing-period`, `data-pricing-plan`, `data-pricing-price`, `data-pricing-save`, `data-pricing-seats`, `data-pricing-total`, `data-rolling-number`.
+Attributes it reads or writes: `data-amount-monthly`, `data-billing`, `data-pricing`, `data-pricing-billed`, `data-pricing-period`, `data-pricing-plan`, `data-pricing-price`, `data-pricing-save`, `data-pricing-seats`, `data-pricing-total`, `data-rolling-number`.

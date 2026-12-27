@@ -136,8 +136,14 @@ export type PeriodPickerProps = {
   requiredMessage?: string;
   /** Paint the error state on the trigger (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
-  /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby`. */
+  /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script fields'). */
   describedBy?: string;
+  /**
+   * Id of the visible label that names the field (FormField passes it as
+   * `labelId`): the native field a page without the script shows takes it
+   * as `aria-labelledby`.
+   */
+  labelId?: string;
   /**
    * Accessible name for the control when no visible text names it (a
    * filter in a toolbar): the root becomes a named group and the
@@ -381,6 +387,8 @@ function field(props: PeriodPickerProps, own: Attrs, reports: boolean): Html {
       // shows its message on the trigger.
       "data-validate-proxy": required && reports ? `#${props.id}-trigger` : undefined,
       "data-msg-required": required && reports ? props.requiredMessage : undefined,
+      "aria-labelledby": props.labelId,
+      "aria-describedby": props.describedBy,
       ...own,
     })
   }>`;
@@ -438,8 +446,17 @@ export function MonthPicker(props: MonthPickerProps): Html {
   });
 
   const pattern = "\\d{4}-(0[1-9]|1[0-2])";
+  // A range's two fields: the field's own label, then which end this is.
   const valueField = (own: Attrs, reports: boolean) =>
-    field(props, { type: "month", min, max, pattern, placeholder: L.format, ...own }, reports);
+    field(props, {
+      type: "month",
+      min,
+      max,
+      pattern,
+      placeholder: L.format,
+      ...(range && props.labelId ? { "aria-labelledby": `${props.labelId} ${own.id}` } : {}),
+      ...own,
+    }, reports);
   const fields = html`${
     valueField({
       id: `${props.id}-value`,

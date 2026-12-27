@@ -178,6 +178,7 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | `required` | `boolean` |  |  |
 | `invalid` | `boolean` |  |  |
 | `describedBy` | `string` |  | Ids for the control's `aria-describedby` (a FormField's help or error): `control: (a) => Input({ ...a })` passes it. Joined with any `attrs["aria-describedby"]` and the counter's id. |
+| `labelId` | `string` |  | Id of the visible label that names the field (`control: (a) => Input({ ...a })` passes it as `labelId`). Used by the types that render a picker (`date`, `week`, `month`, `time`, `color`): it names the native field a page without the script shows. Other types ignore it. |
 | `stepper` | `boolean` |  | `type: "number"`: `false` renders the bare native number field instead of the NumberInput with its − / + steppers. @default true |
 | `decimals` | `number` |  | `type: "number"`: always show this many decimal places (`NumberInput({ decimals })`). |
 | `minLength` | `number` |  | Native constraints — the browser enforces them without JS, `Form({ validate: true })` shows them inline. |
@@ -794,7 +795,7 @@ html`
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="new-password">
+  <label class="form-field__label" for="new-password" id="new-password-label">
     Password
     <span class="form-field__required" aria-hidden="true">*</span>
   </label>
@@ -828,7 +829,7 @@ html`
   <p class="form-field__help" id="new-password-help">At least 12 characters, mixed case, a number.</p>
 </div>
 <div class="form-field">
-  <label class="form-field__label" for="confirm">
+  <label class="form-field__label" for="confirm" id="confirm-label">
     Confirm password
     <span class="form-field__required" aria-hidden="true">*</span>
   </label>

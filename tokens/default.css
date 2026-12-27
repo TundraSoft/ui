@@ -55,6 +55,15 @@
   --color-danger-soft-text: #7d2620;
   --color-info-soft: #e2eff4;
   --color-info-soft-text: #114a5e;
+  /* Status colours on an inverse ground ([data-ground="inverse"] bands:
+     the inverse hero, section and footer, the auth narrative). The remap
+     there points --color-<status> at these, so error text, a success note
+     or a danger button stays 4.5:1 on the band. Light ones here, where the
+     band is dark; dark ones in the dark blocks, where it is light. */
+  --color-success-on-inverse: #8fd4a8;
+  --color-warning-on-inverse: #e5bf78;
+  --color-danger-on-inverse: #f0a49b;
+  --color-info-on-inverse: #8fc6d8;
 
   /* Surfaces — v2 splits page ground (canvas) from card ground (surface) */
   --color-canvas: #faf9f7;
@@ -270,6 +279,15 @@
   --z-toast: 1060;
 }
 
+/* A touch screen gets the 44px target: the default control height takes
+   the large one's base, so density still scales it and sm/lg are as they
+   were. A theme that sets --control-height-md-base itself keeps its own. */
+@media (pointer: coarse) {
+  :root {
+    --control-height-md-base: var(--control-height-lg-base);
+  }
+}
+
 /*
  * Dark mode: system-preference-driven by default, an explicit
  * `data-theme` on <html> (see shared/js/theme-toggle.js) always wins
@@ -344,6 +362,10 @@
     --color-danger-soft-text: #f0a49b;
     --color-info-soft: #122a33;
     --color-info-soft-text: #8fc6d8;
+    --color-success-on-inverse: #14543a;
+    --color-warning-on-inverse: #6e4600;
+    --color-danger-on-inverse: #7d2620;
+    --color-info-on-inverse: #114a5e;
 
     --shadow-color: 0 0 0;
     --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.08);
@@ -402,6 +424,10 @@
     --color-danger-soft-text: #f0a49b;
     --color-info-soft: #122a33;
     --color-info-soft-text: #8fc6d8;
+    --color-success-on-inverse: #14543a;
+    --color-warning-on-inverse: #6e4600;
+    --color-danger-on-inverse: #7d2620;
+    --color-info-on-inverse: #114a5e;
 
     --shadow-color: 0 0 0;
     --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.08);

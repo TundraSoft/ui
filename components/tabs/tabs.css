@@ -30,6 +30,14 @@
   display: none;
 }
 
+/* With no scrollbar drawn, the end that hides more tabs fades
+   (`data-more-start` / `data-more-end`, written by tabs.js through
+   uiScroll), so a mouse user can tell the strip scrolls. The mask fades
+   the bar or the thumb at that edge too. */
+.tabs__list {
+  @mixin edge-fade var(--space-8);
+}
+
 /* The indicator: one bar that glides to the selected tab, like the
    segmented control's thumb. tabs.js measures the selected tab and sets
    --tabs-x / --tabs-w on the list (CSSOM); until it has (`data-tabs-
@@ -76,7 +84,7 @@
 }
 
 .tabs__tab:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 .tabs__tab[aria-selected="true"] {
@@ -483,4 +491,12 @@ a.tabs__tab {
   min-height: var(--control-height-lg);
   padding: var(--space-2) var(--space-5);
   font-size: var(--font-size-lg);
+}
+
+/* A touch screen: every tab, whatever the strip's size, is at least 44px
+   tall (--control-height-lg-base). */
+@media (pointer: coarse) {
+  .tabs > .tabs__list > .tabs__tab {
+    min-height: var(--control-height-lg-base);
+  }
 }

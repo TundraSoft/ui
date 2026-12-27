@@ -63,7 +63,8 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
   column. Every child of the content column takes its full width, so the usual centred container (`max-width` +
   `margin-inline: auto`) fills up to its cap instead of shrinking to its content. From 1400px `fluid` pads the column to
   `--layout-max-width`; `bleed` drops the column's padding and gap altogether, for a marketing page of full-width bands
-  that each set their own inner width.
+  that each set their own inner width. The footer loses its padding and top rule too, so a footer band (a `SiteFooter`
+  with its own ground) spans the viewport. In any layout, `--layout-footer-padding` retunes the footer's padding alone.
 - **SidebarLayout** — `header?`, `subheader?`, `sidebar`, `sidebarId`, `content`, `aside?`, `footer?`, `side?`, `width?`
   (`LayoutWidth`), `headerWidth?`, `stickyHeader?`, `drawerToggle?`, `contentId?`, `attrs?`. Renders a `SidebarToggle`
   (class-only, so the sidebar never gets `hidden` and survives a resize) and a backdrop; the root carries
@@ -91,7 +92,9 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
   `data-layout-drawer="#<navId>"`.
 - **AuthLayout** — `brand?`, `content`, `narrative?`, `split?`, `contentId?`. The split narrative is on the inverse
   surface with the whole palette turned over (a `data-ground="inverse"` region, re-mapped in styles/base.css), so a
-  heading, muted text, a link or a button in it reads as it would on the page.
+  heading, muted text, a link or a button in it reads as it would on the page. `sequence` (`AuthSequence`: an
+  `UnlockSequence`'s props without `content` and `brand`) wraps the panel in the unlock sequence, the brand inside it:
+  the card goes away while the server checks and the frame opens or refuses (see Components › UnlockSequence).
 - **FocusLayout** — `header?`, `content`, `footer?`, `width?: "narrow" | "wide"`, `contentId?`.
 
 `subheader` is a full-width second row under the header — an announcement or ticker strip, section tabs. Pass it instead

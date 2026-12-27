@@ -8,7 +8,6 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  @mixin control-frame;
   /* Clipped so the frame's corners hold; the popover form sits inside. */
   overflow: hidden;
 }
@@ -20,16 +19,13 @@
   border-color: var(--color-primary);
 }
 
-@supports not selector(:has(*)) {
-  .editor:focus-within {
-    @mixin focus-ring 1px;
-    border-color: var(--color-primary);
-  }
+/* Invalid from the server (the class) or the validator (aria-invalid on
+   the surface or the textarea): the frame turns red, focused too. Two
+   rules: a browser without :has() drops a whole list holding it. */
+.editor--invalid {
+  border-color: var(--color-danger);
 }
 
-/* Invalid from the server (the class) or the validator (aria-invalid on
-   the surface or the textarea): the frame turns red, focused too. */
-.editor--invalid,
 .editor:has(:is(.editor__surface, .editor__source)[aria-invalid="true"]) {
   border-color: var(--color-danger);
 }
@@ -37,10 +33,6 @@
 .editor:is(.editor--invalid, :has(:is(.editor__surface, .editor__source)[aria-invalid="true"])):has(:focus-visible) {
   border-color: var(--color-danger);
   outline-color: var(--color-danger);
-}
-
-.editor--disabled {
-  background: var(--color-surface-alt);
 }
 
 .editor__toolbar {
@@ -92,7 +84,7 @@
 
 .editor__tool:focus-visible,
 .editor__view:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 /* Disabled tools fade: their colour alone (the disabled text token) is the
@@ -249,10 +241,6 @@
   padding: var(--space-3);
 }
 
-.editor__preview[hidden] {
-  display: none;
-}
-
 /* Contextual table tools (html mode), shown while the caret is in a cell. */
 .editor__table-tools {
   display: flex;
@@ -261,10 +249,6 @@
   padding: 2px var(--space-2);
   border-bottom: var(--border-width) solid var(--color-border-subtle);
   background: var(--color-surface-alt);
-}
-
-.editor__table-tools[hidden] {
-  display: none;
 }
 
 /* Suggestions — the `/`, `@` and `:` lists (shared/js/suggest.js): a fixed
@@ -280,13 +264,8 @@
   min-width: 14rem;
   max-width: min(22rem, calc(100vw - 2 * var(--space-4)));
   overflow: hidden;
-  @mixin float-surface;
   transform-origin: top left;
   animation: ui-float-in var(--duration-enter) var(--ease-out);
-}
-
-.editor__suggest[hidden] {
-  display: none;
 }
 
 /* Placed above the caret (no room below it). */
@@ -382,13 +361,8 @@
   z-index: var(--z-popover);
   width: min(22rem, calc(100% - 2 * var(--space-2)));
   padding: var(--space-3);
-  @mixin float-surface;
   transform-origin: top left;
   animation: ui-float-in var(--duration-enter) var(--ease-out);
-}
-
-.editor__popover[hidden] {
-  display: none;
 }
 
 .editor__popover.is-closing {
@@ -403,10 +377,6 @@
 .editor__dialog-field {
   display: grid;
   gap: var(--space-1);
-}
-
-.editor__dialog-field[hidden] {
-  display: none;
 }
 
 .editor__dialog-label {
@@ -644,17 +614,12 @@ html:not(.js) .editor__table-tools {
   display: flex;
   gap: 2px;
   padding: 2px;
-  @mixin float-surface;
   transform-origin: bottom center;
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }
 
 .editor__bubble[data-side="bottom"] {
   transform-origin: top center;
-}
-
-.editor__bubble[hidden] {
-  display: none;
 }
 
 .editor__bubble.is-closing {
@@ -709,10 +674,6 @@ html:not(.js) .editor__table-tools {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-.editor__upload-remove {
-  @mixin close-button;
 }
 
 .editor__upload--error {
@@ -806,7 +767,7 @@ html:not(.js) .editor__table-tools {
 }
 
 .editor__save-retry:focus-visible {
-  @mixin focus-ring 1px;
+  outline-offset: 1px;
 }
 
 /*
@@ -901,10 +862,6 @@ html:not(.js) .editor__table-tools {
   border-radius: var(--radius-sm);
   background: var(--cursor-color);
   opacity: var(--editor-cursor-selection-opacity);
-}
-
-.editor__cursor-sel[hidden] {
-  display: none;
 }
 
 @media (forced-colors: active) {

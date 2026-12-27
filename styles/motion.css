@@ -145,11 +145,66 @@
   }
 }
 
+/* A clip that sweeps open from the inline end (strips that grow over a
+   row). Both ends written: clip-path between none and inset() would not
+   interpolate. */
+@keyframes ui-sweep-in {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes ui-sweep-out {
+  from {
+    clip-path: inset(0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@keyframes ui-sweep-in-rtl {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes ui-sweep-out-rtl {
+  from {
+    clip-path: inset(0);
+  }
+
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
 /* A loading ring turning (Spinner, a loading Button, the StatusIsland's
    busy state, the Lightbox while an image loads). */
 @keyframes ui-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* A 40% piece from just off one end to just off the other: an
+   indeterminate bar (Progress, a Dropzone upload row). */
+@keyframes progress-travel {
+  from {
+    background-position: -66.67% 0;
+  }
+
+  to {
+    background-position: 166.67% 0;
   }
 }
 
@@ -272,8 +327,9 @@
    seconds on a 13,000-element page. Text follows `body`'s colour as it
    animates (inherited values animate with their parent); grounds that
    paint their own background are listed. Nothing under reduced motion
-   (the class is never added). */
-html.theme-changing :is(body, .layout__header, .layout__sidebar, .layout__content, .layout__aside, .layout__footer, .navbar, .sidebar, .card, .alert, .banner, .data-table, .data-table__table th, .data-table__table td, .btn, .input, .textarea, .combobox__field, .segmented, .badge, .chip, .modal, .sheet__panel, .dropdown__panel, .popover, .toast, .code, .prose, .hero, .site-footer) {
+   (the class is never added). An app's own surface joins with the
+   `data-theme-fade` attribute or the `.theme-fade` class. */
+html.theme-changing :is([data-theme-fade], .theme-fade, body, .layout__header, .layout__sidebar, .layout__content, .layout__aside, .layout__footer, .navbar, .sidebar, .card, .alert, .banner, .data-table, .data-table__table th, .data-table__table td, .btn, .input, .textarea, .combobox__field, .segmented, .badge, .chip, .modal, .sheet__panel, .dropdown__panel, .popover, .toast, .code, .prose, .hero, .site-footer) {
   transition:
     background-color var(--duration-base) var(--ease-in-out),
     border-color var(--duration-base) var(--ease-in-out),

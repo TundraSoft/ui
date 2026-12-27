@@ -34,10 +34,6 @@
   -webkit-touch-callout: none;
 }
 
-[data-sortable-grab]:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 [data-sortable-item][data-sortable-dragging],
 [data-sortable-item][data-sortable-settling],
 [data-sortable-item][data-sortable-lifted] {
@@ -204,10 +200,6 @@ html:not(.js) .sortable__handle {
 .sortable__handle:hover:not(:disabled) {
   background: var(--color-surface-sunken);
   color: var(--color-text);
-}
-
-.sortable__handle:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 .sortable__handle[aria-pressed="true"] {

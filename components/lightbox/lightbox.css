@@ -212,10 +212,6 @@
   }
 }
 
-.lightbox-link:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 @media screen and (max-width: 767.98px) {
   .lightbox__nav {
     top: auto;

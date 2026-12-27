@@ -174,6 +174,7 @@ reads either. `options` are suggestions (value and label both the tag).
 | `requiredMessage` | `string` |  | This field's wording while nothing is picked. @default `labels.required` / `labels.requiredMulti` |
 | `disabled` | `boolean` |  | Nothing can be typed, picked or removed, and nothing is submitted. |
 | `invalid` | `boolean` |  | The field is in error (`aria-invalid` and the danger border). Implied by `error`. |
+| `describedBy` | `string` |  | Id(s) of the text that describes the field (a `FormField`'s help or error, which passes it): added to the input's `aria-describedby`. |
 | `error` | `string` |  | An error message under the field — `RapidFormError.fields[name]`. It sits in the slot form.js reports into, so inside `Form({ validate })` it goes when the field is edited. |
 | `action` | `string` |  | URL that returns a fresh `ComboboxList(...)` fragment for `?q=<text>`. combobox.js debounces `input` and calls `window.rapid.swap()` on it; without it (or without rAPId's runtime) the rendered options are filtered client-side instead. |
 | `loadOnFocus` | `boolean` |  | With `action`: fetch the list once when the field first gets focus, before anything is typed (`?q=` empty) — "the organisation's tags" rather than an empty box. Without it the first fetch waits for typing. |
@@ -306,11 +307,11 @@ html`${
   <p class="combobox__create-title" id="tags-create-title">New item</p>
   <fieldset class="combobox__create-fields" data-combobox-create-fields disabled>
     <div class="form-field">
-      <label class="form-field__label" for="tag-name">Name</label>
+      <label class="form-field__label" for="tag-name" id="tag-name-label">Name</label>
       <input type="text" class="input" data-combobox-create-text="" id="tag-name" name="name" required="">
     </div>
     <div class="form-field">
-      <label class="form-field__label" for="tag-kind">Category</label>
+      <label class="form-field__label" for="tag-kind" id="tag-kind-label">Category</label>
       <div class="select" data-select data-validate-group>
         <select class="select__native" id="tag-kind-native" name="kind" data-validate-proxy="#tag-kind">
           <option value="person">Person</option>

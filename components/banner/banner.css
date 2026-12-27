@@ -98,17 +98,12 @@
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     text-decoration-thickness: 2px;
   }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
 }
 
 /* The × in the strip's own text colour (no fade: a faded one fell under
    3:1); hover lays a tint of that colour behind it. The focus ring is the
    kit's, in the strip's text colour on the accent strip. */
 .banner__close {
-  @mixin close-button;
   color: inherit;
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
@@ -116,10 +111,6 @@
     @supports (color: color-mix(in oklab, red, blue)) {
       background: color-mix(in oklab, currentColor 12%, transparent);
     }
-  }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
   }
 }
 

@@ -227,7 +227,11 @@
   position: relative;
 }
 
-.is-gliding :focus-visible,
+.is-gliding :focus-visible {
+  outline-color: transparent !important;
+}
+
+/* Its own rule: a browser without :has() drops a whole selector list. */
 .is-gliding :has(:focus-visible) {
   outline-color: transparent !important;
 }
@@ -634,17 +638,12 @@
 }
 
 .swipe-row__close {
-  @mixin close-button;
   margin-inline: var(--space-1) var(--space-3);
   color: var(--color-text-muted);
 }
 
 .swipe-row__close:hover:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--color-text);
-}
-
-.swipe-row__close:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 /* With a mouse the × (and a swipe-actions row's ⋮) waits for the pointer
@@ -670,7 +669,6 @@
 
 /* A swipe-actions row's ⋮: opens the row's actions without a swipe. */
 .swipe-row__toggle {
-  @mixin close-button;
   margin-inline: var(--space-1) var(--space-3);
   color: var(--color-text-muted);
 }
@@ -678,10 +676,6 @@
 .swipe-row__toggle:hover:where(:not(:disabled, [aria-disabled="true"])),
 .swipe-row__toggle[aria-expanded="true"] {
   color: var(--color-text);
-}
-
-.swipe-row__toggle:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 @media (forced-colors: active) {
@@ -781,7 +775,7 @@
 }
 
 .swipe-row__action:focus-visible {
-  @mixin focus-ring calc(var(--ring-width) * -1);
+  outline-offset: calc(var(--ring-width) * -1);
 }
 
 .swipe-row__action--accent {

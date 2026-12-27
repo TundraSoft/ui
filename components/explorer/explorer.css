@@ -127,7 +127,7 @@
 }
 
 .explorer__view:focus-visible {
-  @mixin focus-ring 1px;
+  outline-offset: 1px;
 }
 
 .explorer__footer {
@@ -241,7 +241,7 @@
 }
 
 .explorer__open:focus-visible {
-  @mixin focus-ring 2px;
+  outline-offset: 2px;
 }
 
 .explorer__label {
@@ -337,7 +337,7 @@
 }
 
 .explorer__picker-trigger:focus-visible {
-  @mixin focus-ring 2px;
+  outline-offset: 2px;
 }
 
 .explorer__picker-trigger > svg {
@@ -388,7 +388,7 @@ a.explorer__pick-link:hover {
 }
 
 a.explorer__pick-link:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 .explorer__pick-link--group {

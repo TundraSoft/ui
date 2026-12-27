@@ -165,16 +165,11 @@
 }
 
 .toast__close {
-  @mixin close-button;
   align-self: center;
   color: var(--color-text-subtle);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     color: var(--color-text);
-  }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
   }
 }
 

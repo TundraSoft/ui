@@ -39,7 +39,6 @@
   width: var(--control-height-md);
   height: var(--control-height-md);
   padding: var(--space-1);
-  @mixin control-frame;
   cursor: pointer;
 }
 
@@ -61,7 +60,6 @@
   gap: var(--space-2);
   height: var(--control-height-md);
   padding: 0 var(--space-3) 0 var(--space-1);
-  @mixin control-frame;
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-base);
@@ -75,16 +73,11 @@
 }
 
 .color-picker__trigger:focus-visible {
-  @mixin focus-ring 1px;
+  outline-offset: 1px;
 }
 
 .color-picker__trigger[aria-expanded="true"] {
   border-color: var(--color-primary);
-}
-
-.color-picker__trigger:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .color-picker__swatch {
@@ -118,7 +111,6 @@
   gap: var(--space-3);
   width: min(16rem, calc(100vw - 2 * var(--space-4)));
   padding: var(--space-3);
-  @mixin float-surface;
 }
 
 /* Open (uiPicker): the root steps above a sticky bar or a later field. */
@@ -177,7 +169,7 @@
 }
 
 .color-picker__area:focus-visible {
-  @mixin focus-ring 2px;
+  outline-offset: 2px;
 }
 
 .color-picker__thumb {
@@ -224,7 +216,7 @@
 
 .color-picker__hue:focus-visible,
 .color-picker__alpha:focus-visible {
-  @mixin focus-ring 2px;
+  outline-offset: 2px;
 }
 
 .color-picker__hue::-webkit-slider-thumb,
@@ -310,7 +302,7 @@
 }
 
 .color-picker__preset:focus-visible {
-  @mixin focus-ring 2px;
+  outline-offset: 2px;
 }
 
 .color-picker__preset[aria-pressed="true"] {

@@ -9,7 +9,7 @@ export const CARD_STACK_ROUTE = "?review-links";
 
 const link = (slug: string, title: string, meta: string): Html =>
   html`
-    <span class="text-sm text-muted">brv.ly/${slug}</span><h4 class="mt-1">${title}</h4><p
+    <span class="text-sm text-muted">brv.ly/${slug}</span><h4 class="cat-review-title">${title}</h4><p
       class="text-sm text-muted">${meta}</p>
   `;
 

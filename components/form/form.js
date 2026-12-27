@@ -64,7 +64,9 @@
  *
  * Save bar: form.form--savebar (Form({ saveBar })) shows its bar while
  * `data-dirty` (CSS), announces it once, and keeps it up with Save loading
- * while a swapped submit's request runs (`data-saving`).
+ * while a swapped submit's request runs (`data-saving`). Its Cancel link
+ * (`[data-form-savebar-cancel]`) clears the unsaved mark before it is
+ * followed, so leaving through it does not ask.
  *
  * Reset: a form reset (a reset button, form.reset(), a Modal with
  * resetOnClose) clears the touched marks, the messages and aria-invalid.
@@ -482,6 +484,15 @@
       if (byPerson(event, form)) markDirty(form);
     });
   }
+  // The save bar's Cancel link (saveBar: { cancelHref }) leaves the edits
+  // behind on purpose: no "leave the page?" prompt on the way out.
+  // (Capture: before anything that might stop the click on its way up.)
+  document.addEventListener("click", (event) => {
+    const form = event.target?.closest?.("[data-form-savebar-cancel]")?.closest("form[data-guard]");
+    if (!form) return;
+    delete form.dataset.dirty;
+    syncUnload();
+  }, true);
   document.addEventListener("reset", (event) => {
     if (!event.target?.matches?.("form[data-guard]")) return;
     resetAt.set(event.target, performance.now());

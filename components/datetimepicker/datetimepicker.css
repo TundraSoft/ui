@@ -44,7 +44,7 @@
   }
 
   &:focus-visible {
-    @mixin focus-ring 1px;
+    outline-offset: 1px;
   }
 
   &:disabled {
@@ -56,8 +56,4 @@
 
 .datetimepicker__clear {
   align-self: center;
-}
-
-.datetimepicker__clear[hidden] {
-  display: none;
 }

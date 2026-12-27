@@ -49,8 +49,13 @@
 }
 
 /* Invalid from the server (the class) or the validator (aria-invalid on
-   the input: a required pick missing, a dropped file refused). */
-.dropzone--invalid .dropzone__area,
+   the input: a required pick missing, a dropped file refused). Two rules:
+   a browser without :has() drops a whole list holding it. */
+.dropzone--invalid .dropzone__area {
+  border-color: var(--color-danger);
+  border-style: solid;
+}
+
 .dropzone__area:has(> .dropzone__input[aria-invalid="true"]) {
   border-color: var(--color-danger);
   border-style: solid;
@@ -234,6 +239,30 @@
   border-radius: var(--radius-full);
 }
 
+/* A pending upload row's bar has no value yet (indeterminate): a segment
+   travels along the track, as an indeterminate Progress does (the shared
+   progress-travel keyframes, styles/motion.css). The native bar's own
+   track is cleared so the travelling segment, painted on the element,
+   shows through it. */
+.dropzone__bar:indeterminate {
+  background-image: linear-gradient(var(--color-primary), var(--color-primary));
+  background-repeat: no-repeat;
+  background-size: 40% 100%;
+  animation: progress-travel calc(var(--duration-slow) * 5) var(--ease-in-out) infinite;
+}
+
+.dropzone__bar:indeterminate::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+.dropzone__bar:indeterminate::-moz-progress-bar {
+  background-color: transparent;
+}
+
+[dir="rtl"] .dropzone__bar:indeterminate {
+  animation-direction: reverse;
+}
+
 .dropzone__remove {
   flex: 0 0 auto;
   display: inline-flex;
@@ -253,7 +282,7 @@
   }
 
   &:focus-visible {
-    @mixin focus-ring 2px;
+    outline-offset: 2px;
   }
 }
 

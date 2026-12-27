@@ -113,12 +113,14 @@ history push needs.
     </aside>
     <div class="layout__backdrop" data-toggle-close="#nav"></div>
     <main class="layout__content" id="main-content">
-      <div class="page-header mb-6">
-        <div class="page-header__heading">
-          <h1 class="page-header__title">Dashboard</h1>
+      <div class="stack stack--lg">
+        <div class="page-header">
+          <div class="page-header__heading">
+            <h1 class="page-header__title">Dashboard</h1>
+          </div>
         </div>
+        <p>Page content goes here.</p>
       </div>
-      <p>Page content goes here.</p>
     </main>
   </div>
 </div>
@@ -331,41 +333,44 @@ const StatsFragment = template<Stats>(statsRow, "StatsFragment");
 
 const Dashboard = template<Record<never, never>>(
   () =>
-    html`${
-      PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard", subtitle: "The last 30 days." })
-    }<div id="stats" data-load data-action="/fragments/stats">${
-      SkeletonTable({ rows: 1, columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]] })
-    }</div>${
-      Grid({
-        items: [
-          GridCol({
-            span: 8,
-            content: Card({
-              title: "Revenue",
-              body: Chart({
-                id: "revenue",
-                type: "area",
-                series: [{ name: "Revenue", data: [12, 19, 14, 22, 28, 25, 31] }],
-                categories: ["Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"],
+    html`
+      <div
+        class="stack stack--lg">${PageHeader({
+          title: "Dashboard",
+          subtitle: "The last 30 days.",
+        })}<div><div id="stats" data-load data-action="/fragments/stats">${SkeletonTable({
+          rows: 1,
+          columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]],
+        })}</div>${Grid({
+          items: [
+            GridCol({
+              span: 8,
+              content: Card({
+                title: "Revenue",
+                body: Chart({
+                  id: "revenue",
+                  type: "area",
+                  series: [{ name: "Revenue", data: [12, 19, 14, 22, 28, 25, 31] }],
+                  categories: ["Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"],
+                }),
               }),
             }),
-          }),
-          GridCol({
-            span: 4,
-            content: Card({
-              title: "Activity",
-              body: Timeline({
-                items: [
-                  { title: "INV-2048 paid", meta: "2 hours ago", status: "done" },
-                  { title: "Reminder sent to Contoso", meta: "Yesterday", status: "done" },
-                  { title: "Quarter close", meta: "30 Sep", status: "pending" },
-                ],
+            GridCol({
+              span: 4,
+              content: Card({
+                title: "Activity",
+                body: Timeline({
+                  items: [
+                    { title: "INV-2048 paid", meta: "2 hours ago", status: "done" },
+                    { title: "Reminder sent to Contoso", meta: "Yesterday", status: "done" },
+                    { title: "Quarter close", meta: "30 Sep", status: "pending" },
+                  ],
+                }),
               }),
             }),
-          }),
-        ],
-      })
-    }`,
+          ],
+        })}</div></div>
+    `,
   "Dashboard",
 );
 
@@ -380,67 +385,70 @@ Charts follow the theme and the dark toggle automatically.
 ### Plain HTML
 
 ```html
-<div class="page-header mb-6">
-  <div class="page-header__heading">
-    <h1 class="page-header__title">Dashboard</h1>
-    <p class="page-header__subtitle">The last 30 days.</p>
-  </div>
-</div>
-
-<div class="grid">
-  <div class="col-4">
-    <div class="stat">
-    <span class="stat__label">Revenue (30d)</span><span class="stat__value">$48,200</span>
-    <span class="stat__trend"><span class="badge badge--success">+12.4%</span></span>
-  </div>
-  </div>
-  <div class="col-4">
-    <div class="stat"><span class="stat__label">Open invoices</span><span class="stat__value">12</span></div>
-  </div>
-  <div class="col-4">
-    <div class="stat stat--danger"><span class="stat__label">Overdue</span><span class="stat__value">3</span></div>
-  </div>
-</div>
-
-<div class="grid">
-  <div class="col-8">
-    <div class="card">
-      <div class="card__content">
-        <div class="card__header">
-          <div class="card__heading">
-            <div class="card__title">Revenue</div>
-          </div>
-        </div>
-        <div class="card__body">
-          <div class="chart" id="revenue" data-chart-type="area"
-            data-chart='{"chart":{"type":"area","height":240},"series":[{"name":"Revenue","data":[12,19,14,22,28,25,31]}],"xaxis":{"categories":["Mar","Apr","May","Jun","Jul","Aug","Sep"]}}'></div>
-        </div>
-      </div>
+<div class="stack stack--lg">
+  <div class="page-header">
+    <div class="page-header__heading">
+      <h1 class="page-header__title">Dashboard</h1>
+      <p class="page-header__subtitle">The last 30 days.</p>
     </div>
   </div>
-  <div class="col-4">
-    <div class="card">
-      <div class="card__content">
-        <div class="card__header">
-          <div class="card__heading">
-            <div class="card__title">Activity</div>
+  <div>
+    <div class="grid">
+      <div class="col-4">
+        <div class="stat">
+        <span class="stat__label">Revenue (30d)</span><span class="stat__value">$48,200</span>
+        <span class="stat__trend"><span class="badge badge--success">+12.4%</span></span>
+      </div>
+      </div>
+      <div class="col-4">
+        <div class="stat"><span class="stat__label">Open invoices</span><span class="stat__value">12</span></div>
+      </div>
+      <div class="col-4">
+        <div class="stat stat--danger"><span class="stat__label">Overdue</span><span class="stat__value">3</span></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="col-8">
+        <div class="card">
+          <div class="card__content">
+            <div class="card__header">
+              <div class="card__heading">
+                <div class="card__title">Revenue</div>
+              </div>
+            </div>
+            <div class="card__body">
+              <div class="chart" id="revenue" data-chart-type="area"
+                data-chart='{"chart":{"type":"area","height":240},"series":[{"name":"Revenue","data":[12,19,14,22,28,25,31]}],"xaxis":{"categories":["Mar","Apr","May","Jun","Jul","Aug","Sep"]}}'></div>
+            </div>
           </div>
         </div>
-        <div class="card__body">
-          <ol class="timeline">
-            <li class="timeline__item timeline__item--done">
-              <span
-                class="timeline__rail"><span class="timeline__marker"><svg …>…</svg></span><span class="timeline__line"></span></span>
-              <span
-                class="timeline__body"><span class="timeline__title">INV-2048 paid</span><span class="timeline__meta">2 hours ago</span></span>
-            </li>
-            <li class="timeline__item timeline__item--pending">
-              <span
-                class="timeline__rail"><span class="timeline__marker"></span><span class="timeline__line"></span></span>
-              <span
-                class="timeline__body"><span class="timeline__title">Quarter close</span><span class="timeline__meta">30 Sep</span></span>
-            </li>
-          </ol>
+      </div>
+      <div class="col-4">
+        <div class="card">
+          <div class="card__content">
+            <div class="card__header">
+              <div class="card__heading">
+                <div class="card__title">Activity</div>
+              </div>
+            </div>
+            <div class="card__body">
+              <ol class="timeline">
+                <li class="timeline__item timeline__item--done">
+                  <span
+                    class="timeline__rail"><span class="timeline__marker"><svg …>…</svg></span><span class="timeline__line"></span></span>
+                  <span
+                    class="timeline__body"><span class="timeline__title">INV-2048 paid</span><span class="timeline__meta">2 hours ago</span></span>
+                </li>
+                <li class="timeline__item timeline__item--pending">
+                  <span
+                    class="timeline__rail"><span class="timeline__marker"></span><span class="timeline__line"></span></span>
+                  <span
+                    class="timeline__body"><span class="timeline__title">Quarter close</span><span class="timeline__meta">30 Sep</span></span>
+                </li>
+              </ol>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -551,13 +559,12 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
 type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 const InvoicesPage = template<InvoicesData>(
   (d) =>
-    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`${
+    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`<div class="stack stack--lg">${
       PageHeader({
-        attrs: { class: "mb-6" },
         title: "Invoices",
         actions: Button({ label: "New invoice", href: "/invoices/new" }),
       })
-    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}`,
+    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}</div>`,
   "InvoicesPage",
 );
 

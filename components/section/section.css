@@ -17,6 +17,11 @@
  * every width — on a phone too.
  */
 .section {
+  /* --section-backdrop (a theme knob, default none): an image layer — a
+     gradient, a glow — over the ground colour, which stays the plain
+     colour the inverse tones are mixed against. A plain section has no
+     ground, so there the backdrop alone shows. */
+  background-image: var(--section-backdrop, none);
   --section-padding-block: clamp(var(--space-8), 8vw, var(--space-12));
   --section-max-width: var(--container-max-width);
   --section-gutter: var(--space-4);
@@ -205,7 +210,7 @@ h6.section__title {
 .section--sunken,
 .section--accent,
 .section--inverse {
-  background: var(--section-ground);
+  background-color: var(--section-ground);
 }
 
 .section--sunken > .section__inner,

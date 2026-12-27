@@ -24,10 +24,17 @@
 }
 
 /* Bleed: no column padding or gap — each section is a full-width band
-   that sets its own inner container. */
+   that sets its own inner container. The footer too: no padding and no
+   rule, so a footer band (a SiteFooter with its own ground) spans the
+   viewport and sets its own inner container. */
 .layout--bleed .layout__content {
   padding: 0;
   gap: 0;
+}
+
+.layout--bleed .layout__footer {
+  --layout-footer-padding: 0;
+  border-top: none;
 }
 
 /* Fluid on very wide screens: keep text runs readable by capping the

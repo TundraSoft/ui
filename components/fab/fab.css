@@ -45,10 +45,6 @@
     }
   }
 
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
-
   &:active:where(:not(:disabled, [aria-disabled="true"])) {
     transform: scale(0.96);
   }

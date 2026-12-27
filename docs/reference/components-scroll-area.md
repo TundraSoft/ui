@@ -22,7 +22,7 @@ overflows it is a tab stop with a name (shared/js/scroll.js), so the
 keyboard can reach and scroll it even when it holds nothing focusable;
 an area that fits is no stop. The kit's other scroll boxes (CodeBlock,
 DiffView, Prose code) follow the same rule. For a box a person must
-scroll, use this rather than the `.overflow-auto` utility.
+scroll, use this rather than a bare `overflow: auto`.
 
 ## Types
 

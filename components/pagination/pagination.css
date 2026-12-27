@@ -125,3 +125,11 @@
     color: HighlightText;
   }
 }
+
+/* A touch screen: 44px page links (--control-height-lg-base). */
+@media (pointer: coarse) {
+  .pagination__link {
+    min-width: var(--control-height-lg-base);
+    height: var(--control-height-lg-base);
+  }
+}

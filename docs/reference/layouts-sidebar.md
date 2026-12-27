@@ -75,7 +75,7 @@ SidebarLayout({
     items: [{ label: "Dashboard", href: "/", active: true }, { label: "Invoices", href: "/invoices" }],
   }),
   content: html`
-    ${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>…</p>
+    <div class="stack stack--lg">${PageHeader({ title: "Dashboard" })}<p>…</p></div>
   `,
 })
 ```
@@ -125,12 +125,14 @@ SidebarLayout({
     </aside>
     <div class="layout__backdrop" data-toggle-close="#nav"></div>
     <main class="layout__content" id="main-content">
-      <div class="page-header mb-6">
-        <div class="page-header__heading">
-          <h1 class="page-header__title">Dashboard</h1>
+      <div class="stack stack--lg">
+        <div class="page-header">
+          <div class="page-header__heading">
+            <h1 class="page-header__title">Dashboard</h1>
+          </div>
         </div>
+        <p>…</p>
       </div>
-      <p>…</p>
     </main>
   </div>
 </div>

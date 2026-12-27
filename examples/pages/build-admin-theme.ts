@@ -321,7 +321,7 @@ function adminPage(opts: PageOpts) {
           width: "boxed",
           content: html`
             ${PageHeader({
-              attrs: { class: "mb-6" },
+              attrs: { class: "admin-page-header" },
               title: opts.title,
               actions: html`
                 ${opts.actions ?? ""}${Button({
@@ -1541,7 +1541,7 @@ const projectsContent = html`
             body: html`
               <div class="project-card__header">${Icon("folder", { size: 20 })}${statusBadge(
                 project.status,
-              )}</div><h3 class="mt-2">${project.name}</h3><p
+              )}</div><h3 class="project-card__title">${project.name}</h3><p
                 class="text-muted text-sm"
               >
                 ${project.desc}
@@ -1908,13 +1908,13 @@ const teamContent = html`
             <div
               class="team-card"
             >
-              ${Avatar({ initials: initials(member.name), size: "lg" })}<h3 class="mt-3">${member
+              ${Avatar({ initials: initials(member.name), size: "lg" })}<h3 class="team-card__name">${member
                 .name}</h3>
               <p class="text-muted text-sm">${member.role}</p>
               <div class="team-card__meta">${Icon("mail", {
                 size: 14,
               })}<span class="text-muted text-xs">${member.email}</span></div>
-              <div class="mt-3">${statusBadge(
+              <div class="team-card__status">${statusBadge(
                 member.status,
               )}</div>${Popover({
                 id: `member-${member.id}`,

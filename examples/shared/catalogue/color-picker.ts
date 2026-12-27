@@ -47,7 +47,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             value: "#8b5cf6",
             inline: true,
             presets,
-            attrs: { class: "mt-1" },
+            attrs: { class: "cat-field-picker" },
           }),
         }),
       ),

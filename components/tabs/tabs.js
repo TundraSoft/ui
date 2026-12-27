@@ -14,6 +14,10 @@
  * copy of the strip painted in the selected style (shared/js/clip.js) is
  * clipped to the selected tab. The clip slides on a click and jumps on the
  * arrow keys, Home / End and a resize.
+ *
+ * A horizontal strip longer than its box scrolls sideways with no
+ * scrollbar; the end that hides more tabs fades (`data-more-start` /
+ * `data-more-end`, shared/js/scroll.js), so a mouse user sees there is more.
  */
 (() => {
   const disabled = (tab) => tab.getAttribute("aria-disabled") === "true";
@@ -121,6 +125,7 @@
   // scrolled strip still lines up.
   function place(list) {
     if (!list?.classList.contains("tabs__list")) return;
+    edges(list);
     // A list rendered vertical says so in aria-orientation; where the
     // stylesheet lays it out as a row (below 768px) the attribute, and with
     // it the keys a screen reader announces, follows the layout.
@@ -146,6 +151,17 @@
     clip(list, tab);
   }
 
+  /**
+   * A strip longer than its box fades the end that holds more tabs
+   * (`data-more-start` / `data-more-end`, uiScroll.edges; tabs.css). A list
+   * standing vertical (from 768px) never scrolls sideways: no fade.
+   */
+  function edges(list) {
+    if (!vertical(list)) return globalThis.uiScroll?.edges(list);
+    list.removeAttribute("data-more-start");
+    list.removeAttribute("data-more-end");
+  }
+
   /** The clip copy (`.tabs--clip`): built from the real tabs, clipped to the selected one. */
   function clip(list, tab) {
     if (!list.parentElement?.classList.contains("tabs--clip") || !globalThis.uiClip) return;
@@ -168,6 +184,9 @@
     if (t.left < l.left + pad) list.scrollLeft -= l.left + pad - t.left;
     else if (t.right > l.right - pad) list.scrollLeft += t.right - (l.right - pad);
   }
+
+  // Scrolling the strip moves the fade with it.
+  globalThis.uiScroll?.track(".tabs__list", { min: 64 });
 
   const watched = new WeakSet();
   const observer = new ResizeObserver((entries) =>

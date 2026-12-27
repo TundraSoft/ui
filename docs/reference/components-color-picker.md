@@ -61,6 +61,8 @@ The words a `ColorPicker` prints of its own (all of them for screen readers and 
 | `presets` | `string[]` |  | Swatches under the picker, any parseable colour each. |
 | `inline` | `boolean` |  | Draw the panel in the flow, always open, with no trigger. |
 | `ariaLabel` | `string` |  | Accessible name of the trigger and the panel. @default `labels.label`, "Colour" |
+| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`): the trigger and the no-script native input take it as `aria-labelledby`, which wins over `ariaLabel`. |
+| `describedBy` | `string` |  | Id(s) of the text that describes the field (a `FormField`'s help or error): `aria-describedby` on the trigger and the native input. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ColorPickerLabels}). |
 | `disabled` | `boolean` |  |  |
 | `size` | `InputSize` |  | The trigger's height and type, as `Input({ size })`. @default "md" |
@@ -93,7 +95,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="brand-native">Brand colour</label>
+  <label class="form-field__label" for="brand-native" id="brand-native-label">Brand colour</label>
   <div class="color-picker" data-color-picker="" data-color="#3b82f6" data-format="hex" data-label-area-value="Saturation {s}%, brightness {b}%">
     <input type="color" class="color-picker__native" id="brand-native" name="brand" value="#3b82f6" aria-label="Colour">
     <div class="color-picker__ui">

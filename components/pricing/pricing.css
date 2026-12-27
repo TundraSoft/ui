@@ -71,6 +71,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  /* Where subgrid is missing, a theme can give every head one height so
+     the prices start level across a row. */
+  min-height: var(--pricing-head-min-height, auto);
 }
 
 /* The plan's name is the card's title: a step under the price, not body
@@ -119,6 +122,19 @@
   display: none;
 }
 
+/* What the year costs (`toggle.billedYearly`): only while Yearly is picked. */
+.pricing__billed {
+  /* Close under the price it qualifies, not a full step away. */
+  margin: calc(var(--space-2) - var(--space-5)) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing[data-billing="monthly"] .pricing__billed {
+  display: none;
+}
+
 /* A numeric plan prints its price once, as a RollingNumber pricing.js
    rolls between the periods; the two static prices beside it are for a
    page without the script. */
@@ -138,6 +154,10 @@
 
   .pricing .pricing__price--live {
     display: none;
+  }
+
+  .pricing[data-billing] .pricing__billed {
+    display: block;
   }
 
   .pricing__price[data-period="yearly"]::after {
@@ -319,6 +339,53 @@
 
   .pricing--4 .pricing__plan--recommended {
     translate: 0 calc(-1 * var(--space-2));
+  }
+}
+
+/* Side by side, a plan's parts line up with its neighbours': each plan is
+   a subgrid over six shared rows (head, price, the yearly line, seats,
+   features, action), so the prices start level however the descriptions
+   wrap. Rows a plan does not use are empty, and the space between parts is
+   a margin on the part, so an empty row takes none. A browser without
+   subgrid keeps the column above (`--pricing-head-min-height` evens the
+   heads there). */
+@supports (grid-template-rows: subgrid) {
+  @media screen and (min-width: 768px) {
+    .pricing__plan {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 6;
+      row-gap: 0;
+    }
+
+    .pricing__plan > .pricing__head {
+      grid-row: 1;
+    }
+
+    .pricing__plan > .pricing__amount {
+      grid-row: 2;
+      margin-block-start: var(--space-5);
+    }
+
+    .pricing__plan > .pricing__billed {
+      grid-row: 3;
+      margin-block-start: var(--space-2);
+    }
+
+    .pricing__plan > .pricing__seats {
+      grid-row: 4;
+      margin-block-start: var(--space-5);
+    }
+
+    .pricing__plan > .pricing__features {
+      grid-row: 5;
+      margin-block-start: var(--space-5);
+    }
+
+    .pricing__plan > .pricing__action {
+      grid-row: 6;
+      margin-block-start: var(--space-5);
+    }
   }
 }
 

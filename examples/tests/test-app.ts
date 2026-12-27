@@ -980,6 +980,99 @@ for (
   await page.close();
 }
 
+/* -------------------------------- round 5: the unlock sequence and lock screen */
+{
+  // A sign-in page in AuthLayout({ sequence }): a wrong password is a real
+  // 422 swapped in (data-swap-status), the frame refuses with focus on the
+  // field; the right one is a 200 with UnlockOpen({ next }), the doors open
+  // and the page moves on to the next URL.
+  const page = await open("/auth/unlock", 1280, [422]);
+  const frame = () =>
+    page.evaluate(() => ({
+      state: document.getElementById("auth-unlock")?.getAttribute("data-unlock"),
+      focus: document.activeElement?.id ?? "",
+      error: document.querySelector("#auth-unlock .form-field__error")?.textContent?.trim() ?? "",
+    }));
+  await page.type("#auth-unlock-form-password", "wrong");
+  await page.keyboard.press("Enter");
+  await waitForSwaps(page, 1, "unlock 422");
+  await pause(900);
+  const refused = await frame();
+  ok(
+    refused.state === "error" && refused.focus === "auth-unlock-form-password" && refused.error !== "" &&
+      await stillSamePage(page),
+    `unlock: a 422 did not refuse in place with focus on the password (${JSON.stringify(refused)})`,
+  );
+  // The states the frame passed through, kept across the navigation.
+  await page.evaluate(() => {
+    for (const t of ["unlock:state", "unlock:open"]) {
+      document.addEventListener(t, (e) => {
+        const d = (e as CustomEvent).detail;
+        const log = sessionStorage.getItem("unlock-log") ?? "";
+        sessionStorage.setItem("unlock-log", `${log}${t === "unlock:open" ? `open→${d.next}` : d.state},`);
+      });
+    }
+  });
+  await page.type("#auth-unlock-form-password", "letmein");
+  await Promise.all([page.waitForNavigation({ timeout: 8000 }).catch(() => null), page.keyboard.press("Enter")]);
+  const log = await page.evaluate(() => sessionStorage.getItem("unlock-log"));
+  ok(
+    new URL(page.url()).pathname === "/auth/welcome" && log === `verifying,open,open→${base}/auth/welcome,`,
+    `unlock: a 200 did not open the doors and then load the next page (${log}, at ${page.url()})`,
+  );
+  await page.close();
+
+  // Without the script the same form posts and the route redirects (PRG).
+  const plain = await browser.newPage();
+  await plain.setJavaScriptEnabled(false);
+  await plain.goto(`${base}/auth/unlock`, { waitUntil: "networkidle0" });
+  await plain.type("#auth-unlock-form-password", "letmein");
+  await Promise.all([plain.waitForNavigation({ timeout: 8000 }), plain.keyboard.press("Enter")]);
+  ok(new URL(plain.url()).pathname === "/auth/welcome", `unlock: the no-JS post did not redirect (${plain.url()})`);
+  await plain.close();
+
+  // The catalogue's lock screen over a real rAPId round trip: Lock now tells
+  // the server, a 422 keeps it locked, a 200 unlocks, and what was typed on
+  // the page is still there.
+  const before = Number(await (await fetch(`${base}/fragments/lock`)).text());
+  const lp = await open("/components/feedback", 1280, [422]);
+  await lp.type("#cat-lock-draft", "unsent words");
+  await lp.$eval('[data-lock-now="#cat-lock-idle"]', (b) => (b as HTMLElement).click());
+  await pause(500);
+  const locked = () =>
+    lp.evaluate(() => ({
+      modal: document.getElementById("cat-lock-idle")!.matches(":modal"),
+      state: document.querySelector("#cat-lock-idle [data-unlock]")!.getAttribute("data-unlock"),
+      focus: document.activeElement?.id ?? "",
+    }));
+  let l = await locked();
+  ok(l.modal && l.focus === "cat-lockidle-form-password", `lock screen: Lock now did not lock (${JSON.stringify(l)})`);
+  await pause(300);
+  const told = Number(await (await fetch(`${base}/fragments/lock`)).text());
+  ok(told === before + 1, `lock screen: the server was not told about the lock (${before} → ${told})`);
+  const n = await swaps(lp);
+  await lp.type("#cat-lockidle-form-password", "wrong");
+  await lp.keyboard.press("Enter");
+  await waitForSwaps(lp, n + 1, "lock screen 422");
+  await pause(900);
+  l = await locked();
+  ok(
+    l.modal && l.state === "error" && l.focus === "cat-lockidle-form-password",
+    `lock screen: a 422 did not keep it locked (${JSON.stringify(l)})`,
+  );
+  await lp.type("#cat-lockidle-form-password", "letmein");
+  await lp.keyboard.press("Enter");
+  await waitForSwaps(lp, n + 2, "lock screen 200");
+  await pause(2200);
+  l = await locked();
+  const draft = await lp.$eval("#cat-lock-draft", (i) => (i as HTMLInputElement).value);
+  ok(
+    !l.modal && draft === "unsent words" && await stillSamePage(lp),
+    `lock screen: a 200 did not unlock in place with the page's input intact (${JSON.stringify({ ...l, draft })})`,
+  );
+  await lp.close();
+}
+
 /* --------------------------------------------------------------- forms */
 {
   const page = await open("/forms");

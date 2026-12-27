@@ -18,6 +18,15 @@ export type FieldA11y = {
   invalid: boolean;
   /** The field is required (`FormField({ required })`): put `required` on the control too. */
   required: boolean;
+  /**
+   * Id of the field's visible `<label>` (`<id>-label`), when it has one.
+   * The `<label for>` names the control a script builds (a Select's
+   * button, a picker's trigger); a control whose no-script native field
+   * is another element (`Select`, `TimePicker`, the date, month and
+   * date-time pickers) puts this on that field's `aria-labelledby`, so a
+   * page without the script still names it.
+   */
+  labelId?: string;
 };
 
 /** The words a `FormField` or `FormFieldset` prints of its own. */
@@ -84,8 +93,9 @@ export function FormField(props: FormFieldProps): Html {
   const id = props.id ?? "";
   const ref = (suffix: string) => (id ? `${id}-${suffix}` : undefined);
   const describedBy = props.error ? ref("error") : props.help ? ref("help") : undefined;
+  const labelId = props.label ? ref("label") : undefined;
   const control = typeof props.control === "function"
-    ? props.control({ id, describedBy, invalid: Boolean(props.error), required: Boolean(props.required) })
+    ? props.control({ id, describedBy, invalid: Boolean(props.error), required: Boolean(props.required), labelId })
     : props.control;
 
   return html`<div${
@@ -98,7 +108,7 @@ export function FormField(props: FormFieldProps): Html {
   }>${
     props.label &&
     html`
-      <label class="form-field__label" ${renderAttrs({ for: id || undefined })}>${props.label}${marker(
+      <label class="form-field__label" ${renderAttrs({ for: id || undefined, id: labelId })}>${props.label}${marker(
         props,
         l,
       )}</label>

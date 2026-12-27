@@ -56,10 +56,6 @@
   &:hover .wizard__step-label {
     text-decoration: underline;
   }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
 }
 
 .wizard__step-index {

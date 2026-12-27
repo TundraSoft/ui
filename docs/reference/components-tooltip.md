@@ -134,7 +134,7 @@ html`<span class="cluster">${Button({ label: "Delete", variant: "danger", disabl
 
 Classes defined by `components/tooltip/tooltip.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.info-tip`, `.info-tip__button`, `.js`, `.tooltip`, `.tooltip--bottom`, `.tooltip--end`, `.tooltip--start`, `.tooltip__content`, `.tooltip__content--shared`
+`.info-tip`, `.info-tip__button`, `.js`, `.tooltip`, `.tooltip--bottom`, `.tooltip--end`, `.tooltip--start`, `.tooltip__content`
 
 ## Behaviour
 

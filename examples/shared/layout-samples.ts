@@ -93,7 +93,6 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
       footer,
       content: html`${
         PageHeader({
-          attrs: { class: "mb-6" },
           title: "Stacked",
           subtitle: "Header → content → footer. Boxed at 1400px.",
         })
@@ -114,13 +113,12 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
         }),
       }),
       footer,
-      content: html`${
+      content: html`<div class="stack stack--lg">${
         PageHeader({
-          attrs: { class: "mb-6" },
           title: "Sidebar",
           subtitle: "Drawer below 992px, collapsible rail above.",
         })
-      }${
+      }<div>${
         Grid({
           items: ["Revenue", "Users", "Latency", "Errors"].map((l, i) =>
             GridCol({
@@ -136,7 +134,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
             })
           ),
         })
-      }<br>${cards(4, 6)}`,
+      }<br>${cards(4, 6)}</div></div>`,
     }),
 
     rail: RailLayout({
@@ -151,13 +149,12 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
       ],
       tabBar: { labels: true },
       end: html`<a class="layout__rail-link" href="#" aria-label="Account">${Icon("user", { size: 20 })}</a>`,
-      content: html`${
+      content: html`<div class="stack stack--lg">${
         PageHeader({
-          attrs: { class: "mb-6" },
           title: "Rail",
           subtitle: "Icon rail; on phones a labelled tab bar whose last tab, More, opens a sheet with the rest.",
         })
-      }${cards(6)}`,
+      }${cards(6)}</div>`,
     }),
 
     split: SplitLayout({
@@ -168,14 +165,13 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
           items: Array.from({ length: 12 }, (_, i) => ({ label: `Conversation ${i + 1}`, href: "#", active: i === 0 })),
         })
       }</div>`,
-      content: html`${
+      content: html`<div class="stack stack--lg">${
         PageHeader({
-          attrs: { class: "mb-6" },
           title: "Split",
           subtitle: "Master/detail; one pane at a time on phones.",
           actions: Button({ label: "Back to list", variant: "outline", size: "sm", href: hrefs.page("split") }),
         })
-      }${cards(3, 12)}`,
+      }${cards(3, 12)}</div>`,
     }),
 
     article: ArticleLayout({
@@ -265,7 +261,6 @@ export function layoutIndex(hrefs: LayoutHrefs = staticHrefs): Html {
     footer,
     content: html`${
       PageHeader({
-        attrs: { class: "mb-6" },
         title: "Layouts",
         subtitle: "Eight frames, each defined at every viewport band.",
       })

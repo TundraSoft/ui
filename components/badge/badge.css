@@ -22,35 +22,8 @@
   background: currentColor;
 }
 
-.badge--accent {
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
-}
-
 .badge--neutral {
-  background: var(--color-surface-sunken);
   border-color: var(--color-border);
-  color: var(--color-text-muted);
-}
-
-.badge--success {
-  background: var(--color-success-soft);
-  color: var(--color-success-soft-text);
-}
-
-.badge--warning {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-soft-text);
-}
-
-.badge--danger {
-  background: var(--color-danger-soft);
-  color: var(--color-danger-soft-text);
-}
-
-.badge--info {
-  background: var(--color-info-soft);
-  color: var(--color-info-soft-text);
 }
 
 /* Sizes: a dense row, and beside a heading. */
@@ -70,7 +43,6 @@
   padding: 1px var(--space-2);
   font-family: var(--font-family-mono);
   font-size: var(--font-size-2xs);
-  color: var(--color-text-muted);
 }
 
 /* Count: the kit's one count pill (Count()). Every count beside a label
@@ -96,26 +68,33 @@
   white-space: nowrap;
 }
 
+/* Tones, one list for both pills. They follow .count, whose base sets the
+   same two properties. */
+.badge--accent,
 .count--accent {
   background: var(--color-accent);
   color: var(--color-accent-contrast);
 }
 
+.badge--success,
 .count--success {
   background: var(--color-success-soft);
   color: var(--color-success-soft-text);
 }
 
+.badge--warning,
 .count--warning {
   background: var(--color-warning-soft);
   color: var(--color-warning-soft-text);
 }
 
+.badge--danger,
 .count--danger {
   background: var(--color-danger-soft);
   color: var(--color-danger-soft-text);
 }
 
+.badge--info,
 .count--info {
   background: var(--color-info-soft);
   color: var(--color-info-soft-text);
@@ -172,7 +151,7 @@
   }
 
   &:focus-visible {
-    @mixin focus-ring 1px;
+    outline-offset: 1px;
   }
   transition: scale var(--duration-fast) var(--ease-out);
 

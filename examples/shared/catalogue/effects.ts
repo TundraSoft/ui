@@ -115,18 +115,20 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         'shimmer — a soft light crosses muted text while something works (#cat-fx-shimmer) · "busy": only while a region around it is aria-busy (#cat-fx-shimmer-busy, busy; #cat-fx-shimmer-idle, done)',
         html`
           <div class="stack stack--sm">
-            <p class="m-0"><span id="cat-fx-shimmer" ${renderAttrs(effectAttrs({ shimmer: true }))}>Thinking…</span></p>
+            <p class="cat-fx-sample"><span id="cat-fx-shimmer" ${renderAttrs(
+              effectAttrs({ shimmer: true }),
+            )}>Thinking…</span></p>
             <div aria-busy="true" aria-live="polite">
-              <p class="m-0"><span id="cat-fx-shimmer-busy" ${renderAttrs(
+              <p class="cat-fx-sample"><span id="cat-fx-shimmer-busy" ${renderAttrs(
                 effectAttrs({ shimmer: "busy" }),
               )}>Uploading 3 files</span></p>
             </div>
             <div aria-live="polite">
-              <p class="m-0"><span id="cat-fx-shimmer-idle" ${renderAttrs(
+              <p class="cat-fx-sample"><span id="cat-fx-shimmer-idle" ${renderAttrs(
                 effectAttrs({ shimmer: "busy" }),
               )}>Uploaded 3 files</span></p>
             </div>
-            <p class="m-0 text-semibold"><span ${renderAttrs(
+            <p class="text-semibold"><span ${renderAttrs(
               effectAttrs({ shimmer: true }),
             )}>Building your report</span></p>
           </div>
@@ -230,9 +232,9 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         'decode — the heading scrambles and settles left to right when it scrolls into view; "hover" plays it again on pointer entry (#cat-fx-decode)',
         html`
           <div class="stack stack--sm"
-            id="cat-fx-decode"><h3 class="m-0" ${renderAttrs(
+            id="cat-fx-decode"><h3 class="cat-fx-sample" ${renderAttrs(
               effectAttrs({ decode: "hover" }),
-            )}>Ship faster with fewer meetings</h3><p class="m-0 text-muted" ${renderAttrs(
+            )}>Ship faster with fewer meetings</h3><p class="text-muted" ${renderAttrs(
               effectAttrs({ decode: true }),
             )}>Status: all systems operational</p>${Button({
               label: "Replay",

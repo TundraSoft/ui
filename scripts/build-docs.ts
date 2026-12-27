@@ -17,6 +17,7 @@ import { render } from "@tundralibs/rapid/ui";
 import { usage } from "../examples/docs/usage.ts";
 import { prettyHtml } from "../examples/docs/pretty-html.ts";
 import { usageSnippets } from "../examples/docs/snippets.ts";
+import { cssHooks, SHARED_CSS, sharedHooks } from "../examples/docs/css-hooks.ts";
 
 type TsType = { repr?: string; kind?: string; value?: unknown };
 type JsDocTag = { kind: string; doc?: string; value?: string };
@@ -131,16 +132,7 @@ function propsTable(props: Prop[]): string {
   return ["| Prop | Type | Required | Description |", "| --- | --- | --- | --- |", ...rows].join("\n");
 }
 
-/** CSS class hooks: every class selector the stylesheet defines. */
 const snippets = await usageSnippets();
-
-async function cssHooks(path: string): Promise<string[]> {
-  if (!(await pathExists(path))) return [];
-  const css = await readTextFile(path);
-  const out = new Set<string>();
-  for (const m of css.matchAll(/(?:^|[\s,>+~(])\.([a-z][a-z0-9_-]*)/gm)) out.add(m[1]);
-  return [...out].sort();
-}
 
 /** Behaviour hooks: data-* attributes and custom events the script reads or fires. */
 async function jsHooks(path: string): Promise<{ attrs: string[]; events: string[] }> {
@@ -290,12 +282,17 @@ for (const m of modules) {
     }
   }
   if (m.css) {
-    const hooks = await cssHooks(m.css);
+    const own = await cssHooks(m.css);
+    const shared = m.group === "components" ? (await sharedHooks(m.id)).filter((h) => !own.includes(h)) : [];
+    const hooks = [...own, ...shared].sort();
     if (hooks.length) {
+      const where = shared.length
+        ? `\`${m.css}\` and, for the looks it shares with other components, \`${SHARED_CSS}\``
+        : `\`${m.css}\``;
       L.push(
         "## CSS hooks",
         "",
-        `Classes defined by \`${m.css}\` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):`,
+        `Classes defined by ${where} — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):`,
         "",
       );
       L.push(hooks.map((h) => code(`.${h}`)).join(", "), "");

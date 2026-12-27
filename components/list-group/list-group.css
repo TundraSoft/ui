@@ -72,6 +72,57 @@ button.list-group__item:focus-visible {
   z-index: 1;
 }
 
+/* A link row with actions: the label's link stretches over the whole row
+   (its ::after), the actions sit above it. The row keeps the link row's
+   hover; the focus ring is drawn round the row, on the ::after. */
+.list-group__item--stretched {
+  position: relative;
+}
+
+.list-group__item--stretched:hover:where(:not(.list-group__item--active, .list-group__item--disabled)) {
+  background: var(--color-surface-alt);
+}
+
+.list-group__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: none;
+  cursor: pointer;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    @mixin focus-ring -2px;
+  }
+
+  &:disabled,
+  &:not([href]):is(a) {
+    cursor: not-allowed;
+  }
+}
+
+.list-group__actions {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Active: the navigation components' current look (styles/mixins.css). */
 .list-group__item--active {
   @mixin nav-current;
@@ -112,6 +163,7 @@ button.list-group__item:focus-visible {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-normal);
   color: var(--color-text-muted);
+  text-wrap-style: pretty;
 }
 
 .list-group__meta {

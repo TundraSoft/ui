@@ -64,6 +64,7 @@ danger frame) and `required`. Pass them straight through:
 | `describedBy` | `string` |  | Put this on the control's `aria-describedby` — the error or help id. |
 | `invalid` | `boolean` | yes |  |
 | `required` | `boolean` | yes | The field is required (`FormField({ required })`): put `required` on the control too. |
+| `labelId` | `string` |  | Id of the field's visible `<label>` (`<id>-label`), when it has one. The `<label for>` names the control a script builds (a Select's button, a picker's trigger); a control whose no-script native field is another element (`Select`, `TimePicker`, the date, month and date-time pickers) puts this on that field's `aria-labelledby`, so a page without the script still names it. |
 
 ### `FormFieldLabels`
 
@@ -144,7 +145,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="email">
+  <label class="form-field__label" for="email" id="email-label">
     Email
     <span class="form-field__required" aria-hidden="true">*</span>
   </label>
@@ -167,7 +168,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="email">
+  <label class="form-field__label" for="email" id="email-label">
     Email
     <span class="form-field__required" aria-hidden="true">*</span>
   </label>
@@ -192,7 +193,7 @@ FormField({
 
 ```html
 <div class="form-field form-field--horizontal">
-  <label class="form-field__label" for="company">
+  <label class="form-field__label" for="company" id="company-label">
     Company
     <span class="form-field__optional">(optional)</span>
   </label>
@@ -228,15 +229,15 @@ FormFieldset({
   <div class="form-fieldset__content">
     <div class="form-grid">
       <div class="form-field">
-        <label class="form-field__label" for="street">Street</label>
+        <label class="form-field__label" for="street" id="street-label">Street</label>
         <input type="text" class="input" id="street" name="street">
       </div>
       <div class="form-field form-grid__col-6">
-        <label class="form-field__label" for="city">City</label>
+        <label class="form-field__label" for="city" id="city-label">City</label>
         <input type="text" class="input" id="city" name="city">
       </div>
       <div class="form-field form-grid__col-6">
-        <label class="form-field__label" for="zip">Postcode</label>
+        <label class="form-field__label" for="zip" id="zip-label">Postcode</label>
         <input type="text" class="input" id="zip" name="zip">
       </div>
     </div>
@@ -274,11 +275,11 @@ html`
 ```html
 <div class="form-grid">
   <div class="form-field form-grid__col-6">
-    <label class="form-field__label" for="first">First name</label>
+    <label class="form-field__label" for="first" id="first-label">First name</label>
     <input type="text" class="input" id="first" name="first">
   </div>
   <div class="form-field form-grid__col-6">
-    <label class="form-field__label" for="last">Last name</label>
+    <label class="form-field__label" for="last" id="last-label">Last name</label>
     <input type="text" class="input" id="last" name="last">
   </div>
 </div>

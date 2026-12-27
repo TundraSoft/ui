@@ -1,0 +1,70 @@
+/* LockScreen: a modal <dialog> the size of the viewport holding an
+   UnlockSequence. The frame paints the cover (its ground, or the closed
+   doors), so the dialog and its backdrop paint nothing: as the doors part,
+   the page shows through. Closing fades the dialog out (uiDialog). */
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.lock-screen::backdrop {
+  background: none;
+}
+
+.lock-screen.is-closing {
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+.lock-screen .unlock {
+  min-height: 100%;
+}
+
+.lock-screen__who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-end: var(--space-5);
+  text-align: center;
+}
+
+.lock-screen__who .avatar {
+  margin-block-end: var(--space-2);
+}
+
+.lock-screen__title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+}
+
+.lock-screen__name {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.lock-screen__detail,
+.lock-screen__text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.lock-screen__text {
+  margin-block-start: var(--space-2);
+}
+
+.lock-screen__signout {
+  display: flex;
+  justify-content: center;
+}

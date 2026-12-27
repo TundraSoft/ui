@@ -3,29 +3,14 @@
   width: 100%;
   height: var(--control-height-md);
   padding-inline: var(--space-3);
-  @mixin control-frame;
   color: var(--color-text);
   font-family: inherit;
   font-size: var(--font-size-base);
-  box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.04);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .input::placeholder {
   color: var(--color-text-subtle);
-}
-
-.input:focus-visible {
-  @mixin focus-ring 1px;
-  border-color: var(--color-primary);
-}
-
-.input:disabled {
-  background: var(--color-surface-sunken);
-  border-color: var(--color-border);
-  color: var(--color-disabled-text);
-  box-shadow: none;
-  cursor: not-allowed;
 }
 
 .input--invalid,
@@ -232,8 +217,6 @@
 .input-group {
   display: flex;
   align-items: stretch;
-  @mixin control-frame;
-  box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.04);
 }
 
 /* No overflow clip on the group — a Select's floating list must escape it.
@@ -262,7 +245,6 @@
 }
 
 .input-group:has(> .input:is(.input--invalid, [aria-invalid="true"])):has(:focus-visible) {
-  border-color: var(--color-danger);
   outline-color: var(--color-danger);
 }
 
@@ -271,13 +253,6 @@
   background: var(--color-surface-sunken);
   border-color: var(--color-border);
   box-shadow: none;
-}
-
-@supports not selector(:has(*)) {
-  .input-group:focus-within {
-    @mixin focus-ring 1px;
-    border-color: var(--color-primary);
-  }
 }
 
 /* Inside a group the controls lose their own frame — the group is the
@@ -435,10 +410,6 @@ html.js .password__field .password__input {
   color: var(--color-text);
 }
 
-.password__reveal:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .password__strength {
   display: flex;
   flex-direction: column;
@@ -558,10 +529,6 @@ html.js .input-clear > .input {
   color: var(--color-text);
 }
 
-.input-clear__button:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 /* Expanding search (expand): a button at rest; open, the field grows out
    of it. Without the script (no .js) the toggle is hidden and the field
    is simply there. */
@@ -598,10 +565,6 @@ html.js .input-clear > .input {
 
 .input-expand__toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--color-text);
-}
-
-.input-expand__toggle:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 html.js .input-expand .input {

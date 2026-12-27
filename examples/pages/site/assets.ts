@@ -34,6 +34,7 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
 .site-import { max-width: 100%; }
 .site-section { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; scroll-margin-top: var(--scroll-padding-top); }
 .site-section__title { margin: 0; padding-bottom: var(--space-2); border-bottom: var(--border-width) solid var(--color-border); font-size: var(--font-size-xl); }
+.site-section__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-block-end: var(--space-3); }
 .site-section__intro { margin: 0; color: var(--color-text-muted); max-width: var(--layout-measure); }
 .site-subtitle { margin: var(--space-2) 0 0; font-size: var(--font-size-base); }
 .site-usage { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -70,7 +71,8 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
 
 /* utilities */
 .site-cell { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface-sunken); border: var(--border-width) dashed var(--color-border-strong); font-size: var(--font-size-xs); text-align: center; }
-.site-dot { width: 0.75rem; height: 0.75rem; border-radius: var(--radius-full); background: var(--color-success); }
+.site-compose { padding: var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.site-dot { flex: 0 0 auto; width: 0.75rem; height: 0.75rem; border-radius: var(--radius-full); background: var(--color-success); }
 
 /* motion */
 .site-eases { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -126,7 +128,12 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * target supersedes the one in flight, without an event, as in the runtime.
  * The submit of a `form[data-action]` inside that element is answered
  * the same way (method: `data-method`, else the form's `method`, else POST), and every `[data-demo-field="<name>"]` in
- * the reply takes the posted value of that field as its text. With
+ * the reply takes the posted value of that field as its text. Several
+ * templates may answer one URL: one with `data-demo-match="<field>=<value>"`
+ * answers a post whose field has that value, the one without answers the
+ * rest. A template's `data-demo-status` is the reply's status: outside
+ * 2xx it swaps only when the form lists it in `data-swap-status`, as
+ * the runtime does, and otherwise ends in `rapid:error`. With
  * `data-demo-transition` on the `[data-demo-runtime]` element the DOM
  * change runs inside `document.startViewTransition`, as the runtime's
  * swaps do (morphs between `[data-morph]` pairs).
@@ -239,9 +246,19 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const transition = Boolean(target.closest("[data-demo-transition]")) &&
       typeof document.startViewTransition === "function";
     let template = null;
+    let matched = null;
     document.querySelectorAll("template[data-demo-fragment]").forEach((t) => {
-      if (t.getAttribute("data-demo-fragment") === url) template = t;
+      if (t.getAttribute("data-demo-fragment") !== url) return;
+      const match = t.getAttribute("data-demo-match");
+      if (match === null) template = t;
+      else if (!matched && posted) {
+        const at = match.indexOf("=");
+        if (String(posted.get(match.slice(0, at)) ?? "") === match.slice(at + 1)) matched = t;
+      }
     });
+    if (matched) template = matched;
+    const status = Number(template && template.getAttribute("data-demo-status")) || 200;
+    const listed = String((opts && opts.swapStatus) || "").split(/[ ,]+/).map(Number).includes(status);
     const flight = {};
     flights.set(target, flight);
     target.setAttribute("aria-busy", "true");
@@ -262,8 +279,8 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
         if (flights.get(target) !== flight) return resolve(false);
         flights.delete(target);
         target.removeAttribute("aria-busy");
-        if (!template) {
-          emit(target, "rapid:error", { status: 404, body: "" });
+        if (!template || (!(status >= 200 && status < 300) && !listed)) {
+          emit(target, "rapid:error", { status: template ? status : 404, body: "" });
           return resolve(false);
         }
         let fragment = template.content.cloneNode(true);
@@ -290,7 +307,7 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
           else target.replaceChildren(fragment);
         };
         const done = () => {
-          emit(node, "rapid:swapped", { status: 200, url, method, swap: mode });
+          emit(node, "rapid:swapped", { status, url, method, swap: mode });
           resolve(true);
         };
         if (transition) document.startViewTransition(update).updateCallbackDone.then(done, done);
@@ -434,6 +451,7 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     swap(form.dataset.action, target, {
       swap: form.dataset.swap,
       method: form.dataset.method || form.getAttribute("method") || "POST",
+      swapStatus: form.dataset.swapStatus,
       data: new FormData(form, event.submitter),
     });
   });

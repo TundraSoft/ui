@@ -140,12 +140,80 @@ const ICONS = {
     '<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="7" y2="7"/><line x1="17" y1="17" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="7" y2="17"/><line x1="17" y1="7" x2="19.1" y2="4.9"/>',
   columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/>',
   cursor: '<polygon points="5 3 19 12 12 13 9 20"/>',
+  /* Round 5 (2026-12-21): sign-in and devices. Primitives and arcs only. */
+  circle: '<circle cx="12" cy="12" r="9"/>',
+  smartphone: '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/>',
+  qrCode:
+    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><polyline points="14 14 17 14 17 17"/><polyline points="17 21 21 21 21 17"/><line x1="21" y1="14" x2="21" y2="14.1"/><line x1="14" y1="21" x2="14" y2="17.5"/>',
+  key:
+    '<circle cx="7.5" cy="16.5" r="4.5"/><line x1="10.7" y1="13.3" x2="20" y2="4"/><line x1="16" y1="8" x2="19" y2="11"/><line x1="18.5" y1="5.5" x2="21" y2="8"/>',
+  passkey:
+    '<circle cx="9" cy="7" r="4"/><path d="M2 21v-1a7 7 0 0 1 10.5-6"/><circle cx="18" cy="12.5" r="2.5"/><polyline points="18 15 18 21 20.5 21"/><line x1="18" y1="18" x2="20.5" y2="18"/>',
 } as const;
 
-export type IconName = keyof typeof ICONS;
+/** The names of the icons the kit ships. */
+export type BuiltinIconName = keyof typeof ICONS;
 
-/** Every icon name, for galleries and sprites. */
-export const iconNames: readonly IconName[] = Object.keys(ICONS) as IconName[];
+/**
+ * Names an app adds with {@link registerIcons}, for the type checker. Extend
+ * it by declaration merging (an `interface` for that reason alone), next to
+ * the call:
+ *
+ * ```ts
+ * declare module "@tundralibs/ui/shared/icons" {
+ *   interface IconRegistry { google: true; github: true }
+ * }
+ * ```
+ *
+ * The module name is the specifier the app imports the icon module by.
+ */
+// deno-lint-ignore no-empty-interface
+export interface IconRegistry {}
+
+/** An icon the kit ships, or one the app registered. */
+export type IconName = BuiltinIconName | Extract<keyof IconRegistry, string>;
+
+/** Every built-in icon name, for galleries and the shipped sprite. */
+export const iconNames: readonly BuiltinIconName[] = Object.keys(ICONS) as BuiltinIconName[];
+
+const registered = new Map<string, string>();
+
+/**
+ * Adds icons the kit does not ship (a brand mark, a product glyph): each
+ * value is the inner markup of a 24×24 `viewBox` drawn the way the set
+ * is (`fill="none"`, `stroke="currentColor"`, 2px round strokes — or
+ * your own `fill`s on the shapes). After this, `Icon("google")`,
+ * `Button({ iconStart: "google" })` and a `MenuItem`'s `icon: "google"`
+ * draw it, and `IconSprite()` includes it. Call it once at startup. The
+ * markup is inserted as is: pass constants from your own code, never
+ * text from a request. A built-in name cannot be replaced.
+ */
+export function registerIcons(icons: Readonly<Record<string, string>>): void {
+  for (const [name, markup] of Object.entries(icons)) {
+    if (!/^[A-Za-z][\w-]*$/.test(name)) throw new Error(`registerIcons: "${name}" is not a valid icon name`);
+    if (Object.hasOwn(ICONS, name)) throw new Error(`registerIcons: "${name}" is a built-in icon`);
+    registered.set(name, markup);
+  }
+}
+
+/** Whether `name` is a built-in or registered icon (a menu's `icon` string that is not one stays text). */
+export function isIconName(name: string): name is IconName {
+  return Object.hasOwn(ICONS, name) || registered.has(name);
+}
+
+/** The inner markup of an icon by name; undefined for an unknown name. */
+function markupOf(name: string): string | undefined {
+  return Object.hasOwn(ICONS, name) ? ICONS[name as BuiltinIconName] : registered.get(name);
+}
+
+/**
+ * An icon slot's value as markup: a name becomes `Icon(name, { size })`,
+ * `Html` passes through. What components with an `icon` prop that takes
+ * a name use.
+ */
+export function iconOf(value: IconName | Html, size?: number): Html {
+  return typeof value === "string" ? Icon(value, { size }) : value;
+}
 
 const SYMBOL_ATTRS =
   'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -164,19 +232,28 @@ export function IconSprite(): Html {
  * The same sprite as a standalone SVG document — what `dist/icons.svg`
  * is. Reference it same-origin (`<use href="/ui/icons.svg#icon-search">`);
  * browsers refuse cross-origin `use`, so from the CDN inline `IconSprite()`
- * instead.
+ * instead. Registered icons ({@link registerIcons}) are included too; the
+ * built `dist/icons.svg` holds the built-in set only.
  */
 export function spriteSvg(inline = false): string {
-  const symbols = iconNames.map((name) => `<symbol id="icon-${name}" ${SYMBOL_ATTRS}>${ICONS[name]}</symbol>`).join("");
+  const names: string[] = [...iconNames, ...registered.keys()];
+  const symbols = names.map((name) => `<symbol id="icon-${name}" ${SYMBOL_ATTRS}>${markupOf(name)}</symbol>`).join("");
   return inline
     ? `<svg xmlns="http://www.w3.org/2000/svg" hidden aria-hidden="true">${symbols}</svg>`
     : `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg">${symbols}</svg>\n`;
 }
 
+/**
+ * One icon as an inline `<svg>` (`aria-hidden`; name the control it sits
+ * in). A registered name works too (see {@link registerIcons}); an unknown
+ * one throws, so a typo fails at render, not as an empty square.
+ */
 export function Icon(
   name: IconName,
   opts: { size?: number; className?: string } = {},
 ): Html {
+  const markup = markupOf(name);
+  if (markup === undefined) throw new Error(`Icon: unknown icon "${name}" (register it with registerIcons)`);
   // Only the constant path data is raw(); size and class are escaped.
   const size = Number(opts.size ?? 20);
   return inline(html`
@@ -185,6 +262,6 @@ export function Icon(
         class="${opts.className}"
       `
       : ""} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${raw(ICONS[name])}</svg>
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${raw(markup)}</svg>
   `);
 }

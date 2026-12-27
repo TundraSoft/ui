@@ -77,6 +77,14 @@ export type DemoRoutes = {
   checkHandle: string;
   /** The invite form (email domains, tel countries, url scheme) posts here; the server joins the parts. */
   invite: string;
+  /**
+   * The unlock sequence and lock screen cases post here: the password
+   * "letmein" answers `UnlockOpen()` (200), anything else the form again
+   * with its error (422).
+   */
+  unlock: string;
+  /** Where a LockScreen tells the server it locked (`lockAction`); empty on a static page. */
+  lock: string;
   /** Month navigation / day pick / preset links of the period picker (outer-swap `#period`). */
   month: (year: number, month: number) => string;
   day: (iso: string) => string;
@@ -149,6 +157,8 @@ export const staticRoutes: DemoRoutes = {
   removeUpload: (name) => `?remove=${name}`,
   checkHandle: "",
   invite: "?invite",
+  unlock: "?unlock",
+  lock: "",
   month: (y, m) => `?month=${y}-${String(m + 1).padStart(2, "0")}`,
   day: (iso) => `?day=${iso}`,
   preset: (name) => `?preset=${name}`,

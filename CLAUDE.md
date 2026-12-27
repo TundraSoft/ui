@@ -163,7 +163,7 @@ toast, badge/chip, avatar, breadcrumb, tooltip (CSS-only), progress/spinner, tim
 2026-12-02 (see "Additions round"): live-status, live-feed, presence, loading-bar, load-more, repeater, file-input,
 choice-card, monthpicker, sortable, inline-edit, chat, section, compare-table, logo-cloud. Added 2026-12-16 (see "Motion
 round"): effects, rolling-number, notification-bell, status-island, streaming-text, like-button, liquid-gauge. Added
-2026-12-17 (0.38): resend, uptime-bar.
+2026-12-17 (0.38): resend, uptime-bar. Added 2026-12-21 (see "Round 5"): theme-toggle, unlock, lock-screen.
 
 **v2 additions (2026-09-14, migrated from a design-agent revamp):** data-table (dense, sticky header, selection + bulk
 bar, pinned/numeric/ mono columns), combobox (single/multi, server-swapped listbox, keyboard nav), datepicker
@@ -904,7 +904,8 @@ the consent lifecycle across seeded storage); `test-layouts.ts` checks the stack
 wrapper and `bleed` at every band; each was verified to fail with its fix removed from `dist/ui.css`.
 
 The console's regex rewrites and scripts read kit names directly (`data-table__row`, `data-row-key`, `data-select-row`,
-`page-header__title`, `--segmented-x/-w`): grep it before renaming one.
+`page-header__title`): grep it before renaming one. (It no longer names `--segmented-x/-w` outside its vendored copy of
+the kit; checked 2026-12-21.)
 
 **The demo site (2026-10-29) — rebuilt from scratch; the sidebar is the only navigation.** The user asked for the demo
 pages to be redone: every capability covered, navigation by a collapsible sidebar alone, grouped into sub-menus. The old
@@ -2028,6 +2029,118 @@ with consistency, missing items and duplicates included. What changed, and the r
   - A read-only review of the merged CSS and JS diff found about 2.5 KB gzipped of duplication and dead code that no
     single builder could see. Budget that pass for any fan-out round.
 
+**The CSS round (2026-12-21, branch `feat/trim-utilities`): one definition per look, utilities cut to ten, 23 CSS
+bugs.** The owner asked whether the same look had been written twice under two names. An audit (eight read-only
+reviewers) found that it had, in many places, and that the copies had drifted apart into bugs. The standing rules are in
+"CSS rules: one definition, add-ons, no utilities" below; this entry is what was done and what it taught.
+
+- **Utilities**: 231 classes became ten (rule 4). The demo pages' own layout moved into the harness stylesheets
+  (`site-`, `cat-`, `app-`, the admin theme); the published examples use kit classes only. This is a breaking change for
+  anyone who used `mt-3`, `d-flex` and the like.
+- **`styles/shared.css`** (rules 6 and 7) holds the field frame with its focus, shadow and disabled states, the floating
+  panel surface, `.float-escaped`, the dialog shell, the close and clear buttons and the ink-bar buttons.
+  `@mixin focus-ring` uses in components and layouts went from 148 to 41. The bundle went from 574,904 to 549,220 bytes
+  (gzip 84,984 to 82,774). The saving is small on purpose: only merges that change nothing a browser computes were
+  taken, and about a third of the planned ones turned out not to be loss-free.
+- **Bugs fixed**, each pinned by `cssRound()` in `test-catalogue.ts` or a check in `test-templates.ts`:
+  - `.js-only` controls showed with scripting off;
+  - ten selector lists mixed `:has()` with plain selectors;
+  - buttons on an ink bar: a disabled one looked enabled, a danger one lost its fill on hover;
+  - `.badge--mono` wiped a tone's text colour;
+  - the action strip's sweep jumped, the row strip swept from the wrong side right to left, and both ignored reduced
+    motion right to left;
+  - spinners froze under reduced motion;
+  - the dropzone's pending bar never moved (its native track covered the travelling segment);
+  - right to left: the status island's progress origin and the stat link's arrow;
+  - a phone cards table hid "Select all" when it also had filters, and kept its frame (a box of cards inside a box).
+    Below 768px a table that draws its own frame now drops it: the cards line up with the column and the toolbar and
+    footer are plain rows. A flush table, a table in a flush Card body and a table in an Explorer keep their inset,
+    because there something else is the frame;
+  - a selected row's sticky cells stayed white;
+  - four different disabled looks on fields;
+  - a compose placeholder paler than a skeleton;
+  - card and empty-state actions did not wrap;
+  - a numeric header was not end-aligned;
+  - a secondary button on an inverse ground kept the page's colour;
+  - a collapsed rail squeezed a head button's icon and restyled a Dropdown panel opened from the head;
+  - uptime and heatmap days could print invisible.
+- **How it was proven.** A computed-style checker written for the round (a scratch tool, not in the repo): every element
+  and pseudo-element on all 155 demo pages, read in six conditions (light, dark, phone, right to left, reduced motion,
+  forced colours) and four forced states (rest, hover, focus, active, by rewriting the pseudo-classes to classes),
+  compared with the same read of `main`, plus four in-between widths. It was first shown to catch eleven planted changes
+  and to be silent on an unchanged bundle. Every difference in the final run is one of the fixes above. Its blind spots:
+  states no demo shows (an open panel, `.is-closing`, `<template>` content), a pointer that cannot hover, print,
+  scripting off, and themes other than the admin one. Those were measured by hand.
+- **What it taught:**
+  - "Dead" is a claim about the cascade, proven per element. The tooltip's second copy really was dead. The checkbox's
+    `control-frame` was called dead and was its only border. A focus ring that repeats the default is not dead where the
+    element sets `outline` in forced colours, sets `outline: none` on `:focus`, or has no `tabindex` in its markup.
+  - A shared rule sets every property for every member, so members gain what their own copy lacked, and inherited ones
+    (`color`, `cursor`) reach their descendants: the disabled editor's toolbar text changed with its frame.
+  - Rule 10, the ink bar: lifted into `shared.css`, its rest rule lost the tie with `.btn:hover` that file order used to
+    win, and the first fix covered only a pointer that can hover.
+  - To keep rail rules out of a Dropdown panel in the sidebar's head, exclude with `:where(:not(.dropdown__panel *))` on
+    the subject. Scoping the rules by a `.sidebar__nav` ancestor raised their weight and stopped a Menu placed directly
+    in the head from folding.
+  - The reference pages and the demo site's component pages list a module's class hooks from its own stylesheet, so
+    classes whose rules moved lost their entry. `examples/docs/css-hooks.ts` (`cssHooks`, `sharedHooks`, used by
+    `scripts/build-docs.ts` and `examples/pages/site/component-page.ts`) credits a class in `shared.css` to the
+    component whose name is the longest prefix of the class's block.
+  - The checker forces focus on every element, so removing a ring from an element that cannot take focus shows as a
+    difference. Those rings were kept: cheaper than arguing each one.
+- **How it ran**: an audit, a planner, a checker builder, one builder for the shared file, then five builders in git
+  worktrees (fields, data, overlays, navigation, display), each judged by a second diff against a snapshot of the
+  shared-file step alone. Builders made no commits; the lead collected each `git diff`. About 6 million tokens in
+  subagents.
+- **Not taken**: shared tone and size add-ons across components, tint and composite motion tokens, merging the four
+  sliding indicators (their variable names are read downstream), and having templates emit shared classes.
+
+**Round 5: Brevily's open list and two new components (2026-12-21, same branch).** Brevily reported 41 rows against
+0.40.0 (`/Volumes/Data/brevily/UI-KIT-BUGS.md`); the CSS round had fixed UI-02, 07–11, 13 and 31, and the owner asked
+for the rest, plus a decision on the two component requests. Four Opus builders in worktrees carrying the uncommitted
+CSS round; the lead collected each builder's own changes with two temporary indexes (base tree vs worktree tree) and
+merged the additive test and docs regions by keeping both sides.
+
+- **Forms and behaviours**: a single Combobox reverts (or takes an exact label) on blur, a multi one empties (UI-05);
+  `FormField` gives its label `id="<id>-label"` and passes `labelId`, so every no-script native field (Select,
+  TimePicker, DatePicker, MonthPicker, DateTimePicker, ColorPicker) is named (UI-12); `describedBy` on Select, Combobox,
+  DateTimePicker and ColorPicker (UI-34); `saveBar: { cancelHref }` (UI-24); `[data-filter-group]` hides an emptied
+  group (UI-26); `shared/js/show-when.js` (`data-show-when` + `data-show-value`; a hidden panel's controls are
+  **disabled**, so neither validated nor posted) (UI-27); `shared/js/print-page.js` (`[data-print-page]`, distinct from
+  the print-stylesheet hook `data-print="hide"`) (UI-28); Pricing `toggle.billedYearly` (`amountYearly` is per month,
+  the line is ×12×seats) and subgrid plan rows from 768px (UI-37, UI-22).
+- **Navigation, layouts, theme**: tab strips fade the side with more tabs (`uiScroll.edges`) (UI-04);
+  `Navbar({ toggle: "start" | "end" | false })` and `DocsLayout({ drawerIcon })` (UI-16/17; `list` and `menu` icons are
+  identical SVGs, so the docs suggest `columns`); `--layout-footer-padding`, zeroed by `bleed` (UI-18);
+  `.sidebar--panel-open` while a head/foot dropdown is open (UI-32); toggle.js's Escape listens on `window`, after every
+  layer, so a panel in the drawer takes the first Escape (UI-33); theme-toggle.js keeps `data-theme-current` (and
+  `aria-pressed` on a plain button: pressed = dark) on every toggle, `[data-theme-when]` children, new `ThemeToggle`
+  component (UI-21); `[data-theme-fade]` / `.theme-fade` join the cross-fade (UI-06).
+- **Display and tokens**: `entrance: false` on UptimeBar and ActivityHeatmap (UI-11); `DataTableColumn.fill` (UI-14);
+  `--data-table-shadow` (UI-15); `--color-{success,warning,danger,info}-on-inverse`, which the `inverse-remap` mixin
+  points the status colours at, so status text, fills and borders inside an inverse band change (UI-19; console.css got
+  the dark values too); icons `circle`, `smartphone`, `qrCode`, `key`, `passkey` and `registerIcons()` / `IconRegistry`
+  (an `interface` because declaration merging needs one) — `Icon()` now throws on an unknown name, brand logos never
+  ship (UI-20); `Empty({ headingLevel })` (UI-23); `ListGroupItem.actions` on a stretched-link row (UI-25);
+  `--alert-edge-width` (UI-29); `.text-lg`, `.text-xl` in typography.css (UI-30); `p { text-wrap-style: pretty }`, the
+  longhand so a nowrap parent keeps its mode (UI-39); `--hero-backdrop`, `--section-backdrop` (UI-40);
+  `--compare-table-mark-ground`, `--timeline-marker-ground` (UI-41).
+- **Touch (UI-38)**: under `@media (pointer: coarse)` `--control-height-md-base` takes the lg base (44px, density still
+  applies), close buttons, chip removes and the code copy button get a 44px `::before` target in shared.css, and the
+  navbar/sidebar toggles, tabs, menu rows, breadcrumb, pagination and footer links get 44px targets.
+- **New components (UI-35, UI-36), decided to belong in the kit as general surface**: `UnlockSequence`
+  (`components/unlock/`, also `AuthLayout({ sequence })`): `data-unlock` = `locked | verifying | open | error`,
+  `UnlockEffect` = `doors | vanish | disintegrate | fold` (disintegrate clones the card into `aria-hidden`, `inert`
+  tiles clipped through the CSSOM, ids and names stripped). A rAPId redirect calls `location.assign` with no event, so
+  the contract is: the form carries `data-swap-status="422"` (`unlockFormAttrs`), a 200 reply is `UnlockOpen({ next })`
+  and the script plays the opening and then loads `next` (same origin), a 422 re-renders the form and plays the refusal.
+  `LockScreen` (`components/lock-screen/`, `createCoreTemplate({ lockScreen })`): a modal dialog no Escape, backdrop or
+  close request dismisses; locks after `idle` minutes, on `[data-lock-now]`, or server-rendered; a fresh form from a
+  `<template>` each time; unlocks in place so the page and its unsaved edits survive; optional `sync` across tabs. The
+  demo harness can answer by posted field (`data-demo-match`) and status (`data-demo-status`), and swaps a non-2xx only
+  when the form lists it in `data-swap-status`.
+- `CSS_BUNDLE_CEILING` 565,248; `FOCUS_RING_MIXINS` 42 (the stretched ListGroup link's ring on `::after`).
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
@@ -2227,6 +2340,75 @@ and then computed it to nothing — the fallback line was never used (verified i
 can downlevel `color-mix()` because every use mixes `var()`s that only exist at runtime. `test-templates.ts` fails the
 build when the bundle holds either outside an `@supports` block. The same reasoning applies to anything else a 2022
 browser lacks inside a `var()`-carrying declaration: guard it with `@supports`, never with a line above.
+
+## CSS rules: one definition, add-ons, no utilities (2026-12-21)
+
+The owner's rules, set after an audit found the same look written many times and the copies drifting into bugs. They
+bind every new stylesheet and every change to an old one. Where a rule can be checked cheaply and exactly,
+`examples/tests/test-templates.ts` checks it.
+
+1. **One definition per concept.** A component's base class defines it once (`.card`). There is never a second full
+   definition of the same thing under another name ("a card" and "a card with an animated border" are one card).
+2. **A variation is an add-on that declares only what differs.** A variant class, a state or an effect attribute
+   (`.card--elevated`, `[data-beam]`) sets the properties it changes and nothing else. It uses the host's own border,
+   ground and radius. It does not restate the base's declarations, even with the same values.
+3. **A colour or size override is one more add-on**, or a custom property the add-on reads (`--beam-color`), on top of
+   the variation: `.card` + the effect + the colour. Not a third copy.
+4. **No single-property utility classes.** `styles/utilities.css` is closed at ten helpers, each doing more than one
+   thing: `stack`, `stack--sm`, `stack--lg`, `cluster`, `text-truncate`, `hide-sm`, `hide-md`, `hide-lg`, `hide-md-up`,
+   `hide-lg-up`. The other 221 (`mt-3`, `d-flex`, `px-4`, `text-center`, `rounded-lg`, `bg-surface`, …) were removed: a
+   margin, a gap or an alignment is a layout setting, and it is written in the page's or the theme's own stylesheet with
+   the tokens, under a class named for what the thing is (`.invoice-summary { margin-block-start: var(--space-4); }`),
+   never `.x-mt-4`. A check fails the build when the file declares any other class. Do not propose new utilities; if a
+   component needs spacing inside itself, that is the component's CSS.
+5. **Demo and example markup follows the same rule.** A demo page's own layout lives in that harness's stylesheet
+   (`siteCss` in `examples/pages/site/assets.ts`, prefix `site-`; `catalogueCss` in `examples/shared/catalogue.ts`,
+   prefix `cat-`; the example app's `css`, prefix `app-`; `examples/themes/admin.css` for the admin pages). The layout
+   samples and the published usage examples and recipes have no stylesheet, so they use kit classes only: a page header
+   and the content under it are spaced by a `stack stack--lg` parent, as `page-header.css` says.
+
+6. **A look several components share is written once, in `styles/shared.css`** (components layer, imported before every
+   component): the field frame, its focus frame and inset shadow, the disabled field, the floating panel surface,
+   `.float-escaped`, the dialog shell, the close and clear buttons, the buttons on an ink bar. Each is one rule whose
+   selector list names every member. A new member joins the list; it never copies the declarations and never calls
+   `@mixin control-frame`, `float-surface`, `close-button` or `field-clear` in its own file (the one exception is the
+   drawn checkbox and radio in `choice.css`, whose only border it is). A list there holds no `:has()`, no vendor
+   pseudo-element and no `:popover-open`: a selector a browser does not know drops the whole list. A component keeps
+   only what differs (a radius, a size, a state that must outrank the shared one). A custom build imports `shared.css`
+   first in its components layer.
+7. **The focus ring is defined once**, the zero-specificity default in `base.css`. A component writes `outline-offset`
+   alone when its ring sits at another distance. It uses `@mixin focus-ring` only where the default cannot show: the
+   element sets `outline` at rest (a forced-colours frame) or `outline: none` on `:focus`; the element is not a link,
+   button, field or `summary` and its markup carries no `tabindex` (a script adds one, or never); or a wrapper draws the
+   ring for a control inside it.
+8. **`[hidden]` needs no rule.** The reset's `[hidden] { display: none !important }` covers every element; a
+   `.x[hidden] { display: none }` is dead code.
+9. **A selector with `:has()` never shares a list with a plain selector.** A browser without `:has()` drops the whole
+   rule, plain member included. Two rules.
+10. **Moving a rule earlier in the cascade can lose a tie it used to win by order.** A rule lifted into `shared.css`
+    sits before every component file, so anything of equal weight in a later file now beats it (`.btn:hover` against the
+    ink bar's rest rule did). Before lifting, list the equal-weight rules it used to follow and restate in the shared
+    definition what they would now take. The same holds for a touch screen: `:hover` sticks after a tap, and a rule
+    under `@media (hover: hover)` is not there to answer it.
+
+**What `test-templates.ts` holds** (block "the CSS rules"; each message names its rule and says what to do):
+
+- the utilities file declares the ten helpers and nothing else (rule 4);
+- no selector list in the bundle mixes a `:has()` member with plain ones (rule 9);
+- no rule in the bundle only hides a `[hidden]` element (rule 8);
+- `FOCUS_RING_MIXINS`, the exact count of `@mixin focus-ring` in components and layouts, 41 today (rule 7). It fails
+  both ways: over means a ring was added where the default may do, under means lower the constant;
+- `control-frame`, `float-surface`, `close-button` and `field-clear` are called only in `shared.css`
+  (`SHARED_MIXIN_USES` lists the checkbox and radio), and `shared.css` holds no `:has()`, vendor pseudo-element or
+  `:popover-open` (rule 6);
+- no literal colour in a component or layout stylesheet (`LITERAL_COLOUR_FILES` holds the colour picker's colour
+  science; a mask's alpha and a `::backdrop` fallback pass);
+- a single-class variant does not set a property to the value its base already gives it (rule 2). `RESTATED` lists the
+  one case where a rule between the two sets the property and the variant restores it on purpose;
+- `CSS_BUNDLE_CEILING`, 550,912 bytes: growth is a decision made in the same change, not a drift.
+
+Earlier notes in this file that describe the utilities layer as "~200 Bootstrap-shaped classes", the `d-*` display
+classes or `.mt-1..4` are history: none of those classes exists any more.
 
 ## Tooling and distribution
 

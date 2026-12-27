@@ -36,7 +36,6 @@
 }
 
 .stat--accent .stat__icon {
-  background: var(--color-surface-sunken);
   color: var(--color-accent);
 }
 
@@ -153,6 +152,10 @@
 @media (hover: hover) and (pointer: fine) {
   .stat__link:hover .stat__link-icon {
     translate: var(--space-1) 0;
+  }
+
+  [dir="rtl"] .stat__link:hover .stat__link-icon {
+    translate: calc(-1 * var(--space-1)) 0;
   }
 }
 

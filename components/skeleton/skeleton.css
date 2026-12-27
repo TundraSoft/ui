@@ -17,7 +17,11 @@
   background: var(--color-border);
 }
 
-.skeleton::after {
+/* One shimmer for the skeleton, a busy region's veil (z-index below) and
+   a compose placeholder. */
+.skeleton::after,
+[data-busy]::before,
+[data-part][data-compose][aria-busy="true"]:empty::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -85,7 +89,6 @@
 }
 
 .skeleton--circle {
-  border-radius: var(--radius-full);
   aspect-ratio: 1;
 }
 
@@ -130,7 +133,6 @@
 }
 
 .skeleton-table__head .skeleton {
-  background: var(--color-border);
   height: 8px;
 }
 
@@ -155,7 +157,9 @@
 /* reset.css already neutralises animation under reduced motion; this
    keeps the bars from sitting mid-gradient when it does. */
 @media (prefers-reduced-motion: reduce) {
-  .skeleton::after {
+  .skeleton::after,
+  [data-busy]::before,
+  [data-part][data-compose][aria-busy="true"]:empty::after {
     display: none;
   }
 }
@@ -206,27 +210,7 @@
 }
 
 [data-busy]::before {
-  content: "";
-  position: absolute;
-  inset: 0;
   z-index: 2;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, var(--color-surface-alt), transparent);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
-      transparent
-    );
-  }
-  animation: skeleton-shimmer 1.3s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-busy]::before {
-    display: none;
-  }
 }
 
 /* rAPId compose (rAPId ≥ 0.9): a deferred part arrives as an EMPTY
@@ -242,41 +226,17 @@
   min-height: var(--part-min-height);
   overflow: hidden;
   border-radius: var(--radius-md);
-  background: var(--color-border-subtle);
-}
-
-[data-part][data-compose][aria-busy="true"]:empty::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, var(--color-surface-alt), transparent);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
-      transparent
-    );
-  }
-  animation: skeleton-shimmer 1.3s linear infinite;
+  background: var(--color-border);
 }
 
 [data-part][data-compose][aria-busy="true"]:not(:empty) {
   opacity: 0.6;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-part][data-compose][aria-busy="true"]:empty::after {
-    display: none;
-  }
-}
-
 /* Forced colours drop the block's ground and the shimmer's gradient, so a
    loading region was blank: the blocks are drawn in the system's grey. */
 @media (forced-colors: active) {
-  .skeleton,
-  .skeleton-table__head .skeleton {
+  .skeleton {
     background: GrayText;
   }
 }

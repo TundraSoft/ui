@@ -123,10 +123,12 @@ and [Recipes](./UI-Recipes.md) walks through complete pages in both flavours.
   variants.
 - **reset** — a modern reset (box-sizing, margins, `dialog` centring, list padding for class-carrying lists).
 - **base** — typography, the shared motion keyframes and the page plumbing (`.container`, `.sr-only`, `.skip-link`,
-  `.js-only`, text helpers).
+  `.js-only`, text helpers: `.text-xl`, `.text-lg`, `.text-sm`, `.text-xs`, `.text-2xs`, `.text-muted`, `.text-subtle`,
+  `.text-mono`, `.text-caps`, `.text-nums`). Paragraphs wrap with `text-wrap-style: pretty`, so none ends on a lone
+  word.
 - **layouts** — the eight page frames.
 - **components** — every component's structural CSS, token-driven only.
-- **utilities** — the small utility set below; after the components, so a utility always beats a component's own rule.
+- **utilities** — the ten layout helpers below; after the components, so a helper always beats a component's own rule.
 - **print** — what reaches paper (see [Printing](#printing)); last, and only inside `@media print`.
 
 Plus one small unlayered block: the page-level `html` / `body` rules (font, line height, text colour, canvas,
@@ -147,8 +149,8 @@ as it arrives, with no re-wiring.
 
 The grid is 12 columns. A cell's span is a number (`col-N`, applied from 768px; every cell is full width below that, or
 two-up with `phoneColumns: "2"`) or a span per breakpoint, mobile first — `xs` at every width, `sm` from 576px, `md`
-from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from 1400px (the same scale as `d-*-*` utilities and the layouts'
-bands):
+from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from 1400px (the same scale as the `hide-*` helpers and the
+layouts' bands):
 
 ```ts
 Grid({
@@ -161,16 +163,28 @@ Grid({
 Grid({ minItem: "md", items: tiles.map((tile) => GridCol({ content: tile })) });
 ```
 
-`styles/utilities.css` is a token-driven set of about 200 single-purpose classes with Bootstrap-shaped names, so a page
-composed from components rarely needs CSS of its own: display (`d-none`, `d-flex`, `d-grid`, with `d-md-*` breakpoint
-variants), flex (`flex-column`, `flex-wrap`, `flex-1`, `align-items-center`, `justify-content-between`, `flex-md-row`),
-`gap-0…8`, spacing (`m`/`p` × `t`/`b`/`s`/`e`/`x`/`y` × `0…8`, logical so RTL follows, plus `mx-auto`/`ms-auto`/
-`me-auto`), text (`text-center`, `text-truncate`, `text-nowrap`, `text-break`, `text-balance`), sizing (`w-100`,
-`mw-100`, `min-w-0`, `h-100`, `measure`), position (`sticky-top`, `position-relative`), borders and radii (`border`,
-`rounded`, `rounded-lg`, `shadow`), surfaces (`bg-surface`, `bg-sunken`), status text colours, the `.stack` / `.cluster`
-rhythm helpers and responsive visibility (`hide-sm` / `hide-md` / `hide-lg` hide _below_ a width; `hide-md-up` /
-`hide-lg-up` hide _from_ one). Every value is a token (`--space-*`, `--radius-*`, `--shadow-*`, `--color-*`), so a theme
-retunes the utilities with the components.
+`styles/utilities.css` holds ten helpers, each doing more than one thing:
+
+| Class                             | What it does                                                              |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| `stack`                           | A flex column with `--space-4` between its children.                      |
+| `stack--sm` / `stack--lg`         | The same column with `--space-3` / `--space-6`, beside `stack`.           |
+| `cluster`                         | A row that wraps, items centred, `--space-2` apart: chips, buttons, tags. |
+| `text-truncate`                   | One line, cut with an ellipsis.                                           |
+| `hide-sm` / `hide-md` / `hide-lg` | Hidden _below_ 576 / 768 / 992px.                                         |
+| `hide-md-up` / `hide-lg-up`       | Hidden _from_ 768 / 992px: the phone-only twin of something.              |
+
+For anything else (a margin, a gap, an alignment, a surface), write it in your own stylesheet with the tokens, under a
+class named for what the thing is:
+
+```css
+.invoice-summary {
+  margin-block-start: var(--space-6);
+  padding: var(--space-4);
+}
+```
+
+Page CSS written outside any layer wins over the kit, helpers included, with no `!important`.
 
 ---
 
@@ -201,6 +215,7 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 @import "@tundralibs/ui/layouts/layout.css" layer(layouts);
 @import "@tundralibs/ui/layouts/stacked/stacked.css" layer(layouts);
 
+@import "@tundralibs/ui/styles/shared.css" layer(components);
 @import "@tundralibs/ui/components/button/button.css" layer(components);
 @import "@tundralibs/ui/components/card/card.css" layer(components);
 @import "@tundralibs/ui/components/input/input.css" layer(components);
@@ -212,13 +227,16 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 ```
 
 Keep `mixins.css` (first, and without a layer: it emits nothing, it defines the focus ring, control frame, panel surface
-and close button the stylesheets expand with `@mixin`), `tokens`, `reset`, `base` (all three files), `page.css` and
-`layouts/layout.css`; everything else is optional. Some components style their neighbours' hooks — `skeleton.css` paints
-the `[data-busy]` veil every swap wears, `form-field` holds the error slot `input`, `select` and the pickers report
-into, `combobox` is what `select` and `datepicker` render their lists with, `datepicker` is the trigger and panel
-`monthpicker` builds on — so take a component's dependencies with it (its stylesheet's class names say which). The
-`@supports` blocks around `color-mix()` and the `@layer` statement survive minification with esbuild; other minifiers
-may not keep either, so check the output for both.
+and close button the stylesheets expand with `@mixin`), `tokens`, `reset`, `base` (all three files), `page.css`,
+`layouts/layout.css` and `styles/shared.css` (first in the components layer: the looks several components share — the
+field frame and its focus and disabled states, the floating panel surface, the dialog shell, the close and clear buttons
+— are defined there once, with every member in one selector list; members you did not import never match); everything
+else is optional. Some components style their neighbours' hooks — `skeleton.css` paints the `[data-busy]` veil every
+swap wears, `form-field` holds the error slot `input`, `select` and the pickers report into, `combobox` is what `select`
+and `datepicker` render their lists with, `datepicker` is the trigger and panel `monthpicker` builds on — so take a
+component's dependencies with it (its stylesheet's class names say which). The `@supports` blocks around `color-mix()`
+and the `@layer` statement survive minification with esbuild; other minifiers may not keep either, so check the output
+for both.
 
 **JS.** Concatenate `shared/js/init.js` first — every component script registers its setup through `uiInit` and looks
 markup selectors up with `uiFind` — then the helpers the components call: `motion` (`uiMotion`, every script that hides
@@ -234,7 +252,7 @@ before its helper fails to start. Among the components order does not matter, an
 registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
-build only trims the shipped CSS and JS, so do it when the ~52 KB gzipped of styles and ~90 KB of scripts the full
+build only trims the shipped CSS and JS, so do it when the ~83 KB gzipped of styles and ~160 KB of scripts the full
 bundle costs matters for the page.
 
 ---
@@ -365,7 +383,7 @@ built-in words are `labels`, an element's accessible name is `ariaLabel`, and `l
 
 ## Icons
 
-The library ships a small line-icon set (33 names, 24×24, `currentColor`, primitive shapes only). Three ways to use it:
+The library ships a small line-icon set (96 names, 24×24, `currentColor`, primitive shapes only). Three ways to use it:
 
 ```ts
 import { Icon, iconNames, IconSprite } from "@tundralibs/ui/shared/icons";
@@ -397,6 +415,27 @@ Button({ label: "Print", iconStart: lucide("Printer") });
 
 The built-in set is the library's own vocabulary, not a general icon library — that is a separate product, and the
 recipe above is the intended way to bring one.
+
+To use an icon of your own **by name** — a brand mark for a sign-in button, a product glyph — register it once at
+startup. The value is the inner markup of a 24×24 `viewBox`, drawn like the set (`fill="none"`, `currentColor` strokes)
+or with fills of its own. Afterwards `Icon("google")`, `Button({ iconStart: "google" })`, a `ListGroup` row's
+`icon: "google"` and a `MenuItem`'s `icon: "google"` draw it, and `IconSprite()` includes it. The kit ships no brand
+logos: they are trademarks, they are multicolour, and they change.
+
+```ts
+import { registerIcons } from "@tundralibs/ui/shared/icons";
+registerIcons({ google: GOOGLE_G_SVG_INNER }); // constants from your own code, never request data
+
+// For the type checker: names you registered.
+declare module "@tundralibs/ui/shared/icons" {
+  interface IconRegistry {
+    google: true;
+  }
+}
+```
+
+A built-in name cannot be replaced, and `Icon()` throws on a name that is neither built in nor registered, so a typo
+fails at render. `dist/icons.svg` holds the built-in set only.
 
 ---
 

@@ -13,7 +13,8 @@
  *   nothing can be scrolled to.
  *
  * `data-print="hide"` leaves out anything else: an app's own toolbar, a
- * custom partial's chrome.
+ * custom partial's chrome. A print button (`[data-print-page]`,
+ * shared/js/print-page.js) is left out as well.
  *
  * Its own cascade layer, the last one: it outranks every component and
  * utility rule without !important, and a theme's unlayered CSS still
@@ -44,7 +45,8 @@
   .dropdown__panel,
   .context-menu,
   .action-strip__more,
-  .action-strip--collapse:not(.action-strip--start-expanded) > .action-strip__items {
+  .action-strip--collapse:not(.action-strip--start-expanded) > .action-strip__items,
+  [data-print-page] {
     display: none;
   }
 

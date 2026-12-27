@@ -288,6 +288,18 @@
   --color-accent-inverse: var(--inverse-flip-accent);
   --ring-color: var(--inverse-accent);
   --focus-ring-color: var(--inverse-accent);
+  /* Status colours: the page's would be about 3:1 on the band. Each takes
+     its on-inverse tone, a fill made of it takes the ground as its text,
+     and the soft tones (badges, alerts) keep their own ground. */
+  --color-success: var(--color-success-on-inverse);
+  --color-warning: var(--color-warning-on-inverse);
+  --color-danger: var(--color-danger-on-inverse);
+  --color-danger-strong: var(--color-danger-on-inverse);
+  --color-info: var(--color-info-on-inverse);
+  --color-success-contrast: var(--inverse-ground);
+  --color-warning-contrast: var(--inverse-ground);
+  --color-danger-contrast: var(--inverse-ground);
+  --color-info-contrast: var(--inverse-ground);
   color: var(--color-text);
 
   @supports (color: color-mix(in oklab, red, blue)) {
@@ -301,5 +313,13 @@
     --color-border-control: color-mix(in oklab, var(--inverse-ink) 55%, var(--inverse-ground));
     --color-primary-strong: color-mix(in oklab, var(--inverse-ink) 86%, var(--inverse-ground));
     --color-accent-strong: color-mix(in oklab, var(--inverse-accent) 86%, var(--inverse-ink));
+    --color-danger-strong: color-mix(in oklab, var(--color-danger-on-inverse) 86%, var(--inverse-ink));
+    /* Secondary: a mid step between ink and ground with the ink as its text. 35% keeps that text at
+       4.5:1 or better on the palettes measured (6.2:1 on the default pair); hover steps towards the
+       ground, as primary's does. Only inside @supports: outside it the borders above read
+       --color-secondary. */
+    --color-secondary: color-mix(in oklab, var(--inverse-ink) 35%, var(--inverse-ground));
+    --color-secondary-strong: color-mix(in oklab, var(--inverse-ink) 26%, var(--inverse-ground));
+    --color-secondary-contrast: var(--inverse-ink);
   }
 }

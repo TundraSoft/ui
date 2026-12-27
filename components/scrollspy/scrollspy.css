@@ -35,7 +35,7 @@
 }
 
 .scrollspy__link:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
   border-radius: var(--radius-sm);
 }
 

@@ -87,6 +87,8 @@ import { entry as effectsEntry } from "./catalogue/effects.ts";
 import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
 import { entry as resendEntry } from "./catalogue/resend.ts";
 import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
+import { entry as unlockEntry } from "./catalogue/unlock.ts";
+import { entry as lockScreenEntry } from "./catalogue/lock-screen.ts";
 import { entry as kanbanEntry } from "./catalogue/kanban.ts";
 import { entry as pullRefreshEntry } from "./catalogue/pull-refresh.ts";
 import { entry as cardStackEntry } from "./catalogue/card-stack.ts";
@@ -107,6 +109,7 @@ import { entry as ratioEntry } from "./catalogue/ratio.ts";
 import { entry as figureEntry } from "./catalogue/figure.ts";
 import { entry as scrollspyEntry } from "./catalogue/scrollspy.ts";
 import { entry as backToTopEntry } from "./catalogue/back-to-top.ts";
+import { entry as themeToggleEntry } from "./catalogue/theme-toggle.ts";
 import { entry as contextMenuEntry } from "./catalogue/context-menu.ts";
 import { entry as menubarEntry } from "./catalogue/menubar.ts";
 import { entry as splitPaneEntry } from "./catalogue/split-pane.ts";
@@ -318,6 +321,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "figure": "cards",
   "scrollspy": "navigation",
   "back-to-top": "navigation",
+  "theme-toggle": "navigation",
   "context-menu": "actions",
   "menubar": "navigation",
   "split-pane": "cards",
@@ -354,6 +358,8 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "liquid-gauge": "data",
   "resend": "actions",
   "uptime-bar": "data",
+  unlock: "feedback",
+  "lock-screen": "feedback",
   kanban: "data",
   "pull-refresh": "data",
   "card-stack": "data",
@@ -392,6 +398,8 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   rollingNumberEntry,
   resendEntry,
   uptimeBarEntry,
+  unlockEntry,
+  lockScreenEntry,
   kanbanEntry,
   inboxEntry,
   pullRefreshEntry,
@@ -412,6 +420,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   figureEntry,
   scrollspyEntry,
   backToTopEntry,
+  themeToggleEntry,
   contextMenuEntry,
   menubarEntry,
   splitPaneEntry,
@@ -722,6 +731,15 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c("items list", Alert({ variant: "warning", title: "Three things", items: ["First", "Second", "Third"] })),
         c(
+          "--alert-edge-width: 0 — a theme dropping the coloured side edge (#cat-alert-edgeless)",
+          Alert({
+            variant: "info",
+            title: "No edge",
+            body: "Set on any ancestor.",
+            attrs: { id: "cat-alert-edgeless", class: "cat-alert-edgeless" },
+          }),
+        ),
+        c(
           "fields + dismissible",
           Alert({ variant: "danger", title: "Validation failed", fields: formError.fields, dismissible: true }),
         ),
@@ -946,6 +964,18 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             ...buttonVariants.map((variant) =>
               Button({ id: `cat-btn-off-${variant}`, label: variant, variant, disabled: true })
             ),
+          ),
+        ),
+        c(
+          "data-print-page — opens the browser's print dialog; js-only, and left off paper (#cat-btn-print)",
+          row(
+            Button({
+              id: "cat-btn-print",
+              label: "Print invoice",
+              variant: "outline",
+              iconStart: Icon("file", { size: 16 }),
+              attrs: { "data-print-page": "", class: "js-only" },
+            }),
           ),
         ),
         c(
@@ -3286,11 +3316,58 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })}</div>
           `,
         ),
+        c(
+          "headingLevel 3 — the title is an <h3> with the span's look; inline too (#cat-empty-heading)",
+          html`
+            <div id="cat-empty-heading" class="stack">${Empty({
+              headingLevel: 3,
+              icon: "folder",
+              title: "No folders yet",
+              text: "Folders keep related links together.",
+              actions: Button({ label: "New folder", size: "sm" }),
+            })}${Empty({ variant: "inline", headingLevel: 4, icon: "search", title: "No matches" })}</div>
+          `,
+        ),
       ],
     },
     {
       name: "form-field",
       cases: [
+        c(
+          "labelId — the field's label also names the native control a page without the script shows (a Select's <select>, the pickers' native fields), and describedBy reaches them (#cat-ff-natives)",
+          html`<div id="cat-ff-natives">${
+            FormGrid({
+              fields: [
+                FormField({
+                  id: "cat-ff-nat-select",
+                  label: "Rule location",
+                  help: "Where the rule applies.",
+                  span: 6,
+                  control: (a) => Select({ ...a, name: "location", options: [{ value: "eu", label: "Europe" }] }),
+                }),
+                FormField({
+                  id: "cat-ff-nat-time",
+                  label: "Send at",
+                  span: 6,
+                  control: (a) => TimePicker({ ...a, name: "send_at", value: "09:00" }),
+                }),
+                FormField({
+                  id: "cat-ff-nat-date",
+                  label: "Starts on",
+                  span: 6,
+                  control: (a) => DatePicker({ ...a, name: "starts", start: "2026-12-01", today: "2026-12-01" }),
+                }),
+                FormField({
+                  id: "cat-ff-nat-dt",
+                  label: "Publish",
+                  span: 6,
+                  control: (a) =>
+                    DateTimePicker({ ...a, name: "publish", value: "2026-12-01T09:00:00Z", today: "2026-12-01" }),
+                }),
+              ],
+            })
+          }</div>`,
+        ),
         c(
           "label, help, required, error, a11y control",
           FormGrid({
@@ -3509,7 +3586,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               action: "?filter",
               method: "get",
               layout: false,
-              attrs: { class: "d-flex gap-2 align-items-center" },
+              attrs: { class: "cat-filter-bar" },
               content: html`${
                 Input({
                   type: "search",
@@ -3528,12 +3605,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 })
               }${Button({ label: "Filter", size: "sm", variant: "outline", type: "submit" })}`,
             })}
-            <div class="mt-2">Signed in as Ada. ${Form({
+            <div class="cat-followup">Signed in as Ada. ${Form({
               id: "cat-form-bare-out",
               action: "?signout",
               csrfToken: "demo-token",
               layout: false,
-              attrs: { class: "d-inline" },
+              attrs: { class: "cat-inline-form" },
               content: Button({ label: "Sign out", size: "sm", variant: "outline", type: "submit" }),
             })}</div>
           `,
@@ -3566,6 +3643,89 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 }),
               ],
             }),
+          }),
+        ),
+        c(
+          "saveBar: { cancelHref } — a Cancel link in place of Discard; leaving through it does not ask about the edits (#cat-form-savebar-cancel)",
+          Form({
+            id: "cat-form-savebar-cancel",
+            action: "?save",
+            saveBar: { cancelHref: "#cat-form" },
+            content: FormField({
+              id: "cat-form-savebar-cancel-name",
+              label: "Display name",
+              control: (a) => Input({ ...a, name: "display", value: "Ada" }),
+            }),
+          }),
+        ),
+        c(
+          "data-show-when — a part of the form shown only while another control holds a value: radios, a kit Select, a checkbox, a switch; a hidden part's fields are disabled, so they neither validate nor post (#cat-show-when)",
+          Form({
+            id: "cat-show-when",
+            action: "?save",
+            validate: true,
+            content: html`
+              ${FormFieldset({
+                id: "cat-show-pay",
+                legend: "Pay by",
+                content: ChoiceGroup({
+                  inline: true,
+                  items: [
+                    Radio({ id: "cat-show-pay-card", name: "pay", value: "card", label: "Card", checked: true }),
+                    Radio({ id: "cat-show-pay-invoice", name: "pay", value: "invoice", label: "Invoice" }),
+                    Radio({ id: "cat-show-pay-other", name: "pay", value: "other", label: "Other" }),
+                  ],
+                }),
+              })}<div id="cat-show-card" data-show-when="[name=pay]" data-show-value="card">${FormField({
+                id: "cat-show-card-name",
+                label: "Name on card",
+                required: true,
+                control: (a) => Input({ ...a, name: "card_name" }),
+              })}</div><div
+                id="cat-show-invoice" data-show-when="[name=pay]" data-show-value="invoice other">${FormField({
+                  id: "cat-show-po",
+                  label: "Purchase order",
+                  control: (a) => Input({ ...a, name: "po" }),
+                })}</div>${FormField({
+                  id: "cat-show-region",
+                  label: "Region",
+                  control: (a) =>
+                    Select({
+                      ...a,
+                      name: "region",
+                      value: "eu",
+                      options: [{ value: "eu", label: "Europe" }, { value: "us", label: "United States" }, {
+                        value: "other",
+                        label: "Somewhere else",
+                      }],
+                    }),
+                })}<div
+                id="cat-show-region-other" data-show-when="#cat-show-region-native"
+                data-show-value="other">${FormField({
+                  id: "cat-show-country",
+                  label: "Country",
+                  required: true,
+                  control: (a) => Input({ ...a, name: "country" }),
+                })}</div>${Checkbox({
+                  id: "cat-show-gift",
+                  name: "gift",
+                  label: "This is a gift",
+                })}<div id="cat-show-gift-note"
+                data-show-when="#cat-show-gift">${FormField({
+                  id: "cat-show-gift-message",
+                  label: "Gift message",
+                  control: (a) => Textarea({ ...a, name: "gift_message", rows: 2 }),
+                })}</div>${Switch({
+                  id: "cat-show-remind",
+                  name: "remind",
+                  label: "Send a reminder",
+                })}<div id="cat-show-remind-when"
+                data-show-when="#cat-show-remind">${FormField({
+                  id: "cat-show-remind-days",
+                  label: "Days before",
+                  control: (a) => Input({ ...a, name: "remind_days", type: "number", value: "3", stepper: false }),
+                })}</div>${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
+            `,
           }),
         ),
         c(
@@ -3869,17 +4029,33 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
-          "utilities layer (styles/utilities.css): d-flex / align-items-center / justify-content-between / gap-3 / p-3 / rounded / border / text-truncate / hide-sm / d-md-none",
+          "utilities layer (styles/utilities.css), closed at ten helpers: cluster · stack, stack--sm, stack--lg · text-truncate · hide-sm, hide-md, hide-lg, hide-md-up, hide-lg-up",
           html`
-            <div id="cat-utilities" class="d-flex align-items-center justify-content-between gap-3 p-3 border rounded">
-              <span class="text-truncate min-w-0">A row laid out with utilities alone — this label truncates when the row is narrow.</span>
-              <span class="hide-sm text-muted text-nowrap">hidden &lt; 576</span>
-              <span class="d-md-none text-muted text-nowrap">phone only</span>
-              ${Button({ label: "Action", size: "sm" })}
-            </div>
-            <div class="cluster mt-3">
-              ${Badge({ label: "cluster" })} ${Badge({ label: "wraps" })} ${Badge({ label: "chips" })}
-              <span class="ms-auto text-sm text-muted">ms-auto</span>
+            <div id="cat-utilities" class="stack">
+              <div class="cluster">${Badge({ label: "cluster" })} ${Badge({ label: "wraps" })} ${Badge({
+                label: "chips",
+              })}</div>
+              <div class="cat-row">
+                ${([["stack stack--sm", "stack--sm · gap 3"], ["stack", "stack · gap 4"], [
+                  "stack stack--lg",
+                  "stack--lg · gap 6",
+                ]] as const).map(([cls, label]) =>
+                  html`
+                    <div class="cat-col ${cls}">
+                      <div class="cat-swatch">${label}</div>
+                      <div class="cat-swatch">2</div>
+                      <div class="cat-swatch">3</div>
+                    </div>
+                  `
+                )}
+              </div>
+              <p
+                class="cat-narrow text-truncate">text-truncate: this label sits in a 320px box and ends in an ellipsis instead of wrapping.</p>
+              <div class="cluster text-sm text-muted">
+                <span class="hide-sm">hide-sm: hidden below 576</span>
+                <span class="hide-md">hide-md: hidden below 768</span>
+                <span class="hide-md-up">hide-md-up: shown below 768 only</span>
+              </div>
             </div>
           `,
         ),
@@ -5551,7 +5727,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ],
               labels: { nav: "Console" },
               foot: html`
-                <div class="card p-3 stack stack--sm"
+                <div class="card cat-usage-card stack stack--sm"
                   id="cat-sb-full-usage"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
                     value: 62,
                     attrs: { "aria-label": "Links used" },
@@ -5833,6 +6009,30 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             active: "b",
             items: [{ id: "a", label: "First", content: lorem }, { id: "b", label: "Second", content: lorem }],
           }),
+        ),
+        c(
+          "a strip longer than its box — the end that hides more tabs fades; scroll it (#cat-tabs-overflow, #cat-tablinks-overflow)",
+          html`<div class="cat-narrow stack">${
+            Tabs({
+              id: "cat-tabs-overflow",
+              items: ["Overview", "Activity", "Members", "Billing", "Settings", "Archived"].map((label) => ({
+                id: `ov-${label.toLowerCase()}`,
+                label,
+                content: lorem,
+              })),
+            })
+          }${
+            TabLinks({
+              id: "cat-tablinks-overflow",
+              variant: "pills",
+              ariaLabel: "Report",
+              items: ["Clicks", "Conversions", "Attribution", "Referrers", "Devices"].map((label, i) => ({
+                label,
+                href: "#",
+                current: i === 0,
+              })),
+            })
+          }</div>`,
         ),
         ...tabsCases(),
       ],
@@ -6436,11 +6636,17 @@ export const catalogueCss =
 .cat-inbox-width { max-width: 32rem; }
 .cat-inbox-bar > .cat-row { justify-content: flex-end; } /* the bell where a navbar keeps it */
 .cat-room--lg { padding-bottom: 18rem; } /* an open list of five rows plus its notes */
+.cat-unlock { --unlock-min-height: 36rem; display: flex; flex-direction: column; gap: var(--space-3); max-width: 44rem; }
+.cat-unlock > .unlock { border-radius: var(--radius-md); }
+.cat-unlock__note { margin: 0; }
 .cat-col { flex: 1 1 16rem; min-width: 0; max-width: 420px; }
 .cat-listbox { position: relative; max-width: 24rem; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
 .cat-own-icon { font-weight: var(--font-weight-semibold); }
 .cat-row-muted { color: var(--color-text-muted); }
 .cat-fold-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.cat-dt-shadow { --data-table-shadow: var(--shadow-md); } /* a theme's table shadow */
+.cat-alert-edgeless { --alert-edge-width: 0; } /* a theme dropping the alert's side edge */
+.cat-band-backdrop { --section-backdrop: linear-gradient(160deg, transparent, var(--color-surface-sunken)); }
 .cat-alert-before-icon { --alert-aside-indent: calc(var(--alert-icon-size) + var(--space-3)); }
 .cat-alert-before-icon::before { content: ""; flex: 0 0 var(--alert-icon-size); height: var(--alert-icon-size); border-radius: var(--radius-full); background: currentColor; opacity: 0.6; }
 .cat-tip-edge { display: flex; justify-content: flex-end; }
@@ -6461,6 +6667,17 @@ export const catalogueCss =
 .cat-dock { display: flex; align-items: flex-end; gap: var(--space-2); margin: 0; padding: var(--space-2); list-style: none; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-lg); }
 .cat-dock__item { display: grid; place-items: center; width: var(--control-height-lg); height: var(--control-height-lg); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-text); }
 .cat-dock__item:focus-visible { outline: var(--ring-width) solid var(--ring-color); outline-offset: var(--ring-offset); }
+/* A case's own layout, written with tokens (the kit's utility layer is closed at ten helpers). */
+.cat-filter-bar { display: flex; align-items: center; gap: var(--space-2); } /* Form({ layout: false }) laid out by its own class */
+.cat-inline-form { display: inline; } /* a one-button form inside a line of text */
+.cat-followup { margin-block-start: var(--space-2); } /* a line under a case's main sample */
+.cat-usage-card { padding: var(--space-3); } /* the plan-usage card in a sidebar foot */
+.cat-review-title { margin-block-start: var(--space-1); }
+.cat-frame-fill { flex: 1 1 0; min-width: 0; } /* the component that fills a .cat-sidebar-frame */
+.cat-field-picker { margin-block-start: var(--space-1); } /* an inline picker under its field label */
+.cat-fx-sample { margin: 0; } /* a classed text line: the flow rhythm (typography.css) stays off */
+.cat-mega-note { padding: var(--space-3); }
+.cat-split-sample { margin-block-start: var(--space-2); }
 .cat-plan > .badge { align-self: flex-start; }
 .cat-plan { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 `;

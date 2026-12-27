@@ -271,7 +271,7 @@ html`
 
 ## CSS hooks
 
-Classes defined by `components/modal/modal.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/modal/modal.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
 `.combobox--creating`, `.float-escaped`, `.is-closing`, `.modal`, `.modal--confirm`, `.modal--full`, `.modal--lg`, `.modal--phone-center`, `.modal--phone-full`, `.modal--sm`, `.modal__body`, `.modal__close`, `.modal__footer`, `.modal__header`, `.modal__text`, `.modal__title`, `.modal__type`
 

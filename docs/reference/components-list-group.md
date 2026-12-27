@@ -45,10 +45,11 @@ the site's navigation belongs in `Menu` / `Sidebar`.
 | `action` | `boolean` |  | Makes the row a `<button type="button">` (give it `attrs`); ignored with `href`. |
 | `active` | `boolean` |  | The selected row: accent bar and tint (the navigation components' current look), `aria-current="true"`. A ListGroup is a list of rows where one may be selected; for the site's navigation use `Menu` (or a `Sidebar`), which marks the page with `aria-current="page"`. |
 | `disabled` | `boolean` |  | Muted and inert (`aria-disabled`; a link loses its href). |
-| `icon` | `Html` |  | Leading icon. |
+| `icon` | `Html | IconName` |  | Leading icon: markup, or an icon by name (built in or registered, drawn at 16px). |
 | `badge` | `Html` |  | Trailing badge (a `Badge`, a count). |
 | `meta` | `string | Html` |  | Small muted text at the end of the row — a time, a size. |
-| `attrs` | `Attrs` |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). |
+| `actions` | `Html` |  | Controls at the row's end, beside a whole-row link or button (`href` or `action`): a `Button`, a `Dropdown`, a `CopyButton`. The row then renders as a stretched link: the label is the `<a>` (or `<button>`) and its hit area covers the whole row, hover included, while the actions sit above it and take their own clicks. Nothing interactive is nested inside the link. |
+| `attrs` | `Attrs` |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. |
 | `dismissible` | `boolean` |  | This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. |
 | `dismissAction` | `string` |  | Where this row's dismissal is posted (a dismissible row): its × is a real submit, and the reply replaces the row (`#<rowId>`). |
 | `rowId` | `string` |  | The `<li>`'s id — needed with `dismissAction`. |
@@ -248,4 +249,4 @@ ListGroup({
 
 Classes defined by `components/list-group/list-group.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.list-group`, `.list-group--flush`, `.list-group--lg`, `.list-group--numbered`, `.list-group--sm`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__label`, `.list-group__meta`, `.list-group__text`, `.swipe-row`, `.swipe-row__content`
+`.list-group`, `.list-group--flush`, `.list-group--lg`, `.list-group--numbered`, `.list-group--sm`, `.list-group__actions`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__item--stretched`, `.list-group__label`, `.list-group__link`, `.list-group__meta`, `.list-group__text`, `.swipe-row`, `.swipe-row__content`
