@@ -281,9 +281,13 @@ export async function downstreamDesignFixes(group: string): Promise<void> {
       const arrow = await floats.$eval(bubble, (el) => getComputedStyle(el).overflow);
       check(arrow === "visible", `data: the tooltip's popover default clips its arrow (overflow ${arrow})`);
       await floats.mouse.move(0, 0);
-      await pause(300);
-      const gone = await floats.$eval(bubble, (el) => (el as HTMLElement).matches(":popover-open"));
-      check(!gone, `data: a table tooltip on row ${key} stayed in the top layer after it left`);
+      // The grace before it closes and its exit take about 270ms here, more on a busy machine: wait for the end.
+      const gone = await floats.waitForFunction(
+        (s) => !document.querySelector(s)?.matches(":popover-open"),
+        { polling: 50, timeout: 3000 },
+        bubble,
+      ).then(() => true, () => false);
+      check(gone, `data: a table tooltip on row ${key} stayed in the top layer after it left`);
     }
     for (const [key, where] of [["1", "middle"], ["1", "bottom"], ["3", "middle"], ["3", "bottom"]] as const) {
       await place(key, where);

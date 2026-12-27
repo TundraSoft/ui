@@ -302,8 +302,19 @@ const OPEN_PANELS: OpenPanel[] = [
     shown: "#cat-explorer-files-act-brand-menu-panel",
   },
   /* Messages */
-  { kind: "Toast", page: "toast", open: ["#cat-toast-text"], shown: "#toast-region .toast" },
-  { kind: "Undo toast", page: "toast", open: ["#cat-undo-row-1 button[type=submit]"], shown: "#toast-region .toast" },
+  // The pointer rests on a toast: that stops its clock, which the two scans can outlast.
+  {
+    kind: "Toast",
+    page: "toast",
+    open: ["#cat-toast-text", { hover: "#toast-region .toast" }],
+    shown: "#toast-region .toast",
+  },
+  {
+    kind: "Undo toast",
+    page: "toast",
+    open: ["#cat-undo-row-1 button[type=submit]", { hover: "#toast-region .toast" }],
+    shown: "#toast-region .toast",
+  },
   { kind: "Consent banner", page: "consent", open: [], shown: "#cat-consent-banner" },
   {
     kind: "Inbox popover",

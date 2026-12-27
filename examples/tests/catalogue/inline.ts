@@ -1319,9 +1319,14 @@ export async function inlineSteps(page: Page, group: (typeof catalogueGroups)[nu
     await page.keyboard.press("ArrowDown");
     const cmdActive = await page.$eval("#palette [role=option][data-active]", (el) => el.id).catch(() => null);
     check(cmdActive === "palette-item-0", `navigation: command ArrowDown activates first item (${cmdActive})`);
-    await page.click("#palette [data-command-dismiss]");
-    const cmdQuery = await page.$eval("#palette .command__input", (el) => (el as HTMLInputElement).value);
-    check(cmdQuery === "", "navigation: command esc clears the query first");
+    const query = () => page.$eval("#palette .command__input", (el) => (el as HTMLInputElement).value);
+    const typed = await query();
+    await steadyClick(page, "#palette [data-command-dismiss]");
+    const cmdQuery = await query();
+    check(
+      typed !== "" && cmdQuery === "",
+      `navigation: command esc clears the query first (${JSON.stringify({ typed, cmdQuery })})`,
+    );
   }
 
   if (group.id === "actions") {
