@@ -834,8 +834,8 @@ the picks are re-applied to the new rows (`markPicks` — the route only saw `q`
 (`data-combobox-total`, which `refresh()` leaves alone); `selectedOptions` labels picks the page does not hold.
 Scroll-to-load-more pages were discussed and deferred until a screen needs browsing rather than searching.
 
-**Outsmart rebuild + downstream asks (2026-10-19, issues #63–#72, one PR).** Found rebuilding the Outsmart Markets
-design on 0.19.0 and re-checked against 0.20.0 (none had been fixed). What changed, and the rules that fell out of it:
+**Downstream rebuild + downstream asks (2026-10-19, issues #63–#72, one PR).** Found rebuilding a downstream design on
+0.19.0 and re-checked against 0.20.0 (none had been fixed). What changed, and the rules that fell out of it:
 
 - **Page-level rules are unlayered** (`styles/page.css`, imported without `layer()`):
   `html { font-family; line-height }`,
@@ -900,8 +900,8 @@ design on 0.19.0 and re-checked against 0.20.0 (none had been fixed). What chang
   cookies); the loader is `consentSampleScript` (`demo/consent-sample.js`, app route `/consent-sample.js`,
   `DemoRoutes.consentLoader`).
 
-`test-catalogue.ts` `outsmartFixes()` pins all of it (host defaults injected ahead of the bundle, data-theme-default in
-CSS and on the toggle's first click, glyph hit-test, Segmented at 375 incl. thumb alignment after scrolling picks,
+`test-catalogue.ts` `downstreamRebuild()` pins all of it (host defaults injected ahead of the bundle, data-theme-default
+in CSS and on the toggle's first click, glyph hit-test, Segmented at 375 incl. thumb alignment after scrolling picks,
 accordion type, every chart format's rendered labels and no float tails anywhere, menuActions at 375/1280, switch words,
 the consent lifecycle across seeded storage); `test-layouts.ts` checks the stacked subheader row, a centred probe
 wrapper and `bleed` at every band; each was verified to fail with its fix removed from `dist/ui.css`.

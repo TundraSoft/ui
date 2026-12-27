@@ -10828,6 +10828,39 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * catalogueFiles: the catalogue suite's own files (examples/tests/catalogue/).
+ * A block nobody registers never runs and nothing says so, and one file for
+ * everything is what the split undid.
+ * ------------------------------------------------------------------------- */
+{
+  // catalogueFiles
+  const { readDir } = await import("@tundralibs/compat/file");
+  const dir = "examples/tests/catalogue";
+  const registry = await readTextFile(`${dir}/blocks.ts`);
+  // The names in the two lists, not the import of a block above them.
+  const named = new Set(
+    [...registry.matchAll(/^const (?:R3|OLDER)_BLOCKS\b[^{]*\{([^}]*)\}/gm)].flatMap((list) =>
+      list[1].match(/\w+/g) ?? []
+    ),
+  );
+  const runner = await readTextFile("examples/tests/test-catalogue.ts");
+  let blocks = 0;
+  for await (const { name } of readDir(dir, { includeDirs: false, exts: [".ts"] })) {
+    const file = await readTextFile(`${dir}/${name}`);
+    const lines = file.trimEnd().split("\n").length;
+    check(lines <= 3000, `${dir}/${name} has ${lines} lines: move a block to another file (3,000 at most)`);
+    if (name === "harness.ts" || name === "blocks.ts") continue;
+    for (const [, fn] of file.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)) {
+      // The runner itself calls the passes that are not blocks (coverage, renderPass, inlineSteps, …).
+      if (new RegExp(`\\b${fn}\\(`).test(runner)) continue;
+      blocks++;
+      check(named.has(fn), `${dir}/${name}: ${fn} is not in blocks.ts, so it never runs`);
+    }
+  }
+  check(blocks > 0 && blocks === named.size, `${dir}: ${blocks} blocks exported, ${named.size} registered`);
+}
+
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);
 if (issues.length) {
   console.log(issues.map((i) => `  - ${i}`).join("\n"));

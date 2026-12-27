@@ -98,8 +98,9 @@ jobs:
         run: deno audit --level=high
 
   # The browser suites on Deno, split four ways so they run side by side:
-  # the catalogue (9 of the 13 minutes on one job) by component group, and
-  # every other suite together. The parts share nothing but the checkout.
+  # the catalogue by component group (each part runs its behaviour blocks in
+  # TEST_BLOCK_LANES lanes, 4 by default), and every other suite together.
+  # The parts share nothing but the checkout.
   # Node and Bun run the full suite weekly (health.yml), not per pull
   # request: the browser sees the same pages whatever runtime built them,
   # and version.ts proves the builds are byte-identical.
@@ -112,10 +113,10 @@ jobs:
         include:
           - name: catalogue forms
             groups: forms
-          - name: catalogue data, charts
-            groups: data,charts
-          - name: catalogue cards, navigation, actions, feedback, marketing
-            groups: cards,navigation,actions,feedback,marketing
+          - name: catalogue data, charts, cards
+            groups: data,charts,cards
+          - name: catalogue navigation, actions, feedback, marketing
+            groups: navigation,actions,feedback,marketing
           - name: contract, templates, layouts, pages, admin, app
             groups: ""
     steps:
