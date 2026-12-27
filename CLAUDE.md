@@ -103,7 +103,8 @@ step class (`.skeleton--w-md`, an SVG's `height`). ApexCharts' own `<style>` has
   parser); `mergeAttrs(base, own)` whenever you add keys a prop may leave undefined. Never
   `{ ...props.attrs, own: maybe }`: an undefined value erases the caller's.
 - **Inline components** (a button, badge, icon, avatar) return through `inline()`, because `deno fmt` puts templates on
-  new lines and the whitespace shows as a gap. Add a new one to the list in `test-catalogue.ts` ("inline whitespace").
+  new lines and the whitespace shows as a gap. Add a new one to the list in `catalogue/coverage.ts` ("inline
+  whitespace").
 - **Ids are deterministic**: from the `id` prop, an index path or a row key. Never a module counter: it drifts between
   renders and breaks `aria-controls` after a swap. No `id`, no id attributes built from it.
 - `x?.length && …` in a template prints `0`; compare instead.
@@ -161,7 +162,7 @@ The table is in `docs/UI-Theming.md`, "Names you can rely on", and `test-templat
 - A search box inside a control gets `form="<id>-search-scope"` (no such form), so it neither submits nor stops Enter
   elsewhere from submitting.
 - Every stateful control follows a form `reset` through `uiReset`, restoring what it rendered with. Add it to
-  `resetContract` in `test-catalogue.ts`.
+  `resetContract` in `catalogue/forms.ts`.
 - A script that writes a Select's native value or disabled state dispatches `select:refresh` on it; the date and time
   pickers take `datepicker:refresh` / `timepicker:refresh`.
 - Disabled or read-only wins over invalid: the frame is grey, in every field.
@@ -440,13 +441,15 @@ What each does at each width is the table in `docs/UI-Layouts.md`.
 5. `examples/pages/site/nav.ts`: an entry in `COMPONENTS` (label, icon, blurb) and one place in `COMPONENT_TREE`. That
    file is the inventory; its groups are not the catalogue's.
 6. The tables that apply. In `test-templates.ts`: field contract (`review3Fields`), `translated()` for labels. In
-   `test-catalogue.ts`: `resetContract`, inline whitespace, `decidedTouch` (its exemptions), a row in `OPEN_PANELS` for
-   a new kind of panel. In `styles/reset.css`: the reduced-motion list.
+   `examples/tests/catalogue/`: `resetContract` (`forms.ts`), inline whitespace (`coverage.ts`), `decidedTouch`
+   (`styles.ts`, its exemptions), a row in `OPEN_PANELS` (`open-panels.ts`) for a new kind of panel. In
+   `styles/reset.css`: the reduced-motion list.
 7. The guide: a section on its group's page, `docs/UI-Components-<Group>.md` (charts: `docs/UI-Charts.md`), and a line
    in the index `docs/UI-Components.md` that repeats the blurb. The block `decidedDocs` prints the exact heading and
    line. A new guide also needs a place in `scripts/wiki-sync.ts`.
-8. Behaviour checks in `test-catalogue.ts`: a function named in `R3_BLOCKS`, which opens the component's page with
-   `r3At` (touch, right to left, reduced motion, print and no script are its options).
+8. Behaviour checks in `examples/tests/catalogue/`: a function exported from the file that fits what it checks and named
+   in `R3_BLOCKS` (`blocks.ts`), which opens the component's page with `r3At` (touch, right to left, reduced motion,
+   print and no script are its options).
 9. `deno task docs`, then the visual baseline ("Tests").
 
 `status-mark` is a small one to copy: its stylesheet, script, catalogue and usage files are all separate.
@@ -493,6 +496,8 @@ new), under the kind of name it is.
 | `test:visual`    | Every page at 1440 and 375, light and dark, against `visual-baseline.json`.                  |
 | `test:engines`   | A smoke pass in WebKit and Firefox. Not in `test`.                                           |
 
+- `test-catalogue.ts` is the runner; its checks are in `examples/tests/catalogue/`, by what they check. No file there
+  passes 3,000 lines, and a block that is not in `blocks.ts` fails `test:templates`.
 - `test:engines` needs `engines:install` once. On macOS run `ENGINES=webkit`; Firefox is CI's.
 - `CATALOGUE_BLOCK=<name>` runs one block, `CATALOGUE_GROUPS=forms,data` some groups, `VISUAL_PAGES=…` some pages,
   `TEST_CONCURRENCY=1` one page at a time. The catalogue's named blocks run side by side: `TEST_BLOCK_LANES=1` runs them
