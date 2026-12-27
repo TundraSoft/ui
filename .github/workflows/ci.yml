@@ -97,9 +97,9 @@ jobs:
         # severities and files an issue.
         run: deno audit --level=high
 
-  # The browser suites on Deno, split four ways so they run side by side:
+  # The browser suites on Deno, split five ways so they run side by side:
   # the catalogue by component group (each part runs its behaviour blocks in
-  # TEST_BLOCK_LANES lanes, 4 by default), and every other suite together.
+  # TEST_BLOCK_LANES lanes), and every other suite together.
   # The parts share nothing but the checkout.
   # Node and Bun run the full suite weekly (health.yml), not per pull
   # request: the browser sees the same pages whatever runtime built them,
@@ -113,10 +113,12 @@ jobs:
         include:
           - name: catalogue forms
             groups: forms
-          - name: catalogue data, charts, cards
-            groups: data,charts,cards
-          - name: catalogue navigation, actions, feedback, marketing
-            groups: navigation,actions,feedback,marketing
+          - name: catalogue data
+            groups: data
+          - name: catalogue navigation, actions, charts
+            groups: navigation,actions,charts
+          - name: catalogue cards, feedback, marketing
+            groups: cards,feedback,marketing
           - name: contract, templates, layouts, pages, admin, app
             groups: ""
     steps:
@@ -136,6 +138,9 @@ jobs:
         if: matrix.groups != ''
         env:
           CATALOGUE_GROUPS: ${{ matrix.groups }}
+          # One less than the runner's 4 cores: with 4, a check that times
+          # a gesture or an animation failed now and then.
+          TEST_BLOCK_LANES: 3
         run: deno task test:catalogue
 
       - name: Every other suite

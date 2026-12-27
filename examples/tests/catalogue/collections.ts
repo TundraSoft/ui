@@ -4,7 +4,7 @@
  */
 import type { KeyInput, Page } from "puppeteer-core";
 import { isNetworkNoise } from "../browser.ts";
-import { browser, check, fail, fileOf, pause, r3At, r3Page, record, root } from "./harness.ts";
+import { atRest, browser, check, fail, fileOf, pause, r3At, r3Page, record, root } from "./harness.ts";
 
 /**
  * Sortable and InlineEdit (2026-12-02). Sortable: a real mouse drag that
@@ -761,8 +761,9 @@ export async function editingBatch(group: string): Promise<void> {
     await p.touchscreen.touchEnd();
     await pause(200);
     const swiped = await ids(p, whole);
-    // A hold, then the move.
+    // A hold, then the move. The swipe leaves the page gliding: a finger put down before it stops lands beside the item.
     await show(p, whole);
+    await atRest(p, `${whole} [data-sortable-item="p1"]`);
     const a2 = await rectOf(p, `${whole} [data-sortable-item="p1"]`);
     const b2 = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
     await p.touchscreen.touchStart(a2.x, a2.y);
