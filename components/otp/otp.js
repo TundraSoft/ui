@@ -29,13 +29,6 @@
     return (text || "").replace(numeric ? /[^0-9]/g : /[^0-9a-zA-Z]/g, "");
   }
 
-  // Submit the way a click on the submit button would (validation, the
-  // submit event rAPId listens to).
-  function submit(form) {
-    if (!form) return;
-    form.requestSubmit();
-  }
-
   function sync(root, { fromCarrier = false, quiet = false } = {}) {
     const cells = cellsOf(root);
     const carrier = carrierOf(root);
@@ -64,7 +57,9 @@
       root.setAttribute("data-otp-completed", value);
       if (quiet) return;
       root.dispatchEvent(new CustomEvent("otp:complete", { bubbles: true, detail: { value } }));
-      if (root.hasAttribute("data-otp-submit")) submit(root.closest("form"));
+      // Submit the way a click on the submit button would (validation, the
+      // submit event rAPId listens to).
+      if (root.hasAttribute("data-otp-submit")) root.closest("form")?.requestSubmit();
     } else if (value.length < cells.length) {
       root.removeAttribute("data-otp-completed");
     }
@@ -168,14 +163,14 @@
    * (for a state the Otp was rendered with, only if focus has not moved
    * elsewhere on the page meanwhile).
    */
-  const ENGLISH = { checking: "Checking the code", ok: "Code accepted", bad: "That code did not work. Try again." };
   const LABEL = { checking: "data-label-checking", ok: "data-label-ok", bad: "data-label-bad" };
+  const ENGLISH = { checking: "Checking the code", ok: "Code accepted", bad: "That code did not work. Try again." };
   const timers = new WeakMap();
 
   function announce(root, state) {
     const live = root.querySelector("[data-otp-live]");
     if (!live) return;
-    const text = state ? root.getAttribute(LABEL[state]) ?? ENGLISH[state] ?? "" : "";
+    const text = state ? root.getAttribute(LABEL[state]) ?? ENGLISH[state] : "";
     live.textContent = "";
     if (text) setTimeout(() => (live.textContent = text), 30); // a repeat is read again
   }
@@ -215,7 +210,7 @@
     const state = root.getAttribute("data-otp-state");
     clearTimeout(timers.get(root));
     const cells = cellsOf(root);
-    const busy = state === "checking" || state === "ok" || state === "bad";
+    const busy = Object.hasOwn(ENGLISH, state ?? "");
     cells.forEach((c) => (c.readOnly = busy));
     root.querySelector(".otp__cells")?.toggleAttribute("aria-busy", state === "checking");
     if (state === "ok") measure(root);
@@ -223,7 +218,7 @@
     if (state === "bad") {
       // One shake (motion.css's ui-shake on the cells), then a fresh start.
       const group = root.querySelector(".otp__cells");
-      const ms = globalThis.uiMotion?.reduced() || !group ? 0 : Math.max(
+      const ms = globalThis.uiMotion.reduced() || !group ? 0 : Math.max(
         ...getComputedStyle(group).animationDuration.split(",").map((d) =>
           parseFloat(d) * (d.includes("ms") ? 1 : 1000)
         ),
@@ -251,8 +246,7 @@
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || event.defaultPrevented || !form.hasAttribute("data-action")) return;
     for (const root of form.querySelectorAll("[data-otp]")) {
-      const watch = globalThis.uiRequests?.watch(event.submitter ?? form, form);
-      if (!watch) return;
+      const watch = globalThis.uiRequests.watch(event.submitter ?? form, form);
       watch.start = () => set(root, "checking");
       watch.done = (ok) => {
         if (root.isConnected && root.getAttribute("data-otp-state") === "checking") set(root, ok ? "ok" : "bad");

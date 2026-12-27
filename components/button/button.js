@@ -111,7 +111,7 @@
   }, true);
 
   let hints = 0;
-  globalThis.uiInit?.("[data-hold-confirm] > [data-hold-hint]", (hint) => {
+  globalThis.uiInit("[data-hold-confirm] > [data-hold-hint]", (hint) => {
     const button = hint.parentElement;
     if (!hint.id) hint.id = `${button.id || `ui-hold-${++hints}`}-hold-hint`;
     const ids = (button.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
@@ -161,8 +161,8 @@
         ? button.getAttribute("data-label-done") ?? "Done"
         : button.getAttribute("data-label-failed") ?? "Failed",
     );
-    if (outcome === "done") globalThis.uiMotion?.beat(button, "is-popping");
-    else globalThis.uiMotion?.shake(button);
+    if (outcome === "done") globalThis.uiMotion.beat(button, "is-popping");
+    else globalThis.uiMotion.shake(button);
     stateTimers.set(button, setTimeout(() => button.removeAttribute("data-button-state"), STATE_MS[outcome] ?? 1600));
   }
 

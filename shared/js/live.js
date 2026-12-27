@@ -33,7 +33,7 @@
   const wanted = new Set();
 
   function flush() {
-    const live = globalThis.rapid && globalThis.rapid.live;
+    const live = globalThis.rapid?.live;
     if (!wanted.size || !live || typeof live.connect !== "function") return;
     try {
       live.connect([...wanted]);
@@ -51,7 +51,7 @@
   /** `data[key]` as text, or null when it is absent or not a string/number. */
   function value(data, key) {
     if (!key || data === null || typeof data !== "object") return null;
-    return Object.prototype.hasOwnProperty.call(data, key) ? scalar(data[key]) : null;
+    return Object.hasOwn(data, key) ? scalar(data[key]) : null;
   }
 
   /** An absolute http(s) URL, or null — never `javascript:`, `data:`, `file:`. */
@@ -98,14 +98,22 @@
     return el;
   }
 
-  /** The page's two regions at the end of <body>; polite comes first, so `[data-ui-announcer]` finds it. */
-  function pageRegion(kind) {
-    const find = (k) => document.querySelector(`body > [data-ui-announcer="${k}"]`);
-    if (!find(kind) && document.body) {
-      for (const k of ["polite", "assertive"]) if (!find(k)) document.body.append(region(k, "data-ui-announcer"));
+  /** `host`'s two regions, made once; polite comes first, so `[data-ui-announcer]` finds it. */
+  function regionsIn(host, hook) {
+    const out = {};
+    for (const kind of ["polite", "assertive"]) {
+      let el = host.querySelector(`:scope > [${hook}="${kind}"]`);
+      if (!el) host.append(el = region(kind, hook));
+      out[kind] = el;
     }
-    return find(kind);
+    return out;
   }
+
+  /** A dialog's own two regions (uiDialog.open makes them before showing it). */
+  const prepare = (dialog) => regionsIn(dialog, "data-ui-dialog-announcer");
+
+  /** The page's own two regions, at the end of <body> (none before there is a body). */
+  const page = () => (document.body ? regionsIn(document.body, "data-ui-announcer") : null);
 
   /**
    * Where a message is heard: the topmost open modal dialog's own region
@@ -113,24 +121,14 @@
    * else the page's.
    */
   function target(kind) {
-    const dialog = globalThis.uiDialog?.top?.();
-    return dialog ? prepare(dialog)[kind] : pageRegion(kind);
-  }
-
-  /** A dialog's own two regions, made once (uiDialog.open makes them before showing it). */
-  function prepare(dialog) {
-    const out = {};
-    for (const kind of ["polite", "assertive"]) {
-      let el = dialog.querySelector(`:scope > [data-ui-dialog-announcer="${kind}"]`);
-      if (!el) dialog.append(el = region(kind, "data-ui-dialog-announcer"));
-      out[kind] = el;
-    }
-    return out;
+    const dialog = globalThis.uiDialog.top();
+    const host = dialog ? prepare(dialog) : page();
+    return host ? host[kind] : null;
   }
 
   /** The page's polite region, made ahead of the first message (both are made). */
   function announcer() {
-    return pageRegion("polite");
+    return page()?.polite ?? null;
   }
 
   const pending = new WeakMap(); // region → { timer, text }

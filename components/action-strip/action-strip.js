@@ -33,6 +33,9 @@
  * the sheet as for any strip (or, with no sheet, expands in place).
  */
 (() => {
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so these helpers are always there.
+  const { uiDialog, uiFind, uiInit, uiLayer, uiMotion, uiScroll } = globalThis;
   const opened = new WeakMap(); // sheet → { strip, more }
 
   const itemsOf = (strip) => [...strip.querySelectorAll("[data-action-strip-item]")];
@@ -40,17 +43,13 @@
   function fill(sheet, strip) {
     const list = sheet.querySelector("[data-action-sheet-list]");
     const template = sheet.querySelector("template[data-action-sheet-item]");
+    const sep = sheet.querySelector("template[data-action-sheet-sep]"); // the rule before the danger items
     if (!list || !template) return false;
     list.replaceChildren();
     let ruled = false;
     itemsOf(strip).forEach((item, index) => {
       const danger = item.classList.contains("action-strip__item--danger");
-      if (danger && !ruled && index > 0) {
-        const sep = document.createElement("li");
-        sep.className = "action-sheet__sep";
-        sep.setAttribute("aria-hidden", "true");
-        list.append(sep);
-      }
+      if (danger && !ruled && index > 0 && sep) list.append(sep.content.firstElementChild.cloneNode(true));
       ruled ||= danger;
       const row = template.content.firstElementChild.cloneNode(true);
       const button = row.querySelector(".action-sheet__item");
@@ -69,10 +68,6 @@
         title.textContent;
     }
     return true;
-  }
-
-  function collapse(strip) {
-    strip.classList.remove("action-strip--expanded");
   }
 
   /* ------------------------------------------------ collapse: the fold */
@@ -122,11 +117,11 @@
     else more.removeAttribute("aria-haspopup");
   }
 
-  globalThis.uiInit("[data-action-strip-collapse]", (strip) => {
+  uiInit("[data-action-strip-collapse]", (strip) => {
     stagger(strip);
     describe(strip);
   });
-  NARROW.addEventListener?.("change", () => {
+  NARROW.addEventListener("change", () => {
     document.querySelectorAll("[data-action-strip-collapse]").forEach((strip) => {
       describe(strip);
       if (NARROW.matches && transient(strip) && isOpen(strip)) fold(strip, false, true);
@@ -139,7 +134,7 @@
      room and scrolls sideways, and the edge that holds more fades
      (uiScroll.edges). Focus moving to a hidden icon scrolls it into view. */
   const CLIP = ".data-table__scroll, [data-dropdown-clip], .card";
-  globalThis.uiScroll.track(".action-strip__items");
+  uiScroll.track(".action-strip__items");
   function fitPanel(strip, panel) {
     if (strip.classList.contains("action-strip--start-expanded")) return;
     panel.style.removeProperty("--action-strip-max");
@@ -150,7 +145,7 @@
     const gap = 8;
     const room = Math.floor(rtl ? clip.right - box.right - gap : box.left - clip.left - gap);
     if (room > 0 && panel.scrollWidth > room) panel.style.setProperty("--action-strip-max", `${Math.max(room, 96)}px`);
-    globalThis.uiScroll.edges(panel);
+    uiScroll.edges(panel);
   }
 
   function unfold(strip, { focus = false, hover = false } = {}) {
@@ -162,12 +157,12 @@
       document.querySelectorAll("[data-action-strip-collapse].is-open:not(.is-closing)").forEach((other) => {
         if (other !== strip && transient(other)) fold(other, false);
       });
-      globalThis.uiMotion?.cancelExit(strip);
+      uiMotion.cancelExit(strip);
       strip.classList.remove("is-closing");
       strip.classList.add("is-open", "is-opening");
       more.setAttribute("aria-expanded", "true");
       if (transient(strip)) {
-        globalThis.uiLayer?.open(panel, { close: () => fold(strip, false), trigger: more, inside: [strip] });
+        uiLayer.open(panel, { close: () => fold(strip, false), trigger: more, inside: [strip] });
         fitPanel(strip, panel);
       }
     }
@@ -183,14 +178,14 @@
     if (!strip.classList.contains("is-open") || strip.classList.contains("is-closing")) return;
     const more = kebabOf(strip);
     const panel = panelOf(strip);
-    if (panel) globalThis.uiLayer?.closed(panel);
+    if (panel) uiLayer.closed(panel);
     hovered.delete(strip);
     more?.setAttribute("aria-expanded", "false");
     const inside = panel?.contains(document.activeElement);
     strip.classList.remove("is-opening");
     const done = () => strip.classList.remove("is-open");
-    if (now || !globalThis.uiMotion) done();
-    else globalThis.uiMotion.exit(strip, done);
+    if (now) done();
+    else uiMotion.exit(strip, done);
     if (refocus && inside && more?.isConnected) more.focus({ preventScroll: true });
   }
 
@@ -240,17 +235,15 @@
     const strip = item?.closest("[data-action-strip-collapse]");
     if (!strip || !isOpen(strip) || !folds()) return;
     const list = moving(strip).filter((el) => el.matches(".action-strip__item:not(:disabled)"));
-    const i = list.indexOf(item);
-    const rtl = getComputedStyle(strip).direction === "rtl";
-    const step = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
-    const next = event.key === "Home"
-      ? list[0]
-      : event.key === "End"
-      ? list[list.length - 1]
-      : list[(i + step + list.length) % list.length];
-    if (!next) return;
+    if (!list.length) return;
+    // → walks forward, ← back; right to left, the other way round.
+    const forward = (event.key === "ArrowRight") !== (getComputedStyle(strip).direction === "rtl");
+    let at = list.indexOf(item);
+    if (event.key === "Home") at = 0;
+    else if (event.key === "End") at = list.length - 1;
+    else at = (at + (forward ? 1 : -1) + list.length) % list.length;
     event.preventDefault();
-    next.focus();
+    list[at].focus();
   });
 
   /* ---------------------------------------------- collapse: "hover" */
@@ -297,10 +290,10 @@
     if (more) {
       const strip = more.closest("[data-action-strip]");
       if (foldable(strip) && folds()) return; // the fold's own handler above
-      const sheet = globalThis.uiFind(strip?.getAttribute("data-action-strip") || "#action-sheet");
-      if (strip && sheet instanceof HTMLDialogElement && globalThis.uiDialog && fill(sheet, strip)) {
+      const sheet = uiFind(strip?.getAttribute("data-action-strip") || "#action-sheet");
+      if (strip && sheet instanceof HTMLDialogElement && fill(sheet, strip)) {
         opened.set(sheet, { strip, more });
-        globalThis.uiDialog.open(sheet, more);
+        uiDialog.open(sheet, more);
         sheet.querySelector(".action-sheet__item:not(:disabled)")?.focus();
       } else if (strip) {
         strip.classList.toggle("action-strip--expanded");
@@ -308,7 +301,7 @@
       return;
     }
     document.querySelectorAll(".action-strip--expanded").forEach((strip) => {
-      if (!strip.contains(event.target)) collapse(strip);
+      if (!strip.contains(event.target)) strip.classList.remove("action-strip--expanded");
     });
 
     const row = event.target.closest?.("[data-action-sheet-index]");
@@ -321,7 +314,7 @@
     // The sheet plays its exit while the item runs: a confirmation the
     // item opens stacks above it, and the sheet's own focus return to the
     // kebab cannot land while that dialog makes the page inert.
-    globalThis.uiDialog?.close(sheet);
+    uiDialog.close(sheet);
     item.click();
     // That dialog returns focus to its trigger, the hidden icon, which
     // cannot take it: send it to the kebab instead.
@@ -338,7 +331,6 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    const strip = event.target.closest?.(".action-strip--expanded");
-    if (strip) collapse(strip);
+    event.target.closest?.(".action-strip--expanded")?.classList.remove("action-strip--expanded");
   });
 })();

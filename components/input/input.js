@@ -33,39 +33,19 @@
  * ("{n} / {max}").
  */
 (() => {
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so these helpers are always there.
+  const { uiPointer, uiInit, uiCard } = globalThis;
+
   /* ----------------------------------------------------- password */
-  const COMMON = new Set([
-    "password",
-    "password1",
-    "passw0rd",
-    "123456",
-    "1234567",
-    "12345678",
-    "123456789",
-    "1234567890",
-    "qwerty",
-    "qwerty123",
-    "abc123",
-    "111111",
-    "123123",
-    "000000",
-    "letmein",
-    "welcome",
-    "admin",
-    "iloveyou",
-    "monkey",
-    "dragon",
-    "login",
-    "princess",
-    "football",
-    "master",
-    "sunshine",
-    "shadow",
-    "superman",
-    "michael",
-    "baseball",
-    "trustno1",
-  ]);
+  // The most common passwords: one of them is "too weak" whatever else it has.
+  const COMMON = new Set(
+    (
+      "password password1 passw0rd 123456 1234567 12345678 123456789 1234567890 qwerty qwerty123 abc123 " +
+      "111111 123123 000000 letmein welcome admin iloveyou monkey dragon login princess football master " +
+      "sunshine shadow superman michael baseball trustno1"
+    ).split(" "),
+  );
   const SEQUENCE = /(?:0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|defg|qwer|wert|asdf|sdfg|zxcv|xcvb)/i;
 
   function score(value, min) {
@@ -175,10 +155,7 @@
     const max = Number(control.getAttribute("maxlength")) || 0;
     const length = control.value.length;
     const values = { n: length, max };
-    counter.textContent = (counter.getAttribute("data-label-counter") || "{n} / {max}").replace(
-      /\{(\w+)\}/g,
-      (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all),
-    );
+    counter.textContent = globalThis.uiFormat.fill(counter.getAttribute("data-label-counter") || "{n} / {max}", values);
     const near = max > 0 && length >= max * 0.9;
     counter.classList.toggle("input__counter--near", near);
     // Polite only near the limit: "250 / 280" matters, "3 / 280" does not.
@@ -261,7 +238,7 @@
     const root = event.target.closest?.("[data-input-expand]");
     if (!root || root.contains(event.relatedTarget)) return;
     // A press on the toggle or the clear button keeps it open.
-    if (globalThis.uiPointer?.pressedIn?.(root)) return;
+    if (uiPointer.pressedIn(root)) return;
     if (!expandField(root)?.value) setExpanded(root, false);
   });
   document.addEventListener("keydown", (event) => {
@@ -274,7 +251,7 @@
     setExpanded(root, false);
     root.querySelector("[data-input-expand-toggle]")?.focus();
   });
-  globalThis.uiInit("[data-input-expand]", (root) => {
+  uiInit("[data-input-expand]", (root) => {
     if (root.hasAttribute("data-input-expand-open") || expandField(root)?.value) setExpanded(root, true);
   });
 
@@ -324,7 +301,7 @@
     control.toggleAttribute("data-autosize-capped", full > cap + 1);
   }
   function watchSize(control) {
-    sizer?.observe(control);
+    sizer.observe(control);
     autosize(control);
   }
   document.addEventListener("input", (event) => {
@@ -340,31 +317,24 @@
   // Impossible dates and times become a custom validity, set in the
   // capture phase so form.js reads it fresh on the same keystroke.
   const DIGIT = /[0-9]/;
-  const LETTER = /\p{L}/u;
-  const slotMatches = (slot, ch) =>
-    slot === "#"
-      ? DIGIT.test(ch)
-      : slot === "A"
-      ? LETTER.test(ch)
-      : slot === "*"
-      ? DIGIT.test(ch) || LETTER.test(ch)
-      : false;
+  // A pattern's slots and what each takes; any other character is a literal.
+  const SLOTS = { "#": DIGIT, A: /\p{L}/u, "*": /[0-9\p{L}]/u };
 
   /** Fill a pattern with the significant characters of `text`. */
   function byPattern(text, pattern) {
-    const chars = text.split("").filter((ch) => DIGIT.test(ch) || LETTER.test(ch));
+    const chars = text.split("").filter((ch) => SLOTS["*"].test(ch));
     let out = "";
     const sig = [];
     let i = 0;
     for (const slot of pattern) {
-      const literal = !/[#A*]/.test(slot);
-      if (literal) {
+      const take = SLOTS[slot]; // one character: never an Object.prototype key
+      if (!take) {
         if (i >= chars.length) break;
         out += slot;
         sig.push(false);
         continue;
       }
-      while (i < chars.length && !slotMatches(slot, chars[i])) i++;
+      while (i < chars.length && !take.test(chars[i])) i++;
       if (i >= chars.length) break;
       out += slot === "A" ? chars[i].toUpperCase() : chars[i];
       sig.push(true);
@@ -391,9 +361,10 @@
 
   const sigOf = (text, keep) => text.split("").map((ch) => keep.test(ch));
 
-  function separators(locale) {
+  /** The field's locale's group and decimal separators. */
+  function separators(input) {
     try {
-      const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+      const parts = new Intl.NumberFormat(input.getAttribute("data-mask-locale") || "en-US").formatToParts(12345.6);
       return {
         group: parts.find((p) => p.type === "group")?.value ?? ",",
         decimal: parts.find((p) => p.type === "decimal")?.value ?? ".",
@@ -410,7 +381,7 @@
     if (kind === "custom" || kind === "date" || kind === "time") return byPattern(text, pattern || "");
     if (kind === "card") {
       // The grouping CardFields uses too (shared/js/card-number.js).
-      const out = globalThis.uiCard.group(text);
+      const out = uiCard.group(text);
       return { text: out, sig: sigOf(out, DIGIT) };
     }
     if (kind === "phone") {
@@ -429,7 +400,7 @@
       return { text: out, sig: sigOf(out, /[A-Z0-9]/) };
     }
     if (kind === "currency") {
-      const { group, decimal } = separators(input.getAttribute("data-mask-locale") || "en-US");
+      const { group, decimal } = separators(input);
       // The locale's group separator is never a decimal point here, so
       // "1.234,5" (de-DE) and "1,234.5" (en-US) both read as 1234.5.
       const ungrouped = group === decimal ? text : text.split(group).join("");
@@ -448,7 +419,7 @@
   function rawOf(input, formatted) {
     const kind = input.getAttribute("data-mask");
     if (kind === "currency") {
-      const { decimal } = separators(input.getAttribute("data-mask-locale") || "en-US");
+      const { decimal } = separators(input);
       const i = formatted.indexOf(decimal);
       const int = (i < 0 ? formatted : formatted.slice(0, i)).replace(/\D/g, "");
       const frac = i < 0 ? "" : formatted.slice(i + 1).replace(/\D/g, "");
@@ -460,8 +431,8 @@
 
   function checkMask(input, text) {
     const kind = input.getAttribute("data-mask");
-    const msg = input.getAttribute("data-msg-mask") || input.getAttribute("data-label-mask");
-    let bad = false;
+    if (kind !== "date" && kind !== "time") return;
+    let bad = ""; // the English for a refused value; a complete value only
     if (kind === "date" && text.length === (input.getAttribute("data-mask-pattern") || "").length) {
       const order = input.getAttribute("data-mask-order") || "mdy";
       const nums = text.split("/").map(Number);
@@ -469,13 +440,13 @@
       const m = nums[order.indexOf("m")];
       const y = nums[order.indexOf("y")];
       const days = new Date(y, m, 0).getDate();
-      bad = !(m >= 1 && m <= 12) || !(d >= 1 && d <= days);
-      input.setCustomValidity(bad ? msg || "Enter a real date" : "");
+      if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= days)) bad = "Enter a real date";
     } else if (kind === "time" && text.length === 5) {
       const [h, mi] = text.split(":").map(Number);
-      bad = h > 23 || mi > 59;
-      input.setCustomValidity(bad ? msg || "Enter a time between 00:00 and 23:59" : "");
-    } else if (kind === "date" || kind === "time") input.setCustomValidity("");
+      if (h > 23 || mi > 59) bad = "Enter a time between 00:00 and 23:59";
+    }
+    const msg = input.getAttribute("data-msg-mask") || input.getAttribute("data-label-mask");
+    input.setCustomValidity(bad && (msg || bad));
   }
 
   function applyMask(input, { caret = true } = {}) {
@@ -502,10 +473,8 @@
       input.setSelectionRange(pos, pos);
     }
     checkMask(input, text);
-    const raw = input.hasAttribute("data-mask-raw") && input.nextElementSibling?.matches?.("[data-mask-value]")
-      ? input.nextElementSibling
-      : null;
-    if (raw) raw.value = rawOf(input, text);
+    const raw = input.nextElementSibling;
+    if (input.hasAttribute("data-mask-raw") && raw?.matches("[data-mask-value]")) raw.value = rawOf(input, text);
   }
 
   // With `data-mask-raw` the name moves to a hidden input the script
@@ -555,7 +524,7 @@
   document.addEventListener("focusout", (event) => {
     const input = event.target;
     if (!input?.matches?.("[data-mask='currency']") || !input.value) return;
-    const { decimal } = separators(input.getAttribute("data-mask-locale") || "en-US");
+    const { decimal } = separators(input);
     const i = input.value.indexOf(decimal);
     const frac = i < 0 ? "" : input.value.slice(i + 1);
     if (frac.length < 2) {
@@ -581,11 +550,11 @@
     }, 0);
   });
 
-  globalThis.uiInit("[data-mask]", prepareMask);
-  globalThis.uiInit("[data-password] .password__input", (input) => {
+  uiInit("[data-mask]", prepareMask);
+  uiInit("[data-password] .password__input", (input) => {
     if (input.value) updateStrength(input);
   });
-  globalThis.uiInit("[data-counter]", updateCounter);
-  globalThis.uiInit("[data-input-clear] input", updateClear);
-  globalThis.uiInit("[data-autosize]", watchSize);
+  uiInit("[data-counter]", updateCounter);
+  uiInit("[data-input-clear] input", updateClear);
+  uiInit("[data-autosize]", watchSize);
 })();

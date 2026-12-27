@@ -35,55 +35,13 @@
   /** A clear in progress: its synthetic `change` must not report a second time. */
   let clearing = false;
 
-  const fill = (pattern, values) => pattern.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
-
-  /** A size as the root's labels word it (data-label-size-bytes, -kb, -mb; `{n}` is the number). */
-  const bytes = (root, n) => {
-    if (n < 1024) return fill(root?.getAttribute("data-label-size-bytes") || "{n} B", { n: String(n) });
-    if (n < 1024 * 1024) {
-      return fill(root?.getAttribute("data-label-size-kb") || "{n} KB", { n: String(Math.round(n / 1024)) });
-    }
-    return fill(root?.getAttribute("data-label-size-mb") || "{n} MB", {
-      n: (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, ""),
-    });
-  };
-
-  /** The native `accept` rule, applied to a file that got past the picker (a drop, "All files"). */
-  function accepted(file, accept) {
-    const name = file.name.toLowerCase();
-    const type = (file.type || "").toLowerCase();
-    const rules = accept.split(",").map((rule) => rule.trim().toLowerCase()).filter(Boolean);
-    return !rules.length || rules.some((rule) => {
-      if (rule.startsWith(".")) return name.endsWith(rule);
-      if (rule.endsWith("/*")) return type.startsWith(rule.slice(0, -1));
-      return type === rule;
-    });
-  }
-
+  const fill = (text, values) => globalThis.uiFormat.fill(text, values);
   const inputOf = (root) => root.querySelector("input[type=file]");
   const filesOf = (input) => Array.from(input.files ?? []);
-
-  function validate(input) {
-    const files = filesOf(input);
-    const accept = input.getAttribute("accept") || "";
-    const max = Number(input.getAttribute("data-max-size")) || 0;
-    const wrong = files.find((file) => !accepted(file, accept));
-    const big = !wrong && max > 0 && files.find((file) => file.size > max);
-    let message = "";
-    if (wrong) {
-      message = fill(input.getAttribute("data-msg-accept") || "{name} is not an accepted file type.", {
-        name: wrong.name,
-      });
-    } else if (big) {
-      const root = input.closest("[data-file-input]");
-      message = fill(input.getAttribute("data-msg-max-size") || "{name} is larger than {max}.", {
-        name: big.name,
-        size: bytes(root, big.size),
-        max: bytes(root, max),
-      });
-    }
-    input.setCustomValidity(message);
-  }
+  // uiFiles.check reads accept, data-max-size, data-msg-accept and
+  // data-msg-max-size, and words sizes by the root's data-label-size-bytes,
+  // data-label-size-kb and data-label-size-mb (a whole megabyte loses its ".0").
+  const validate = (input) => globalThis.uiFiles.check(input, input.closest("[data-file-input]"), true);
 
   function release(root) {
     const shown = urls.get(root);

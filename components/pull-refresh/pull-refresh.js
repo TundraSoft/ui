@@ -56,7 +56,7 @@
   const warned = new WeakSet();
   const states = new WeakMap();
 
-  const reduced = () => globalThis.uiMotion?.reduced?.() ?? false;
+  const reduced = () => globalThis.uiMotion.reduced();
   const word = (root, attr, fallback) => root.getAttribute(attr) ?? fallback;
   const isPage = (root) => root.getAttribute("data-pull-refresh-scroll") === "page";
   const threshold = (root) => Number(root.getAttribute("data-pull-refresh-threshold")) || 64;
@@ -69,7 +69,7 @@
   /** The region a refresh replaces. */
   const targetOf = (root) => {
     const selector = root.getAttribute("data-target");
-    return (selector && globalThis.uiFind?.(selector)) || contentOf(root);
+    return (selector && globalThis.uiFind(selector)) || contentOf(root);
   };
 
   function stateOf(root) {
@@ -86,7 +86,9 @@
     if (text) text.textContent = word(root, attr, fallback);
   }
 
-  function announce(root, attr, fallback) {
+  /** The cue's words, also announced through the status line. */
+  function tell(root, attr, fallback) {
+    setText(root, attr, fallback);
     const status = root.querySelector("[data-pull-refresh-status]");
     if (!status) return;
     status.textContent = "";
@@ -136,8 +138,7 @@
     clearTimeout(s.settleTimer);
     setState(root, "refreshing");
     place(root, holdHeight(root), 1);
-    setText(root, "data-label-refreshing", "Refreshing…");
-    announce(root, "data-label-refreshing", "Refreshing…");
+    tell(root, "data-label-refreshing", "Refreshing…");
 
     const target = targetOf(root);
     const action = root.getAttribute("data-pull-refresh-action");
@@ -152,23 +153,16 @@
       clearTimeout(timer);
       cleanups.forEach((fn) => fn());
       s.finish = null;
-      if (ok === null) {
-        settle(root);
-        return;
-      }
-      setText(root, ok ? "data-label-updated" : "data-label-failed", ok ? "Updated" : "Couldn't refresh");
-      announce(root, ok ? "data-label-updated" : "data-label-failed", ok ? "Updated" : "Couldn't refresh");
+      if (ok) tell(root, "data-label-updated", "Updated");
+      else if (ok === false) tell(root, "data-label-failed", "Couldn't refresh");
       settle(root);
     };
     s.finish = finish;
     timer = setTimeout(() => finish(false), TIMEOUT);
 
-    const onSwapped = (event) => {
-      if (target && (event.target === target || target.contains(event.target))) finish(true);
-    };
-    const onError = (event) => {
-      if (target && (event.target === target || target.contains(event.target))) finish(false);
-    };
+    // rapid:swapped or rapid:error on (or inside) the target ends it.
+    const onSwapped = (event) => target?.contains(event.target) && finish(true);
+    const onError = (event) => target?.contains(event.target) && finish(false);
     document.addEventListener("rapid:swapped", onSwapped);
     document.addEventListener("rapid:error", onError);
     cleanups.push(() => {
@@ -325,7 +319,6 @@
     root.addEventListener("touchcancel", touchEnd);
 
     /* Mouse and pen. */
-    let swallow = false;
     root.addEventListener("pointerdown", (event) => {
       if (event.pointerType === "touch" || event.button !== 0 || s.pull) return;
       if (event.target.closest?.(MOUSE_SKIP)) return;
@@ -352,20 +345,12 @@
     const pointerEnd = (event) => {
       const pull = s.pull;
       if (!pull || pull.kind !== "pointer" || event.pointerId !== pull.id) return;
-      if (pull.live) {
-        swallow = true;
-        setTimeout(() => (swallow = false), 0);
-      }
+      // The click that ends a pull is not a click on what is under it.
+      if (pull.live) globalThis.uiSwipe.swallow(root);
       release(event.type === "pointercancel");
     };
     root.addEventListener("pointerup", pointerEnd);
     root.addEventListener("pointercancel", pointerEnd);
-    root.addEventListener("click", (event) => {
-      if (!swallow) return;
-      swallow = false;
-      event.preventDefault();
-      event.stopPropagation();
-    }, true);
     root.addEventListener("dragstart", (event) => {
       if (s.pull?.live) event.preventDefault();
     });
@@ -385,7 +370,7 @@
     const button = event.target.closest?.("[data-pull-refresh-button], [data-pull-refresh-for]");
     if (!button) return;
     const forSel = button.getAttribute("data-pull-refresh-for");
-    const root = forSel ? globalThis.uiFind?.(forSel) : button.closest("[data-pull-refresh]");
+    const root = forSel ? globalThis.uiFind(forSel) : button.closest("[data-pull-refresh]");
     if (!root || !root.matches("[data-pull-refresh]")) return;
     event.preventDefault();
     refresh(root);

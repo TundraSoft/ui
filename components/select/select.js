@@ -20,6 +20,18 @@
  * headings) by cloning the Select's own <template data-select-option>, and
  * an option that keeps its value keeps its lead. */
 (() => {
+  const NATIVE = ".select__native";
+  const labelOf = (o) => (o.querySelector(".combobox__option-label")?.textContent ?? o.textContent).trim();
+  /** What a pick on the native control tells its listeners. */
+  function fire(native) {
+    native.dispatchEvent(new Event("change", { bubbles: true }));
+    native.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  /** An open list is closed (the button's own click toggles it). */
+  function shut(u) {
+    if (u?.input?.getAttribute("aria-expanded") === "true") u.input.click();
+  }
+
   function ui(select) {
     const root = select.querySelector("[data-select-ui]");
     return root
@@ -35,13 +47,12 @@
   // UI → native
   document.addEventListener("combobox:pick", (event) => {
     const select = event.target.closest?.("[data-select]");
-    const native = select?.querySelector(".select__native");
+    const native = select?.querySelector(NATIVE);
     if (!native) return;
     const value = event.detail?.value ?? "";
     if (native.value !== value) {
       native.value = value;
-      native.dispatchEvent(new Event("change", { bubbles: true }));
-      native.dispatchEvent(new Event("input", { bubbles: true }));
+      fire(native);
     }
   });
 
@@ -52,9 +63,7 @@
     if (!u) return;
     const value = native.value;
     const picked = u.options.find((o) => o.getAttribute("data-value") === value);
-    const label = picked
-      ? (picked.querySelector(".combobox__option-label")?.textContent ?? picked.textContent).trim()
-      : "";
+    const label = picked ? labelOf(picked) : "";
     if (u.hidden) u.hidden.value = value;
     const text = u.input?.querySelector("[data-select-text]");
     if (text) {
@@ -87,7 +96,7 @@
     }
   }
   document.addEventListener("change", (event) => {
-    if (event.target.matches?.(".select__native")) mirror(event.target);
+    if (event.target.matches?.(NATIVE)) mirror(event.target);
   });
   /** The native control's options as the list should show them (the placeholder left out). */
   function nativeRows(native, placeholder) {
@@ -121,12 +130,6 @@
     return rows;
   }
 
-  const same = (a, b) =>
-    a.length === b.length &&
-    a.every((r, i) =>
-      r.value === b[i].value && r.label === b[i].label && r.disabled === b[i].disabled && r.group === b[i].group
-    );
-
   /** Rebuild the list from the native options when they changed; true when it did. */
   function rebuild(native) {
     const select = native.closest("[data-select]");
@@ -135,11 +138,10 @@
     const listbox = u?.root.querySelector(".combobox__options[role='listbox']");
     if (!u || !template || !listbox) return false;
     const rows = nativeRows(native, u.input?.hasAttribute("data-placeholder"));
-    if (same(rows, listRows(listbox))) return false;
-    const leads = new Map(
-      u.options.map((o) => [o.getAttribute("data-value"), o.querySelector(".combobox__option-lead")]),
-    );
-    const tones = new Map(u.options.map((o) => [o.getAttribute("data-value"), o.getAttribute("data-tone")]));
+    // Both lists are built the same way, so their JSON is equal exactly when every row is.
+    if (JSON.stringify(rows) === JSON.stringify(listRows(listbox))) return false;
+    // An option that keeps its value keeps its lead and tone.
+    const was = new Map(u.options.map((o) => [o.getAttribute("data-value"), o]));
     const base = u.input?.id ?? native.id.replace(/-native$/, "");
     const emptyText = listbox.querySelector(".combobox__empty:not([data-combobox-note])")?.textContent ??
       listbox.getAttribute("data-combobox-empty") ?? "No matches.";
@@ -162,9 +164,9 @@
       option.setAttribute("data-value", row.value);
       if (row.disabled) option.setAttribute("aria-disabled", "true");
       option.querySelector(".combobox__option-label").textContent = row.label;
-      const lead = leads.get(row.value);
+      const lead = was.get(row.value)?.querySelector(".combobox__option-lead");
       if (lead) option.prepend(lead.cloneNode(true));
-      const tone = tones.get(row.value);
+      const tone = was.get(row.value)?.getAttribute("data-tone");
       if (tone) {
         option.setAttribute("data-tone", tone);
         const dot = document.createElement("span");
@@ -194,25 +196,21 @@
 
   document.addEventListener("select:refresh", (event) => {
     const native = event.target;
-    if (!native.matches?.(".select__native")) return;
+    if (!native.matches?.(NATIVE)) return;
     // An open list being rebuilt under the pointer is closed first.
-    if (rebuild(native)) {
-      const u = ui(native.closest("[data-select]"));
-      if (u?.input?.getAttribute("aria-expanded") === "true") u.input.click();
-    }
+    if (rebuild(native)) shut(ui(native.closest("[data-select]")));
     mirror(native);
   });
   // clearable: the × empties the field, like picking the placeholder.
   document.addEventListener("click", (event) => {
     const clear = event.target.closest?.("[data-select-clear]");
     const select = clear?.closest("[data-select]");
-    const native = select?.querySelector(".select__native");
+    const native = select?.querySelector(NATIVE);
     if (!native || clear.disabled) return;
     const u = ui(select);
-    if (u?.input?.getAttribute("aria-expanded") === "true") u.input.click();
+    shut(u);
     native.value = "";
-    native.dispatchEvent(new Event("change", { bubbles: true }));
-    native.dispatchEvent(new Event("input", { bubbles: true }));
+    fire(native);
     u?.input?.focus({ preventScroll: true });
   });
 
@@ -222,7 +220,7 @@
     if (!(form instanceof HTMLFormElement)) return;
     setTimeout(() => {
       if (event.defaultPrevented) return;
-      for (const control of form.elements) if (control.matches?.(".select__native")) mirror(control);
+      for (const control of form.elements) if (control.matches?.(NATIVE)) mirror(control);
     }, 0);
   });
 
@@ -253,10 +251,7 @@
     const select = input.closest("[data-select]");
     const u = ui(select);
     const hit = u?.options.find((o) =>
-      o.getAttribute("aria-disabled") !== "true" &&
-      (o.querySelector(".combobox__option-label")?.textContent ?? o.textContent).trim().toLowerCase().startsWith(
-        buffer.toLowerCase(),
-      )
+      o.getAttribute("aria-disabled") !== "true" && labelOf(o).toLowerCase().startsWith(buffer.toLowerCase())
     );
     if (hit) hit.click();
     event.preventDefault();

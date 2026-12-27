@@ -58,7 +58,7 @@
    * re-measured on every scroll event never finished fading in.
    */
   function layoutRect(panel) {
-    const running = (panel.getAnimations?.() ?? []).filter((a) =>
+    const running = (panel.getAnimations()).filter((a) =>
       a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)
     );
     const times = running.map((a) => a.currentTime);
@@ -193,14 +193,14 @@
     addEventListener("transitionend", later, { capture: true, passive: true });
     addEventListener("animationend", later, { capture: true, passive: true });
     const observer = new ResizeObserver(later);
-    observer?.observe(panel);
-    if (anchor) observer?.observe(anchor);
+    observer.observe(panel);
+    if (anchor) observer.observe(anchor);
     return () => {
       removeEventListener("scroll", update, { capture: true });
       removeEventListener("resize", update);
       removeEventListener("transitionend", later, { capture: true });
       removeEventListener("animationend", later, { capture: true });
-      observer?.disconnect();
+      observer.disconnect();
       cancelAnimationFrame(frame);
       frame = 0;
     };

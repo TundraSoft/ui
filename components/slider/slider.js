@@ -344,11 +344,7 @@
     announce(root, { value: Number(event.target.value) });
   });
 
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    // The values change after the event has run its course.
-    setTimeout(() => form.querySelectorAll?.("[data-slider]").forEach(restore));
-  });
+  globalThis.uiReset("[data-slider]", restore);
 
   globalThis.uiInit("[data-slider]", init);
 })();

@@ -14,6 +14,6 @@
     folded.forEach((chip) => chip.classList.remove("calendar__event--folded"));
     button.setAttribute("aria-expanded", "true");
     // The button hides itself (CSS); keep the keyboard on the first chip it unfolded.
-    folded[0]?.focus?.();
+    folded[0]?.focus();
   });
 })();

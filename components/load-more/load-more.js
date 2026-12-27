@@ -25,19 +25,19 @@
  *    is announced, and automatic loading stops until a click.
  */
 (() => {
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so this helper is always there.
+  const { uiLive } = globalThis;
   const ROOT = "[data-load-more]";
   const LINK = "[data-load-more-link]";
   // A list → automatic loads since the last click.
   const counts = new WeakMap();
   // An element whose load is in flight → what stood around it.
   const flights = new Map();
-  const watched = new WeakSet();
 
-  const hasRuntime = () => !!globalThis.rapid && typeof globalThis.rapid.swap === "function";
-
+  // An absent or empty limit is the default.
   function limitOf(root) {
-    const raw = root.getAttribute("data-load-more-limit");
-    const n = raw === null || raw === "" ? NaN : Number(raw);
+    const n = Number(root.getAttribute("data-load-more-limit") || NaN);
     return n >= 0 ? Math.floor(n) : 3;
   }
 
@@ -48,7 +48,7 @@
   }
 
   function trigger(root) {
-    if (!hasRuntime() || !root.isConnected || flights.has(root)) return;
+    if (typeof globalThis.rapid?.swap !== "function" || !root.isConnected || flights.has(root)) return;
     const list = root.parentNode;
     const link = root.querySelector(LINK);
     const url = link ? link.getAttribute("data-action") : null;
@@ -59,36 +59,33 @@
     globalThis.rapid.swap(url, root, { swap: "outer" });
   }
 
-  const observer = typeof IntersectionObserver === "function"
-    ? new IntersectionObserver((entries) => {
-      for (const entry of entries) if (entry.isIntersecting) trigger(entry.target);
-    }, { rootMargin: "0px 0px 240px 0px" })
-    : null;
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) if (entry.isIntersecting) trigger(entry.target);
+  }, { rootMargin: "0px 0px 240px 0px" });
 
+  // uiInit runs this once per element.
   function init(root) {
-    globalThis.uiLive?.announcer();
-    if (!observer || !root.hasAttribute("data-load-more-auto") || watched.has(root)) return;
-    watched.add(root);
-    observer.observe(root);
+    uiLive.announcer();
+    if (root.hasAttribute("data-load-more-auto")) observer.observe(root);
   }
 
   /** The swap landed: find what it put where the element was. */
   function settle(flight) {
     const list = flight.list;
-    if (!list || !list.isConnected) return;
-    const start = flight.before && flight.before.parentNode === list
-      ? flight.before.nextElementSibling
-      : list.firstElementChild;
+    if (!list?.isConnected) return;
+    // The item that stood before the element, when it is still in the list.
+    const before = flight.before?.parentNode === list ? flight.before : null;
+    const start = before ? before.nextElementSibling : list.firstElementChild;
     const fresh = [];
     for (let el = start; el && el !== flight.after; el = el.nextElementSibling) fresh.push(el);
     const items = fresh.filter((el) => !el.matches(ROOT));
     const next = fresh.find((el) => el.matches(ROOT));
     const active = document.activeElement;
     if (flight.focused && (!active || active === document.body || !active.isConnected)) {
-      focusOn(items[0] || (flight.before && flight.before.parentNode === list ? flight.before : null) || list);
+      focusOn(items[0] || before || list);
     }
     const text = items.length ? (flight.loaded || "").replace("{n}", () => String(items.length)) : flight.end;
-    if (text) globalThis.uiLive?.announce(text);
+    if (text) uiLive.announce(text);
     list.dispatchEvent(
       new CustomEvent("load-more:loaded", { bubbles: true, detail: { count: items.length, end: !next } }),
     );
@@ -98,7 +95,7 @@
     const root = event.target;
     if (!(root instanceof Element) || !root.matches(ROOT)) return;
     flights.set(root, {
-      url: event.detail ? event.detail.url : undefined,
+      url: event.detail?.url,
       list: root.parentNode,
       before: root.previousElementSibling,
       after: root.nextElementSibling,
@@ -116,7 +113,7 @@
     // document has landed — when this swap is the one it asked for. (An
     // element that went because something else re-rendered its list has
     // nothing to report.)
-    const url = event.detail ? event.detail.url : undefined;
+    const url = event.detail?.url;
     for (const [root, flight] of [...flights]) {
       if (root.isConnected) continue;
       flights.delete(root);
@@ -133,7 +130,7 @@
     const error = root.querySelector("[data-load-more-error]");
     if (!error) return;
     error.hidden = false;
-    globalThis.uiLive?.announce(error.textContent.trim());
+    uiLive.announce(error.textContent.trim());
   });
 
   // A click is the reader asking for more: automatic loading may resume.

@@ -14,7 +14,7 @@
     const group = event.target.closest?.("[data-avatar-fanout]") ?? null;
     close(group);
     // A link or button inside (an avatar that opens a profile) keeps its click.
-    if (!group || event.target.closest("a[href], button") || !globalThis.uiPointer?.touch(event)) return;
+    if (!group || event.target.closest("a[href], button") || !globalThis.uiPointer.touch(event)) return;
     group.classList.toggle("is-open");
   });
 

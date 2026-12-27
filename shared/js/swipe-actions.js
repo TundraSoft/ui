@@ -40,7 +40,7 @@
   /** The action at the row's edge on that side. */
   const outerOf = (row, side) => {
     const items = [...(boxOf(row, side)?.querySelectorAll(ACTION) ?? [])];
-    return side === "start" ? items[0] : items[items.length - 1];
+    return items.at(side === "start" ? 0 : -1);
   };
   const xOf = (row) => Number(row.dataset.swipeX || 0);
   const cardOf = (row) => row.querySelector(`:scope > ${CARD}`);
@@ -76,10 +76,7 @@
     };
     card?.addEventListener("transitionend", end, { once: true });
     setTimeout(end, 500);
-    row.querySelector(":scope > [data-swipe-open] [data-swipe-toggle]")?.setAttribute(
-      "aria-expanded",
-      x ? "true" : "false",
-    );
+    row.querySelector(":scope > [data-swipe-open] [data-swipe-toggle]")?.setAttribute("aria-expanded", String(!!x));
     if (x) {
       row.setAttribute("data-swipe-opened", sideOf(row, x));
       if (open && open !== row) close(open);
@@ -159,7 +156,8 @@
     arm(d.row, side, full, x);
     draw(d.row, x);
     d.last = x;
-    globalThis.uiSwipe?.track(d.samples, x);
+    // uiSwipe (swipe.js) loads after this file: read it when it is used.
+    globalThis.uiSwipe.track(d.samples, x);
   });
 
   function end(event) {
@@ -168,15 +166,7 @@
     drag = null;
     d.row.classList.remove("is-swipe-dragging");
     if (!d.moved) return;
-    // The click that ends a drag is not a click on the row.
-    const swallow = (e) => {
-      if (d.row.contains(e.target)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    document.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
+    globalThis.uiSwipe.swallow(d.row); // the click that ends a drag is not a click on the row
     const x = d.last ?? 0;
     if (event.type === "pointercancel") return close(d.row);
     if (d.row.classList.contains("is-swipe-full")) {
@@ -187,8 +177,8 @@
     }
     const side = sideOf(d.row, x);
     const width = widthOf(d.row, side);
-    const v = globalThis.uiSwipe?.speed(d.samples) ?? 0;
-    const flick = Math.abs(v) > (globalThis.uiSwipe?.FLICK ?? 0.11);
+    const v = globalThis.uiSwipe.speed(d.samples);
+    const flick = Math.abs(v) > globalThis.uiSwipe.FLICK;
     // A flick decides by its direction; otherwise a third of the buttons is enough.
     const toward = flick && Math.sign(v) === Math.sign(x);
     const back = flick && Math.sign(v) === -Math.sign(x);

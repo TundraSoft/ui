@@ -17,28 +17,17 @@
   const steps = (root) => [...root.querySelectorAll("[data-tour-step]")];
   const card = (root) => root.querySelector(".tour__card");
   const spot = (root) => root.querySelector(".tour__spot");
-  const targetOf = (step) => {
-    const sel = step.getAttribute("data-target");
-    return globalThis.uiFind(sel);
-  };
+  const targetOf = (step) => globalThis.uiFind(step.getAttribute("data-target"));
 
-  function stored(root) {
+  /** Reads (or, with `save`, writes) whether the tour was done; no storage → never done. */
+  function stored(root, save) {
     const key = root.getAttribute("data-tour-key");
     if (!key) return false;
     try {
+      if (save) localStorage.setItem(key, "done");
       return localStorage.getItem(key) === "done";
     } catch {
-      return false;
-    }
-  }
-
-  function remember(root) {
-    const key = root.getAttribute("data-tour-key");
-    if (!key) return;
-    try {
-      localStorage.setItem(key, "done");
-    } catch {
-      /* no storage: the tour simply runs again next time */
+      return false; // no storage: the tour simply runs again next time
     }
   }
 
@@ -57,30 +46,30 @@
     const c = card(root);
     const s = spot(root);
     if (!c || !s) return;
+    const float = globalThis.uiFloat;
     if (!target) {
-      globalThis.uiFloat?.clear(c);
-      s.style.width = "0px";
-      s.style.height = "0px";
-      s.style.left = "50%";
-      s.style.top = "50%";
+      float.clear(c);
+      Object.assign(s.style, { width: "0px", height: "0px", left: "50%", top: "50%" });
       return;
     }
     const r = target.getBoundingClientRect();
-    s.style.left = `${Math.round(r.left - SPOT_PAD)}px`;
-    s.style.top = `${Math.round(r.top - SPOT_PAD)}px`;
-    s.style.width = `${Math.round(r.width + 2 * SPOT_PAD)}px`;
-    s.style.height = `${Math.round(r.height + 2 * SPOT_PAD)}px`;
-    if (globalThis.uiFloat) {
-      const offset = SPOT_PAD + 10;
-      const side = sideFor(step.getAttribute("data-placement"), c);
-      globalThis.uiFloat.place(target, c, { side, offset });
-      // Beside a wide target (a full-width field) there is room on neither
-      // side: float.js flips but cannot shift sideways, so fall through
-      // to below / above.
-      if (side === "left" || side === "right") {
-        const b = c.getBoundingClientRect();
-        const vw = document.documentElement.clientWidth;
-        if (b.left < 0 || b.right > vw) globalThis.uiFloat.place(target, c, { side: "bottom", offset });
+    const px = (n) => `${Math.round(n)}px`;
+    Object.assign(s.style, {
+      left: px(r.left - SPOT_PAD),
+      top: px(r.top - SPOT_PAD),
+      width: px(r.width + 2 * SPOT_PAD),
+      height: px(r.height + 2 * SPOT_PAD),
+    });
+    const offset = SPOT_PAD + 10;
+    const side = sideFor(step.getAttribute("data-placement"), c);
+    float.place(target, c, { side, offset });
+    // Beside a wide target (a full-width field) there is room on neither
+    // side: float.js flips but cannot shift sideways, so fall through
+    // to below / above.
+    if (side === "left" || side === "right") {
+      const b = c.getBoundingClientRect();
+      if (b.left < 0 || b.right > document.documentElement.clientWidth) {
+        float.place(target, c, { side: "bottom", offset });
       }
     }
   }
@@ -130,7 +119,7 @@
 
   function start(root, starter) {
     if (running.has(root) || !steps(root).length) return;
-    globalThis.uiMotion?.cancelExit(root);
+    globalThis.uiMotion.cancelExit(root);
     const run = { index: 0, starter };
     running.set(root, run);
     root.hidden = false;
@@ -161,17 +150,22 @@
     if (!run) return;
     run.stop?.();
     running.delete(root);
-    remember(root);
-    const done = () => {
+    stored(root, true);
+    globalThis.uiMotion.exit(root, () => {
       root.hidden = true;
       steps(root).forEach((step) => (step.hidden = true));
       const c = card(root);
-      if (c) globalThis.uiFloat?.clear(c);
+      if (c) globalThis.uiFloat.clear(c);
       if (run.starter?.isConnected) run.starter.focus();
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(root, done);
-    else done();
+    });
     root.dispatchEvent(new CustomEvent("tour:done", { bubbles: true, detail: { completed } }));
+  }
+
+  /** Next, or the end after the last step. */
+  function forward(root) {
+    const run = running.get(root);
+    if (run.index >= steps(root).length - 1) end(root, true);
+    else show(root, run.index + 1);
   }
 
   document.addEventListener("click", (event) => {
@@ -186,36 +180,29 @@
     }
     const root = event.target.closest?.("[data-tour]");
     if (!root || !running.has(root)) return;
-    if (event.target.closest("[data-tour-next]")) {
-      const run = running.get(root);
-      if (run.index >= steps(root).length - 1) end(root, true);
-      else show(root, run.index + 1);
-    } else if (event.target.closest("[data-tour-back]")) {
+    if (event.target.closest("[data-tour-next]")) forward(root);
+    else if (event.target.closest("[data-tour-back]")) {
       show(root, running.get(root).index - 1);
     } else if (event.target.closest("[data-tour-skip]")) {
       end(root, false);
     }
   });
 
-  // Next is the arrow that points along the line: → left to right, ← in RTL.
-  const rtl = (root) => getComputedStyle(card(root) ?? root).direction === "rtl";
-  const forward = (root) => (rtl(root) ? "ArrowLeft" : "ArrowRight");
-  const backward = (root) => (rtl(root) ? "ArrowRight" : "ArrowLeft");
-
   document.addEventListener("keydown", (event) => {
     const root = event.target.closest?.("[data-tour]");
     if (!root || !running.has(root)) return;
     const run = running.get(root);
     const typing = event.target.matches?.("input, textarea, select, [contenteditable]");
+    // Next is the arrow that points along the line: → left to right, ← in RTL.
+    const rtl = getComputedStyle(card(root) ?? root).direction === "rtl";
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       end(root, false);
-    } else if (event.key === forward(root) && !typing) {
+    } else if (event.key === (rtl ? "ArrowLeft" : "ArrowRight") && !typing) {
       event.preventDefault();
-      if (run.index >= steps(root).length - 1) end(root, true);
-      else show(root, run.index + 1);
-    } else if (event.key === backward(root) && !typing) {
+      forward(root);
+    } else if (event.key === (rtl ? "ArrowRight" : "ArrowLeft") && !typing) {
       event.preventDefault();
       if (run.index > 0) show(root, run.index - 1);
     } else if (event.key === "Tab") {

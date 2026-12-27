@@ -85,7 +85,7 @@
         "Enter a time.";
     }
     setAttr(p.time, "data-timepicker-error", error);
-    p.time.dispatchEvent(new CustomEvent("timepicker:refresh", { bubbles: true }));
+    refresh(p.time, "timepicker:refresh");
 
     const clear = root.querySelector("[data-datetime-clear]");
     if (clear) clear.hidden = !date && !time;
@@ -97,15 +97,24 @@
     }
   }
 
-  /** Put an instant into both halves. */
-  function set(root, iso) {
+  /** Tell a half to repaint, with a new value (or none: `detail` undefined). */
+  const refresh = (half, type, detail) => half?.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
+
+  /** Put both halves' values in (an instant split, or "" for empty), then sync. */
+  function fill(root, s) {
     const p = parts(root);
-    const s = split(root, iso);
-    if (!s) return;
-    p.date?.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: s.date } }));
-    p.time?.dispatchEvent(new CustomEvent("timepicker:refresh", { bubbles: true, detail: { value: s.time } }));
+    refresh(p.date, "datepicker:refresh", { value: s.date });
+    refresh(p.time, "timepicker:refresh", { value: s.time });
     sync(root);
   }
+
+  /** Put an instant into both halves. */
+  function set(root, iso) {
+    const s = split(root, iso);
+    if (s) fill(root, s);
+  }
+
+  const EMPTY = { date: "", time: "" };
 
   document.addEventListener("change", (event) => {
     if (!event.target?.matches?.("[data-datepicker-start], [data-timepicker-value]")) return;
@@ -117,10 +126,7 @@
     const clear = event.target?.closest?.("[data-datetime-clear]");
     const from = clear?.closest("[data-datetimepicker]");
     if (from && !clear.disabled) {
-      const p = parts(from);
-      p.date?.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "" } }));
-      p.time?.dispatchEvent(new CustomEvent("timepicker:refresh", { bubbles: true, detail: { value: "" } }));
-      sync(from);
+      fill(from, EMPTY);
       from.querySelector(".datepicker__trigger")?.focus();
       return;
     }
@@ -154,39 +160,19 @@
         if (name) zone.textContent = name;
       }
       if (p.whole.value) set(root, p.whole.value);
-      else p.date?.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
+      else refresh(p.date, "datepicker:refresh");
     }
     sync(root);
   }
 
   // A form reset. The browser does not put a hidden input back (its value
   // is its attribute), so the picker restores what it rendered with.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      const seen = new Set();
-      for (const control of form.elements) {
-        const picker = control.closest?.("[data-datetimepicker]");
-        if (!picker || seen.has(picker)) continue;
-        seen.add(picker);
-        const p = parts(picker);
-        const initial = p.whole?.getAttribute("data-initial");
-        if (initial === null || initial === undefined) continue;
-        if (initial) set(picker, initial);
-        else {
-          p.date?.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "" } }));
-          p.time?.dispatchEvent(new CustomEvent("timepicker:refresh", { bubbles: true, detail: { value: "" } }));
-          sync(picker);
-        }
-      }
-    }, 0);
+  globalThis.uiReset("[data-datetimepicker]", (picker) => {
+    const initial = parts(picker).whole?.getAttribute("data-initial");
+    if (initial) set(picker, initial);
+    else if (initial === "") fill(picker, EMPTY);
   });
 
-  // After the whole bundle has run: the date and time pickers' own
-  // listeners (registered by later files) must exist before init talks
-  // to them.
   // After the date and time pickers inside have set themselves up: they
   // register later in the bundle, so their setup for the same markup runs
   // after this one's.

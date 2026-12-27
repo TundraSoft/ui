@@ -18,7 +18,6 @@
  * hash do the same. Without the script the anchor still lands on the row.
  */
 (() => {
-  const reduced = () => globalThis.uiMotion?.reduced() ?? false;
   const ROW = "details.collapsible";
 
   const panelOf = (row) => row.querySelector(":scope > .collapsible__panel");
@@ -31,8 +30,8 @@
   };
 
   /** Moves native exclusivity into the script, so a closing row can animate. */
-  function adopt(scope = document) {
-    scope.querySelectorAll(`${ROW}[name]`).forEach((row) => {
+  function adopt() {
+    document.querySelectorAll(`${ROW}[name]`).forEach((row) => {
       row.setAttribute("data-collapsible-name", row.getAttribute("name"));
       row.removeAttribute("name");
     });
@@ -44,44 +43,36 @@
       row.open = on;
       return;
     }
+    row.classList.toggle("is-closing", !on);
+    if (on) row.open = true;
+    panel.classList.add("is-collapsed", "is-animating");
     if (on) {
-      row.classList.remove("is-closing");
-      row.open = true;
-      panel.classList.add("is-collapsed", "is-animating");
       // Start from 0fr, then let the transition carry it to 1fr.
       void panel.offsetHeight;
       panel.classList.remove("is-collapsed");
-      settle(row, panel);
-      return;
     }
-    row.classList.add("is-closing");
-    panel.classList.add("is-collapsed", "is-animating");
-    settle(row, panel, () => {
-      row.open = false;
-      row.classList.remove("is-closing");
-      panel.classList.remove("is-collapsed");
-    });
-  }
-
-  /** After the row transition (or at once under reduced motion). */
-  function settle(row, panel, then) {
-    const closing = row.classList.contains("is-closing");
+    // After the row transition (or at once under reduced motion).
+    let timer = 0;
     const finish = () => {
       panel.removeEventListener("transitionend", onEnd);
       clearTimeout(timer);
       panel.classList.remove("is-animating");
-      // Only if nothing reversed the row meanwhile.
-      if (closing && row.classList.contains("is-closing")) then?.();
+      // A closed row loses `open` only if nothing reversed it meanwhile.
+      if (!on && row.classList.contains("is-closing")) {
+        row.open = false;
+        row.classList.remove("is-closing");
+        panel.classList.remove("is-collapsed");
+      }
     };
     const onEnd = (event) => {
       if (event.target === panel && event.propertyName === "grid-template-rows") finish();
     };
-    if (reduced()) {
+    if (globalThis.uiMotion.reduced()) {
       finish();
       return;
     }
     panel.addEventListener("transitionend", onEnd);
-    const timer = setTimeout(finish, 600);
+    timer = setTimeout(finish, 600);
   }
 
   /** Opens or closes a row at once: no transition, nothing left animating. */

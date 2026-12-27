@@ -7,7 +7,7 @@
  * below, shifts sideways to stay on screen), its links and buttons become
  * `role="menuitem"`s walked by the arrow keys, Home and End; a pick,
  * Escape or an outside press (uiLayer), a scroll or a resize closes it
- * (uiMotion.exit, then hidden) and focus returns to the element it opened on.
+ * (globalThis.uiMotion.exit, then hidden) and focus returns to the element it opened on.
  */
 (() => {
   const PRESS_MS = 600;
@@ -22,6 +22,12 @@
     const panel = sel !== "#" ? globalThis.uiFind(sel) : null;
     return panel?.hasAttribute("data-context-menu-panel") ? panel : null;
   };
+  /** The element an event happened on and its menu, or null. */
+  const menuAt = (event) => {
+    const el = event.target.closest?.("[data-context-menu]");
+    const panel = el && panelFor(el);
+    return panel ? { el, panel } : null;
+  };
 
   const items = (panel) => globalThis.uiMenu.items(panel);
 
@@ -31,20 +37,18 @@
     const from = opener;
     openPanel = null;
     opener = null;
-    globalThis.uiLayer?.closed(panel);
-    const hide = () => {
+    globalThis.uiLayer.closed(panel);
+    globalThis.uiMotion.exit(panel, () => {
       panel.hidden = true;
-      globalThis.uiFloat?.clear(panel);
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, hide);
-    else hide();
+      globalThis.uiFloat.clear(panel);
+    });
     if (restoreFocus && from?.isConnected) from.focus({ preventScroll: true });
   }
 
   /** Open `panel` for `el` at a point, or at the element's box. */
   function open(el, panel, x, y) {
     if (openPanel && openPanel !== panel) close(false);
-    globalThis.uiMotion?.cancelExit(panel);
+    globalThis.uiMotion.cancelExit(panel);
     openPanel = panel;
     opener = el;
     // A Menu's lists are structure only inside a role="menu".
@@ -56,12 +60,12 @@
     panel.hidden = false;
     // A press outside, or Escape, closes it (uiLayer; a press, not a click:
     // the click that may follow a long press must not close what it opened).
-    globalThis.uiLayer?.open(panel, {
+    globalThis.uiLayer.open(panel, {
       dismiss: "pointerdown",
       close: (why) => close(why === "escape"),
     });
     const anchor = x === undefined ? el : { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
-    if (globalThis.uiFloat) globalThis.uiFloat.place(anchor, panel, { side: "bottom", align: "start", offset: 2 });
+    globalThis.uiFloat.place(anchor, panel, { side: "bottom", align: "start", offset: 2 });
     growFrom(panel, anchor.getBoundingClientRect());
     (items(panel)[0] ?? panel).focus({ preventScroll: true });
   }
@@ -81,22 +85,18 @@
   }
 
   document.addEventListener("contextmenu", (event) => {
-    const el = event.target.closest?.("[data-context-menu]");
-    if (!el) return;
-    const panel = panelFor(el);
-    if (!panel) return;
+    const at = menuAt(event);
+    if (!at) return;
     event.preventDefault();
     // A long press already opened it (and some platforms fire this after).
     if (Date.now() - pressedAt < 500) return;
-    open(el, panel, event.clientX, event.clientY);
+    open(at.el, at.panel, event.clientX, event.clientY);
   });
 
   // Touch: a press that stays put for a moment.
   document.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "touch") return;
-    const el = event.target.closest?.("[data-context-menu]");
-    const panel = el && panelFor(el);
-    if (!panel) return;
+    const at = event.pointerType === "touch" && menuAt(event);
+    if (!at) return;
     const { clientX: x, clientY: y } = event;
     press = {
       x,
@@ -104,7 +104,7 @@
       timer: setTimeout(() => {
         press = null;
         pressedAt = Date.now();
-        open(el, panel, x, y);
+        open(at.el, at.panel, x, y);
       }, PRESS_MS),
     };
   }, { passive: true });
@@ -121,11 +121,10 @@
   document.addEventListener("keydown", (event) => {
     // Open from the keyboard, at the element.
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-      const el = event.target.closest?.("[data-context-menu]");
-      const panel = el && panelFor(el);
-      if (!panel) return;
+      const at = menuAt(event);
+      if (!at) return;
       event.preventDefault();
-      open(el, panel);
+      open(at.el, at.panel);
       return;
     }
     if (!openPanel || !openPanel.contains(event.target)) return;

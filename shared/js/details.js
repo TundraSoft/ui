@@ -7,7 +7,7 @@
  */
 (() => {
   function shut(details) {
-    globalThis.uiLayer?.closed(details);
+    globalThis.uiLayer.closed(details);
     details.open = false;
   }
 
@@ -16,10 +16,10 @@
     const details = event.target;
     if (!(details instanceof HTMLDetailsElement) || !details.hasAttribute("data-dismissible")) return;
     if (!details.open) {
-      globalThis.uiLayer?.closed(details);
+      globalThis.uiLayer.closed(details);
       return;
     }
-    globalThis.uiLayer?.open(details, {
+    globalThis.uiLayer.open(details, {
       trigger: details.querySelector(":scope > summary"),
       close: () => (details.open = false),
     });

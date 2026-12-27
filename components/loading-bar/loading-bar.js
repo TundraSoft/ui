@@ -31,7 +31,6 @@
   let progress = 0;
 
   const bars = () => document.querySelectorAll(BAR);
-  const reduced = () => !!globalThis.uiMotion?.reduced();
   const emit = (bar, name) => bar.dispatchEvent(new CustomEvent(name, { bubbles: true }));
 
   function setProgress(value) {
@@ -50,12 +49,12 @@
     if (shown) return;
     shown = true;
     clearInterval(creepTimer);
-    const still = reduced();
+    const still = globalThis.uiMotion.reduced();
     // Hidden first, even when it was on its way out at 100%: an element
     // that was not rendered starts at its new value, so the fill never
     // runs backwards to the start.
     bars().forEach((bar) => {
-      globalThis.uiMotion?.cancelExit(bar);
+      globalThis.uiMotion.cancelExit(bar);
       bar.hidden = true;
     });
     setProgress(still ? 1 : 0);
@@ -82,13 +81,11 @@
     creepTimer = 0;
     setProgress(1);
     bars().forEach((bar) => {
-      const hide = () => {
+      globalThis.uiMotion.exit(bar, () => {
         bar.hidden = true;
         bar.style.removeProperty("--loading-bar-progress");
         emit(bar, "loading-bar:done");
-      };
-      if (globalThis.uiMotion) globalThis.uiMotion.exit(bar, hide);
-      else hide();
+      });
     });
   }
 
@@ -178,7 +175,7 @@
     shown = false;
     clearInterval(creepTimer);
     bars().forEach((bar) => {
-      globalThis.uiMotion?.cancelExit(bar);
+      globalThis.uiMotion.cancelExit(bar);
       bar.hidden = true;
       bar.style.removeProperty("--loading-bar-progress");
     });

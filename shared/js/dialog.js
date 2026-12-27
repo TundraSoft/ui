@@ -54,6 +54,10 @@
 
   const entry = (el) => el instanceof HTMLDialogElement ? managed.find((m) => el.matches(m.selector)) : undefined;
   const isManaged = (el) => !!entry(el);
+  const unstack = (dialog) => {
+    const at = stack.indexOf(dialog);
+    if (at >= 0) stack.splice(at, 1);
+  };
   function top() {
     for (let i = stack.length - 1; i >= 0; i--) {
       const dialog = stack[i];
@@ -69,16 +73,15 @@
   }
 
   function open(dialog, opener) {
-    if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== "function") return false;
-    globalThis.uiMotion?.cancelExit(dialog);
+    if (!(dialog instanceof HTMLDialogElement)) return false;
+    globalThis.uiMotion.cancelExit(dialog);
     const from = opener ?? document.activeElement;
     if (from instanceof HTMLElement && from !== document.body && !dialog.contains(from)) openers.set(dialog, from);
     if (!dialog.open) {
-      globalThis.uiLive?.prepare(dialog);
+      globalThis.uiLive.prepare(dialog);
       dialog.removeAttribute("data-dialog-dirty");
       dialog.showModal();
-      const at = stack.indexOf(dialog);
-      if (at >= 0) stack.splice(at, 1);
+      unstack(dialog);
       stack.push(dialog);
       emit(dialog, "open", { opener: openers.get(dialog) ?? null });
     }
@@ -105,7 +108,7 @@
 
   function close(dialog, options = {}) {
     if (!(dialog instanceof HTMLDialogElement) || !dialog.open) return;
-    if (globalThis.uiMotion?.isExiting(dialog)) return;
+    if (globalThis.uiMotion.isExiting(dialog)) return;
     if (!options.force && dialog.hasAttribute("data-dialog-guard") && dirty(dialog)) {
       if (asking.has(dialog)) return;
       asking.add(dialog);
@@ -121,8 +124,7 @@
       openers.delete(dialog);
       if (opener?.isConnected) opener.focus();
     };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(dialog, done);
-    else done();
+    globalThis.uiMotion.exit(dialog, done);
   }
 
   /** The backdrop or Escape: closes unless only the dialog's own buttons may. */
@@ -145,7 +147,7 @@
   // component that closed a list of its own has consumed the key by then):
   // preventing the keydown is what stops the browser's own close request,
   // which, unlike `cancel`, it cannot force through on a second press.
-  globalThis.uiInit?.ready(() => {
+  globalThis.uiInit.ready(() => {
     addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       const dialog = top();
@@ -168,8 +170,7 @@
   document.addEventListener("close", (event) => {
     const dialog = event.target;
     if (!(dialog instanceof HTMLDialogElement)) return;
-    const at = stack.indexOf(dialog);
-    if (at >= 0) stack.splice(at, 1);
+    unstack(dialog);
     dialog.removeAttribute("data-dialog-dirty");
     if (dialog.matches("[data-dialog-reset-on-close], [data-modal-reset-on-close]")) {
       dialog.querySelectorAll("form").forEach((form) => form.reset());

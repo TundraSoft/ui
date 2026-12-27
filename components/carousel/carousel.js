@@ -91,15 +91,11 @@
   // The pin is sized in svh (the viewport with a phone's toolbars shown),
   // so it fits against that. innerHeight grows when the toolbar hides on
   // scroll, which flipped a carousel between pinned and stacked mid-scroll.
-  const hasSvh = typeof CSS !== "undefined" && CSS.supports?.("height", "100svh");
+  const hasSvh = CSS.supports("height", "100svh");
   function smallViewport() {
     if (!hasSvh) return innerHeight;
     const probe = document.createElement("div");
-    probe.style.position = "fixed";
-    probe.style.top = "0";
-    probe.style.width = "0";
-    probe.style.height = "100svh";
-    probe.style.visibility = "hidden";
+    probe.style.cssText = "position:fixed;top:0;width:0;height:100svh;visibility:hidden";
     document.body.append(probe);
     const height = probe.offsetHeight;
     probe.remove();
@@ -176,29 +172,23 @@
     paged.forEach(layoutPage);
     sided.forEach((root) => (root.isConnected ? placeSides(root) : sided.delete(root)));
   });
-  globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => {
-    paged.forEach(layoutPage);
-  });
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => paged.forEach(layoutPage));
 
   function goTo(root, index, { smooth = true } = {}) {
     const slides = slidesOf(root);
     const track = trackOf(root);
     if (!slides.length || !track || stacked(root)) return;
+    const behavior = smooth && !reduced() ? "smooth" : "instant";
+    const last = slides.length - 1;
     if (pinned(root)) {
       // The page owns the track: scroll the page to the slide's place.
-      const i = Math.max(0, Math.min(slides.length - 1, index));
       const { start, length } = band(root);
-      scrollTo({
-        top: start + (i / (slides.length - 1)) * length,
-        behavior: smooth && !reduced() ? "smooth" : "instant",
-      });
+      scrollTo({ top: start + (Math.max(0, Math.min(last, index)) / last) * length, behavior });
       return;
     }
-    const loop = root.hasAttribute("data-carousel-loop");
-    let i = index;
-    if (loop) i = (i + slides.length) % slides.length;
-    else i = Math.max(0, Math.min(slides.length - 1, i));
-    const behavior = smooth && !reduced() ? "smooth" : "instant";
+    const i = root.hasAttribute("data-carousel-loop")
+      ? (index + slides.length) % slides.length
+      : Math.max(0, Math.min(last, index));
     if (depthy(root)) {
       // Depth: slides snap to the middle, so the target is the slide's
       // centre on the track's (measured, right to left included).
@@ -325,7 +315,6 @@
 
   /* ------------------------------------------------------------ init */
   function init(root) {
-    if (state.has(root)) return;
     const s = {
       index: -1,
       autoplay: Number(root.getAttribute("data-carousel-autoplay")) || 0,
@@ -338,7 +327,7 @@
     state.set(root, s);
     const slides = slidesOf(root);
     const track = trackOf(root);
-    if (track && typeof IntersectionObserver === "function") {
+    if (track) {
       // The slide with the largest visible share is the active one.
       const ratios = new Map();
       const io = new IntersectionObserver((entries) => {
@@ -373,22 +362,15 @@
     } else {
       setActive(root, 0);
     }
-    root.addEventListener("pointerenter", () => {
-      s.hovered = true;
+    const pause = (key, on) => {
+      s[key] = on;
       schedule(root);
-    });
-    root.addEventListener("pointerleave", () => {
-      s.hovered = false;
-      schedule(root);
-    });
-    root.addEventListener("focusin", () => {
-      s.focused = true;
-      schedule(root);
-    });
+    };
+    root.addEventListener("pointerenter", () => pause("hovered", true));
+    root.addEventListener("pointerleave", () => pause("hovered", false));
+    root.addEventListener("focusin", () => pause("focused", true));
     root.addEventListener("focusout", (event) => {
-      if (root.contains(event.relatedTarget)) return;
-      s.focused = false;
-      schedule(root);
+      if (!root.contains(event.relatedTarget)) pause("focused", false);
     });
     if (root.querySelector(".carousel__side")) {
       sided.add(root);

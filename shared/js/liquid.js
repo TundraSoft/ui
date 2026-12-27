@@ -26,7 +26,7 @@
       svg.setAttribute("data-liquid-live", "");
       return;
     }
-    if (prev !== f && !globalThis.uiMotion?.reduced()) {
+    if (prev !== f && !globalThis.uiMotion.reduced()) {
       svg.classList.remove("is-pouring", "is-draining");
       void svg.getBoundingClientRect();
       svg.classList.add(f > prev ? "is-pouring" : "is-draining");

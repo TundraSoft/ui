@@ -6,7 +6,7 @@
  * Under reduced motion nothing is hidden or drawn: the mark is just there.
  */
 (() => {
-  const reduced = () => globalThis.uiMotion?.reduced() ?? false;
+  const reduced = () => globalThis.uiMotion.reduced();
 
   function draw(el) {
     if (!el?.isConnected || reduced()) return;
@@ -15,18 +15,16 @@
     el.classList.add("is-drawing");
   }
 
-  const seen = typeof IntersectionObserver === "function"
-    ? new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        seen.unobserve(entry.target);
-        draw(entry.target);
-      }
-    }, { threshold: 0.6 })
-    : null;
+  const seen = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      seen.unobserve(entry.target);
+      draw(entry.target);
+    }
+  }, { threshold: 0.6 });
 
   globalThis.uiInit("[data-status-mark]", (el) => {
-    if (reduced() || !seen) return;
+    if (reduced()) return;
     el.classList.add("is-waiting");
     seen.observe(el);
   });

@@ -95,24 +95,19 @@
       root.classList.add(aboveClass);
       float.fit(panel); // the shift, measured where the panel now is
     }
-    let box = null;
-    for (const each of clippers(root)) {
-      if (cutBy(panel, each)) {
-        box = each;
-        break;
-      }
-    }
-    if (box) {
+    for (const box of clippers(root)) {
+      if (!cutBy(panel, box)) continue;
       if (aboveClass) root.classList.remove(aboveClass);
       float.clear(panel);
       escape(box);
+      return;
     }
   }
 
   function open(root, o) {
     const { panel, trigger } = o;
     if (!root || !panel) return;
-    globalThis.uiMotion?.cancelExit(panel);
+    globalThis.uiMotion.cancelExit(panel);
     panel.hidden = false;
     root.setAttribute(OPEN, "");
     if (o.openClass) root.classList.add(o.openClass);
@@ -120,7 +115,7 @@
     placed.set(root, o);
     place(root, o);
     if (o.close && o.layer !== false) {
-      globalThis.uiLayer?.open(panel, { trigger, inside: [root, ...(o.inside ?? [])], close: o.close });
+      globalThis.uiLayer.open(panel, { trigger, inside: [root, ...(o.inside ?? [])], close: o.close });
     }
     o.focus?.focus({ preventScroll: true });
   }
@@ -129,18 +124,18 @@
     const { panel, trigger } = o;
     if (!root || !panel) return;
     const was = root.hasAttribute(OPEN) && !panel.hidden;
-    globalThis.uiLayer?.closed(panel);
+    globalThis.uiLayer.closed(panel);
     root.removeAttribute(OPEN);
     if (o.openClass) root.classList.remove(o.openClass);
     trigger?.setAttribute("aria-expanded", "false");
     placed.delete(root);
     const done = () => {
       panel.hidden = true;
-      globalThis.uiFloat?.restore(panel);
-      globalThis.uiFloat?.clear(panel);
+      globalThis.uiFloat.restore(panel);
+      globalThis.uiFloat.clear(panel);
       if (o.aboveClass && !root.hasAttribute(OPEN)) root.classList.remove(o.aboveClass);
     };
-    if (was && o.animate !== false && globalThis.uiMotion) globalThis.uiMotion.exit(panel, done);
+    if (was && o.animate !== false) globalThis.uiMotion.exit(panel, done);
     else done();
     if (o.refocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
   }

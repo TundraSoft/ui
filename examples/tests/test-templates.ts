@@ -2982,7 +2982,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       files: [{ name: "1", progress: 40 }, { name: "2", removeHref: "/r" }],
       labels: marked(DROPZONE_LABELS),
     })),
-    { script: "components/dropzone/dropzone.js" },
+    { script: ["components/dropzone/dropzone.js", "shared/js/files.js"] },
   );
   {
     const l = marked(EDITOR_LABELS);
@@ -3830,7 +3830,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       FILE_INPUT_LABELS,
       // A stored file brings the no-script "Remove {name}" flag, a size limit the words a size is said in.
       out(FileInput({ id: "f", name: "f", maxSize: 1, value: { name: "1" }, labels: marked(FILE_INPUT_LABELS) })),
-      { script: "components/file-input/file-input.js" },
+      { script: ["components/file-input/file-input.js", "shared/js/files.js"] },
     );
     await translated(
       "Repeater",

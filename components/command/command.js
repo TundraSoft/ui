@@ -21,6 +21,8 @@
  * hand-written markup.
  */
 (() => {
+  const labelOf = (option) => option.querySelector(".command__item-label")?.textContent ?? option.textContent;
+
   // Before anything acts on a picked command (a link following, a
   // data-theme-toggle, a data-action swap): `command:run` on the option,
   // cancelable — preventing it keeps the click from doing anything else
@@ -28,7 +30,7 @@
   document.addEventListener("click", (event) => {
     const item = event.target.closest?.("[data-command] [role='option']:not(.command__empty)");
     if (!item) return;
-    const label = item.querySelector(".command__item-label")?.textContent.trim() ?? item.textContent.trim();
+    const label = labelOf(item).trim();
     const go = item.dispatchEvent(
       new CustomEvent("command:run", {
         bubbles: true,
@@ -49,11 +51,10 @@
   const inputOf = (root) => root.querySelector(".command__input");
   const options = (root) => Array.from(root.querySelectorAll(OPTION)).filter((o) => !o.hidden);
 
-  const listbox = globalThis.uiListbox;
-  const activeIndex = (root) => listbox.activeIndex(options(root));
-  const clearActive = (root) => listbox.clear(root, [inputOf(root)]);
+  const activeIndex = (root) => globalThis.uiListbox.activeIndex(options(root));
+  const clearActive = (root) => globalThis.uiListbox.clear(root, [inputOf(root)]);
   const setActive = (root, index) =>
-    listbox.set(root, options(root), index, {
+    globalThis.uiListbox.set(root, options(root), index, {
       owners: [inputOf(root)],
       scroller: root.querySelector(".command__list"),
     });
@@ -66,8 +67,7 @@
 
     let visible = 0;
     root.querySelectorAll(OPTION).forEach((o) => {
-      const label = o.querySelector(".command__item-label")?.textContent ?? o.textContent;
-      const words = `${label} ${o.getAttribute("data-command-keywords") ?? ""}`.toLowerCase();
+      const words = `${labelOf(o)} ${o.getAttribute("data-command-keywords") ?? ""}`.toLowerCase();
       const hit = !q || words.includes(q);
       o.hidden = !hit;
       if (hit) visible++;
@@ -110,7 +110,7 @@
 
   function filter(root) {
     const input = inputOf(root);
-    const remote = listbox.search(root, {
+    const remote = globalThis.uiListbox.search(root, {
       action: input?.getAttribute("data-command-action"),
       target: input?.getAttribute("data-command-target"),
       text: input?.value ?? "",
@@ -127,11 +127,9 @@
     if (!isFloating(root)) return;
     const opener = openers.get(root);
     openers.delete(root);
-    const hide = () => {
+    globalThis.uiMotion.exit(root, () => {
       root.hidden = true;
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(root, hide);
-    else hide();
+    });
     if (opener?.isConnected) opener.focus();
   }
 
@@ -148,7 +146,7 @@
 
   function open(palette, opener) {
     openers.set(palette, opener ?? document.activeElement);
-    globalThis.uiMotion?.cancelExit(palette);
+    globalThis.uiMotion.cancelExit(palette);
     palette.hidden = false;
     inputOf(palette)?.focus();
     // Enter runs the first command straight away.

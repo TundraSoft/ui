@@ -63,6 +63,15 @@
   const isText = (field) => field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement;
   const editableField = (field) => isText(field) ? !field.disabled && !field.readOnly : field.isContentEditable;
   const server = (panel) => !!(panel.getAttribute("data-suggest-action") && globalThis.rapid?.swap);
+  // The other shared helpers are in the bundle whenever this one is; they
+  // are read when used, since a custom build may concatenate them after it.
+  /** Make option `i` the active one, scrolled clear of the hints bar. */
+  const activate = (listbox, options, i, field) =>
+    globalThis.uiListbox.set(listbox, options, i, {
+      owners: [field],
+      scroller: listbox,
+      inset: listbox.querySelector(".combobox__hints")?.offsetHeight ?? 0,
+    });
 
   /* ---------------------------------------------------------- tokens */
   /** The text before the caret on its line, and where it starts. */
@@ -146,7 +155,7 @@
         ["box-sizing", "content-box"],
         ["border", "0"],
         ["width", `${Math.max(0, field.clientWidth - pad)}px`],
-        ["white-space", isText(field) && field instanceof HTMLInputElement ? "pre" : "pre-wrap"],
+        ["white-space", field instanceof HTMLInputElement ? "pre" : "pre-wrap"],
         ["overflow-wrap", "break-word"],
       ]
     ) mirror.style.setProperty(k, v);
@@ -182,7 +191,7 @@
 
   function place() {
     const s = state;
-    if (!s || !globalThis.uiFloat) return;
+    if (!s) return;
     const anchor = { getBoundingClientRect: () => triggerRect(s) };
     globalThis.uiFloat.place(anchor, s.panel, { side: "bottom", align: "start", offset: 4 });
   }
@@ -221,18 +230,13 @@
     }
     const opening = s.panel.hidden || s.panel.classList.contains("is-closing");
     if (opening) {
-      globalThis.uiMotion?.cancelExit?.(s.panel);
+      globalThis.uiMotion.cancelExit(s.panel);
       s.panel.hidden = false;
-      globalThis.uiLayer?.open(s.panel, { close: () => close(), trigger: s.field });
+      globalThis.uiLayer.open(s.panel, { close: () => close(), trigger: s.field });
     }
     place();
     const current = options.findIndex((o) => o.hasAttribute("data-active"));
-    const inset = listbox.querySelector(".combobox__hints")?.offsetHeight ?? 0;
-    globalThis.uiListbox?.set(listbox, options, current < 0 ? 0 : current, {
-      owners: [s.field],
-      scroller: listbox,
-      inset,
-    });
+    activate(listbox, options, Math.max(0, current), s.field);
     s.field.setAttribute("aria-controls", listbox.id);
   }
 
@@ -241,19 +245,17 @@
     if (!s) return;
     state = null;
     const listbox = listboxOf(s.panel);
-    globalThis.uiListbox?.cancel(s.panel);
-    if (listbox) globalThis.uiListbox?.clear(listbox, [s.field]);
+    globalThis.uiListbox.cancel(s.panel);
+    if (listbox) globalThis.uiListbox.clear(listbox, [s.field]);
     s.field.removeAttribute("aria-controls");
-    globalThis.uiLayer?.closed(s.panel);
+    globalThis.uiLayer.closed(s.panel);
     removeEventListener("scroll", place, { capture: true });
     removeEventListener("resize", place);
     if (s.panel.hidden) return;
-    const hide = () => {
+    globalThis.uiMotion.exit(s.panel, () => {
       s.panel.hidden = true;
-      globalThis.uiFloat?.clear(s.panel);
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(s.panel, hide);
-    else hide();
+      globalThis.uiFloat.clear(s.panel);
+    });
   }
 
   /**
@@ -386,8 +388,7 @@
       event.preventDefault();
       event.stopPropagation();
       const next = key === "ArrowDown" ? current + 1 : current < 0 ? -1 : current - 1;
-      const inset = listbox.querySelector(".combobox__hints")?.offsetHeight ?? 0;
-      globalThis.uiListbox?.set(listbox, options, next, { owners: [s.field], scroller: listbox, inset });
+      activate(listbox, options, next, s.field);
     } else if ((key === "Enter" || (key === "Tab" && !event.shiftKey)) && current >= 0) {
       event.preventDefault();
       event.stopPropagation();

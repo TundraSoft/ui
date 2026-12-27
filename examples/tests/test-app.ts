@@ -486,9 +486,15 @@ for (const name of layoutNames) {
   // Hide a column, then sort: the new table arrives with every column,
   // and the choice is applied to it; the open detail is opened (and
   // fetched) again.
+  // Wait for the menu rather than a fixed pause: a press that lands during a
+  // swap's View Transition is swallowed, so press the toggle once more then.
+  const region = '#orders [data-col-toggle="region"]';
   await click(page, "#orders-columns [data-toggle]");
-  await pause(300);
-  await click(page, '#orders [data-col-toggle="region"]');
+  if (!(await page.waitForSelector(region, { visible: true, timeout: 3000 }).catch(() => null))) {
+    await click(page, "#orders-columns [data-toggle]");
+    await page.waitForSelector(region, { visible: true, timeout: 5000 });
+  }
+  await click(page, region);
   await page.keyboard.press("Escape");
   await pause(300);
   await page.$eval('#orders a.data-table__sort[data-action*="osort=id"]', (a) => (a as HTMLElement).click());

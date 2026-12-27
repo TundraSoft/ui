@@ -13,8 +13,10 @@
     const v = Number(el.getAttribute(name));
     return Number.isFinite(v) && el.hasAttribute(name) ? v : fallback;
   };
-  const clamp = (root, value) =>
-    Math.min(num(root, "data-split-max", 80), Math.max(num(root, "data-split-min", 20), value));
+  const min = (root) => num(root, "data-split-min", 20);
+  const max = (root) => num(root, "data-split-max", 80);
+  const initial = (root) => num(root, "data-split-initial", 50);
+  const clamp = (root, value) => Math.min(max(root), Math.max(min(root), value));
 
   function stored(root) {
     const key = root.getAttribute("data-split-storage");
@@ -47,13 +49,12 @@
     }
   }
 
-  const current = (root) =>
-    parseFloat(root.style.getPropertyValue("--split-start")) || num(root, "data-split-initial", 50);
+  const current = (root) => parseFloat(root.style.getPropertyValue("--split-start")) || initial(root);
 
   function init(root) {
     if (root.hasAttribute("data-split-ready")) return;
     root.setAttribute("data-split-ready", "");
-    set(root, stored(root) ?? num(root, "data-split-initial", 50), false);
+    set(root, stored(root) ?? initial(root), false);
   }
 
   const isVertical = (root) => root.classList.contains("split-pane--vertical");
@@ -98,7 +99,7 @@
     const sep = event.target.closest?.("[data-split-separator]");
     const root = sep?.closest(ROOT);
     if (!root) return;
-    set(root, num(root, "data-split-initial", 50), true);
+    set(root, initial(root), true);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -113,9 +114,9 @@
     let next;
     if (event.key === grow) next = current(root) + step;
     else if (event.key === shrink) next = current(root) - step;
-    else if (event.key === "Home") next = num(root, "data-split-min", 20);
-    else if (event.key === "End") next = num(root, "data-split-max", 80);
-    else if (event.key === "Enter") next = num(root, "data-split-initial", 50);
+    else if (event.key === "Home") next = min(root);
+    else if (event.key === "End") next = max(root);
+    else if (event.key === "Enter") next = initial(root);
     else return;
     event.preventDefault();
     set(root, next, true);

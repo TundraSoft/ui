@@ -34,7 +34,6 @@
   const FIELDS =
     "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
-  const fill = (pattern, values) => (pattern || "").replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
   // The wording the template rendered on the root, and what stands in for it.
   const LABELS = {
     row: ["data-label-row", "Row {n}"],
@@ -44,15 +43,15 @@
     removed: ["data-label-removed", "Row {n} removed"],
     moved: ["data-label-moved", "Row {n} moved to position {to}"],
   };
-  const label = (root, key, values) => fill(root.getAttribute(LABELS[key][0]) || LABELS[key][1], values);
+  const label = (root, key, values) =>
+    globalThis.uiFormat.fill(root.getAttribute(LABELS[key][0]) || LABELS[key][1], values);
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const own = (root, selector) => root.querySelector(`:scope > ${selector}`);
   const rowsBox = (root) => own(root, "[data-repeater-rows]");
   /** The rows that count: a row on its way out no longer does. */
-  const rowsOf = (root) =>
-    Array.from(rowsBox(root)?.children ?? []).filter((el) =>
-      el.matches(ROW) && !el.hasAttribute("data-repeater-leaving")
-    );
+  const counts = (el) => el.matches(ROW) && !el.hasAttribute("data-repeater-leaving");
+  const rowsOf = (root) => Array.from(rowsBox(root)?.children ?? []).filter(counts);
+  const addButton = (root) => root.querySelector(":scope > * > [data-repeater-add]");
   const button = (row, kind) => row.querySelector(`:scope > [data-repeater-actions] > [data-repeater-${kind}]`);
   const limit = (root, name) => {
     const value = root.getAttribute(`data-repeater-${name}`);
@@ -62,17 +61,22 @@
   /** Every element of a row, the row first; not what sits inside a nested <template>. */
   const within = (row) => [row, ...row.querySelectorAll("*")];
 
+  /** `change(text)` on every attribute of a row that holds `find`, `value` excepted. */
+  function rewrite(row, find, change) {
+    for (const el of within(row)) {
+      for (const attr of Array.from(el.attributes)) {
+        if (attr.name === "value" || !attr.value.includes(find)) continue;
+        const next = change(attr.value);
+        if (next !== attr.value) el.setAttribute(attr.name, next);
+      }
+    }
+  }
+
   /** `<prefix><from>` → `<prefix><to>` wherever it stands as a whole token in an attribute. */
   function rename(row, prefix, from, to) {
     const old = prefix + from;
     const token = new RegExp(`(^|[^A-Za-z0-9_-])${escape(old)}(?![0-9])`, "g");
-    for (const el of within(row)) {
-      for (const attr of Array.from(el.attributes)) {
-        if (attr.name === "value" || !attr.value.includes(old)) continue;
-        const next = attr.value.replace(token, (_all, lead) => `${lead}${prefix}${to}`);
-        if (next !== attr.value) el.setAttribute(attr.name, next);
-      }
-    }
+    rewrite(row, old, (text) => text.replace(token, (_all, lead) => `${lead}${prefix}${to}`));
   }
 
   function setOff(el, off, note) {
@@ -109,7 +113,7 @@
     const minNote = own(root, '[data-repeater-note="min"]');
     const maxNote = root.querySelector(':scope > * > [data-repeater-note="max"]');
     if (maxNote) maxNote.hidden = !atMax;
-    setOff(root.querySelector(":scope > * > [data-repeater-add]"), atMax, maxNote);
+    setOff(addButton(root), atMax, maxNote);
     rows.forEach((row, index) => {
       setOff(button(row, "remove"), atMin, minNote);
       setOff(button(row, "up"), index === 0);
@@ -162,12 +166,7 @@
     if (!row || !box) return;
     const index = rowsOf(root).length;
     const placeholder = root.getAttribute("data-repeater-placeholder") || "__i__";
-    for (const el of within(row)) {
-      for (const attr of Array.from(el.attributes)) {
-        if (attr.name === "value" || !attr.value.includes(placeholder)) continue;
-        el.setAttribute(attr.name, attr.value.split(placeholder).join(String(index)));
-      }
-    }
+    rewrite(row, placeholder, (text) => text.split(placeholder).join(String(index)));
     row.setAttribute("data-repeater-new", "");
     row.addEventListener("animationend", () => row.removeAttribute("data-repeater-new"), { once: true });
     box.append(row);
@@ -175,7 +174,7 @@
     // Pickers, sliders and the rest set themselves up now, not when the task
     // ends: a date field's native input turns hidden in setup, and focus
     // must not land on it first.
-    globalThis.uiInit?.scan(row);
+    globalThis.uiInit.scan(row);
     (firstField(row) ?? button(row, "remove"))?.focus();
     changed(root, { type: "add", index, row });
   }
@@ -188,17 +187,14 @@
       const active = document.activeElement;
       const lost = !active || active === document.body || row.contains(active);
       let next = row.nextElementSibling;
-      while (next && !(next.matches(ROW) && !next.hasAttribute("data-repeater-leaving"))) {
-        next = next.nextElementSibling;
-      }
+      while (next && !counts(next)) next = next.nextElementSibling;
       row.remove();
       renumber(root);
-      if (lost) (firstField(next) ?? root.querySelector(":scope > * > [data-repeater-add]"))?.focus();
+      if (lost) (firstField(next) ?? addButton(root))?.focus();
       announce(root, label(root, "removed", { n: String(position) }));
       changed(root, { type: "remove", index: position - 1, row });
     };
-    if (globalThis.uiMotion?.exit) globalThis.uiMotion.exit(row, done);
-    else done();
+    globalThis.uiMotion.exit(row, done);
   }
 
   function move(root, row, by) {

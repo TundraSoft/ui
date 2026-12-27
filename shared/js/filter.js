@@ -109,7 +109,6 @@
 
   const sayTimers = new WeakMap();
   function say(scope, visible) {
-    if (!globalThis.uiLive) return;
     clearTimeout(sayTimers.get(scope));
     sayTimers.set(
       scope,
@@ -138,8 +137,9 @@
       .map((v) => v.toLowerCase());
     const columns = columnFilters(scope);
 
+    const items = getItems(scope);
     let visible = 0;
-    getItems(scope).forEach((item) => {
+    items.forEach((item) => {
       let matches = !term || item.textContent.toLowerCase().includes(term);
       if (matches && filters.length) {
         const words = wordsOf(item);
@@ -167,7 +167,7 @@
     const empty = scope.querySelector("[data-filter-empty]");
     if (empty) empty.hidden = visible > 0;
     scope.dispatchEvent(
-      new CustomEvent("filter:applied", { bubbles: true, detail: { visible, total: getItems(scope).length } }),
+      new CustomEvent("filter:applied", { bubbles: true, detail: { visible, total: items.length } }),
     );
     if (announce) say(scope, visible);
   }

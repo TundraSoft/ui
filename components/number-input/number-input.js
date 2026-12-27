@@ -33,6 +33,13 @@
     return Number.isFinite(n) && n > 0 ? n : 1;
   };
   const decimals = (n) => (String(n).split(".")[1] ?? "").length;
+  /** The field's number, NaN while it is empty. */
+  const valueOf = (field) => (field.value === "" ? NaN : Number(field.value));
+  /** The root whose own field `event` happened on, else null. */
+  function rootOf(event) {
+    const root = event.target.closest?.("[data-number-input]");
+    return root && event.target === fieldOf(root) ? root : null;
+  }
   /** data-number-decimals (NumberInput({ decimals })): the fixed places, else null. */
   const fixedOf = (field) => {
     const v = field.closest("[data-number-input]")?.getAttribute("data-number-decimals");
@@ -50,20 +57,19 @@
   function bounds(root) {
     const field = fieldOf(root);
     if (!field) return;
-    const v = field.value === "" ? NaN : Number(field.value);
+    const v = valueOf(field);
     const { min, max } = limits(field);
     const off = field.disabled || field.readOnly;
-    const down = stepOf(root, "down");
-    const up = stepOf(root, "up");
-    if (down) down.setAttribute("aria-disabled", String(off || (!Number.isNaN(v) && v <= min)));
-    if (up) up.setAttribute("aria-disabled", String(off || (!Number.isNaN(v) && v >= max)));
+    // (NaN is neither at nor past a bound.)
+    stepOf(root, "down")?.setAttribute("aria-disabled", String(off || v <= min));
+    stepOf(root, "up")?.setAttribute("aria-disabled", String(off || v >= max));
   }
 
   /** The value `times` steps up (1) or down (-1) from the current one, clamped. */
   function next(field, dir, times) {
     const s = stepBy(field);
     const { min, max } = limits(field);
-    const v = field.value === "" ? NaN : Number(field.value);
+    const v = valueOf(field);
     let n;
     if (Number.isNaN(v)) n = dir > 0 ? (Number.isFinite(min) ? min : s) : (Number.isFinite(max) ? max : -s);
     else n = v + dir * s * times;
@@ -100,8 +106,8 @@
   // ArrowUp would count from min).
   const KEYS = { ArrowUp: ["up", 1], ArrowDown: ["down", 1], PageUp: ["up", 10], PageDown: ["down", 10] };
   document.addEventListener("keydown", (event) => {
-    const root = event.target.closest?.("[data-number-input]");
-    if (!root || event.target !== fieldOf(root) || event.altKey || event.ctrlKey || event.metaKey) return;
+    const root = rootOf(event);
+    if (!root || event.altKey || event.ctrlKey || event.metaKey) return;
     const key = KEYS[event.key];
     if (!key || snaps(root) && key[1] === 1) return;
     event.preventDefault();
@@ -177,18 +183,18 @@
   });
 
   document.addEventListener("input", (event) => {
-    const root = event.target.closest?.("[data-number-input]");
-    if (root && event.target === fieldOf(root)) bounds(root);
+    const root = rootOf(event);
+    if (root) bounds(root);
   });
 
   document.addEventListener("focusin", (event) => {
-    const root = event.target.closest?.("[data-number-input]");
-    if (root && grouped(root) && event.target === fieldOf(root)) unformat(event.target);
+    const root = rootOf(event);
+    if (root && grouped(root)) unformat(event.target);
   });
 
   document.addEventListener("focusout", (event) => {
-    const root = event.target.closest?.("[data-number-input]");
-    if (!root || event.target !== fieldOf(root)) return;
+    const root = rootOf(event);
+    if (!root) return;
     pad(event.target);
     if (grouped(root)) {
       bounds(root);
@@ -246,9 +252,8 @@
     const s = stepBy(field);
     const { min, max } = limits(field);
     const steps = Math.trunc(dx / per) * (event.shiftKey ? 10 : 1);
-    const decimals = (String(s).split(".")[1] ?? "").length;
     const next = Math.min(max, Math.max(min, scrub.start + steps * s));
-    const text = next.toFixed(fixedOf(field) ?? decimals);
+    const text = next.toFixed(fixedOf(field) ?? decimals(s));
     if (text === field.value) return;
     field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -260,7 +265,6 @@
     root.classList.remove("number-input--scrubbing");
     document.documentElement.classList.remove("ui-scrubbing");
     if (moved && Number(field.value) !== start) field.dispatchEvent(new Event("change", { bubbles: true }));
-    scrub.done = moved;
     const done = scrub;
     scrub = null;
     // The click that follows a drag must not move focus into the field.
@@ -276,18 +280,16 @@
   document.addEventListener("pointercancel", endScrub);
 
   globalThis.uiInit("[data-number-input]", (root) => {
-    const input = fieldOf(root);
+    const field = fieldOf(root);
     // The step is the increment, not a grid: any value may be typed.
-    if (input && !snaps(root) && input.dataset.numberStepBy === undefined) {
-      input.dataset.numberStepBy = input.getAttribute("step") ?? "";
-      input.setAttribute("step", "any");
+    if (field && !snaps(root) && field.dataset.numberStepBy === undefined) {
+      field.dataset.numberStepBy = field.getAttribute("step") ?? "";
+      field.setAttribute("step", "any");
     }
-    if (scrubbable(root)) {
-      const field = fieldOf(root);
-      for (const h of handles(root)) if (field?.id) h.dataset.numberScrubHandle = field.id;
+    if (scrubbable(root) && field?.id) {
+      for (const h of handles(root)) h.dataset.numberScrubHandle = field.id;
     }
     bounds(root);
-    const field = fieldOf(root);
     if (field && grouped(root) && document.activeElement !== field) format(field);
   });
 })();

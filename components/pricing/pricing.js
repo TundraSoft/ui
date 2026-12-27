@@ -72,8 +72,8 @@
   function showSave(save, show, { animate }) {
     if (!save) return;
     if (show) {
-      if (!save.hidden && !globalThis.uiMotion?.isExiting(save)) return;
-      globalThis.uiMotion?.cancelExit(save);
+      if (!save.hidden && !globalThis.uiMotion.isExiting(save)) return;
+      globalThis.uiMotion.cancelExit(save);
       save.hidden = false;
       if (!animate) return;
       save.classList.remove("is-entering");
@@ -89,14 +89,19 @@
       save.addEventListener("animationcancel", done);
     } else if (!save.hidden) {
       save.classList.remove("is-entering");
-      if (animate && globalThis.uiMotion) globalThis.uiMotion.exit(save, () => (save.hidden = true));
+      if (animate) globalThis.uiMotion.exit(save, () => (save.hidden = true));
       else save.hidden = true;
     }
   }
 
-  function sync(root, { animate }) {
+  /** `data-billing` follows the checked period radio. */
+  function mirror(root) {
     const checked = root.querySelector("[data-pricing-period]:checked");
     if (checked) root.setAttribute("data-billing", checked.value);
+  }
+
+  function sync(root, { animate }) {
+    mirror(root);
     showSave(root.querySelector("[data-pricing-save]"), yearlyOf(root), { animate });
     root.querySelectorAll("[data-pricing-plan]").forEach(paint);
   }
@@ -114,8 +119,7 @@
   });
 
   globalThis.uiInit("[data-pricing]", (root) => {
-    const checked = root.querySelector("[data-pricing-period]:checked");
-    if (checked) root.setAttribute("data-billing", checked.value);
+    mirror(root);
     // Once this task's setups are done (rolling-number.js has painted its
     // columns), follow what the browser restored — a period or a seat
     // count put back by the back button — and make each total a polite

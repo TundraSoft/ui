@@ -79,20 +79,14 @@
   }
 
   function focusAfter(root, row) {
-    const unreadView = viewOf(root) === "unread";
-    if (!unreadView) {
-      row.querySelector(".inbox__link")?.focus({ preventScroll: true });
-      return;
-    }
+    const focusLink = (r) => r.querySelector(".inbox__link")?.focus({ preventScroll: true });
+    if (viewOf(root) !== "unread") return focusLink(row);
     const next = neighbour(root, row);
-    if (next && next !== row) next.querySelector(".inbox__link")?.focus({ preventScroll: true });
-    else {
-      // Nothing left: the empty state takes focus and says so.
-      syncEmpty(root);
-      const empty = root.querySelector('[data-inbox-none="unread"]:not([hidden])');
-      if (empty) empty.focus({ preventScroll: true });
-      else root.querySelector('[data-inbox-tab="unread"]')?.focus({ preventScroll: true });
-    }
+    if (next) return focusLink(next);
+    // Nothing left: the empty state takes focus and says so.
+    syncEmpty(root);
+    const empty = root.querySelector('[data-inbox-none="unread"]:not([hidden])');
+    (empty ?? root.querySelector('[data-inbox-tab="unread"]'))?.focus({ preventScroll: true });
   }
 
   /** Turn rows read. Returns the rows that changed, for `restore()`. */
@@ -102,9 +96,7 @@
     const holding = focus ? changed.find((row) => row.contains(document.activeElement)) : null;
     const unreadView = viewOf(root) === "unread";
     for (const row of changed) {
-      if (unreadView && globalThis.uiMotion) {
-        globalThis.uiMotion.fold(row, () => syncEmpty(root));
-      }
+      if (unreadView) globalThis.uiMotion.fold(row, () => syncEmpty(root));
       row.classList.remove("is-unread");
     }
     setCount(root, count(root) - changed.length);
@@ -118,8 +110,8 @@
     if (!back.length) return;
     for (const row of back) {
       row.classList.add("is-unread");
-      globalThis.uiMotion?.cancelExit(row);
-      if (viewOf(root) === "unread") globalThis.uiMotion?.unfold(row);
+      globalThis.uiMotion.cancelExit(row);
+      if (viewOf(root) === "unread") globalThis.uiMotion.unfold(row);
     }
     setCount(root, count(root) + back.length);
     syncEmpty(root);
@@ -178,7 +170,7 @@
     const rows = all ? rowsOf(root) : [form.closest(ROW)].filter(Boolean);
     if (!ask(root, rows, all)) return stop();
     // Without the runtime the browser posts and the page comes back read.
-    if (!runtime() || !form.hasAttribute("data-action") || !globalThis.uiRequests) return;
+    if (!runtime() || !form.hasAttribute("data-action")) return;
     const watch = globalThis.uiRequests.watch(submitter ?? form, form);
     const list = listOf(root);
     let changed = [];
@@ -195,7 +187,7 @@
   }, true);
 
   function arrive(row) {
-    globalThis.uiMotion?.unfold(row);
+    globalThis.uiMotion.unfold(row);
     const link = row.querySelector(".inbox__link");
     if (!link) return;
     row.classList.add("is-new");

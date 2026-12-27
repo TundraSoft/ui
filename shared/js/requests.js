@@ -63,18 +63,10 @@
   function match(event) {
     const url = event.detail?.url ? resolve(event.detail.url) : null;
     const at = event.target;
-    const out = [];
-    for (const entry of watches) {
-      if (url && entry.url && url === entry.url) out.push(entry);
-      else if (!url || !entry.url) {
-        const gone = !entry.target.isConnected;
-        if (
-          at === entry.target || (at instanceof Element && entry.target.contains?.(at)) ||
-          (gone && entry.targetId && at instanceof Element && at.id === entry.targetId)
-        ) out.push(entry);
-      }
-    }
-    return out;
+    const hits = ({ target, targetId }) =>
+      at === target || (at instanceof Element &&
+        (target.contains(at) || (!target.isConnected && !!targetId && at.id === targetId)));
+    return [...watches].filter((entry) => (url && entry.url ? url === entry.url : hits(entry)));
   }
 
   document.addEventListener("rapid:request", (event) => {

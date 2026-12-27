@@ -25,35 +25,14 @@
 (() => {
   const pending = new WeakMap();
 
-  const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  /** Longest animation or transition the element will play, in ms. */
-  function longest(el) {
-    const cs = getComputedStyle(el);
-    const ms = (list) =>
-      list.split(",").map((s) => {
-        const t = s.trim();
-        return t.endsWith("ms") ? parseFloat(t) : parseFloat(t) * 1000;
-      });
-    const a = cs.animationName !== "none"
-      ? Math.max(...ms(cs.animationDuration).map((d, i) => d + (ms(cs.animationDelay)[i] ?? 0)))
-      : 0;
-    const t = cs.transitionProperty !== "none" && cs.transitionProperty !== "all"
-      ? Math.max(...ms(cs.transitionDuration).map((d, i) => d + (ms(cs.transitionDelay)[i] ?? 0)))
-      : 0;
-    return Math.max(a, t) || 0;
-  }
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function exit(el, done, { className = "is-closing" } = {}) {
-    if (!el) {
-      done?.();
-      return;
-    }
     if (pending.has(el)) return;
     // Reduced motion is not a shortcut here: the surfaces reset.css keeps
     // a fade for still play it, and everything else is zeroed there, so it
     // finishes at once below.
-    if (!el.isConnected) {
+    if (!el?.isConnected) {
       done?.();
       return;
     }
@@ -62,55 +41,39 @@
     // stands in for an exit nor ends one early. Its descendants and
     // pseudo-elements count — a Sheet's exit is on its panel and backdrop,
     // a Lightbox's on its figure — but not an endless one (a spinner).
-    const own = typeof el.getAnimations === "function";
     const all = () => el.getAnimations({ subtree: true });
-    const before = own ? new Set(all()) : null;
+    const before = new Set(all());
     el.classList.add(className);
-    let started = null;
-    let total;
-    if (own) {
-      getComputedStyle(el).opacity; // start what the class changes
-      started = all().filter((a) => !before.has(a) && Number.isFinite(a.effect?.getComputedTiming?.().endTime));
-      total = Math.max(0, ...started.map((a) => a.effect?.getComputedTiming?.().endTime ?? 0));
-    } else total = longest(el);
+    getComputedStyle(el).opacity; // start what the class changes
+    const end = (a) => a.effect?.getComputedTiming().endTime;
+    const started = all().filter((a) => !before.has(a) && Number.isFinite(end(a)));
+    const total = Math.max(0, ...started.map(end));
     if (total < 20) {
       el.classList.remove(className);
       done?.();
       return;
     }
     let settled = false;
-    const finish = () => {
-      if (settled) return;
+    const stop = () => {
+      if (settled) return false;
       settled = true;
       pending.delete(el);
-      el.removeEventListener("animationend", onEnd);
-      el.removeEventListener("transitionend", onEnd);
       clearTimeout(timer);
       el.classList.remove(className);
-      done?.();
+      return true;
     };
-    const onEnd = (event) => {
-      if (event.target === el) finish();
+    const finish = () => {
+      if (stop()) done?.();
     };
     // `finished` settles when the animation ends or is cancelled (display:
-    // none from elsewhere); without getAnimations, the first end event.
-    if (started) Promise.allSettled(started.map((a) => a.finished)).then(finish);
-    else {
-      el.addEventListener("animationend", onEnd);
-      el.addEventListener("transitionend", onEnd);
-    }
+    // none from elsewhere).
+    Promise.allSettled(started.map((a) => a.finished)).then(finish);
     // Never stranded: a tab in the background may hold an animation back.
     const timer = setTimeout(finish, total + 50);
     pending.set(el, {
       finish,
       cancel: () => {
-        if (settled) return;
-        settled = true;
-        pending.delete(el);
-        el.removeEventListener("animationend", onEnd);
-        el.removeEventListener("transitionend", onEnd);
-        clearTimeout(timer);
-        el.classList.remove(className);
+        stop();
       },
     });
   }

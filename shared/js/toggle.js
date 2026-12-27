@@ -57,7 +57,7 @@
     }
     if (wasExpanded) hide(target);
     else {
-      globalThis.uiMotion?.cancelExit(target);
+      globalThis.uiMotion.cancelExit(target);
       target.removeAttribute("hidden");
       target.classList.add("is-open");
     }
@@ -66,9 +66,7 @@
   /** Hidden after the panel's exit animation, when its CSS has one. */
   function hide(target) {
     target.classList.remove("is-open");
-    const done = () => target.setAttribute("hidden", "");
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(target, done);
-    else done();
+    globalThis.uiMotion.exit(target, () => target.setAttribute("hidden", ""));
   }
 
   /* ------------------------------------------------------------ drawers */
@@ -180,11 +178,7 @@
     const selector = dismisser.getAttribute("data-toggle-close");
     const target = selector ? globalThis.uiFind(selector) : dismisser.closest("[data-toggle-panel]");
     if (!target) return;
-    const opener = target.contains(dismisser)
-      ? [...document.querySelectorAll('[data-toggle][aria-expanded="true"]')].find((t) =>
-        globalThis.uiFind(t.getAttribute("data-toggle")) === target
-      )
-      : null;
+    const opener = target.contains(dismisser) ? openerOf(target) : null;
     close(target);
     opener?.focus();
   });
@@ -217,22 +211,17 @@
     isOpen: (target) => Boolean(openerOf(target)),
   };
 
-  function openerOf(target) {
-    return [...document.querySelectorAll('[data-toggle][aria-expanded="true"]')].find((t) =>
+  /** The open triggers of `target`. */
+  const openersOf = (target) =>
+    [...document.querySelectorAll('[data-toggle][aria-expanded="true"]')].filter((t) =>
       globalThis.uiFind(t.getAttribute("data-toggle")) === target
-    ) ?? null;
-  }
+    );
+  const openerOf = (target) => openersOf(target)[0] ?? null;
 
   function close(target) {
-    let hideIt = false;
-    document.querySelectorAll(`[data-toggle][aria-expanded="true"]`).forEach((trigger) => {
-      const sel = trigger.getAttribute("data-toggle");
-      if (globalThis.uiFind(sel) === target) {
-        trigger.setAttribute("aria-expanded", "false");
-        if (!classOnly(trigger)) hideIt = true;
-      }
-    });
-    if (hideIt) hide(target);
+    const openers = openersOf(target);
+    openers.forEach((trigger) => trigger.setAttribute("aria-expanded", "false"));
+    if (openers.some((trigger) => !classOnly(trigger))) hide(target);
     else shut(target);
   }
 })();

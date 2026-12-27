@@ -116,10 +116,10 @@
 
   function build(root, data) {
     const template = root.querySelector("template[data-live-feed-template]");
-    const first = template && template.content ? template.content.firstElementChild : null;
+    const first = template?.content.firstElementChild;
     if (!first) return null;
     const node = first.cloneNode(true);
-    globalThis.uiLive?.fill(node, data);
+    globalThis.uiLive.fill(node, data);
     node.setAttribute("data-live-feed-new", "");
     return node;
   }
@@ -128,7 +128,7 @@
   function expand(action, data) {
     let complete = true;
     const url = action.replace(/\{([A-Za-z0-9_-]+)\}/g, (_, key) => {
-      const value = globalThis.uiLive ? globalThis.uiLive.value(data, key) : null;
+      const value = globalThis.uiLive.value(data, key);
       if (value === null) {
         complete = false;
         return "";
@@ -149,7 +149,7 @@
       // The first new item in reading order: the top one of a prepended batch.
       const first = prepends(root) ? list.firstElementChild : here[0];
       focusItem(first);
-      first.scrollIntoView({ block: "nearest", behavior: globalThis.uiMotion?.reduced() ? "auto" : "smooth" });
+      first.scrollIntoView({ block: "nearest", behavior: globalThis.uiMotion.reduced() ? "auto" : "smooth" });
     } else if (!prepends(root)) {
       // A log read at its end stays at its end, inside its own scroll box
       // (the page itself is never scrolled for the reader).
@@ -169,7 +169,7 @@
     const st = stateOf(root);
     const action = root.getAttribute("data-live-feed-action");
     const mode = prepends(root) ? "prepend" : "append";
-    if (action && globalThis.rapid && typeof globalThis.rapid.swap === "function") {
+    if (action && typeof globalThis.rapid?.swap === "function") {
       st.chain = st.chain.then(async () => {
         const added = [];
         for (const data of batch) {
@@ -210,9 +210,9 @@
     const n = stateOf(root).pending.length;
     const count = button.querySelector("[data-live-feed-count]") || button;
     count.textContent = label(root, "show", n);
-    globalThis.uiMotion?.cancelExit(button);
+    globalThis.uiMotion.cancelExit(button);
     button.hidden = false;
-    globalThis.uiLive?.announce(label(root, "pending", n));
+    globalThis.uiLive.announce(label(root, "pending", n));
   }
 
   function receive(root, channel, data) {
@@ -247,16 +247,14 @@
     // Fetched items land later: until then focus waits on the list, not on
     // a button that is about to be hidden.
     if (document.activeElement === button) focusItem(listOf(root));
-    const hide = () => {
+    globalThis.uiMotion.exit(button, () => {
       button.hidden = true;
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(button, hide);
-    else hide();
+    });
   });
 
   globalThis.uiInit(ROOT, (root) => {
-    globalThis.uiLive?.connect(root.getAttribute("data-live-feed-channel"));
-    globalThis.uiLive?.announcer();
+    globalThis.uiLive.connect(root.getAttribute("data-live-feed-channel"));
+    globalThis.uiLive.announcer();
     syncEmpty(root);
   });
 })();

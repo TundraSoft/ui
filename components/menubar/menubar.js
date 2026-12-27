@@ -35,12 +35,10 @@
     const panel = panelOf(button);
     button.setAttribute("aria-expanded", "false");
     if (panel) {
-      const hide = () => {
+      globalThis.uiMotion.exit(panel, () => {
         panel.hidden = true;
-        globalThis.uiFloat?.clear(panel);
-      };
-      if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, hide);
-      else hide();
+        globalThis.uiFloat.clear(panel);
+      });
     }
     if (restoreFocus) button.focus({ preventScroll: true });
   }
@@ -50,7 +48,7 @@
     const panel = panelOf(button);
     if (!panel) return;
     openButton = button;
-    globalThis.uiMotion?.cancelExit(panel);
+    globalThis.uiMotion.cancelExit(panel);
     button.setAttribute("aria-expanded", "true");
     rove(button.closest("[data-menubar]"), button);
     panel.hidden = false;
@@ -62,10 +60,7 @@
     // Opening the menu that is already open (ArrowDown on its button) must
     // not leave the first follower's scroll/resize listeners behind.
     stopFollow?.();
-    stopFollow = null;
-    if (globalThis.uiFloat) {
-      stopFollow = globalThis.uiFloat.follow(button, panel, { side: "bottom", align: "start", offset: 4 });
-    }
+    stopFollow = globalThis.uiFloat.follow(button, panel, { side: "bottom", align: "start", offset: 4 });
     if (focusItem) {
       const items = itemsOf(panel);
       (focusItem === "last" ? items[items.length - 1] : items[0])?.focus({ preventScroll: true });
@@ -133,7 +128,7 @@
         case " ":
           event.preventDefault();
           // Firefox would click the button again on Space's keyup: a toggle.
-          if (event.key === " ") globalThis.uiKeys?.swallowSpaceUp();
+          if (event.key === " ") globalThis.uiKeys.swallowSpaceUp();
           if (button.getAttribute("aria-disabled") !== "true") open(button, "first");
           return;
         case "ArrowUp":

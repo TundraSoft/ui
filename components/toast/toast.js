@@ -78,16 +78,18 @@
   const RESUME_MIN = 1500;
   const ACTION_MIN = 10000;
   const ACTIONS = ".toast__action, .toast__body a[href], .toast__body button";
+  const REGION = ".toast-region";
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so these helpers are always there.
+  const { uiMotion, uiFind } = globalThis;
 
   /** Leave with the exit animation (toast.css `.is-closing`), then go. */
   const leave = (el) => {
-    const region = el.closest(".toast-region");
-    const gone = () => {
+    const region = el.closest(REGION);
+    uiMotion.exit(el, () => {
       el.remove();
       layout(region);
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(el, gone);
-    else gone();
+    });
     layout(region); // the others close up while it leaves
   };
 
@@ -98,8 +100,7 @@
 
   /* --------------------------------------------------------------- stack */
   const PEEK = 10;
-  const live = (region) =>
-    Array.from(region.querySelectorAll(":scope > .toast")).filter((t) => !globalThis.uiMotion?.isExiting(t));
+  const live = (region) => Array.from(region.querySelectorAll(":scope > .toast")).filter((t) => !uiMotion.isExiting(t));
 
   function layout(region) {
     if (!region?.hasAttribute?.("data-toast-stack")) return;
@@ -109,8 +110,8 @@
     const toasts = live(region).reverse(); // newest first
     let offset = 0;
     toasts.forEach((toast, i) => {
-      const y = open ? offset : i * PEEK;
-      toast.style.setProperty("--toast-y", `${(top ? 1 : -1) * Math.min(y, open ? y : 2 * PEEK)}px`);
+      const y = open ? offset : Math.min(i * PEEK, 2 * PEEK);
+      toast.style.setProperty("--toast-y", `${top ? y : -y}px`);
       toast.style.setProperty("--toast-scale", open ? "1" : String(Math.max(0.85, 1 - i * 0.05)));
       toast.style.setProperty("--toast-z", String(toasts.length - i));
       toast.classList.toggle("is-buried", !open && i > 2);
@@ -119,13 +120,6 @@
     const front = toasts[0]?.offsetHeight ?? 0;
     const height = open ? offset - gap : front + Math.min(toasts.length - 1, 2) * PEEK;
     region.style.setProperty("--toast-stack-height", `${Math.max(0, height)}px`);
-  }
-
-  function expand(region, on) {
-    if (!region.hasAttribute("data-toast-stack")) return;
-    if (region.classList.contains("is-expanded") === on) return;
-    region.classList.toggle("is-expanded", on);
-    layout(region);
   }
 
   function run(el, ms) {
@@ -138,7 +132,7 @@
     // Long enough to reach an Undo from the keyboard.
     if (el.querySelector(ACTIONS)) ms = Math.max(ms, ACTION_MIN);
     el.style.setProperty("--toast-duration", `${ms}ms`);
-    const region = el.closest(".toast-region");
+    const region = el.closest(REGION);
     if (region) recheck(region);
     if (held(region)) timers.set(el, { id: 0, due: 0, left: ms });
     else run(el, ms);
@@ -162,8 +156,6 @@
     paint();
   }
 
-  const clocked = (region) => region.querySelectorAll(":scope > .toast[data-toast-autodismiss]");
-
   function hold(region, why, on) {
     const h = holds.get(region) ?? { hover: false, focus: false };
     const was = h.hover || h.focus;
@@ -172,8 +164,12 @@
     const now = h.hover || h.focus;
     if (was === now) return;
     region.classList.toggle("is-held", now);
-    expand(region, now);
-    clocked(region).forEach((el) => {
+    // A stack fans out while held.
+    if (region.hasAttribute("data-toast-stack")) {
+      region.classList.toggle("is-expanded", now);
+      layout(region);
+    }
+    region.querySelectorAll(":scope > .toast[data-toast-autodismiss]").forEach((el) => {
       const t = timers.get(el);
       if (!t) return;
       if (now && t.id) {
@@ -197,33 +193,29 @@
     if (h.focus && !region.contains(document.activeElement)) hold(region, "focus", false);
   }
 
-  document.addEventListener("pointerover", (event) => {
-    const region = event.target.closest?.(".toast-region");
-    if (region) hold(region, "hover", true);
-  });
-  document.addEventListener("pointerout", (event) => {
-    const region = event.target.closest?.(".toast-region");
-    if (region && !region.contains(event.relatedTarget)) hold(region, "hover", false);
-  });
-  document.addEventListener("focusin", (event) => {
-    const region = event.target.closest?.(".toast-region");
-    if (region) hold(region, "focus", true);
-  });
-  document.addEventListener("focusout", (event) => {
-    const region = event.target.closest?.(".toast-region");
-    if (region && !region.contains(event.relatedTarget)) hold(region, "focus", false);
-  });
+  // Event → which hold it sets, and whether it starts or ends it. An end
+  // counts only when the pointer or focus left the region altogether.
+  const HOLDS = [
+    ["pointerover", "hover", true],
+    ["pointerout", "hover", false],
+    ["focusin", "focus", true],
+    ["focusout", "focus", false],
+  ];
+  for (const [name, why, on] of HOLDS) {
+    document.addEventListener(name, (event) => {
+      const region = event.target.closest?.(REGION);
+      if (region && (on || !region.contains(event.relatedTarget))) hold(region, why, on);
+    });
+  }
 
   function cap(region) {
+    const toasts = live(region);
     const max = Number(region.dataset.toastMax) || 4;
-    const toasts = Array.from(region.querySelectorAll(":scope > .toast")).filter((t) =>
-      !globalThis.uiMotion?.isExiting(t)
-    );
     for (let i = 0; i < toasts.length - max; i++) leave(toasts[i]);
     layout(region);
   }
 
-  const popovers = typeof HTMLElement !== "undefined" && "togglePopover" in HTMLElement.prototype;
+  const popovers = "togglePopover" in HTMLElement.prototype;
 
   /** Put (or put back) the region on top of the top layer. */
   function raise(region) {
@@ -243,13 +235,10 @@
   }
 
   /* -------------------------------------------------------------- speech */
-  const tidy = (text) => (text ?? "").replace(/\s+/g, " ").trim();
-
   function speak(toast) {
-    const region = toast.closest(".toast-region");
-    if (!region || !globalThis.uiLive) return;
-    const body = toast.querySelector(".toast__body");
-    let text = tidy((body ?? toast).textContent);
+    const region = toast.closest(REGION);
+    if (!region) return;
+    let text = (toast.querySelector(".toast__body") ?? toast).textContent.replace(/\s+/g, " ").trim();
     if (!text) return;
     const reach = region.getAttribute("data-label-reach");
     const key = region.getAttribute("data-toast-hotkey");
@@ -263,25 +252,27 @@
   function voice(region) {
     if (region.getAttribute("aria-live") === "off") return;
     region.setAttribute("aria-live", "off");
-    globalThis.uiLive?.announcer();
+    globalThis.uiLive.announcer();
   }
 
   function scan(root) {
-    root.querySelectorAll?.(".toast-region").forEach(voice);
+    const isToast = !!root.matches?.(".toast");
+    const regions = root.querySelectorAll(REGION);
+    regions.forEach(voice);
     if (booted) {
-      const landed = root.matches?.(".toast") ? [root] : [...(root.querySelectorAll?.(".toast-region > .toast") ?? [])];
-      landed.filter((t) => t.parentElement?.matches(".toast-region")).forEach(speak);
+      const landed = isToast ? [root] : root.querySelectorAll(`${REGION} > .toast`);
+      for (const toast of landed) if (toast.parentElement?.matches(REGION)) speak(toast);
     }
-    root.querySelectorAll?.(".toast[data-toast-autodismiss]").forEach(autoDismiss);
-    if (root.matches?.(".toast[data-toast-autodismiss]")) autoDismiss(root);
-    root.querySelectorAll?.(".toast-region").forEach((region) => {
+    root.querySelectorAll(".toast[data-toast-autodismiss]").forEach(autoDismiss);
+    if (isToast) autoDismiss(root);
+    regions.forEach((region) => {
       cap(region);
       raise(region);
     });
-    const region = root.closest?.(".toast-region");
+    const region = root.closest?.(REGION);
     if (region && region !== root) {
       cap(region);
-      if (root.matches?.(".toast")) raise(region);
+      if (isToast) raise(region);
     }
   }
 
@@ -306,7 +297,7 @@
       if (event[name] !== parts.some((p) => MODS[p] === name)) return false;
     }
     // Alt (Option) turns a letter into another character on a Mac: the key's place counts.
-    if (/^[a-z]$/.test(key)) return event.code === `Key${key.toUpperCase()}` || event.key.toLowerCase() === key;
+    if (/^[a-z]$/.test(key) && event.code === `Key${key.toUpperCase()}`) return true;
     return event.key.toLowerCase() === key;
   }
 
@@ -315,7 +306,7 @@
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.repeat || event.isComposing) return;
     if (event.key === "Escape") {
-      const region = event.target.closest?.(".toast-region");
+      const region = event.target.closest?.(REGION);
       const back = region && returns.get(region);
       if (back?.isConnected) {
         event.preventDefault();
@@ -324,13 +315,12 @@
       }
       return;
     }
-    for (const region of document.querySelectorAll(".toast-region[data-toast-hotkey]")) {
+    for (const region of document.querySelectorAll(`${REGION}[data-toast-hotkey]`)) {
       if (!pressed(region.getAttribute("data-toast-hotkey"), event)) continue;
-      const toasts = live(region);
-      const newest = toasts[toasts.length - 1];
+      const newest = live(region).pop();
       if (!newest) continue;
       // A modal dialog makes the region inert: nothing there can take focus.
-      const dialog = globalThis.uiDialog?.top?.();
+      const dialog = globalThis.uiDialog.top();
       if (dialog && !dialog.contains(region)) return;
       event.preventDefault();
       const control = newest.querySelector(`${ACTIONS}, .toast__close`) ?? newest;
@@ -341,56 +331,68 @@
     }
   });
 
+  /* ---------------------------------------------------------------- undo */
+  const pending = new Map(); // toast → { form, submitter, row, toast, settled }
+  const passing = new WeakSet();
+
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
       for (const node of mutation.addedNodes) {
         if (node.nodeType === 1) scan(node);
       }
-      if (mutation.removedNodes.length && mutation.target.matches?.(".toast-region")) {
+      if (mutation.removedNodes.length && mutation.target.matches?.(REGION)) {
         recheck(mutation.target);
         layout(mutation.target);
       }
+      // A toast with a held-back delete that leaves by any other way than
+      // its Undo accepts the delete.
+      for (const node of mutation.removedNodes) {
+        const entry = pending.get(node);
+        if (entry && !node.isConnected) commit(entry);
+      }
       // A dialog that just opened sits above the regions: put them back on top.
       if (mutation.type === "attributes" && mutation.target.matches?.("dialog[open]")) {
-        document.querySelectorAll(".toast-region").forEach((region) => {
+        document.querySelectorAll(REGION).forEach((region) => {
           if (region.querySelector(".toast")) raise(region);
         });
       }
     }
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
 
-  /* ---------------------------------------------------------------- undo */
-  const pending = new Map(); // toast → { form, submitter, row, toast }
-  const passing = new WeakSet();
-
   function rowOf(form) {
     const named = form.getAttribute("data-undo-row");
-    return (named && globalThis.uiFind(named)) || form.closest("[data-undo-row], tr, li");
+    return (named && uiFind(named)) || form.closest("[data-undo-row], tr, li");
   }
 
   /** The next row still shown after `row`, else the previous one: what keeps the focus. */
   function nextFocus(row) {
-    const pick = (r) => r?.querySelector("button, a[href], input, [tabindex]:not([tabindex='-1'])");
-    for (let r = row.nextElementSibling; r; r = r.nextElementSibling) if (!r.hidden && pick(r)) return pick(r);
-    for (let r = row.previousElementSibling; r; r = r.previousElementSibling) if (!r.hidden && pick(r)) return pick(r);
+    for (const step of ["nextElementSibling", "previousElementSibling"]) {
+      for (let r = row[step]; r; r = r[step]) {
+        const control = !r.hidden && r.querySelector("button, a[href], input, [tabindex]:not([tabindex='-1'])");
+        if (control) return control;
+      }
+    }
     return null;
+  }
+
+  /** Mark the entry done (false when it already was) and forget its toast. */
+  function settle(entry) {
+    if (entry.settled) return false;
+    entry.settled = true;
+    pending.delete(entry.toast);
+    return true;
   }
 
   /** Send the held-back delete: through the runtime while the form is in the page, else as a beacon. */
   function commit(entry, beacon) {
-    if (entry.settled) return;
-    entry.settled = true;
-    for (const [toast, e] of pending) if (e === entry) pending.delete(toast);
+    if (!settle(entry)) return;
     const { form, submitter } = entry;
     form.dispatchEvent(new CustomEvent("undo:commit", { bubbles: true }));
     if (!beacon && form.isConnected) {
       // A delete the server refused brings its row back.
-      const watch = globalThis.uiRequests?.watch(submitter ?? form, form);
-      if (watch) {
-        watch.done = (ok) => {
-          if (!ok && entry.row.isConnected) globalThis.uiMotion?.unfold(entry.row);
-        };
-      }
+      globalThis.uiRequests.watch(submitter ?? form, form).done = (ok) => {
+        if (!ok && entry.row.isConnected) uiMotion.unfold(entry.row);
+      };
       passing.add(form);
       try {
         form.requestSubmit(submitter ?? undefined);
@@ -410,11 +412,8 @@
   }
 
   function restore(entry) {
-    if (entry.settled) return;
-    entry.settled = true;
-    for (const [toast, e] of pending) if (e === entry) pending.delete(toast);
-    if (globalThis.uiMotion) globalThis.uiMotion.unfold(entry.row);
-    else entry.row.hidden = false;
+    if (!settle(entry)) return;
+    uiMotion.unfold(entry.row);
     entry.form.dispatchEvent(new CustomEvent("undo:restore", { bubbles: true }));
     (entry.submitter ?? entry.row.querySelector("button, a[href]"))?.focus({ preventScroll: true });
   }
@@ -424,8 +423,8 @@
     if (!form?.matches?.("form[data-undo]") || passing.has(form) || event.defaultPrevented) return;
     // Without the runtime nothing could be held back and sent later: post now.
     if (!globalThis.rapid) return;
-    const template = globalThis.uiFind(form.getAttribute("data-undo"));
-    const region = globalThis.uiFind(form.getAttribute("data-undo-region") ?? "#toast-region");
+    const template = uiFind(form.getAttribute("data-undo"));
+    const region = uiFind(form.getAttribute("data-undo-region") ?? "#toast-region");
     const row = rowOf(form);
     if (!template?.content || !region || !row) return;
     event.preventDefault();
@@ -443,64 +442,43 @@
     const entry = { form, submitter: event.submitter, row, toast, settled: false };
     pending.set(toast, entry);
     const next = row.contains(document.activeElement) ? nextFocus(row) : null;
-    globalThis.uiMotion ? globalThis.uiMotion.fold(row, () => (row.hidden = true)) : (row.hidden = true);
+    uiMotion.fold(row, () => (row.hidden = true));
     next?.focus({ preventScroll: true });
     form.dispatchEvent(new CustomEvent("undo:delete", { bubbles: true }));
     region.append(fragment);
   }, true);
-
-  document.addEventListener("click", (event) => {
-    const button = event.target.closest?.("[data-undo-restore]");
-    const toast = button?.closest(".toast");
-    const entry = toast && pending.get(toast);
-    if (!entry) return;
-    event.preventDefault();
-    restore(entry);
-    leave(toast);
-  });
-
-  // A toast that leaves by any other way accepts the delete.
-  new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      for (const node of mutation.removedNodes) {
-        const entry = pending.get(node);
-        if (entry && !node.isConnected) commit(entry);
-      }
-    }
-  }).observe(document.documentElement, { childList: true, subtree: true });
 
   addEventListener("pagehide", () => {
     for (const entry of [...pending.values()]) commit(entry, true);
   });
 
   /*
-   * Show a templated toast: clone `template` into the region and set text
-   * only — `body` into [data-toast-text] (else a .toast__body holding no
-   * element), `meta` into [data-toast-meta]; an empty meta line is removed.
-   * Internal: markup reaches it through data-toast-open and data-toast-on.
+   * Show a templated toast: clone `template` into the region (a selector,
+   * else #toast-region) and set text only — `body` into [data-toast-text]
+   * (else a .toast__body holding no element), `meta` into
+   * [data-toast-meta]; an empty meta line is removed. A null or undefined
+   * body or meta leaves the template's own. Internal: markup reaches it
+   * through data-toast-open and data-toast-on.
    */
-  function show(options = {}) {
-    const region = (typeof options.region === "string" ? globalThis.uiFind(options.region) : options.region) ??
-      document.getElementById("toast-region");
-    const template = options.template;
-    if (!template?.content || !region) return null;
+  function show(template, selector, body, meta) {
+    const region = uiFind(selector) ?? document.getElementById("toast-region");
+    if (!template?.content || !region) return;
     const fragment = template.content.cloneNode(true);
     const toast = fragment.querySelector(".toast");
     if (toast) {
-      if (options.body !== undefined) {
+      if (body != null) {
         const slot = toast.querySelector("[data-toast-text]");
-        const body = toast.querySelector(".toast__body");
-        if (slot) slot.textContent = String(options.body);
-        else if (body && !body.querySelector("*")) body.textContent = String(options.body);
+        const bodyEl = toast.querySelector(".toast__body");
+        if (slot) slot.textContent = body;
+        else if (bodyEl && !bodyEl.querySelector("*")) bodyEl.textContent = body;
       }
-      const meta = toast.querySelector("[data-toast-meta]");
-      if (meta) {
-        if (options.meta !== undefined) meta.textContent = String(options.meta);
-        if (!meta.textContent) (meta.closest(".toast__meta") ?? meta).remove();
+      const metaEl = toast.querySelector("[data-toast-meta]");
+      if (metaEl) {
+        if (meta != null) metaEl.textContent = meta;
+        if (!metaEl.textContent) (metaEl.closest(".toast__meta") ?? metaEl).remove();
       }
     }
     region.append(fragment);
-    return toast;
   }
 
   // Markup only, on an event: `<template data-toast-on="copy:done editor:saved">`
@@ -521,13 +499,13 @@
         const from = template.getAttribute("data-toast-from");
         if (from && !origin?.closest(from)) continue;
         const holder = origin?.closest("[data-toast-body]");
-        const message = event.detail && typeof event.detail.message === "string" ? event.detail.message : undefined;
-        show({
+        const message = event.detail?.message;
+        show(
           template,
-          region: template.getAttribute("data-toast-region") ?? undefined,
-          body: holder?.getAttribute("data-toast-body") ?? message,
-          meta: holder?.getAttribute("data-toast-meta") ?? undefined,
-        });
+          template.getAttribute("data-toast-region"),
+          holder ? holder.getAttribute("data-toast-body") : typeof message === "string" ? message : null,
+          holder?.getAttribute("data-toast-meta"),
+        );
       }
     });
   }
@@ -535,18 +513,25 @@
     for (const name of template.getAttribute("data-toast-on").split(/\s+/)) if (name) hear(name);
   });
 
-  // Markup only: `[data-toast-open="#template-id"]`, with `data-toast-body`
-  // / `data-toast-meta` filling the text of a templated toast.
   document.addEventListener("click", (event) => {
+    // Undo: restore the row, nothing is sent.
+    const toast = event.target.closest?.("[data-undo-restore]")?.closest(".toast");
+    const entry = toast && pending.get(toast);
+    if (entry) {
+      event.preventDefault();
+      restore(entry);
+      leave(toast);
+    }
+    // Markup only: `[data-toast-open="#template-id"]`, with `data-toast-body`
+    // / `data-toast-meta` filling the text of a templated toast.
     const trigger = event.target.closest?.("[data-toast-open]");
     if (!trigger) return;
-    const template = globalThis.uiFind(trigger.getAttribute("data-toast-open"));
-    if (!template?.content) return;
-    show({
-      template,
-      region: trigger.getAttribute("data-toast-region") ?? undefined,
-      body: trigger.getAttribute("data-toast-body") ?? undefined,
-      meta: trigger.getAttribute("data-toast-meta") ?? undefined,
-    });
+    const attr = (name) => trigger.getAttribute(name);
+    show(
+      uiFind(attr("data-toast-open")),
+      attr("data-toast-region"),
+      attr("data-toast-body"),
+      attr("data-toast-meta"),
+    );
   });
 })();

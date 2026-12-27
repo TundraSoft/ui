@@ -77,7 +77,7 @@
     return {
       id,
       name,
-      avatar: globalThis.uiLive ? globalThis.uiLive.safeUrl(input.avatar) : null,
+      avatar: globalThis.uiLive.safeUrl(input.avatar),
       initials: typeof input.initials === "string" && input.initials.trim()
         ? [...input.initials.trim()].slice(0, 3).join("")
         : initials(name),
@@ -86,7 +86,7 @@
 
   function build(root, user) {
     const template = root.querySelector("template[data-presence-template]");
-    const first = template && template.content ? template.content.firstElementChild : null;
+    const first = template?.content.firstElementChild;
     if (!first) return null;
     const node = first.cloneNode(true);
     node.setAttribute("data-presence-user", user.id);
@@ -175,8 +175,8 @@
     if (!node) return null;
     node.setAttribute("data-presence-leaving", "");
     const gone = () => node.remove();
-    if (!node.hidden && globalThis.uiMotion) globalThis.uiMotion.exit(node, gone);
-    else gone();
+    if (node.hidden) gone();
+    else globalThis.uiMotion.exit(node, gone);
     return nameOf(node);
   }
 
@@ -221,7 +221,7 @@
     }
     if (!changed) return;
     layout(root);
-    if (said.length && !root.hasAttribute("data-presence-quiet")) globalThis.uiLive?.announce(said.join(". "));
+    if (said.length && !root.hasAttribute("data-presence-quiet")) globalThis.uiLive.announce(said.join(". "));
     root.dispatchEvent(
       new CustomEvent("presence:change", { bubbles: true, detail: { count: members(root).length } }),
     );
@@ -238,8 +238,8 @@
   });
 
   globalThis.uiInit(ROOT, (root) => {
-    globalThis.uiLive?.connect(root.getAttribute("data-presence-channel"));
-    globalThis.uiLive?.announcer();
+    globalThis.uiLive.connect(root.getAttribute("data-presence-channel"));
+    globalThis.uiLive.announcer();
     layout(root);
   });
 })();

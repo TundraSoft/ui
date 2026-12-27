@@ -10,14 +10,8 @@
  * table cell, a toolbar or a card opens one shared panel.
  */
 (() => {
-  /** The viewport gutter the panel's CSS clamp uses (--space-4), in px: float.js's own is 8. */
-  const gutter = () => {
-    const root = document.documentElement;
-    const v = getComputedStyle(root).getPropertyValue("--space-4").trim();
-    const n = parseFloat(v);
-    if (!Number.isFinite(n)) return 16;
-    return v.endsWith("rem") ? n * parseFloat(getComputedStyle(root).fontSize) : n;
-  };
+  // uiFloat keeps the panel the same --space-4 off the viewport's edge as
+  // the panel's own CSS clamp.
   const following = new WeakMap();
   const detachedTrigger = new WeakMap();
   /** The trigger that opened a popover: a detached one, else the popover's own. */
@@ -30,24 +24,22 @@
       else detachedTrigger.set(pop, opener);
     }
     const trigger = triggerOf(pop);
-    if (trigger) trigger.setAttribute("aria-expanded", on ? "true" : "false");
+    trigger?.setAttribute("aria-expanded", on);
     if (!panel) return;
     if (on) {
-      globalThis.uiMotion?.cancelExit(panel);
+      globalThis.uiMotion.cancelExit(panel);
       pop.classList.remove("popover--above");
       panel.hidden = false;
-      const inside = trigger && !pop.contains(trigger) ? [pop, trigger] : [pop];
-      globalThis.uiLayer?.open(panel, { trigger, inside, close: () => setOpen(pop, false) });
-      if (trigger && !pop.contains(trigger) && globalThis.uiFloat) {
+      const detached = trigger && !pop.contains(trigger);
+      const inside = detached ? [pop, trigger] : [pop];
+      globalThis.uiLayer.open(panel, { trigger, inside, close: () => setOpen(pop, false) });
+      if (detached) {
         panel.classList.add("popover__panel--detached");
         following.get(panel)?.();
-        following.set(
-          panel,
-          globalThis.uiFloat.follow(trigger, panel, { align: "center", offset: 8, gutter: gutter() }),
-        );
+        following.set(panel, globalThis.uiFloat.follow(trigger, panel, { align: "center", offset: 8 }));
         return;
       }
-      const escaped = globalThis.uiFloat?.escape(trigger ?? pop, panel, {
+      const escaped = globalThis.uiFloat.escape(trigger ?? pop, panel, {
         align: "center",
         offset: 8,
         onLeave: () => setOpen(pop, false),
@@ -55,22 +47,21 @@
       if (escaped) return;
       // Keep it on screen: shifted sideways into the viewport, flipped
       // above the trigger when the room below runs out (shared/js/float.js).
-      const fit = globalThis.uiFloat?.fit(panel, { anchor: trigger ?? pop, flip: true, gutter: gutter() });
-      if (fit && !fit.below) pop.classList.add("popover--above");
+      if (!globalThis.uiFloat.fit(panel, { anchor: trigger ?? pop, flip: true }).below) {
+        pop.classList.add("popover--above");
+      }
       return;
     }
-    globalThis.uiLayer?.closed(panel);
+    globalThis.uiLayer.closed(panel);
     following.get(panel)?.();
     following.delete(panel);
-    const hide = () => {
+    globalThis.uiMotion.exit(panel, () => {
       panel.hidden = true;
       panel.classList.remove("popover__panel--detached");
-      globalThis.uiFloat?.restore(panel);
-      globalThis.uiFloat?.clear(panel);
+      globalThis.uiFloat.restore(panel);
+      globalThis.uiFloat.clear(panel);
       pop.classList.remove("popover--above");
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, hide);
-    else hide();
+    });
   }
 
   // Every open panel is fitted on load and after a swap (one rendered
@@ -80,12 +71,11 @@
   function fitOpen() {
     document.querySelectorAll("[data-popover] .popover__panel:not([hidden], .float-escaped)").forEach((panel) => {
       const pop = panel.closest("[data-popover]");
-      const fit = globalThis.uiFloat?.fit(panel, {
+      const fit = globalThis.uiFloat.fit(panel, {
         anchor: pop.querySelector("[data-popover-trigger]") ?? pop,
         flip: true,
-        gutter: gutter(),
       });
-      pop.classList.toggle("popover--above", !!fit && !fit.below);
+      pop.classList.toggle("popover--above", !fit.below);
     });
   }
   globalThis.uiInit.ready(fitOpen);
@@ -97,7 +87,7 @@
   globalThis.uiInit("[data-popover] .popover__panel:not([hidden])", (panel) => {
     const pop = panel.closest("[data-popover]");
     const trigger = pop.querySelector("[data-popover-trigger]");
-    globalThis.uiLayer?.open(panel, { trigger, inside: [pop], close: () => setOpen(pop, false) });
+    globalThis.uiLayer.open(panel, { trigger, inside: [pop], close: () => setOpen(pop, false) });
   });
 
   document.addEventListener("click", (event) => {

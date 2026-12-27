@@ -406,6 +406,6 @@ Classes defined by `components/action-strip/action-strip.css` — structural, to
 
 `components/action-strip/action-strip.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action-sheet`, `data-action-sheet-index`, `data-action-sheet-item`, `data-action-sheet-list`, `data-action-strip`, `data-action-strip-collapse`, `data-action-strip-item`, `data-action-strip-label`, `data-action-strip-more`, `data-action-strip-scope`, `data-confirm`, `data-dropdown-clip`, `data-label-title`, `data-table`.
+Attributes it reads or writes: `data-action-sheet`, `data-action-sheet-index`, `data-action-sheet-item`, `data-action-sheet-list`, `data-action-sheet-sep`, `data-action-strip`, `data-action-strip-collapse`, `data-action-strip-item`, `data-action-strip-label`, `data-action-strip-more`, `data-action-strip-scope`, `data-confirm`, `data-dropdown-clip`, `data-label-title`, `data-table`.
 
 Events: `dialog:modal`.

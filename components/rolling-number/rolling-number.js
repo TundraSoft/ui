@@ -38,7 +38,15 @@
   const LAPS = 9; // an odometer strip holds 0–9 this many times
   const MID = 40; // …and rests at the start of the fifth lap
   const odometer = (el) => el.dataset.rollingEffect === "odometer";
-  const at = (el, digit) => (odometer(el) ? MID + Number(digit) : Number(digit));
+  /** The --digit a strip rests on to show `digit`. */
+  const at = (el, digit) => String(odometer(el) ? MID + Number(digit) : Number(digit));
+  /** Put a strip on `digit` at once, with no transition. */
+  const jump = (strip, digit) => {
+    strip.style.transition = "none";
+    strip.style.setProperty("--digit", digit);
+    void strip.offsetWidth;
+    strip.style.removeProperty("transition");
+  };
 
   const column = (char, el) => {
     const col = document.createElement("span");
@@ -57,7 +65,7 @@
     }
     col.append(strip);
     col.dataset.digit = char;
-    strip.style.setProperty("--digit", String(at(el, char)));
+    strip.style.setProperty("--digit", at(el, char));
     return col;
   };
 
@@ -97,13 +105,8 @@
       if (digit && col.dataset.digit !== char) {
         col.dataset.digit = char;
         const strip = col.firstElementChild;
-        if (roll) strip.style.setProperty("--digit", String(at(el, char)));
-        else {
-          strip.style.transition = "none";
-          strip.style.setProperty("--digit", String(at(el, char)));
-          void strip.offsetWidth;
-          strip.style.removeProperty("transition");
-        }
+        if (roll) strip.style.setProperty("--digit", at(el, char));
+        else jump(strip, at(el, char));
       }
     });
     // A column added at "0" rolls to its digit on the next frame.
@@ -113,7 +116,7 @@
           const strip = col.firstElementChild;
           if (strip && /\d/.test(chars[i])) {
             col.dataset.digit = chars[i];
-            strip.style.setProperty("--digit", String(at(el, chars[i])));
+            strip.style.setProperty("--digit", at(el, chars[i]));
           }
         });
       });
@@ -147,10 +150,7 @@
       const start = MID + (Math.floor(a / place) % 10);
       const ms = 600 + Math.min(Math.abs(travel), 30) * 22;
       longest = Math.max(longest, ms);
-      strip.style.transition = "none";
-      strip.style.setProperty("--digit", String(start));
-      void strip.offsetWidth;
-      strip.style.removeProperty("transition");
+      jump(strip, String(start));
       strip.style.setProperty("--rolling-ms", `${ms}ms`);
       strip.style.setProperty("--digit", String(start + travel));
     });
@@ -161,11 +161,8 @@
       el.classList.remove("is-spinning");
       cols.forEach((col) => {
         const strip = col.firstElementChild;
-        strip.style.transition = "none";
-        strip.style.setProperty("--digit", String(MID + Number(col.dataset.digit)));
         strip.style.removeProperty("--rolling-ms");
-        void strip.offsetWidth;
-        strip.style.removeProperty("transition");
+        jump(strip, String(MID + Number(col.dataset.digit)));
       });
     }, longest + 60);
     return true;
@@ -181,11 +178,11 @@
       el.dataset.value = String(n);
       delete el.dataset.syncing;
     }
-    const roll = Number.isFinite(before) && before !== n && !globalThis.uiMotion?.reduced();
+    const roll = Number.isFinite(before) && before !== n && !globalThis.uiMotion.reduced();
     const text = formatter(el).format(n);
     const was = el.querySelector(":scope > .rolling-number__text")?.textContent ?? "";
     if (!(roll && odometer(el) && sameShape(was, text) && spin(el, was, text))) paint(el, text, { roll });
-    if (roll) globalThis.uiMotion?.beat(el.closest(".badge") ?? el, "is-popping");
+    if (roll) globalThis.uiMotion.beat(el.closest(".badge") ?? el, "is-popping");
     if (el.id) last.set(el.id, n);
   }
 
@@ -193,7 +190,7 @@
     const value = Number(el.dataset.value);
     const text = el.textContent.trim();
     const from = el.id ? last.get(el.id) : undefined;
-    if (from !== undefined && from !== value && !globalThis.uiMotion?.reduced()) {
+    if (from !== undefined && from !== value && !globalThis.uiMotion.reduced()) {
       // Swapped in with a new value: start from the old one, then roll.
       el.dataset.shown = String(from);
       paint(el, formatter(el).format(from), { roll: false });
@@ -208,7 +205,7 @@
         set(el, el.dataset.value);
       }
     }).observe(el, { attributes: true, attributeFilter: ["data-value"] });
-    if (el.dataset.liveChannel) globalThis.uiLive?.connect(el.dataset.liveChannel);
+    if (el.dataset.liveChannel) globalThis.uiLive.connect(el.dataset.liveChannel);
   });
 
   document.addEventListener("rapid:push", (event) => {

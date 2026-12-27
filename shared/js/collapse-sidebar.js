@@ -97,11 +97,18 @@
   }
   const closeFlyouts = () => flyouts().forEach(closeFlyout);
 
+  /** Note the state a flyout closing goes back to, once: before it first opens. */
+  function remember(sublist) {
+    if (sublist.hasAttribute("data-flyout-restore")) return;
+    sublist.setAttribute(
+      "data-flyout-restore",
+      sublist.classList.contains("is-open") && !sublist.hidden ? "open" : "closed",
+    );
+  }
+
   function openFlyout(sublist, trigger, sidebar) {
     flyouts().forEach((other) => other !== sublist && closeFlyout(other));
-    if (!sublist.hasAttribute("data-flyout-restore")) {
-      sublist.setAttribute("data-flyout-restore", sublist.classList.contains("is-open") ? "open" : "closed");
-    }
+    remember(sublist);
     sidebar.classList.add("sidebar--flyout-open");
     if (!sublist.querySelector(".menu__flyout-title")) {
       const title = document.createElement("li");
@@ -234,12 +241,7 @@
     if (hit) {
       clearTimeout(hoverTimer);
       if (!hit.sublist.classList.contains(FLYOUT)) {
-        if (!hit.sublist.hasAttribute("data-flyout-restore")) {
-          hit.sublist.setAttribute(
-            "data-flyout-restore",
-            hit.sublist.classList.contains("is-open") && !hit.sublist.hidden ? "open" : "closed",
-          );
-        }
+        remember(hit.sublist);
         hit.sublist.hidden = false;
         openFlyout(hit.sublist, hit.link, hit.link.closest(".sidebar"));
         hit.link.setAttribute("aria-expanded", "true");
@@ -268,12 +270,7 @@
       // has just hidden it again: a click on a rail parent always ends with
       // its children showing (Escape, an outside click or leaving closes).
       const wasOpen = sublist.classList.contains(FLYOUT);
-      if (!sublist.hasAttribute("data-flyout-restore")) {
-        sublist.setAttribute(
-          "data-flyout-restore",
-          sublist.classList.contains("is-open") && !sublist.hidden ? "open" : "closed",
-        );
-      }
+      remember(sublist);
       setTimeout(() => {
         if (sublist.hidden && !wasOpen) {
           closeFlyout(sublist);
@@ -281,7 +278,7 @@
         }
         // toggle.js hides through uiMotion.exit, whose `hidden` lands on
         // animationend — cancel that or it closes the flyout a beat later.
-        globalThis.uiMotion?.cancelExit(sublist);
+        globalThis.uiMotion.cancelExit(sublist);
         sublist.hidden = false;
         trigger.setAttribute("aria-expanded", "true");
         openFlyout(sublist, trigger, sidebar);
@@ -291,8 +288,9 @@
     if (!event.target.closest?.(`.${FLYOUT}`)) closeFlyouts();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || !flyouts().length) return;
+    if (event.key !== "Escape" || event.defaultPrevented) return;
     const open = [...flyouts()];
+    if (!open.length) return;
     closeFlyouts();
     document.querySelector(`[data-toggle="#${CSS.escape(open[0].id)}"]`)?.focus();
     event.preventDefault();
@@ -304,7 +302,7 @@
   }, { capture: true, passive: true });
   addEventListener("resize", closeFlyouts, { passive: true });
   // Rail or drawer: the tips belong to the rail alone.
-  matchMedia(DESKTOP).addEventListener?.("change", () => document.querySelectorAll(".sidebar").forEach(applyTips));
+  matchMedia(DESKTOP).addEventListener("change", () => document.querySelectorAll(".sidebar").forEach(applyTips));
 
   /* -------------------------------------------------------------- resize */
   const handleOf = (sidebar) => sidebar.querySelector(":scope > [data-sidebar-resize]");
@@ -426,7 +424,7 @@
     const sidebar = event.target.closest?.(".sidebar.is-open");
     const pick = sidebar && event.target.closest("a[href], [data-action]");
     if (!pick || pick.matches("[data-toggle], [data-collapse]")) return;
-    globalThis.uiToggle?.close(sidebar);
+    globalThis.uiToggle.close(sidebar);
   });
 
   let drag = null;
@@ -467,7 +465,7 @@
     const toward = drag.rtl ? dx : -dx;
     drag.shut = toward >= 0 ? toward : -Math.min(24, -toward / 4);
     drag.sidebar.style.setProperty("--sidebar-drag-x", `${drag.rtl ? drag.shut : -drag.shut}px`);
-    globalThis.uiSwipe?.track(drag.samples, toward);
+    globalThis.uiSwipe.track(drag.samples, toward);
   });
 
   function endDrag(event) {
@@ -475,22 +473,15 @@
     const { sidebar, moved, samples, shut, width } = drag;
     drag = null;
     if (!moved) return;
-    // The click that ends a drag is not a pick of the link under it.
-    const swallow = (e) => {
-      if (sidebar.contains(e.target)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    document.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
-    const flick = (globalThis.uiSwipe?.speed(samples) ?? 0) > (globalThis.uiSwipe?.FLICK ?? 0.11);
+    const { uiSwipe } = globalThis; // swipe.js loads after this file
+    uiSwipe.swallow(sidebar); // the click that ends a drag is not a pick of the link under it
+    const flick = uiSwipe.speed(samples) > uiSwipe.FLICK;
     // Both land in one style change, so the offset and the close (or the
     // spring back) transition together from where the finger let go.
     sidebar.classList.remove("is-dragging");
     sidebar.style.removeProperty("--sidebar-drag-x");
     if (event.type !== "pointercancel" && (shut > width / 3 || (flick && shut > 0))) {
-      globalThis.uiToggle?.close(sidebar);
+      globalThis.uiToggle.close(sidebar);
     }
   }
   document.addEventListener("pointerup", endDrag);

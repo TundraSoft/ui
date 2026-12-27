@@ -91,22 +91,18 @@
       });
     }
     // Open the sublists that hold a match for the search; restore after.
+    const expand = (list, on) => {
+      list.hidden = !on;
+      list.classList.toggle("is-open", on);
+      list.toggleAttribute("data-dropdown-opened", on);
+      if (list.id) panel.querySelector(`[data-toggle="#${CSS.escape(list.id)}"]`)?.setAttribute("aria-expanded", on);
+    };
     panel.querySelectorAll("[data-dropdown-opened]").forEach((list) => {
-      if (query && list.closest("li:not([hidden])")) return;
-      list.hidden = true;
-      list.classList.remove("is-open");
-      list.removeAttribute("data-dropdown-opened");
-      panel.querySelector(`[data-toggle="#${CSS.escape(list.id)}"]`)?.setAttribute("aria-expanded", "false");
+      if (!query || !list.closest("li:not([hidden])")) expand(list, false);
     });
     if (query) {
       panel.querySelectorAll(".dropdown__body li:not([hidden]) > ul[hidden]").forEach((list) => {
-        if (!list.querySelector("li:not([hidden])")) return;
-        list.hidden = false;
-        list.classList.add("is-open");
-        list.setAttribute("data-dropdown-opened", "");
-        if (list.id) {
-          panel.querySelector(`[data-toggle="#${CSS.escape(list.id)}"]`)?.setAttribute("aria-expanded", "true");
-        }
+        if (list.querySelector("li:not([hidden])")) expand(list, true);
       });
     }
     const empty = panel.querySelector("[data-dropdown-empty]");
@@ -118,7 +114,7 @@
     if (!box) return;
     if (box.value) box.value = "";
     filter(panel, "");
-    panel.querySelector(".dropdown__body")?.scrollTo?.(0, 0);
+    panel.querySelector(".dropdown__body")?.scrollTo(0, 0);
   }
 
   // Just opened: a fresh search, focused — or no box at all when there is
@@ -139,29 +135,24 @@
     reset(panel);
     // A finger tap leaves the box unfocused: the phone's keyboard would
     // cover the menu. (uiPointer: a click carries no pointerType in Safari.)
-    const touch = globalThis.uiPointer ? globalThis.uiPointer.touch(event) : event.pointerType === "touch";
-    if (!touch) box.focus({ preventScroll: true });
+    if (!globalThis.uiPointer.touch(event)) box.focus({ preventScroll: true });
   }
 
   function unplace(panel) {
     panel.classList.remove("dropdown__panel--fixed", "dropdown__panel--above");
     panel.style.removeProperty("--dropdown-origin");
-    panel.style.removeProperty("left");
-    panel.style.removeProperty("top");
-    globalThis.uiFloat?.clear(panel);
+    globalThis.uiFloat.clear(panel); // left, top and what fit() wrote
   }
 
   function close(panel, trigger) {
-    globalThis.uiLayer?.closed(panel);
+    globalThis.uiLayer.closed(panel);
     reset(panel);
     trigger?.setAttribute("aria-expanded", "false");
     panel.classList.remove("is-open");
-    const hide = () => {
+    globalThis.uiMotion.exit(panel, () => {
       panel.setAttribute("hidden", "");
       unplace(panel);
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, hide);
-    else hide();
+    });
   }
 
   document.addEventListener("click", (event) => {
@@ -169,7 +160,7 @@
     const toggler = event.target.closest?.("[data-toggle]");
     const toggled = toggler && globalThis.uiFind(toggler.getAttribute("data-toggle"));
     if (toggled?.classList.contains("dropdown__panel") && !toggled.classList.contains("is-open")) {
-      globalThis.uiLayer?.closed(toggled);
+      globalThis.uiLayer.closed(toggled);
     }
     openPanels().forEach((panel) => {
       const trigger = triggerFor(panel);
@@ -181,13 +172,13 @@
         unplace(panel);
         place(panel, trigger);
         if (!panel.classList.contains("dropdown__panel--fixed")) {
-          const fit = globalThis.uiFloat?.fit(panel, { anchor: trigger, flip: true });
-          panel.classList.toggle("dropdown__panel--above", fit?.below === false);
+          const fit = globalThis.uiFloat.fit(panel, { anchor: trigger, flip: true });
+          panel.classList.toggle("dropdown__panel--above", !fit.below);
         }
         originate(panel, trigger);
         prepare(panel, event);
         // An outside click or Escape closes it (uiLayer).
-        globalThis.uiLayer?.open(panel, {
+        globalThis.uiLayer.open(panel, {
           trigger,
           inside: [panel.closest(".dropdown")],
           close: () => close(panel, trigger),
@@ -274,8 +265,7 @@
     const to = event.relatedTarget;
     if (!root || !(to instanceof Node) || root.contains(to)) return;
     root.querySelectorAll(":scope > .dropdown__panel.is-open").forEach((panel) => {
-      if (globalThis.uiLayer && !globalThis.uiLayer.isOpen(panel)) return;
-      close(panel, triggerFor(panel));
+      if (globalThis.uiLayer.isOpen(panel)) close(panel, triggerFor(panel));
     });
   });
 

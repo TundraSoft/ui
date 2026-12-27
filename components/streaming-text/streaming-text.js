@@ -43,7 +43,7 @@
   }
 
   globalThis.uiInit("[data-streaming-text]", (el) => {
-    if (el.dataset.liveChannel) globalThis.uiLive?.connect(el.dataset.liveChannel);
+    if (el.dataset.liveChannel) globalThis.uiLive.connect(el.dataset.liveChannel);
   });
 
   document.addEventListener("rapid:push", (event) => {

@@ -45,23 +45,16 @@
   const EMPTY = "[data-kanban-empty]";
   // A press on one of these inside a card is theirs, not a drag (a title link still drags).
   const CONTROLS = "button, input, select, textarea, label, summary, details, [contenteditable], [data-kanban-ignore]";
-  const THRESHOLD = 5; // px a press travels before it is a drag
-  const HOLD = 300; // ms a finger rests on a card before it lifts
-  const EDGE = 48; // px from a scroll box's edge where it starts to scroll
-  const SPEED = 16; // px per frame at the edge itself
   const MAX_TILT = 5; // degrees
   const TILT_GAIN = 6; // degrees per px/ms of horizontal speed
 
-  let press = null;
+  const { uiDrag, uiSwipe } = globalThis;
+  const SETTLE = "--kanban-settle";
   let drag = null;
   let lift = null;
   /** The card a post is about to swap: focused again once the swap lands. */
   let refocus = null;
-  const running = new WeakMap();
 
-  const reduced = () =>
-    globalThis.uiMotion?.reduced?.() ??
-      (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const boardOf = (el) => el?.closest?.(BOARD) ?? null;
   const columnOf = (el) => el?.closest?.(COLUMN) ?? null;
@@ -85,7 +78,7 @@
     countLimit: ["data-label-count-limit", "Cards: {count} of {limit}"],
   };
   const wording = (board, key) => board.getAttribute(LABELS[key][0]) || LABELS[key][1];
-  const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
+  const { fill } = globalThis.uiFormat;
 
   // In the dialog when the board is in one: everything outside a modal is inert.
   function status(board) {
@@ -122,10 +115,7 @@
     if (card.hasAttribute("data-kanban-locked")) return;
     if (!card.hasAttribute("tabindex")) card.setAttribute("tabindex", "0");
     const help = Array.from(board.querySelectorAll("[data-kanban-help]")).find((h) => boardOf(h) === board);
-    if (help?.id) {
-      const ids = (card.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
-      if (!ids.includes(help.id)) card.setAttribute("aria-describedby", [...ids, help.id].join(" "));
-    }
+    if (help?.id) uiDrag.describe(card, help.id);
   }
 
   /* ----------------------------------------------------- counts, empty */
@@ -218,56 +208,9 @@
   }
 
   /* -------------------------------------------------------------- FLIP */
-  function timing(board) {
-    const style = getComputedStyle(board);
-    const raw = style.getPropertyValue("--kanban-settle-duration").trim();
-    const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
-    return {
-      duration: Number.isFinite(ms) ? ms : 200,
-      easing: style.getPropertyValue("--kanban-settle-ease").trim() || "ease-out",
-    };
-  }
-
-  function animate(el, frames, board) {
-    const { duration, easing } = timing(board);
-    let animation;
-    try {
-      animation = el.animate(frames, { duration, easing });
-    } catch {
-      animation = el.animate(frames, { duration }); // a theme's easing the engine cannot parse
-    }
-    running.set(el, animation);
-    const done = () => {
-      if (running.get(el) === animation) running.delete(el);
-      el.removeAttribute("data-kanban-settling");
-    };
-    animation.addEventListener("finish", done);
-    animation.addEventListener("cancel", done);
-    return animation;
-  }
-
-  const stop = (el) => {
-    running.get(el)?.cancel();
-    running.delete(el);
-  };
-  const canAnimate = () => !reduced() && typeof Element.prototype.animate === "function";
-
-  /** The cards slide from where they are drawn to where `mutate` puts them. */
-  function flip(lists, board, skip, mutate) {
-    const els = lists.flatMap((list) => cardsIn(list, skip));
-    const play = canAnimate();
-    const first = play ? els.map((el) => el.getBoundingClientRect()) : [];
-    els.forEach(stop);
-    mutate();
-    if (!play) return;
-    els.forEach((el, i) => {
-      const last = el.getBoundingClientRect();
-      const dx = first[i].left - last.left;
-      const dy = first[i].top - last.top;
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-      animate(el, [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], board);
-    });
-  }
+  /** The cards of `lists` (but `skip`) slide from where they are drawn to where `mutate` puts them. */
+  const flip = (lists, board, skip, mutate) =>
+    uiDrag.flip(lists.flatMap((list) => cardsIn(list, skip)), mutate, { root: board, vars: SETTLE });
 
   /** A card's box as layout places it, in viewport coordinates — no running slide in it. */
   function layoutBox(el) {
@@ -293,35 +236,14 @@
   }
 
   /* ----------------------------------------------------------- pointer */
-  const blockScroll = (event) => {
-    if (drag) event.preventDefault();
-  };
-
-  function listen(on) {
-    const act = on ? "addEventListener" : "removeEventListener";
-    document[act]("pointermove", onMove, true);
-    document[act]("pointerup", onUp, true);
-    document[act]("pointercancel", onCancel, true);
-    if (!on) document.removeEventListener("touchmove", blockScroll);
-  }
-
-  function abortPress() {
-    if (!press) return;
-    clearTimeout(press.timer);
-    press = null;
-    if (!drag) listen(false);
-  }
-
   function start(p) {
-    clearTimeout(p.timer);
-    press = null;
     endLift(false);
     const { card, board } = p;
     const list = card.parentElement;
     const column = columnOf(card);
     if (!list || !column) return;
     const rect = card.getBoundingClientRect();
-    stop(card);
+    uiDrag.stop(card);
     const ph = document.createElement("li");
     ph.className = "kanban__placeholder";
     ph.setAttribute("aria-hidden", "true");
@@ -330,7 +252,6 @@
     card.after(ph);
     const track = board.querySelector("[data-kanban-columns]");
     drag = {
-      id: p.id,
       card,
       board,
       ph,
@@ -352,22 +273,16 @@
       target: null,
       frame: 0,
     };
-    try {
-      card.setPointerCapture(p.id);
-    } catch {
-      // The pointer is already gone: the next event ends the drag.
-    }
-    document.documentElement.classList.add("is-kanban-dragging");
-    getSelection()?.removeAllRanges();
     card.style.setProperty("--kanban-w", `${rect.width}px`);
     const origin = frameOrigin(card);
     drag.ox = origin.x;
     drag.oy = origin.y;
     card.setAttribute("data-kanban-dragging", "");
     board.setAttribute("data-kanban-active", "");
-    globalThis.uiSwipe?.track(drag.samples, p.x);
+    uiSwipe.track(drag.samples, p.x);
     follow();
     drag.frame = requestAnimationFrame(tick);
+    return true;
   }
 
   /** The column the pointer is over, or the nearest one the board shows. */
@@ -431,37 +346,12 @@
     });
   }
 
-  /** Scrolls `box` (or the page) when the pointer is near one of its edges on `axes`. */
-  function nudge(box, d, axes) {
-    const page = box === document.scrollingElement;
-    const r = page ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : box.getBoundingClientRect();
-    const lo = { x: Math.max(r.left, 0), y: Math.max(r.top, 0) };
-    const hi = { x: Math.min(r.right, innerWidth), y: Math.min(r.bottom, innerHeight) };
-    const pace = (at, from, to) => {
-      if (at < from || at > to) return 0;
-      if (at < from + EDGE) return -Math.ceil(SPEED * Math.min(1, (from + EDGE - at) / EDGE));
-      if (at > to - EDGE) return Math.ceil(SPEED * Math.min(1, (at - (to - EDGE)) / EDGE));
-      return 0;
-    };
-    const left = axes.includes("x") ? pace(d.px, lo.x, hi.x) : 0;
-    const top = axes.includes("y") ? (page ? pace(d.py, 0, innerHeight) : pace(d.py, lo.y, hi.y)) : 0;
-    if (!left && !top) return false;
-    const was = [box.scrollLeft, box.scrollTop];
-    try {
-      box.scrollBy({ left, top, behavior: "instant" });
-    } catch {
-      box.scrollLeft += left;
-      box.scrollTop += top;
-    }
-    return box.scrollLeft !== was[0] || box.scrollTop !== was[1];
-  }
-
   function tick() {
     const d = drag;
     if (!d) return;
     // The tilt: towards the horizontal speed of the last 100ms, eased, back to level when it slows.
-    if (!reduced()) {
-      const v = globalThis.uiSwipe?.speed(d.samples) ?? 0;
+    if (!globalThis.uiMotion.reduced()) {
+      const v = uiSwipe.speed(d.samples);
       const aim = clamp(v * TILT_GAIN, -MAX_TILT, MAX_TILT);
       d.tilt += (aim - d.tilt) * 0.2;
       if (Math.abs(d.tilt) < 0.01) d.tilt = 0;
@@ -469,9 +359,9 @@
     }
     let scrolled = false;
     const list = d.target && listOf(d.target);
-    if (list) scrolled = nudge(list, d, "y") || scrolled;
-    if (d.track) scrolled = nudge(d.track, d, "x") || scrolled;
-    if (document.scrollingElement) scrolled = nudge(document.scrollingElement, d, "y") || scrolled;
+    if (list) scrolled = uiDrag.nudge(list, null, d.py, true) || scrolled;
+    if (d.track) scrolled = uiDrag.nudge(d.track, d.px, null, true) || scrolled;
+    if (document.scrollingElement) scrolled = uiDrag.nudge(document.scrollingElement, null, d.py, true) || scrolled;
     if (scrolled) follow();
     d.frame = requestAnimationFrame(tick);
   }
@@ -482,15 +372,9 @@
     if (!d) return;
     drag = null;
     cancelAnimationFrame(d.frame);
-    listen(false);
-    document.documentElement.classList.remove("is-kanban-dragging");
+    pointer.done();
     d.board.removeAttribute("data-kanban-active");
     d.target?.removeAttribute("data-kanban-target");
-    try {
-      d.card.releasePointerCapture(d.id);
-    } catch {
-      // Already released.
-    }
     const first = { left: d.ox + d.x, top: d.oy + d.y };
     const tilt = d.tilt;
     const rest = () => {
@@ -510,14 +394,22 @@
     syncEmpty(d.origin.list);
     if (target) syncEmpty(target);
     if (d.focused) d.card.focus({ preventScroll: true });
-    if (canAnimate()) {
+    if (!globalThis.uiMotion.reduced()) {
       const last = layoutBox(d.card);
       const scale = getComputedStyle(d.board).getPropertyValue("--kanban-drag-scale").trim() || "1";
       d.card.setAttribute("data-kanban-settling", "");
-      animate(d.card, [
-        { translate: `${first.left - last.left}px ${first.top - last.top}px`, rotate: `${tilt}deg`, scale },
-        { translate: "0px 0px", rotate: "0deg", scale: "1" },
-      ], d.board);
+      const settle = uiDrag.slide(
+        d.card,
+        [
+          { translate: `${first.left - last.left}px ${first.top - last.top}px`, rotate: `${tilt}deg`, scale },
+          { translate: "0px 0px", rotate: "0deg", scale: "1" },
+        ],
+        d.board,
+        SETTLE,
+      );
+      const done = () => d.card.removeAttribute("data-kanban-settling");
+      settle.addEventListener("finish", done);
+      settle.addEventListener("cancel", done);
     }
     if (!target) return;
     const result = commit(d.board, d.card, d.origin);
@@ -525,73 +417,25 @@
     else if (result === "refused") announce(d.board, "cancelled", d.card);
   }
 
-  function onMove(event) {
-    if (press && event.pointerId === press.id) {
-      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < THRESHOLD) return;
-      // A finger that travels before the hold is a scroll, not a drag.
-      if (press.hold) return abortPress();
-      start(press);
-    }
-    if (drag && event.pointerId === drag.id) {
+  const pointer = uiDrag.watch({
+    rootClass: "is-kanban-dragging",
+    down(event) {
+      if (lift && !lift.card.contains(event.target)) endLift(false);
+      const card = event.target.closest?.(CARD);
+      if (!movable(card)) return;
+      const control = event.target.closest(CONTROLS);
+      if (control && card.contains(control)) return;
+      // A finger rests on the card first, so a swipe still scrolls.
+      return { card, grip: card, board: boardOf(card), hold: event.pointerType === "touch" };
+    },
+    start,
+    move(event) {
       drag.px = event.clientX;
       drag.py = event.clientY;
-      globalThis.uiSwipe?.track(drag.samples, event.clientX);
+      uiSwipe.track(drag.samples, event.clientX);
       follow();
-    }
-  }
-
-  function onUp(event) {
-    if (press && event.pointerId === press.id) abortPress();
-    if (!drag || event.pointerId !== drag.id) return;
-    // The click this release is about to produce (on a title link) belongs to the drag.
-    const swallow = (click) => {
-      click.preventDefault();
-      click.stopPropagation();
-    };
-    document.addEventListener("click", swallow, true);
-    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
-    finish(true);
-  }
-
-  function onCancel(event) {
-    if (press && event.pointerId === press.id) abortPress();
-    if (drag && event.pointerId === drag.id) finish(false);
-  }
-
-  document.addEventListener("pointerdown", (event) => {
-    if (drag || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-    abortPress(); // a press whose release never arrived
-    if (lift && !lift.card.contains(event.target)) endLift(false);
-    const card = event.target.closest?.(CARD);
-    if (!movable(card)) return;
-    const control = event.target.closest(CONTROLS);
-    if (control && card.contains(control)) return;
-    const hold = event.pointerType === "touch";
-    press = { id: event.pointerId, card, board: boardOf(card), x: event.clientX, y: event.clientY, hold, timer: 0 };
-    if (hold) {
-      press.timer = setTimeout(() => press && start(press), HOLD);
-      // Once the card lifts, its finger must not pan the page.
-      document.addEventListener("touchmove", blockScroll, { passive: false });
-    }
-    listen(true);
-  });
-
-  // Taking the capture moves it off the element the press began on, which
-  // loses it too: only the card losing it means the pointer is gone.
-  document.addEventListener("lostpointercapture", (event) => {
-    if (drag && event.pointerId === drag.id && event.target === drag.card) finish(false);
-  });
-  addEventListener("blur", () => {
-    abortPress();
-    finish(false);
-  });
-  for (const type of ["dragstart", "selectstart"]) {
-    document.addEventListener(type, (event) => {
-      if (drag || (press && type === "dragstart")) event.preventDefault();
-    });
-  }
-  document.addEventListener("contextmenu", (event) => {
-    if (drag || press?.hold) event.preventDefault();
+    },
+    end: finish,
   });
 
   /* ---------------------------------------------------------- keyboard */
@@ -652,11 +496,7 @@
     syncEmpty(list);
     syncEmpty(to);
     card.focus({ preventScroll: true });
-    try {
-      card.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-    } catch {
-      card.scrollIntoView(false);
-    }
+    uiDrag.reveal(card);
     announce(board, "moved", card);
     return true;
   }
@@ -745,7 +585,7 @@
 
   globalThis.uiInit(
     "[data-kanban-live]",
-    (board) => globalThis.uiLive?.connect(board.getAttribute("data-kanban-live")),
+    (board) => globalThis.uiLive.connect(board.getAttribute("data-kanban-live")),
   );
   globalThis.uiInit(CARD, setupCard);
 })();

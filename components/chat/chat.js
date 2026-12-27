@@ -54,20 +54,18 @@
   function showJump(list) {
     const button = jumpOf(list);
     if (!button) return;
-    globalThis.uiMotion?.cancelExit(button);
+    globalThis.uiMotion.cancelExit(button);
     button.hidden = false;
   }
 
   function hideJump(list) {
     const button = jumpOf(list);
-    if (!button || button.hidden || globalThis.uiMotion?.isExiting(button)) return;
+    if (!button || button.hidden || globalThis.uiMotion.isExiting(button)) return;
     // The button is about to go: focus on it moves to the list it controls.
     if (button.contains(document.activeElement)) list.focus({ preventScroll: true });
-    const done = () => {
+    globalThis.uiMotion.exit(button, () => {
       button.hidden = true;
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(button, done);
-    else done();
+    });
   }
 
   /** After a scroll: is the reader at the bottom? */
@@ -158,8 +156,7 @@
   const composersOf = (target) =>
     Array.from(document.querySelectorAll(COMPOSER)).filter((form) => form === target || listOf(form) === target);
 
-  const sizes = typeof CSS !== "undefined" && typeof CSS.supports === "function" &&
-    CSS.supports("field-sizing", "content");
+  const sizes = CSS.supports("field-sizing", "content");
 
   function resize(input) {
     if (sizes) return;

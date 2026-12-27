@@ -18,7 +18,7 @@
     if (island.hidden) return;
     island.style.removeProperty("--island-w");
     const after = island.getBoundingClientRect().width;
-    if (!before || globalThis.uiMotion?.reduced() || Math.abs(after - before) < 1) return;
+    if (!before || globalThis.uiMotion.reduced() || Math.abs(after - before) < 1) return;
     island.style.setProperty("--island-w", `${before}px`);
     void island.offsetWidth;
     island.style.setProperty("--island-w", `${after}px`);
@@ -49,7 +49,7 @@
   /** Say the island's line: politely, an error at once. */
   function speak(island) {
     const line = island.querySelector("[data-island-text]")?.textContent.replace(/\s+/g, " ").trim();
-    if (line) globalThis.uiLive?.announce(line, { assertive: island.dataset.state === "error" });
+    if (line) globalThis.uiLive.announce(line, { assertive: island.dataset.state === "error" });
   }
 
   function show(island, { state, text, detail, progress } = {}) {
@@ -60,11 +60,11 @@
         island.hidden = true;
         island.dataset.state = "idle";
       };
-      if (globalThis.uiMotion && !island.hidden) globalThis.uiMotion.exit(island, hide);
-      else hide();
+      if (island.hidden) hide();
+      else globalThis.uiMotion.exit(island, hide);
       return;
     }
-    globalThis.uiMotion?.cancelExit(island);
+    globalThis.uiMotion.cancelExit(island);
     let said = false;
     morph(island, () => {
       const wasHidden = island.hidden;
@@ -74,7 +74,7 @@
       const line = island.querySelector("[data-island-text]");
       if (line && typeof text === "string" && line.textContent !== text) {
         line.textContent = text;
-        globalThis.uiMotion?.beat(line, "is-changing");
+        globalThis.uiMotion.beat(line, "is-changing");
         said = true;
       }
       if (wasHidden || before !== island.dataset.state) said = true;
@@ -110,8 +110,8 @@
   let loaded = false;
   globalThis.uiInit.ready(() => setTimeout(() => (loaded = true), 0));
   globalThis.uiInit("[data-status-island]", (island) => {
-    globalThis.uiLive?.announcer();
-    if (island.dataset.liveChannel) globalThis.uiLive?.connect(island.dataset.liveChannel);
+    globalThis.uiLive.announcer();
+    if (island.dataset.liveChannel) globalThis.uiLive.connect(island.dataset.liveChannel);
     if (loaded && !island.hidden && island.dataset.state !== "idle") speak(island);
   });
 

@@ -46,72 +46,24 @@
   });
 
   /* ------------------------------------------------ what is accepted */
-  // The picker filters by `accept`; a drop onto the input does not, and
-  // neither does "All files" in the dialog. Every pick is checked against
-  // accept, data-max-size and data-max-files, and the first problem is the
-  // input's custom validity, so the validator (and a plain form's own
-  // check) reports it and the submit waits. The words are the template's
-  // (data-msg-accept / -max-size / -max-files); the server checks again.
-
-  const fill = (pattern, values) => pattern.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
-
-  function accepted(file, accept) {
-    const name = file.name.toLowerCase();
-    const type = (file.type || "").toLowerCase();
-    const rules = accept.split(",").map((rule) => rule.trim().toLowerCase()).filter(Boolean);
-    return !rules.length || rules.some((rule) => {
-      if (rule.startsWith(".")) return name.endsWith(rule);
-      if (rule.endsWith("/*")) return type.startsWith(rule.slice(0, -1));
-      return type === rule;
-    });
-  }
-
-  function check(input) {
-    const zone = input.closest("[data-dropzone]");
-    const files = Array.from(input.files ?? []);
-    const accept = input.getAttribute("accept") || "";
-    const maxSize = Number(input.getAttribute("data-max-size")) || 0;
-    const maxFiles = Number(input.getAttribute("data-max-files")) || 0;
-    const wrong = files.find((file) => !accepted(file, accept));
-    const big = maxSize > 0 && files.find((file) => file.size > maxSize);
-    let message = "";
-    if (wrong) {
-      message = fill(input.getAttribute("data-msg-accept") || "{name} is not an accepted file type.", {
-        name: wrong.name,
-      });
-    } else if (big) {
-      message = fill(input.getAttribute("data-msg-max-size") || "{name} is larger than {max}.", {
-        name: big.name,
-        size: formatSize(zone, big.size),
-        max: formatSize(zone, maxSize),
-      });
-    } else if (maxFiles > 0 && files.length > maxFiles) {
-      message = fill(input.getAttribute("data-msg-max-files") || "Choose at most {max} files.", {
-        max: String(maxFiles),
-      });
-    }
-    input.setCustomValidity(message);
-  }
+  // The picker filters by `accept`; a drop onto the input does not. Every
+  // pick is checked (uiFiles.check) against accept, data-max-size and
+  // data-max-files, in the words of data-msg-accept, data-msg-max-size and
+  // data-msg-max-files, and the first problem is the input's custom
+  // validity, so the validator reports it and the submit waits.
 
   // Capture: the validity is current before form.js reads it on the same change.
   document.addEventListener("change", (event) => {
-    if (event.target.matches?.("[data-dropzone] .dropzone__input")) check(event.target);
+    const input = event.target;
+    if (input.matches?.("[data-dropzone] .dropzone__input")) {
+      globalThis.uiFiles.check(input, input.closest("[data-dropzone]"));
+    }
   }, true);
 
   /* ------------------------------------------------ upload progress */
 
   /** A label the template rendered on the dropzone, with its `{key}` placeholders filled. */
-  const label = (zone, name, fallback, values) =>
-    (zone.getAttribute(name) || fallback).replace(
-      /\{(\w+)\}/g,
-      (all, key) => Object.hasOwn(values, key) ? String(values[key]) : all,
-    );
-
-  const formatSize = (zone, bytes) => {
-    if (bytes < 1024) return label(zone, "data-label-size-bytes", "{n} B", { n: bytes });
-    if (bytes < 1024 * 1024) return label(zone, "data-label-size-kb", "{n} KB", { n: Math.round(bytes / 1024) });
-    return label(zone, "data-label-size-mb", "{n} MB", { n: (bytes / (1024 * 1024)).toFixed(1) });
-  };
+  const label = (zone, name, fallback, values) => globalThis.uiFormat.fill(zone.getAttribute(name) || fallback, values);
 
   /** The pending row's structure, for a dropzone written by hand without the template. */
   function bareRow() {
@@ -145,7 +97,7 @@
     };
     set(".dropzone__file-icon", (file.name.split(".").pop() || "").slice(0, 4).toLowerCase());
     set(".dropzone__file-name", file.name);
-    set(".dropzone__file-size", formatSize(zone, file.size));
+    set(".dropzone__file-size", globalThis.uiFiles.size(zone, file.size));
     row.querySelector("progress")?.setAttribute(
       "aria-label",
       label(zone, "data-label-uploading", "Uploading {name}", { name: file.name }),

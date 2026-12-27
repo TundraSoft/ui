@@ -251,17 +251,14 @@
       next.push({ ...p, i: p.i + 1 });
     }
 
-    if (!next.length && event.key === "?" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const dialog = pageDialog();
+    if (!next.length) {
+      const dialog = event.key === "?" && !event.ctrlKey && !event.metaKey && !event.altKey && pageDialog();
       if (dialog) {
         event.preventDefault();
         reset();
         open(dialog);
         return;
       }
-    }
-
-    if (!next.length) {
       for (const el of document.querySelectorAll("[data-shortcut][data-shortcut-activate]")) {
         if (!usable(el)) continue;
         for (const steps of parse(el.getAttribute("data-shortcut"))) {

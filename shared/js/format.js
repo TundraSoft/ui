@@ -13,6 +13,10 @@
  *     integer); with `decimals` the figure shows exactly that many, unless
  *     the format says fewer. `name` prefixes the console warning an unknown
  *     or invalid format logs.
+ *
+ *   uiFormat.fill(text, values) → text
+ *     Fills each `{key}` of a label (a `data-label-*` wording) from
+ *     `values`'s own keys; an unknown `{key}` stays as written.
  */
 (() => {
   function options(spec, decimals, name) {
@@ -70,11 +74,14 @@
         nf = new Intl.NumberFormat("en", fallback);
       }
     }
-    const prefix = (spec && typeof spec === "object" && spec.prefix) || "";
-    const suffix = (spec && typeof spec === "object" && spec.suffix) || "";
-    return (value) =>
-      typeof value === "number" && Number.isFinite(value) ? `${prefix}${nf.format(value)}${suffix}` : value;
+    const affix = spec && typeof spec === "object" ? spec : {};
+    const prefix = affix.prefix || "";
+    const suffix = affix.suffix || "";
+    return (value) => (Number.isFinite(value) ? `${prefix}${nf.format(value)}${suffix}` : value);
   }
 
-  globalThis.uiFormat = { number };
+  const fill = (text, values) =>
+    text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+
+  globalThis.uiFormat = { number, fill };
 })();

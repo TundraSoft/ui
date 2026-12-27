@@ -71,7 +71,7 @@
 
   /** Keep a floating panel on screen: sideways through uiFloat.fit, and capped to the room below. */
   function fit(panel) {
-    globalThis.uiFloat?.fit(panel);
+    globalThis.uiFloat.fit(panel);
     cap(panel);
   }
 
@@ -83,12 +83,12 @@
   function refit(panel) {
     const box = panel.getBoundingClientRect();
     const shifted = panel.style.getPropertyValue("--float-shift-x");
-    if (shifted || box.left < 0 || box.right > document.documentElement.clientWidth) globalThis.uiFloat?.fit(panel);
+    if (shifted || box.left < 0 || box.right > document.documentElement.clientWidth) globalThis.uiFloat.fit(panel);
     cap(panel);
   }
 
   function unfit(panel) {
-    globalThis.uiFloat?.clear(panel);
+    globalThis.uiFloat.clear(panel);
     panel.style.removeProperty("--navbar-panel-max-height");
   }
 
@@ -96,13 +96,8 @@
     const panel = panelOf(trigger);
     if (!panel) return;
     const floating = !inFlow(panel);
-    if (floating) {
-      openTriggers().forEach((other) => {
-        const otherPanel = panelOf(other);
-        if (other !== trigger && otherPanel && !inFlow(otherPanel)) close(other);
-      });
-    }
-    globalThis.uiMotion?.cancelExit(panel);
+    if (floating) closeFloating((other) => other === trigger);
+    globalThis.uiMotion.cancelExit(panel);
     panel.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     floated.set(trigger, floating);
@@ -126,8 +121,8 @@
       panel.hidden = true;
       unfit(panel);
     };
-    if (!instant && globalThis.uiMotion) globalThis.uiMotion.exit(panel, done);
-    else done();
+    if (instant) done();
+    else globalThis.uiMotion.exit(panel, done);
     if (wasOpen) emit(trigger, "navbar:close", panel);
   }
 
@@ -157,7 +152,7 @@
     }
     // A link (or a rAPId action) picked in the open phone menu closes it.
     const menu = target?.closest(".navbar__nav.is-open");
-    if (menu && target.closest("a[href], [data-action]")) globalThis.uiToggle?.close(menu);
+    if (menu && target.closest("a[href], [data-action]")) globalThis.uiToggle.close(menu);
     // A press outside an item closes its panel; so does picking a link in it
     // (the page may stay: a fragment link, a rAPId swap).
     closeFloating((owner, panel) => {
@@ -175,7 +170,7 @@
     // A press outside the bar closes its open phone menu.
     document.querySelectorAll(".navbar__nav.is-open").forEach((menu) => {
       const bar = menu.closest(".navbar");
-      if (bar && target && !bar.contains(target)) globalThis.uiToggle?.close(menu);
+      if (bar && target && !bar.contains(target)) globalThis.uiToggle.close(menu);
     });
   });
 
@@ -231,14 +226,10 @@
     if (!panel) return;
     const links = linksOf(panel);
     const index = links.indexOf(target);
-    let next;
-    if (event.key === "ArrowDown") next = links[index + 1];
-    else if (event.key === "ArrowUp") next = links[index - 1];
-    else if (event.key === "Home") next = links[0];
-    else if (event.key === "End") next = links[links.length - 1];
-    else return;
+    const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: links.length - 1 }[event.key];
+    if (to === undefined) return;
     event.preventDefault();
-    next?.focus({ preventScroll: true });
+    links[to]?.focus({ preventScroll: true });
   });
 
   /* ------------------------------------------------------------ hover */
@@ -297,7 +288,7 @@
     // so nothing could close it (and Escape would be claimed for nothing).
     document.querySelectorAll(".navbar__nav.is-open").forEach((menu) => {
       const toggle = document.querySelector(`[data-toggle="#${CSS.escape(menu.id)}"]`);
-      if (toggle && getComputedStyle(toggle).display === "none") globalThis.uiToggle?.close(menu);
+      if (toggle && getComputedStyle(toggle).display === "none") globalThis.uiToggle.close(menu);
     });
     openTriggers().forEach((trigger) => {
       const panel = panelOf(trigger);
@@ -328,7 +319,7 @@
   }, { capture: true, passive: true });
 
   /* ------------------------------------------------- scroll: shadow / hide */
-  const timelines = typeof CSS !== "undefined" && CSS.supports?.("animation-timeline: scroll()");
+  const timelines = CSS.supports("animation-timeline: scroll()");
   const scrolling = new Set();
   const hostOf = (bar) => (bar.parentElement?.classList.contains("layout__header") ? bar.parentElement : bar);
   let lastY = scrollY;
@@ -378,7 +369,7 @@
     host?.removeAttribute("data-navbar-hidden");
   });
 
-  globalThis.uiInit?.("[data-navbar-scroll]", (bar) => {
+  globalThis.uiInit("[data-navbar-scroll]", (bar) => {
     const host = hostOf(bar);
     host.setAttribute("data-navbar-scroll-host", bar.getAttribute("data-navbar-scroll") ?? "");
     scrolling.add(bar);
@@ -431,11 +422,11 @@
     entries.forEach((entry) => requestAnimationFrame(() => reaim(entry.target)))
   );
 
-  globalThis.uiInit?.("[data-navbar-indicator]", (bar) => {
+  globalThis.uiInit("[data-navbar-indicator]", (bar) => {
     const nav = bar.querySelector(":scope > .navbar__nav");
     if (!nav) return;
     aim(nav, currentOf(nav), true);
-    navObserver?.observe(nav);
+    navObserver.observe(nav);
   });
 
   document.addEventListener("pointerover", (event) => {
@@ -516,10 +507,10 @@
     entries.forEach((entry) => requestAnimationFrame(() => fold(entry.target)))
   );
 
-  globalThis.uiInit?.("[data-navbar-overflow]", (bar) => {
+  globalThis.uiInit("[data-navbar-overflow]", (bar) => {
     fold(bar);
-    foldObserver?.observe(bar);
+    foldObserver.observe(bar);
     // Web fonts arriving change every link's width, not the bar's.
-    document.fonts?.ready.then(() => fold(bar));
+    document.fonts.ready.then(() => fold(bar));
   });
 })();

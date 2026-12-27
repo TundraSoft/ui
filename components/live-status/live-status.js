@@ -21,7 +21,7 @@
   const ROOT = "[data-live-status]";
   const states = new WeakMap();
   let liveDown = false;
-  let netDown = typeof navigator !== "undefined" && navigator.onLine === false;
+  let netDown = navigator.onLine === false;
 
   // The words the template rendered on the root, and what stands in for them.
   const LABELS = {
@@ -59,12 +59,12 @@
     if (!body || !text) return;
     clearTimeout(st.linger);
     st.linger = 0;
-    globalThis.uiMotion?.cancelExit(body);
+    globalThis.uiMotion.cancelExit(body);
     st.shown = state;
     text.textContent = root.getAttribute(LABELS[state][0]) || LABELS[state][1];
     root.setAttribute("data-state", state);
     body.hidden = false;
-    globalThis.uiLive?.announce(text.textContent, { assertive: state !== "restored" });
+    globalThis.uiLive.announce(text.textContent, { assertive: state !== "restored" });
     emit(root, state);
   }
 
@@ -73,16 +73,14 @@
     const body = root.querySelector("[data-live-status-body]");
     if (!body || st.shown === null) return;
     st.shown = null;
-    const done = () => {
+    globalThis.uiMotion.exit(body, () => {
       // Shown again while it was leaving: leave it be.
       if (st.shown !== null) return;
       body.hidden = true;
       root.removeAttribute("data-state");
       const text = root.querySelector("[data-live-status-text]");
       if (text) text.textContent = "";
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(body, done);
-    else done();
+    });
     emit(root, "idle");
   }
 
@@ -136,7 +134,7 @@
 
   // A status that arrives while the connection is down starts its own delay.
   globalThis.uiInit(ROOT, (root) => {
-    globalThis.uiLive?.announcer();
+    globalThis.uiLive.announcer();
     sync(root);
   });
 })();

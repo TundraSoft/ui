@@ -9,13 +9,13 @@
 (() => {
   const SELECTOR = "[data-chart]";
   const live = new Set();
-  const media = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
+  const media = matchMedia("(prefers-color-scheme: dark)");
 
   function mode() {
     const { theme, themeDefault } = document.documentElement.dataset;
     if (theme === "dark" || theme === "light") return theme;
     if (themeDefault === "dark" || themeDefault === "light") return themeDefault;
-    return media?.matches ? "dark" : "light";
+    return media.matches ? "dark" : "light";
   }
 
   /* ---------------------------------------------------------- formats
@@ -68,13 +68,12 @@
     }
     const target = Array.isArray(axis) ? axis[0] ?? (axis[0] = {}) : (config[key] = axis ?? {});
     target.decimalsInFloat ??= 0;
+    if (["min", "max", "stepSize", "tickAmount"].some((k) => target[k] !== undefined)) return;
     const columns = [];
     for (const series of Array.isArray(config.series) ? config.series : []) {
       (Array.isArray(series?.data) ? series.data : []).forEach((d, i) => {
         const v = typeof d === "number" ? d : Array.isArray(d) ? d[1] : d?.y;
-        if (typeof v !== "number" || !Number.isFinite(v)) return;
-        const col = columns[i] ??= [];
-        col.push(v);
+        if (Number.isFinite(v)) (columns[i] ??= []).push(v);
       });
     }
     const values = columns.flat();
@@ -85,8 +84,6 @@
       max = Math.max(0, ...columns.map((c) => c.reduce((n, v) => n + Math.max(0, v), 0)));
       min = Math.min(0, ...columns.map((c) => c.reduce((n, v) => n + Math.min(0, v), 0)));
     }
-    if (target.min !== undefined || target.max !== undefined || target.stepSize !== undefined) return;
-    if (target.tickAmount !== undefined) return;
     // Bars stand on 0; a line or area does too while its values are near
     // it (or below), and otherwise keeps its own range on whole steps.
     const zero = min <= 0 || BARS.has(type) || min < max - min;
@@ -112,11 +109,11 @@
     const visible = el.getAttribute("data-label-legend-visible") ||
       "{name} — visible. Press Enter or Space to toggle.";
     const gone = el.getAttribute("data-label-legend-hidden") || "{name} — hidden. Press Enter or Space to toggle.";
+    const names = el.chart?.w?.seriesData?.seriesNames ?? [];
     el.querySelectorAll(".apexcharts-legend-series").forEach((item) => {
       const label = item.getAttribute("aria-label");
       if (label === null) return;
       const rel = Number(item.getAttribute("rel")) - 1;
-      const names = el.chart?.w?.seriesData?.seriesNames ?? [];
       const name = (item.querySelector(".apexcharts-legend-text")?.textContent || names[rel] || "").trim();
       if (!name) return;
       const hidden = item.getAttribute("aria-pressed") === "true" ||
@@ -153,22 +150,18 @@
     // float never prints as 12000.000001; an explicit spec also reaches
     // the tooltip and the data labels.
     const value = formatter(spec.value ?? "number");
-    if (CIRCULAR.has(type)) {
-      if (spec.value) {
-        assign(config, ["tooltip", "y", "formatter"], value);
+    const circular = CIRCULAR.has(type);
+    const labels = (key, fn) => eachAxis(config, key, (axis) => assign(axis, ["labels", "formatter"], fn));
+    if (!circular) labels(horizontal ? "xaxis" : "yaxis", value);
+    if (spec.value) {
+      assign(config, ["tooltip", "y", "formatter"], value);
+      if (circular) {
         assign(config, ["plotOptions", "pie", "donut", "labels", "value", "formatter"], (v) => value(Number(v)));
-      }
-    } else {
-      if (horizontal) eachAxis(config, "xaxis", (axis) => assign(axis, ["labels", "formatter"], value));
-      else eachAxis(config, "yaxis", (axis) => assign(axis, ["labels", "formatter"], value));
-      if (spec.value) {
-        assign(config, ["tooltip", "y", "formatter"], value);
-        assign(config, ["dataLabels", "formatter"], value);
-      }
+      } else assign(config, ["dataLabels", "formatter"], value);
     }
-    if (spec.x && !CIRCULAR.has(type)) {
+    if (spec.x && !circular) {
       const x = formatter(spec.x);
-      if (horizontal) eachAxis(config, "yaxis", (axis) => assign(axis, ["labels", "formatter"], x));
+      if (horizontal) labels("yaxis", x);
       else assign(config, ["xaxis", "labels", "formatter"], x);
       assign(config, ["tooltip", "x", "formatter"], x);
     }
@@ -200,8 +193,7 @@
   }
 
   function init(el) {
-    if (el.dataset.chartInitialized) return;
-    if (typeof globalThis.ApexCharts === "undefined") return;
+    if (el.dataset.chartInitialized || !globalThis.ApexCharts) return;
     let config;
     try {
       config = format(el, JSON.parse(el.dataset.chart || "{}"));
@@ -214,8 +206,8 @@
     const theme = themeOptions();
     const options = {
       ...config,
-      theme: { ...theme.theme, ...(config.theme || {}) },
-      chart: { ...theme.chart, ...(config.chart || {}) },
+      theme: { ...theme.theme, ...config.theme },
+      chart: { ...theme.chart, ...config.chart },
     };
     const chart = new globalThis.ApexCharts(el, options);
     el.dataset.chartInitialized = "true";
@@ -255,7 +247,7 @@
   // there (a CSP, offline, a blocked CDN), show each chart's data table.
   addEventListener("load", () => {
     initAll();
-    if (typeof globalThis.ApexCharts !== "undefined") return;
+    if (globalThis.ApexCharts) return;
     document.querySelectorAll(SELECTOR).forEach((el) => {
       if (el.querySelector(".chart__data")) el.classList.add("chart--fallback");
     });
@@ -263,15 +255,12 @@
 
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      for (const node of mutation.addedNodes) {
-        if (node.nodeType !== 1) continue;
-        if (node.matches?.(SELECTOR)) init(node);
-        node.querySelectorAll?.(SELECTOR).forEach(init);
-      }
-      for (const node of mutation.removedNodes) {
-        if (node.nodeType !== 1) continue;
-        if (node.matches?.(SELECTOR)) destroy(node);
-        node.querySelectorAll?.(SELECTOR).forEach(destroy);
+      for (const [nodes, fn] of [[mutation.addedNodes, init], [mutation.removedNodes, destroy]]) {
+        for (const node of nodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.matches(SELECTOR)) fn(node);
+          node.querySelectorAll(SELECTOR).forEach(fn);
+        }
       }
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
@@ -280,5 +269,5 @@
     attributes: true,
     attributeFilter: ["data-theme", "data-theme-default"],
   });
-  media?.addEventListener?.("change", retheme);
+  media.addEventListener("change", retheme);
 })();
