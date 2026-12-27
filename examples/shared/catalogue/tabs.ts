@@ -139,7 +139,7 @@ export function cases(): CatalogueCase[] {
           indicator: "clip",
           items: [
             { label: "Overview", href: "#cat-tablinks-clip" },
-            { label: "Clicks", href: "#cat-tablinks-clip", current: true, count: 12 },
+            { label: "Clicks", href: "#cat-tablinks-clip", active: true, count: 12 },
             { label: "Conversions", href: "#cat-tablinks-clip" },
           ],
         })}${Tabs({
@@ -159,7 +159,7 @@ export function cases(): CatalogueCase[] {
         variant: "pills",
         items: [
           { label: "Overview", href: "#cat-tablinks-pills" },
-          { label: "Clicks", href: "#cat-tablinks-pills", current: true, count: 12 },
+          { label: "Clicks", href: "#cat-tablinks-pills", active: true, count: 12 },
           { label: "Conversions", href: "#cat-tablinks-pills" },
         ],
       }),
@@ -172,7 +172,7 @@ export function cases(): CatalogueCase[] {
         orientation: "vertical",
         items: [
           { label: "Profile", href: "#cat-tablinks-v", icon: Icon("user", { size: 15 }) },
-          { label: "Security", href: "#cat-tablinks-v", current: true, icon: Icon("lock", { size: 15 }) },
+          { label: "Security", href: "#cat-tablinks-v", active: true, icon: Icon("lock", { size: 15 }) },
           { label: "Notifications", href: "#cat-tablinks-v", icon: Icon("bell", { size: 15 }) },
         ],
       }),
@@ -222,7 +222,7 @@ export function cases(): CatalogueCase[] {
           id: "cat-tablinks-sm",
           size: "sm",
           ariaLabel: "Report sections",
-          items: [{ label: "Summary", href: "#cat-tablinks-sm", current: true }, {
+          items: [{ label: "Summary", href: "#cat-tablinks-sm", active: true }, {
             label: "Raw data",
             href: "#cat-tablinks-sm",
             count: 3,

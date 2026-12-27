@@ -10,27 +10,34 @@ export type AvatarSize = "sm" | "md" | "lg";
 export type AvatarStatus = "online" | "away" | "busy" | "offline";
 
 export type AvatarProps = {
+  /** The picture's URL; without it `initials` show. */
   src?: string;
+  /** Whose picture it is; with initials it is what a screen reader hears instead of the letters. */
   alt?: string;
-  /** Shown without `src`: initials, or markup (an icon for a pending invite, a removed person). */
+  /**
+   * Shown without `src`, and in place of a picture that does not load:
+   * initials, or markup (an icon for a pending invite, a removed person).
+   */
   initials?: string | Html;
+  /** The circle's diameter: `sm` 2rem, `md` 2.5rem, `lg` 3.5rem. @default "md" */
   size?: AvatarSize;
   /** A presence dot — green, amber, red or grey — with its name for screen readers. */
   status?: AvatarStatus;
   /** Built-in text, any subset replaced (see {@link AvatarLabels}). */
   labels?: Partial<AvatarLabels>;
+  /** Extra attributes on the avatar's `<span>`; a `class` merges. */
   attrs?: Attrs;
 };
 
 /** The words an `Avatar` prints of its own: what a screen reader hears for each presence dot. */
 export type AvatarLabels = {
-  /** @default "Online" */
+  /** What a screen reader hears for the `online` dot. @default "Online" */
   online: string;
-  /** @default "Away" */
+  /** What a screen reader hears for the `away` dot. @default "Away" */
   away: string;
-  /** @default "Busy" */
+  /** What a screen reader hears for the `busy` dot. @default "Busy" */
   busy: string;
-  /** @default "Offline" */
+  /** What a screen reader hears for the `offline` dot. @default "Offline" */
   offline: string;
 };
 
@@ -48,10 +55,23 @@ const SIZE_CLASS: Record<AvatarSize, string> = {
   lg: "avatar--lg",
 };
 
+/**
+ * A person or a team as a small circle: a picture, else initials. Give
+ * both and the initials take over when the picture fails to load.
+ */
 export function Avatar(props: AvatarProps): Html {
   const l = resolveLabels(AVATAR_LABELS, props.labels);
   const className = cx("avatar", SIZE_CLASS[props.size ?? "md"], props.status && "avatar--status");
-  const inner = props.src ? html`<img src="${props.src}" alt="${props.alt ?? ""}">` : (props.initials ?? "");
+  const initials = props.initials === undefined
+    ? ""
+    : props.alt
+    ? html`<span aria-hidden="true">${props.initials}</span><span class="sr-only">${props.alt}</span>`
+    : props.initials;
+  const inner = props.src
+    ? html`<img src="${props.src}" alt="${props.alt ?? ""}">${
+      props.initials === undefined ? "" : html`<span data-avatar-fallback hidden>${initials}</span>`
+    }`
+    : initials;
   const status = props.status
     ? html`<span class="avatar__status avatar__status--${props.status}"><span class="sr-only">${
       l[props.status]
@@ -64,6 +84,7 @@ export function Avatar(props: AvatarProps): Html {
 }
 
 export type AvatarGroupProps = {
+  /** The avatars, in order. */
   avatars: Html[];
   /**
    * Avatar fanout: on hover, keyboard focus or a tap the overlapped
@@ -79,6 +100,7 @@ export type AvatarGroupProps = {
   names?: string[];
   /** The group's accessible name ("Editing now: Ada, Grace and Linus"). */
   ariaLabel?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

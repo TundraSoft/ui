@@ -15,7 +15,15 @@
  *
  * The composer (form[data-chat-composer], its field [data-chat-input]):
  * Enter sends, Shift+Enter breaks a line, and neither happens while an
- * IME composition is active. An empty message is not sent. Before a send
+ * IME composition is active. Once a finger was the last thing to press in
+ * the composer (or a tap elsewhere put focus in its field), Enter breaks
+ * the line and Send sends: an on-screen keyboard has no Shift+Enter. The
+ * form then has `is-touch` (chat.css takes the keys reminder away) and the
+ * keyboard's own key says so (`enterkeyhint`). A mouse press there turns it
+ * back; Ctrl/Cmd+Enter always sends. An empty message is not sent: Send says so in
+ * [data-chat-error] (`data-label-empty`; the browser's own bubble is turned
+ * off with `novalidate`). While that line shows, the field is marked
+ * invalid and described by it. Before a send
  * the form dispatches `chat:send` (cancelable, detail: { text, list }).
  *
  * - Sent by rAPId (the form carries data-action and the runtime is there):
@@ -30,6 +38,9 @@
  *
  * Where `field-sizing: content` is missing the field's height follows its
  * text through --chat-input-height (CSSOM).
+ *
+ * @event chat:send (can be cancelled) { text, list }: on the composer's form,
+ *   before the message is sent
  */
 (() => {
   const LIST = "[data-chat-list]";
@@ -165,9 +176,22 @@
     input.style.setProperty("--chat-input-height", `${height}px`);
   }
 
-  function setError(form, show) {
+  const WORDS = { error: "data-label-error", empty: "data-label-empty" };
+  /** Show the line under the field in the words of `data-label-<kind>`, or hide it (null). */
+  function setError(form, kind) {
     const error = form.querySelector("[data-chat-error]");
-    if (error) error.hidden = !show;
+    const input = inputOf(form);
+    if (!error || !input || (!kind && error.hidden)) return;
+    if (kind) {
+      const text = form.getAttribute(WORDS[kind]);
+      if (text) error.textContent = text;
+      input.setAttribute("aria-invalid", "true");
+      if (error.id) input.setAttribute("aria-describedby", error.id);
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    }
+    error.hidden = !kind;
   }
 
   /** The text is on its way: an empty field, ready for the next one. */
@@ -176,7 +200,7 @@
     if (!input) return;
     input.value = "";
     resize(input);
-    setError(form, false);
+    setError(form, null);
     input.focus();
   }
 
@@ -184,6 +208,23 @@
     const send = form.querySelector("[data-chat-send]");
     form.requestSubmit(send?.type === "submit" ? send : undefined);
   }
+
+  /** Did a finger last press here? Then Enter is the on-screen keyboard's line break. */
+  function byTouch(form, touch) {
+    form.classList.toggle("is-touch", touch);
+    inputOf(form)?.setAttribute("enterkeyhint", touch ? "enter" : "send");
+  }
+
+  document.addEventListener("pointerdown", (event) => {
+    const form = event.target.closest?.(COMPOSER);
+    if (form) byTouch(form, globalThis.uiPointer.touch(event));
+  });
+
+  // Focus a tap brought from outside: the field's label, a Reply button.
+  document.addEventListener("focusin", (event) => {
+    const form = event.target.matches?.("[data-chat-input]") && event.target.form;
+    if (form && form.matches(COMPOSER) && globalThis.uiPointer.touch(event)) byTouch(form, true);
+  });
 
   /** The reader's message, cloned from the template the server rendered. */
   function echo(form, list, text) {
@@ -204,6 +245,7 @@
     const input = event.target.closest?.("[data-chat-input]");
     const form = input?.form;
     if (!form?.matches(COMPOSER)) return;
+    if (form.classList.contains("is-touch") && !event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     if (input.value.trim()) submit(form);
   });
@@ -212,7 +254,7 @@
     const input = event.target;
     if (!input?.matches?.("[data-chat-input]")) return;
     resize(input);
-    if (input.form) setError(input.form, false);
+    if (input.form) setError(input.form, null);
   });
 
   // Capture phase: ahead of the runtime's own submit listener (and
@@ -229,6 +271,7 @@
     };
     if (!text.trim()) {
       stop();
+      setError(form, "empty");
       input.focus();
       return;
     }
@@ -286,7 +329,7 @@
       // Put the text back, ahead of anything typed since.
       if (input.value !== text) input.value = input.value ? `${text}\n${input.value}` : text;
       resize(input);
-      setError(form, true);
+      setError(form, "error");
       input.focus();
     }
   });
@@ -294,4 +337,8 @@
   /* ------------------------------------------------------------ init */
   globalThis.uiInit(LIST, setup);
   globalThis.uiInit("[data-chat-input]", resize);
+  // The kit's own line answers an empty Send, not the browser's bubble.
+  globalThis.uiInit(COMPOSER, (form) => {
+    form.noValidate = true;
+  });
 })();

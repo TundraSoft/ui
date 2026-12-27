@@ -14,7 +14,7 @@ export const usage: Record<string, UsageExample[]> = {
           csrfToken: "token-from-view",
           items: [
             { label: "Open", icon: "externalLink", href: "/links/spring-sale" },
-            { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/spring-sale" } },
+            { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://lnk.test/spring-sale" } },
             {
               label: "Delete link",
               icon: "trash",
@@ -34,7 +34,7 @@ export const usage: Record<string, UsageExample[]> = {
         DataTable({
           id: "domains",
           columns: [{ key: "host", label: "Domain" }, { key: "links", label: "Links", numeric: true }],
-          rows: [{ host: "brv.ly", links: 412 }, { host: "go.acme.com", links: 37 }],
+          rows: [{ host: "lnk.test", links: 412 }, { host: "go.acme.com", links: 37 }],
           rowKey: (row) => row.host,
           rowActions: (row) =>
             RowActions({

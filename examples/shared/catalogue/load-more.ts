@@ -6,7 +6,7 @@ import type { DemoRoutes } from "../data.ts";
 
 /** One sample list: how it is marked up, how long it is, and how its LoadMore behaves. */
 type MoreList = {
-  as: LoadMoreTag;
+  tag: LoadMoreTag;
   /** Items per page. */
   size: number;
   /** Pages in all; the reply for the last one carries no LoadMore. */
@@ -21,13 +21,13 @@ type MoreList = {
  * `broken` has a second page nobody serves: its load fails.
  */
 export const moreLists: Record<string, MoreList> = {
-  click: { as: "div", size: 3, pages: 4, noun: "Release" },
-  items: { as: "li", size: 3, pages: 3, noun: "Comment" },
-  rows: { as: "tr", size: 3, pages: 3, noun: "Invoice", more: { colspan: 2 } },
-  auto: { as: "div", size: 4, pages: 5, noun: "Event", more: { auto: true, autoLimit: 2 } },
-  broken: { as: "div", size: 2, pages: 2, noun: "Draft" },
+  click: { tag: "div", size: 3, pages: 4, noun: "Release" },
+  items: { tag: "li", size: 3, pages: 3, noun: "Comment" },
+  rows: { tag: "tr", size: 3, pages: 3, noun: "Invoice", more: { colspan: 2 } },
+  auto: { tag: "div", size: 4, pages: 5, noun: "Event", more: { auto: true, autoLimit: 2 } },
+  broken: { tag: "div", size: 2, pages: 2, noun: "Draft" },
   small: {
-    as: "div",
+    tag: "div",
     size: 2,
     pages: 3,
     noun: "Reply",
@@ -41,14 +41,14 @@ export const moreLists: Record<string, MoreList> = {
 };
 
 const item = (list: MoreList, name: string, n: number): Html =>
-  list.as === "tr"
+  list.tag === "tr"
     ? html`
       <tr data-more-item="${name}-${String(n)}">
         <td>${list.noun} ${String(n)}</td>
         <td>$${String(n * 120)}.00</td>
       </tr>
     `
-    : list.as === "li"
+    : list.tag === "li"
     ? html`<li class="cat-more__item" data-more-item="${name}-${String(n)}">${list.noun} ${String(n)}</li>`
     : html`<div class="cat-more__item" data-more-item="${name}-${String(n)}">${list.noun} ${String(n)}</div>`;
 
@@ -63,7 +63,7 @@ export function morePage(routes: DemoRoutes, name: string, page: number): Html {
   const first = (page - 1) * list.size + 1;
   const items = Array.from({ length: list.size }, (_, i) => item(list, name, first + i));
   const next = page < list.pages
-    ? LoadMore({ id: `cat-more-${name}`, href: routes.more(name, page + 1), as: list.as, ...list.more })
+    ? LoadMore({ id: `cat-more-${name}`, href: routes.more(name, page + 1), tag: list.tag, ...list.more })
     : "";
   return html`${items}${next}`;
 }
@@ -73,7 +73,7 @@ export function moreList(routes: DemoRoutes, name: string, page = 1): Html {
   const list = moreLists[name];
   if (!list) return html``;
   const body = morePage(routes, name, page);
-  if (list.as === "tr") {
+  if (list.tag === "tr") {
     return html`
       <table class="cat-table" id="cat-more-${name}-list">
         <thead>
@@ -86,7 +86,7 @@ export function moreList(routes: DemoRoutes, name: string, page = 1): Html {
       </table>
     `;
   }
-  if (list.as === "li") return html`<ul class="cat-more" id="cat-more-${name}-list">${body}</ul>`;
+  if (list.tag === "li") return html`<ul class="cat-more" id="cat-more-${name}-list">${body}</ul>`;
   return html`<div class="cat-more" id="cat-more-${name}-list">${body}</div>`;
 }
 
@@ -113,13 +113,13 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
     name: "load-more",
     cases: [
       caseOf(
-        `as ${
+        `tag ${
           tags[0]
         } — click to load: three more take its place, focus moves to the first of them, the last page brings no button (#cat-more-click)`,
         sample(routes, "click"),
       ),
-      caseOf(`as ${tags[1]} — the last item of a list (#cat-more-items)`, sample(routes, "items")),
-      caseOf(`as ${tags[2]} + colspan — the last row of a table body (#cat-more-rows)`, sample(routes, "rows")),
+      caseOf(`tag ${tags[1]} — the last item of a list (#cat-more-items)`, sample(routes, "items")),
+      caseOf(`tag ${tags[2]} + colspan — the last row of a table body (#cat-more-rows)`, sample(routes, "rows")),
       caseOf(
         "auto · autoLimit 2 — scroll the box: two pages load on their own, then it waits for a click, which starts the count again (#cat-more-auto)",
         html`<div class="cat-more-scroll" tabindex="0" role="region" aria-label="A list that loads as it scrolls">${

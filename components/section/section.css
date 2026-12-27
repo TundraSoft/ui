@@ -104,16 +104,6 @@
   max-width: var(--section-header-measure);
 }
 
-.section__eyebrow {
-  margin: 0;
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: var(--letter-spacing-caps);
-  text-transform: uppercase;
-  color: var(--color-accent);
-}
-
 .section__title {
   margin: 0;
   font-size: var(--section-title-size-2);

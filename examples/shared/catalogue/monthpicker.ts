@@ -32,7 +32,7 @@ const french = {
   monthsShort: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
 };
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "monthpicker",
     cases: [
@@ -59,7 +59,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           inline: true,
           open: true,
           value: "2026-03",
-          end: "2026-06",
+          valueEnd: "2026-06",
           today,
         }),
       ),
@@ -67,6 +67,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "required, in a validated form (#cat-mp-req, #cat-yp-req) — Save with nothing picked shows each message on its picker; a pick clears it",
         Form({
           id: "cat-mp-form",
+          csrfToken: routes.csrfToken,
           action: "#",
           validate: true,
           content: html`
@@ -116,7 +117,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               range: true,
               required: true,
               requiredMessage: "Pick the months the report covers.",
-              incompleteMessage: "Pick the last month too.",
+              messages: { incomplete: "Pick the last month too." },
               today,
             }),
           })}${FormActions({ content: Button({ label: "Run report", type: "submit" }) })}</form>

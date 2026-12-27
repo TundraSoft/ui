@@ -47,7 +47,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               },
             )}></span><span${renderAttrs({
               hidden: "",
-              ...shortcutAttrs({ keys: "⌘+K", group: "Navigation", label: "Open the palette" }),
+              ...shortcutAttrs({ keys: "mod+K", group: "Navigation", label: "Open the palette" }),
             })}></span><span${renderAttrs({
               hidden: "",
               ...shortcutAttrs({ keys: "/", group: "Navigation", label: "Search" }),
@@ -58,15 +58,15 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               { id: "cat-shortcuts-dialog" },
             )}${ToastTemplate({
               id: "cat-shortcuts-toast",
-              on: "shortcut:activate",
+              on: "shortcuts:activate",
               from: "#cat-shortcuts-demo",
             })}</div>
         `,
       ),
       caseOf(
-        "ShortcutKeys — a key, a chord, a sequence, alternatives (#cat-shortcut-keys)",
+        "ShortcutKeys — a key, a chord with mod (⌘ on Apple's platforms, Ctrl elsewhere), a sequence, alternatives, a chord (#cat-shortcut-keys)",
         caseRow(
-          html`<span id="cat-shortcut-keys">${ShortcutKeys({ keys: "?" })} ${ShortcutKeys({ keys: "⌘+K" })} ${
+          html`<span id="cat-shortcut-keys">${ShortcutKeys({ keys: "?" })} ${ShortcutKeys({ keys: "mod+K" })} ${
             ShortcutKeys({ keys: "g b" })
           } ${ShortcutKeys({ keys: "j / k" })} ${ShortcutKeys({ keys: "Ctrl+Shift+P" })}</span>`,
         ),
@@ -74,8 +74,8 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       caseOf(
         'ShortcutKeys size: "sm" (a menu row, a palette result) beside "md", the default (#cat-shortcut-sizes)',
         caseRow(
-          html`<span id="cat-shortcut-sizes">${ShortcutKeys({ keys: "⌘+S", size: "sm" })} ${
-            ShortcutKeys({ keys: "⌘+S", size: "md" })
+          html`<span id="cat-shortcut-sizes">${ShortcutKeys({ keys: "mod+S", size: "sm" })} ${
+            ShortcutKeys({ keys: "mod+S", size: "md" })
           }</span>`,
         ),
       ),

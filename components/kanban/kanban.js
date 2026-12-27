@@ -26,16 +26,26 @@
  * {position}, {total}); the card is described by the board's
  * `[data-kanban-help]`.
  *
+ * Move menu (`[data-kanban-move]`, a Dropdown in the card's corner): a
+ * click on `[data-kanban-to="<column>"]` or `[data-kanban-edge="first|last"]`
+ * moves the card there by the same path and focus returns to its ⋮. The
+ * items that would move nothing are hidden each time it opens. Without the
+ * script the same buttons post by themselves.
+ *
  * A move that changed something: column counts follow (`data-kanban-count`,
  * `data-over` past `data-kanban-limit`, words from `data-label-count` /
  * `data-label-count-limit`), then a cancelable `kanban:move` on the card
- * (`detail: { card, from, to, index, fromIndex }`) — refused, the card goes
+ * (`detail: { id, from, to, fromIndex, toIndex }`) — refused, the card goes
  * back. Otherwise, when the board has a `[data-kanban-form]` (an action),
  * its `card` / `from` / `column` / `index` fields are filled and the form
  * is submitted with `requestSubmit()`: with rAPId's runtime a swap, without
- * it a plain post. The card's id is remembered and focused again after the
+ * it a plain post. What had focus (the card, or its ⋮) is remembered and focused again after the
  * swap. The English here is only for hand-written markup that left the
  * labels out.
+ *
+ * @event kanban:move (can be cancelled) { id, from, to, fromIndex, toIndex }:
+ *   on the card once it is dropped, before the move posts; cancelled, it goes
+ *   back
  */
 (() => {
   const BOARD = "[data-kanban]";
@@ -48,14 +58,13 @@
   const MAX_TILT = 5; // degrees
   const TILT_GAIN = 6; // degrees per px/ms of horizontal speed
 
-  const { uiDrag, uiSwipe } = globalThis;
+  const { uiDrag, uiKeys, uiLive, uiSwipe } = globalThis;
   const SETTLE = "--kanban-settle";
   let drag = null;
   let lift = null;
-  /** The card a post is about to swap: focused again once the swap lands. */
+  /** The id of what had focus in the card a post is about to swap: focused again once the swap lands. */
   let refocus = null;
 
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const boardOf = (el) => el?.closest?.(BOARD) ?? null;
   const columnOf = (el) => el?.closest?.(COLUMN) ?? null;
   const columnsOf = (board) => Array.from(board.querySelectorAll(COLUMN)).filter((c) => boardOf(c) === board);
@@ -68,7 +77,7 @@
     column.getAttribute("data-kanban-column-title") ||
     column.querySelector(".kanban__title")?.textContent.trim() || "";
 
-  /* --------------------------------------------- words and live region */
+  /* ------------------------------------------------------------- words */
   const LABELS = {
     lifted: ["data-label-lifted", "{card} lifted. {column}, position {position} of {total}."],
     moved: ["data-label-moved", "Moved {card} to {column}, position {position} of {total}."],
@@ -78,34 +87,24 @@
     countLimit: ["data-label-count-limit", "Cards: {count} of {limit}"],
   };
   const wording = (board, key) => board.getAttribute(LABELS[key][0]) || LABELS[key][1];
-  const { fill } = globalThis.uiFormat;
+  const { clamp, fill } = globalThis.uiFormat;
 
-  // In the dialog when the board is in one: everything outside a modal is inert.
-  function status(board) {
-    const host = board.closest("dialog") ?? document.body;
-    let holder = Array.from(host.children).find((el) => el.hasAttribute("data-kanban-live"));
-    if (!holder) {
-      holder = document.createElement("div");
-      holder.className = "sr-only";
-      holder.setAttribute("data-kanban-live", "");
-      holder.setAttribute("role", "status");
-      holder.setAttribute("aria-live", "polite");
-      host.append(holder);
-    }
-    return holder;
-  }
-
+  // A held arrow key moves the card many times: only where it rests is said.
+  let saying = 0;
   function announce(board, key, card) {
     const list = card.parentElement;
     const column = columnOf(card);
     if (!list || !column) return;
     const cards = cardsIn(list);
-    status(board).textContent = fill(wording(board, key), {
+    const text = fill(wording(board, key), {
       card: titleOf(card),
       column: columnTitle(column),
       position: String(cards.indexOf(card) + 1),
       total: String(cards.length),
     });
+    clearTimeout(saying);
+    if (key === "moved") saying = setTimeout(() => uiLive.announce(text), 120);
+    else uiLive.announce(text);
   }
 
   /* ------------------------------------------------------------- setup */
@@ -143,8 +142,7 @@
     const empty = Array.from(list.children).find((el) => el.matches(EMPTY));
     if (!empty) return;
     const filled = Array.from(list.children).some(
-      (el) =>
-        (el.matches(CARD) && !el.hasAttribute("data-kanban-dragging")) || el.hasAttribute("data-kanban-placeholder"),
+      (el) => (el.matches(CARD) && !el.classList.contains("is-dragging")) || el.hasAttribute("data-kanban-placeholder"),
     );
     empty.hidden = filled;
   }
@@ -167,11 +165,11 @@
     const index = cardsIn(list).indexOf(card);
     if (column === origin.column && index === origin.index) return "same";
     const detail = {
-      card: card.getAttribute("data-kanban-card"),
+      id: card.getAttribute("data-kanban-card"),
       from: origin.column.getAttribute("data-kanban-column"),
       to: column.getAttribute("data-kanban-column"),
-      index,
       fromIndex: origin.index,
+      toIndex: index,
     };
     const allowed = card.dispatchEvent(new CustomEvent("kanban:move", { bubbles: true, cancelable: true, detail }));
     if (!allowed) {
@@ -199,11 +197,11 @@
       const field = form.querySelector(`[data-kanban-field="${name}"]`);
       if (field) field.value = value;
     };
-    set("card", detail.card);
+    set("card", detail.id);
     set("from", detail.from);
     set("column", detail.to);
-    set("index", String(detail.index));
-    refocus = document.activeElement === card && card.id ? card.id : null;
+    set("index", String(detail.toIndex));
+    refocus = card.contains(document.activeElement) ? document.activeElement.id || null : null;
     form.requestSubmit();
   }
 
@@ -277,7 +275,7 @@
     const origin = frameOrigin(card);
     drag.ox = origin.x;
     drag.oy = origin.y;
-    card.setAttribute("data-kanban-dragging", "");
+    card.classList.add("is-dragging");
     board.setAttribute("data-kanban-active", "");
     uiSwipe.track(drag.samples, p.x);
     follow();
@@ -378,7 +376,7 @@
     const first = { left: d.ox + d.x, top: d.oy + d.y };
     const tilt = d.tilt;
     const rest = () => {
-      d.card.removeAttribute("data-kanban-dragging");
+      d.card.classList.remove("is-dragging");
       for (const name of ["--kanban-x", "--kanban-y", "--kanban-w", "--kanban-tilt"]) d.card.style.removeProperty(name);
     };
     if (!d.card.isConnected) {
@@ -411,14 +409,14 @@
       settle.addEventListener("finish", done);
       settle.addEventListener("cancel", done);
     }
-    if (!target) return;
+    if (!target) return announce(d.board, "cancelled", d.card);
     const result = commit(d.board, d.card, d.origin);
     if (result === "moved") announce(d.board, "dropped", d.card);
     else if (result === "refused") announce(d.board, "cancelled", d.card);
   }
 
   const pointer = uiDrag.watch({
-    rootClass: "is-kanban-dragging",
+    rootClass: "is-dragging",
     down(event) {
       if (lift && !lift.card.contains(event.target)) endLift(false);
       const card = event.target.closest?.(CARD);
@@ -469,23 +467,24 @@
   }
 
   /** Moves the lifted card one step; false when the key is not one of ours. */
-  function step(l, key) {
+  function step(l, event) {
     const { card, board } = l;
+    const edge = uiKeys.edge(event);
+    const down = uiKeys.step(event, { axis: "y" });
+    const across = uiKeys.step(event, { within: board });
     const list = card.parentElement;
     const index = cardsIn(list).indexOf(card);
     let to = null;
     let at = index;
-    if (key === "ArrowUp" || key === "ArrowDown") {
-      at = clamp(index + (key === "ArrowUp" ? -1 : 1), 0, cardsIn(list).length - 1);
+    if (down) {
+      at = clamp(index + down, 0, cardsIn(list).length - 1);
       to = list;
-    } else if (key === "Home" || key === "End") {
-      at = key === "Home" ? 0 : cardsIn(list).length - 1;
+    } else if (edge) {
+      at = edge === "first" ? 0 : cardsIn(list).length - 1;
       to = list;
-    } else if (key === "ArrowLeft" || key === "ArrowRight") {
+    } else if (across) {
       const columns = columnsOf(board);
-      const rtl = getComputedStyle(board).direction === "rtl";
-      const forward = (key === "ArrowRight") !== rtl;
-      const next = columns[columns.indexOf(columnOf(card)) + (forward ? 1 : -1)];
+      const next = columns[columns.indexOf(columnOf(card)) + across];
       const nextList = next && listOf(next);
       if (!nextList) return true; // the last column: claimed, nothing to do
       to = nextList;
@@ -500,6 +499,69 @@
     announce(board, "moved", card);
     return true;
   }
+
+  /* --------------------------------------------------------- Move menu */
+  const MOVE = "[data-kanban-move]";
+
+  /** Hides the items of a card's menu that would move nothing where it now sits. */
+  function syncMenu(card) {
+    const column = columnOf(card)?.getAttribute("data-kanban-column");
+    const cards = cardsIn(card.parentElement);
+    const hide = (button, off) => (button.closest("li") ?? button).toggleAttribute("hidden", off);
+    for (const button of card.querySelectorAll("[data-kanban-to]")) {
+      hide(button, button.getAttribute("data-kanban-to") === column);
+    }
+    for (const button of card.querySelectorAll("[data-kanban-edge]")) {
+      const last = button.getAttribute("data-kanban-edge") === "last";
+      hide(button, cards.indexOf(card) === (last ? cards.length - 1 : 0));
+    }
+  }
+
+  // Before the Dropdown opens it (toggle.js, dropdown.js): both listen on the way up.
+  for (const type of ["click", "keydown"]) {
+    document.addEventListener(type, (event) => {
+      const card = event.target.closest?.(MOVE)?.closest(CARD);
+      if (card && boardOf(card)) syncMenu(card);
+    }, true);
+  }
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-kanban-to], [data-kanban-edge]");
+    const card = button?.closest(CARD);
+    if (!movable(card)) return;
+    event.preventDefault(); // a submit button: the board's own form posts the move
+    if (drag) return;
+    endLift(false);
+    const board = boardOf(card);
+    const origin = {
+      list: card.parentElement,
+      column: columnOf(card),
+      index: cardsIn(card.parentElement).indexOf(card),
+    };
+    const to = button.getAttribute("data-kanban-to");
+    const column = to === null
+      ? origin.column
+      : columnsOf(board).find((c) => c.getAttribute("data-kanban-column") === to);
+    const list = column && listOf(column);
+    if (!list) return;
+    const at = button.getAttribute("data-kanban-edge") === "first" ? 0 : cardsIn(list, card).length;
+    const place = () => {
+      placeAt(list, card, at);
+      syncEmpty(origin.list);
+      syncEmpty(list);
+    };
+    // Nothing slides for a key, as with a lifted card.
+    if (event.detail === 0) place();
+    else flip(list === origin.list ? [list] : [origin.list, list], board, card, place);
+    uiDrag.reveal(card);
+    const opener = card.querySelector(MOVE);
+    opener?.focus({ preventScroll: true });
+    const result = commit(board, card, origin);
+    if (result === "refused") {
+      opener?.focus({ preventScroll: true });
+      announce(board, "cancelled", card);
+    } else if (result === "moved") announce(board, "moved", card);
+  });
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -525,7 +587,7 @@
       return;
     }
     if (lift?.card !== card) return;
-    if (step(lift, event.key)) event.preventDefault();
+    if (step(lift, event)) event.preventDefault();
   }, true);
 
   // Focus leaving a lifted card puts it back, like Escape. A move re-inserts
@@ -556,9 +618,11 @@
      put down, so nobody's move is pulled out from under them. */
   const stale = new Set();
   function refreshBoard(board) {
-    const action = board.getAttribute("data-kanban-live-action");
+    const action = board.getAttribute("data-live-action");
     if (!action || !board.id || !globalThis.rapid?.swap) return;
-    if ((drag && board.contains(drag.card)) || (lift && board.contains(lift.card))) {
+    // An open Move menu is a card in hand too.
+    const choosing = board.querySelector(`${MOVE}[aria-expanded="true"]`);
+    if (choosing || (drag && board.contains(drag.card)) || (lift && board.contains(lift.card))) {
       stale.add(board);
       return;
     }
@@ -574,18 +638,23 @@
   document.addEventListener("rapid:push", (event) => {
     const channel = event.detail?.channel;
     if (!channel) return;
-    for (const board of document.querySelectorAll("[data-kanban-live]")) {
-      if (board.getAttribute("data-kanban-live") === channel) refreshBoard(board);
+    for (const board of document.querySelectorAll("[data-kanban][data-live-channel]")) {
+      if (board.getAttribute("data-live-channel") === channel) refreshBoard(board);
     }
   });
   // A card put down (dropped, cancelled, or the move posted) lets a held refresh go.
   document.addEventListener("pointerup", () => setTimeout(flushStale, 0), true);
   document.addEventListener("keyup", () => setTimeout(flushStale, 0), true);
   document.addEventListener("focusout", () => setTimeout(flushStale, 0));
+  document.addEventListener("click", () => setTimeout(flushStale, 0));
 
   globalThis.uiInit(
-    "[data-kanban-live]",
-    (board) => globalThis.uiLive.connect(board.getAttribute("data-kanban-live")),
+    "[data-kanban][data-live-channel]",
+    (board) => globalThis.uiLive.connect(board.getAttribute("data-live-channel")),
   );
   globalThis.uiInit(CARD, setupCard);
+  // Folded for a page without the script; in the menu the buttons just show.
+  globalThis.uiInit("[data-kanban-move-fold]", (fold) => {
+    fold.open = true;
+  });
 })();

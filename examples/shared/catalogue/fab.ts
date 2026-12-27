@@ -87,7 +87,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`${
           Fab({ id: "cat-fab-fixed", icon: Icon("plus", { size: 24 }), label: "New item", hideOnScroll: true })
         }<template id="cat-fab-toast">${
-          Toast({ variant: "success", body: "Invoice drafted.", dismissible: true })
+          Toast({ tone: "success", body: "Invoice drafted.", dismissible: true })
         }</template>`,
       ),
     ],

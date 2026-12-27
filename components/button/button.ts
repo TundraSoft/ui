@@ -3,7 +3,8 @@ import { inline } from "../../shared/inline.ts";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName, iconOf } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 
 export type ButtonVariant =
   | "primary"
@@ -16,7 +17,12 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "lg";
 
 export type ButtonProps = {
+  /**
+   * The id of the button, or of the link with `href`; with `hold` it also names
+   * the hidden hint (`<id>-hold-hint`).
+   */
   id?: string;
+  /** The button's text or markup; with `iconOnly` it is for screen readers only. */
   label?: string | Html;
   /**
    * Before the label: markup, or an icon by name — built in or added with
@@ -36,10 +42,21 @@ export type ButtonProps = {
    * none (an icon-only button). Wins over `attrs["aria-label"]`.
    */
   ariaLabel?: string;
+  /** The button's look, its colour and weight. @default "primary" */
   variant?: ButtonVariant;
+  /** The height, padding and type size, and the size of an icon named by string. @default "md" */
   size?: ButtonSize;
+  /**
+   * The `<button>`'s `type`; `attrs.type` applies when this is unset. A link
+   * (`href`) has none. @default "button"
+   */
   type?: "button" | "submit" | "reset";
+  /**
+   * Renders a link to this URL instead of a `<button>`, so `type`, `hold` and
+   * `progress` do nothing. A `disabled` one renders as a disabled `<button>`.
+   */
   href?: string;
+  /** Disables the button; with `href` it is rendered as a disabled `<button>`, since a link cannot be disabled. */
   disabled?: boolean;
   /**
    * Busy: a spinner over the label, which stays (transparent) so the width
@@ -49,6 +66,7 @@ export type ButtonProps = {
    * its name. It keeps its variant's colours.
    */
   loading?: boolean;
+  /** Fills the container's width. */
   block?: boolean;
   /**
    * Press and hold to confirm: a fill sweeps across while the button is
@@ -67,14 +85,15 @@ export type ButtonProps = {
    * and shows `labels.done` with a tick that draws itself for a moment,
    * then its own label again; a failed request (`rapid:error`, a 4xx/5xx)
    * shows `labels.failed` instead. The three faces share one grid cell, so
-   * the button never changes width, and the outcome is announced through
-   * the toast region. Without the runtime nothing fills: it is a plain
+   * the button never changes width, and the outcome is announced to screen
+   * readers. Without the runtime nothing fills: it is a plain
    * button. Scripts doing their own work call `uiButton.progress()` and
    * `uiButton.state(button, "done" | "failed")`.
    */
   progress?: boolean;
   /** Built-in text; see `ButtonLabels`. */
   labels?: Partial<ButtonLabels>;
+  /** Extra attributes on the `<button>` or `<a>`; a `class` merges, and the button's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -85,7 +104,7 @@ export type ButtonLabels = {
    * hidden; not part of its name). @default "Press and hold to confirm"
    */
   hold: string;
-  /** Read after the name of a `loading` button (visually hidden). @default "loading" */
+  /** Read after the name of a `loading` button (visually hidden). @default "Loading…" */
   loading: string;
   /** What a `progress` button says, with a tick, once its request succeeded. @default "Done" */
   done: string;
@@ -96,7 +115,7 @@ export type ButtonLabels = {
 /** English defaults of `ButtonLabels`. */
 export const BUTTON_LABELS: ButtonLabels = {
   hold: "Press and hold to confirm",
-  loading: "loading",
+  loading: "Loading…",
   done: "Done",
   failed: "Failed",
 };
@@ -126,7 +145,16 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
   lg: "btn--lg",
 };
 
+/**
+ * A button, or with `href` a link that looks like one. Variants, three sizes,
+ * icons on either side or alone, a loading state, press-and-hold to confirm
+ * and the progress of its own request.
+ */
 export function Button(props: ButtonProps): Html {
+  const isLink = Boolean(props.href) && !props.disabled;
+  // A link goes somewhere: it is not held, and it starts no request to follow.
+  const hold = !isLink && props.hold;
+  const progress = !isLink && props.progress;
   const className = cx(
     "btn",
     VARIANT_CLASS[props.variant ?? "primary"],
@@ -134,8 +162,8 @@ export function Button(props: ButtonProps): Html {
     props.iconOnly && "btn--icon",
     props.block && "btn--block",
     props.loading && "btn--loading",
-    Boolean(props.hold) && "btn--hold",
-    props.progress && "btn--progress",
+    Boolean(hold) && "btn--hold",
+    progress && "btn--progress",
   );
 
   const l = resolveLabels(BUTTON_LABELS, props.labels);
@@ -150,8 +178,8 @@ export function Button(props: ButtonProps): Html {
   // The hint describes the button (aria-describedby) and is no part of its
   // name: `hidden` content is left out of a name computed from content.
   // With an id it is wired here; otherwise button.js gives the hint an id.
-  const hintId = props.hold && props.id ? `${props.id}-hold-hint` : undefined;
-  const hold = Boolean(props.hold) &&
+  const hintId = hold && props.id ? `${props.id}-hold-hint` : undefined;
+  const holdMarkup = Boolean(hold) &&
     html`
       <span class="btn__hold" aria-hidden="true">${content}</span><span class="btn__hold-hint" ${renderAttrs({
         id: hintId,
@@ -160,8 +188,8 @@ export function Button(props: ButtonProps): Html {
     `;
   // Progress: the label and its two outcomes share one grid cell; CSS
   // shows the one named by `data-button-state` (button.js).
-  const progress = props.progress && html`<span class="btn__progress" aria-hidden="true"></span>`;
-  if (props.progress) {
+  const progressMarkup = progress && html`<span class="btn__progress" aria-hidden="true"></span>`;
+  if (progress) {
     const size = props.size === "lg" ? 16 : 14;
     content = html`
       <span class="btn__face">${content}</span><span
@@ -170,11 +198,11 @@ export function Button(props: ButtonProps): Html {
     `;
   }
   const busy = props.loading && html`<span class="sr-only btn__busy">, ${l.loading}</span>`;
-  const inner = hold || progress || busy ? html`${content}${hold}${progress}${busy}` : content;
+  const inner = holdMarkup || progressMarkup || busy ? html`${content}${holdMarkup}${progressMarkup}${busy}` : content;
   const describedBy = hintId ? [props.attrs?.["aria-describedby"], hintId].filter(Boolean).join(" ") : undefined;
   const loading = props.loading ? { "aria-disabled": "true", "aria-busy": "true" } : {};
 
-  if (props.href && !props.disabled) {
+  if (isLink) {
     const attrs: Attrs = mergeAttrs(props.attrs, {
       id: props.id,
       href: props.href,
@@ -184,20 +212,21 @@ export function Button(props: ButtonProps): Html {
     return inline(html`<a${classAttrs(className, attrs)}>${inner}</a>`);
   }
 
-  const attrs: Attrs = mergeAttrs(props.attrs, {
+  const { type, ...given } = props.attrs ?? {};
+  const attrs: Attrs = mergeAttrs(given, {
     id: props.id,
     disabled: props.disabled ? "" : undefined,
     "aria-label": props.ariaLabel,
     "aria-describedby": describedBy,
     ...loading,
-    "data-hold-confirm": props.hold ? String(props.hold === true ? 1200 : props.hold) : undefined,
-    "data-button-progress": props.progress ? "" : undefined,
-    "data-label-done": props.progress ? l.done : undefined,
-    "data-label-failed": props.progress ? l.failed : undefined,
+    "data-hold-confirm": hold ? String(hold === true ? 1200 : hold) : undefined,
+    "data-button-progress": progress ? "" : undefined,
+    "data-label-done": progress ? l.done : undefined,
+    "data-label-failed": progress ? l.failed : undefined,
   });
 
   return inline(html`
-    <button type="${props.type ?? "button"}" ${classAttrs(className, attrs)}>${inner}</button>
+    <button type="${props.type ?? type ?? "button"}" ${classAttrs(className, attrs)}>${inner}</button>
   `);
 }
 
@@ -205,6 +234,7 @@ export function Button(props: ButtonProps): Html {
 export type ButtonGroupOrientation = "horizontal" | "vertical";
 
 export type ButtonGroupProps = {
+  /** The rendered buttons, fused in this order. */
   buttons: Html[];
   /** Names the group (`role="group"`): say what the buttons act on ("Text alignment"). */
   ariaLabel?: string;
@@ -212,6 +242,7 @@ export type ButtonGroupProps = {
   size?: ButtonSize;
   /** `"vertical"`: stacked, fused top to bottom. @default "horizontal" */
   orientation?: ButtonGroupOrientation;
+  /** Extra attributes on the group; a `class` merges, and `role` and a set `aria-label` win. */
   attrs?: Attrs;
 };
 
@@ -241,12 +272,19 @@ export type CopyButtonLabels = {
   copy: string;
   /** Shown for two seconds after a copy, and announced. @default "Copied" */
   copied: string;
+  /** Shown for two seconds, and announced at once, when the browser refused the copy. @default "Could not copy." */
+  failed: string;
 };
 
 /** English defaults of {@link CopyButtonLabels}. */
-export const COPY_BUTTON_LABELS: CopyButtonLabels = { copy: "Copy", copied: "Copied" };
+export const COPY_BUTTON_LABELS: CopyButtonLabels = {
+  copy: "Copy",
+  copied: "Copied",
+  failed: "Could not copy.",
+};
 
 export type CopyButtonProps = {
+  /** The button's id. */
   id?: string;
   /** The text copied. */
   value: string;
@@ -259,13 +297,15 @@ export type CopyButtonProps = {
   iconOnly?: boolean;
   /** Built-in text, any subset replaced (see {@link CopyButtonLabels}). */
   labels?: Partial<CopyButtonLabels>;
-  /** Leading icon; `false` for none (not with `iconOnly`). @default the copy icon */
-  icon?: Html | false;
+  /** Leading icon, by name or markup; `false` for none (not with `iconOnly`). @default the copy icon */
+  icon?: IconSlot | false;
+  /** The button's look. @default "outline", or "ghost" with `iconOnly` */
   variant?: ButtonVariant;
-  /** @default "sm" */
+  /** The button's size, as `ButtonProps.size`. @default "sm" */
   size?: ButtonSize;
   /** Accessible name when the label alone is not enough ("Copy short link"). */
   ariaLabel?: string;
+  /** Extra attributes on the button; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -274,8 +314,10 @@ export type CopyButtonProps = {
  * says so: for two seconds its copy icon shrinks away while a tick draws
  * itself in its place and its label turns into `labels.copied`; then both
  * ease back. The two labels share one grid cell, so the button keeps one
- * width. The change is announced through the toast region. Under reduced
- * motion the icon and the label simply swap. Without script it is an
+ * width. The change is announced to screen readers. When the browser
+ * refuses the copy, the button shows a cross and `labels.failed` in the
+ * danger colour instead (and `copy:error` fires). Under reduced motion the
+ * icon and the label simply swap. Without script it is an
  * inert button — pair it with the visible text it copies.
  */
 export function CopyButton(props: CopyButtonProps): Html {
@@ -283,16 +325,19 @@ export function CopyButton(props: CopyButtonProps): Html {
   const done = l.copied;
   const iconOnly = Boolean(props.iconOnly);
   const size = iconOnly ? 15 : 14;
-  const glyph = props.icon === false ? undefined : props.icon || Icon("copy", { size });
-  // The icon and the tick that replaces it share one cell.
+  const glyph = props.icon === false ? undefined : iconOf(props.icon ?? "copy", size);
+  const cross = html`<span class="btn__copy-cross">${Icon("x", { size })}</span>`;
+  // The icon, the tick and the cross that replace it share one cell.
   const icon = glyph &&
-    html`<span class="btn__copy-icon" aria-hidden="true"><span class="btn__copy-glyph">${glyph}</span>${
-      drawnTick(size)
-    }</span>`;
+    html`
+      <span class="btn__copy-icon"
+        aria-hidden="true"><span class="btn__copy-glyph">${glyph}</span>${drawnTick(size)}${cross}</span>
+    `;
   const attrs = mergeAttrs(props.attrs, {
     class: cx("btn--copy", props.attrs?.class),
     "data-copy": props.value,
     "data-copy-announce": done,
+    ...labelAttrs({ failed: l.failed }),
   });
   if (iconOnly) {
     return Button({
@@ -310,7 +355,10 @@ export function CopyButton(props: CopyButtonProps): Html {
   const label = html`
     ${icon}<span
       class="btn__copy-text"><span class="btn__copy-label" data-copy-label>${props.label ??
-        l.copy}</span><span class="btn__copy-done" data-copy-done>${glyph ? "" : drawnTick(size)}${done}</span></span>
+        l.copy}</span><span class="btn__copy-done" data-copy-done>${glyph
+        ? ""
+        : drawnTick(size)}${done}</span><span class="btn__copy-failed" data-copy-error>${glyph ? "" : cross}${l
+        .failed}</span></span>
   `;
   return Button({
     id: props.id,

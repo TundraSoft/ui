@@ -4,7 +4,9 @@ import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
 export type BreadcrumbItem = {
+  /** The crumb's text. */
   label: string;
+  /** The crumb's page. Without it, and on the last crumb (the current page), the crumb is plain text. */
   href?: string;
   /** Extra attributes on the crumb's link (a rAPId swap: `data-action`, `data-target`, `data-push`); `class` merges. */
   attrs?: Attrs;
@@ -22,7 +24,10 @@ export type BreadcrumbLabels = {
 export const BREADCRUMB_LABELS: BreadcrumbLabels = { nav: "Breadcrumb", more: "Show the path" };
 
 export type BreadcrumbProps = {
+  /** The crumbs, from the top level to the current page, which is the last one. */
   items: BreadcrumbItem[];
+  /** The `<nav>`'s accessible name. @default `labels.nav` ("Breadcrumb") */
+  ariaLabel?: string;
   /**
    * When the trail does not fit its container, fold the middle crumbs into
    * a "…" disclosure listing them, keeping the first and the current page
@@ -42,7 +47,7 @@ export type BreadcrumbProps = {
  * press, Escape (focus back on the "…") or a pick (shared/js/details.js).
  */
 export function Breadcrumb(props: BreadcrumbProps): Html {
-  const l = resolveLabels(BREADCRUMB_LABELS, props.labels);
+  const l = resolveLabels(BREADCRUMB_LABELS, props.labels, { nav: props.ariaLabel });
   const last = props.items.length - 1;
   const middle = props.items.slice(1, -1);
   const fold = props.collapse && middle.length > 0;

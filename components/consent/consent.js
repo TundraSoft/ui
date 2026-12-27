@@ -3,7 +3,8 @@
  *
  * - On load (and after a rAPId swap) each `[data-consent]` looks up its
  *   choice in localStorage (`data-consent-key`, default `ui-consent`):
- *   none → the banner is shown; `granted` → its loaders run; `denied` →
+ *   none → the banner is shown and announced politely (its title and the
+ *   first sentence of its body; focus stays where it is); `granted` → its loaders run; `denied` →
  *   nothing happens. The choice lives in the browser, so every visitor is
  *   served the same cached page.
  * - Accept stores `granted`, hides the banner, tells a tracker that is
@@ -21,12 +22,17 @@
  * - `[data-consent-open]` (value: a selector, default the first banner)
  *   shows it again with focus on its first button; after a choice focus
  *   goes back to that opener. Escape closes a reopened banner, the choice
- *   standing.
+ *   standing. The first choice made from the keyboard has no opener:
+ *   focus goes to the nearest control instead of the top of the page.
  * - Every choice dispatches `consent:change` (`detail: { state, key }`),
  *   bubbling from the banner.
  *
  * Without localStorage (private mode, blocked storage) the choice holds
- * for the page only and the banner asks again on the next one. */
+ * for the page only and the banner asks again on the next one.
+ *
+ * @event consent:change { state, key }: on the banner after a choice; `state`
+ *   is "granted" or "denied"
+ */
 (() => {
   const DEFAULT_KEY = "ui-consent";
   const DEFAULT_COOKIES = ["_ga*", "_gid", "_gat*", "_clck", "_clsk"];
@@ -136,20 +142,37 @@
     }
   }
 
-  function close(root) {
+  /** The first sentence of `text`, by the page's language; all of it where the browser cannot tell. */
+  function firstSentence(text, lang) {
+    try {
+      return new Intl.Segmenter(lang || undefined, { granularity: "sentence" }).segment(text)[Symbol.iterator]().next()
+        .value?.segment ?? text;
+    } catch {
+      return text;
+    }
+  }
+
+  /** Nobody asked for the banner and it takes no focus: say that it is there. */
+  function say(root) {
+    const words = (selector) => (root.querySelector(selector)?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const lang = root.closest("[lang]")?.getAttribute("lang");
+    globalThis.uiLive.announce([words(".consent__title"), firstSentence(words(".consent__body"), lang)]);
+  }
+
+  function close(root, keyboard) {
+    const opener = openers.get(root);
+    openers.delete(root);
+    if (opener || keyboard) globalThis.uiFocus.leave(root, { to: opener });
     root.hidden = true;
     const card = root.querySelector(".consent__card");
     if (card) sizing?.unobserve(card);
     publish();
-    const opener = openers.get(root);
-    openers.delete(root);
-    if (opener?.isConnected && root.contains(document.activeElement)) opener.focus();
   }
 
-  function choose(root, state) {
+  function choose(root, state, keyboard) {
     const key = keyOf(root);
     write(key, state);
-    close(root);
+    close(root, keyboard);
     if (state === "granted") {
       signal(true);
       load(root);
@@ -165,7 +188,10 @@
     root.setAttribute("data-consent-ready", "");
     const state = read(keyOf(root));
     if (state === "granted") load(root);
-    else if (state === null) show(root);
+    else if (state === null) {
+      show(root);
+      say(root);
+    }
   }
 
   globalThis.uiInit("[data-consent]", init);
@@ -176,7 +202,7 @@
     const pick = target.closest("[data-consent-accept], [data-consent-reject]");
     if (pick) {
       const root = pick.closest("[data-consent]");
-      if (root) choose(root, pick.hasAttribute("data-consent-accept") ? "granted" : "denied");
+      if (root) choose(root, pick.hasAttribute("data-consent-accept") ? "granted" : "denied", event.detail === 0);
       return;
     }
     const opener = target.closest("[data-consent-open]");

@@ -9,7 +9,7 @@ Import: `import { emailFrom, telFrom, urlFrom, dateTimeFrom, rowsFrom, rowOpFrom
 ### `emailFrom`
 
 ```ts
-emailFrom(body: Body, name = …: string): string | undefined
+emailFrom(body: Body, name?: string): string | undefined
 ```
 
 `local` + `@` + `domain`.
@@ -17,7 +17,7 @@ emailFrom(body: Body, name = …: string): string | undefined
 ### `telFrom`
 
 ```ts
-telFrom(body: Body, name = …: string): string | undefined
+telFrom(body: Body, name?: string): string | undefined
 ```
 
 `+code` + ` ` + `number`, digits only in the number part apart from one leading `+` in the code.
@@ -25,7 +25,7 @@ telFrom(body: Body, name = …: string): string | undefined
 ### `urlFrom`
 
 ```ts
-urlFrom(body: Body, name = …: string): string | undefined
+urlFrom(body: Body, name?: string): string | undefined
 ```
 
 `scheme` + `rest`, unless the rest already has a scheme.
@@ -33,7 +33,7 @@ urlFrom(body: Body, name = …: string): string | undefined
 ### `dateTimeFrom`
 
 ```ts
-dateTimeFrom(body: Body, name = …: string): string | undefined
+dateTimeFrom(body: Body, name?: string): string | undefined
 ```
 
 The `DateTimePicker`'s value as an ISO UTC instant (`2026-10-01T09:00:00Z`):
@@ -45,7 +45,7 @@ neither is complete. Normalises any zoned ISO string it is given.
 ### `rowsFrom`
 
 ```ts
-rowsFrom(body: Body, name = …: string, options = …: { max?: number }): Record[]
+rowsFrom(body: Body, name?: string, options?: { max?: number }): Record<string, string>[]
 ```
 
 The rows a `Repeater` posted, in order, each as `{ <field>: value }`.
@@ -66,7 +66,7 @@ request claims.
 ### `rowOpFrom`
 
 ```ts
-rowOpFrom(body: Body, name = …: string, opName = …: string): RowOp | undefined
+rowOpFrom(body: Body, name?: string, opName?: string): RowOp | undefined
 ```
 
 The `Repeater` button that submitted the form, if one did: its
@@ -77,7 +77,7 @@ changes the rows in the page instead of posting.
 ### `applyRowOp`
 
 ```ts
-applyRowOp<T>(rows: typeOperator, op: RowOp | undefined, options: { blank: T; min?: number; max?: number }): T[]
+applyRowOp<T>(rows: readonly T[], op: RowOp | undefined, options: { blank: T; min?: number; max?: number }): T[]
 ```
 
 `rows` with a `RowOp` applied, as a new array: what the handler renders
@@ -88,7 +88,7 @@ row; `min` and `max` are the Repeater's own bounds, enforced here too
 ### `tagsFrom`
 
 ```ts
-tagsFrom(body: Body, name = …: string, separators = …: string[]): string[]
+tagsFrom(body: Body, name?: string, separators?: string[]): string[]
 ```
 
 The tags a tag field (`Combobox({ multi, creatable, tags })`) posted, whichever way they came: one `<name>` per

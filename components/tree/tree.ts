@@ -1,21 +1,34 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 
 export type TreeNode = {
+  /** The row's text. */
   label: string | Html;
   /** A link — the row navigates. Without one the row only selects / toggles. */
   href?: string;
-  /** Leading icon (`Icon("folder")`); any `Html`. */
-  icon?: Html;
+  /** Leading icon: a kit icon by name (`"folder"`), or any `Html`. */
+  icon?: IconSlot;
+  /** The nodes under this one, which makes it a parent. */
   children?: TreeNode[];
   /** Render this parent open. Without JS every parent is open. */
   expanded?: boolean;
   /** The current item (`aria-selected`, `aria-current` on a link). */
-  selected?: boolean;
-  /** At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). */
+  active?: boolean;
+  /**
+   * A node that cannot be used: listed (`aria-disabled`), but a click does
+   * nothing, the arrow keys and type-ahead pass it, and its `href` is not
+   * rendered. Its branch cannot be opened or closed; render it `expanded`
+   * and the children stay usable, each unless it is `disabled` itself.
+   */
+  disabled?: boolean;
+  /**
+   * At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). Text or a number is plain small text here, not
+   * the pill other components draw; pass a `Badge` as `Html` for one.
+   */
   badge?: string | number | Html;
   /**
    * A lazy branch: a parent whose children the server sends on first
@@ -37,18 +50,26 @@ export type TreeSize = "sm" | "md" | "lg";
 export type TreeLabels = {
   /** In a lazy branch while its children load. @default "Loading…" */
   loading: string;
-  /** In a lazy branch whose children could not be loaded. @default "Could not load this folder." */
+  /** In a lazy branch whose children could not be loaded. @default "Could not load this folder. Close it and open it again to retry." */
   failed: string;
 };
 
 /** English defaults of {@link TreeLabels}. */
-export const TREE_LABELS: TreeLabels = { loading: "Loading…", failed: "Could not load this folder." };
+export const TREE_LABELS: TreeLabels = {
+  loading: "Loading…",
+  failed: "Could not load this folder. Close it and open it again to retry.",
+};
+
+/** Any branch below loads its children on demand. */
+const hasLazy = (items: TreeNode[]): boolean =>
+  items.some((item) => (!item.children?.length && Boolean(item.action)) || hasLazy(item.children ?? []));
 
 export type TreeProps = {
   /** Required: item ids derive from it (`<id>-0-2`). */
   id: string;
   /** Accessible name of the tree. */
   ariaLabel: string;
+  /** The top level; a node's `children` nest. */
   items: TreeNode[];
   /** Row height. @default "sm" */
   size?: TreeSize;
@@ -58,20 +79,38 @@ export type TreeProps = {
   attrs?: Attrs;
 };
 
-function node(item: TreeNode, path: string, level: number, index: number, count: number, l: TreeLabels): Html {
+function node(
+  item: TreeNode,
+  path: string,
+  level: number,
+  index: number,
+  count: number,
+  l: TreeLabels,
+  under = false,
+): Html {
   const id = `${path}`;
   const lazy = !item.children?.length && Boolean(item.action);
   const hasChildren = Boolean(item.children?.length) || lazy;
   const open = Boolean(item.expanded);
+  // aria-disabled reaches everything inside the element: a usable node under
+  // a disabled one says "false" for itself.
+  const inert = under || Boolean(item.disabled);
   const groupId = `${id}-group`;
   const { class: extraClass, ...extra } = item.attrs ?? {};
-  const row = html`<span class="tree__label">${item.icon && html`<span class="tree__icon">${item.icon}</span>`}<span
+  const row = html`<span class="tree__label">${
+    item.icon && html`<span class="tree__icon">${iconOf(item.icon, 16)}</span>`
+  }<span
       class="tree__text">${item.label}</span></span>${
     item.badge !== undefined && item.badge !== "" ? html`<span class="tree__badge">${item.badge}</span>` : ""
   }`;
   return html`
     <li ${classAttrs(
-      cx("tree__item", hasChildren && "tree__item--parent", item.selected && "tree__item--selected", extraClass),
+      cx(
+        "tree__item",
+        hasChildren && "tree__item--parent",
+        item.disabled && "tree__item--disabled",
+        extraClass,
+      ),
       {
         ...extra,
         id,
@@ -79,9 +118,10 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
         "aria-level": String(level),
         "aria-setsize": String(count),
         "aria-posinset": String(index + 1),
-        "aria-selected": item.selected ? "true" : "false",
+        "aria-selected": item.active ? "true" : "false",
+        "aria-disabled": item.disabled ? "true" : under ? "false" : undefined,
         "aria-expanded": hasChildren ? (open ? "true" : "false") : undefined,
-        tabindex: item.selected ? "0" : "-1",
+        tabindex: item.active && !item.disabled ? "0" : "-1",
         "data-tree-expanded": hasChildren && open ? "" : undefined,
         "data-tree-action": lazy ? item.action : undefined,
       },
@@ -89,15 +129,15 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
       <div class="tree__row">${hasChildren
         ? html`
           <button type="button" class="tree__toggle" tabindex="-1" aria-hidden="true" aria-controls="${groupId}"
-            data-tree-toggle>${Icon(
+            data-tree-toggle ${renderAttrs({ disabled: item.disabled ? "" : undefined })}>${Icon(
               "chevronRight",
               { size: 14 },
             )}</button>
         `
-        : html`<span class="tree__spacer"></span>`}${item.href
+        : html`<span class="tree__spacer"></span>`}${item.href && !item.disabled
         ? html`
           <a class="tree__link" href="${item.href}" tabindex="-1" ${renderAttrs({
-            "aria-current": item.selected ? "page" : undefined,
+            "aria-current": item.active ? "page" : undefined,
           })}>${row}</a>
         `
         : html`<span class="tree__link">${row}</span>`}</div>${lazy
@@ -108,7 +148,7 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
         `
         : hasChildren
         ? html`<ul class="tree__group" role="group" id="${groupId}">${
-          item.children!.map((child, i) => node(child, `${id}-${i}`, level + 1, i, item.children!.length, l))
+          item.children!.map((child, i) => node(child, `${id}-${i}`, level + 1, i, item.children!.length, l, inert))
         }</ul>`
         : ""}
     </li>
@@ -123,11 +163,10 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
  * visible), toggles them on click, loads lazy branches (`action`) on first
  * expand, and walks the tree from the keyboard (Arrow keys, Home/End,
  * Enter/Space, type-ahead). Ids derive from `id` and the index path —
- * stable across renders and swaps.
+ * stable across renders and swaps. Two events bubble from an item:
+ * `tree:select` (`detail: { id, href }`) and `tree:toggle` (`detail: { id,
+ * expanded }`).
  */
-const hasLazy = (items: TreeNode[]): boolean =>
-  items.some((item) => (!item.children?.length && Boolean(item.action)) || hasLazy(item.children ?? []));
-
 export function Tree(props: TreeProps): Html {
   const l = resolveLabels(TREE_LABELS, props.labels);
   const size = props.size && props.size !== "sm" ? `tree--${props.size}` : undefined;
@@ -148,6 +187,7 @@ export type TreeBranchProps = {
   parentId: string;
   /** That item's `aria-level`; the children are one deeper. */
   level: number;
+  /** The branch's children. */
   items: TreeNode[];
   /** Built-in text (see {@link TreeLabels}). */
   labels?: Partial<TreeLabels>;
@@ -156,6 +196,8 @@ export type TreeBranchProps = {
 /**
  * A lazy branch's children alone — what a `TreeNode.action` route returns
  * for the swap into `#<parentId>-group`. Ids continue the parent's path.
+ * A fragment of `<li>`s without an element of its own, so it takes no
+ * `attrs`: `TreeNode.attrs` reach an item.
  */
 export function TreeBranch(props: TreeBranchProps): Html {
   const l = resolveLabels(TREE_LABELS, props.labels);

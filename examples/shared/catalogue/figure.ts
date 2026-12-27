@@ -3,14 +3,15 @@ import { html } from "@tundralibs/rapid/ui";
 import { Figure, type FigureAlign, type FigureSize } from "../../../components/figure/figure.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
 const aligns: FigureAlign[] = ["start", "center", "end", "wide"];
 const sizes: FigureSize[] = ["sm", "md", "lg"];
 
-const picture = (seed: string) =>
+const photo = (seed: string) =>
   html`
     <img
-      src="https://picsum.photos/seed/${seed}/800/450"
+      src="${picture(seed, 800, 450)}"
       width="800"
       height="450"
       alt="A placeholder photograph"
@@ -29,7 +30,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           Figure({
             align,
             size: "sm",
-            media: picture(`fig-${align}`),
+            media: photo(`fig-${align}`),
             caption: `Figure aligned ${align}. The caption follows the alignment.`,
           }),
         )
@@ -39,12 +40,12 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           `size ${size}`,
           Figure({
             size,
-            media: picture(`fig-${size}`),
+            media: photo(`fig-${size}`),
             caption: html`<strong>Figure 1.</strong> Caption with markup.`,
           }),
         )
       ),
-      caseOf("no caption", Figure({ size: "sm", media: picture("fig-plain") })),
+      caseOf("no caption", Figure({ size: "sm", media: photo("fig-plain") })),
       caseOf(
         "clip: false — media with its own shape keeps it (a mockup's outline ring), beside the default clip that cuts it square (#cat-figure-unclipped)",
         html`

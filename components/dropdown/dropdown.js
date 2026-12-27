@@ -6,8 +6,7 @@
  *
  * Inside a scroll container (a table body, a card with overflow) an
  * absolutely-positioned panel gets clipped, so the panel is switched to
- * fixed positioning at the trigger's viewport rect (set through the
- * CSSOM, which strict CSP allows — unlike a style *attribute*). A scroll
+ * fixed positioning beside the trigger (uiFloat.place). A scroll
  * or resize re-places it while the trigger is still inside its container's
  * box, and closes it once the trigger scrolls out of view. (Closing on any
  * scroll made a keyboard user lose the menu: `html:focus-within` scrolls
@@ -26,6 +25,10 @@
  * Keyboard (APG menu button): ↓ / ↑ on the trigger open with focus on the
  * first / last item; Home / End, type-ahead and → / ← for a submenu come
  * from uiMenu (menu.js); focus leaving the dropdown closes the panel.
+ *
+ * @event dropdown:open { trigger }: on the root when its panel opens
+ * @event dropdown:close { trigger }: on the root when its panel closes, as its
+ *   exit animation starts
  */
 (() => {
   const openPanels = () => document.querySelectorAll(".dropdown__panel.is-open");
@@ -34,17 +37,10 @@
 
   function place(panel, trigger) {
     if (!trigger?.closest(CLIPPERS)) return;
-    const r = trigger.getBoundingClientRect();
     panel.classList.add("dropdown__panel--fixed");
-    const width = panel.offsetWidth;
-    const alignEnd = panel.classList.contains("dropdown__panel--end");
-    let left = alignEnd ? r.right - width : r.left;
-    left = Math.max(8, Math.min(left, innerWidth - width - 8));
-    let top = r.bottom + 4;
-    if (top + panel.offsetHeight > innerHeight - 8) top = Math.max(8, r.top - panel.offsetHeight - 4);
-    panel.style.left = `${left}px`;
-    panel.style.top = `${top}px`;
-    panel.classList.toggle("dropdown__panel--above", top < r.top);
+    const align = panel.classList.contains("dropdown__panel--end") ? "end" : "start";
+    const side = globalThis.uiFloat.place(trigger, panel, { side: "bottom", align, offset: 4 });
+    panel.classList.toggle("dropdown__panel--above", side === "top");
   }
 
   // Origin-aware: the panel grows out of its trigger — the middle of the
@@ -144,6 +140,19 @@
     globalThis.uiFloat.clear(panel); // left, top and what fit() wrote
   }
 
+  const told = new WeakSet(); // panels whose dropdown:open was the last word
+  function tell(panel, trigger, on) {
+    if (told.has(panel) === on) return;
+    if (on) told.add(panel);
+    else told.delete(panel);
+    (panel.closest(".dropdown") ?? panel).dispatchEvent(
+      new CustomEvent(on ? "dropdown:open" : "dropdown:close", {
+        bubbles: true,
+        detail: { trigger: trigger ?? null },
+      }),
+    );
+  }
+
   function close(panel, trigger) {
     globalThis.uiLayer.closed(panel);
     reset(panel);
@@ -153,6 +162,7 @@
       panel.setAttribute("hidden", "");
       unplace(panel);
     });
+    tell(panel, trigger, false);
   }
 
   document.addEventListener("click", (event) => {
@@ -161,6 +171,7 @@
     const toggled = toggler && globalThis.uiFind(toggler.getAttribute("data-toggle"));
     if (toggled?.classList.contains("dropdown__panel") && !toggled.classList.contains("is-open")) {
       globalThis.uiLayer.closed(toggled);
+      tell(toggled, triggerFor(toggled), false);
     }
     openPanels().forEach((panel) => {
       const trigger = triggerFor(panel);
@@ -183,6 +194,7 @@
           inside: [panel.closest(".dropdown")],
           close: () => close(panel, trigger),
         });
+        tell(panel, trigger, true);
         return;
       }
       if (panel.contains(event.target)) {

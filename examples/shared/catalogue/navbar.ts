@@ -73,11 +73,11 @@ export function cases(): CatalogueCase[] {
           id: "cat-nav-dd",
           brand: "Acme",
           links: [
-            { label: "Products", items: products("#cat-nav-dd", "Link pages") },
-            { href: "#cat-nav-dd", label: "Docs", items: docs("#cat-nav-dd") },
+            { label: "Products", children: products("#cat-nav-dd", "Link pages") },
+            { href: "#cat-nav-dd", label: "Docs", children: docs("#cat-nav-dd") },
             {
               label: "Company",
-              items: [{ href: "#cat-nav-dd", label: "About" }, { href: "#cat-nav-dd", label: "Careers" }],
+              children: [{ href: "#cat-nav-dd", label: "About" }, { href: "#cat-nav-dd", label: "Careers" }],
             },
             { href: "#cat-nav-dd", label: "Pricing" },
           ],
@@ -108,7 +108,7 @@ export function cases(): CatalogueCase[] {
                 </div>
               `,
             },
-            { label: "Resources", items: docs("#cat-nav-mega") },
+            { label: "Resources", children: docs("#cat-nav-mega") },
             { href: "#cat-nav-mega", label: "Pricing" },
           ],
           actions: Button({ label: "Sign in", size: "sm" }),
@@ -146,8 +146,8 @@ export function cases(): CatalogueCase[] {
           hover: true,
           labels: { toggle: "Menu", submenu: "More in {label}" },
           links: [
-            { label: "Products", items: products("#cat-nav-hover") },
-            { href: "#cat-nav-hover", label: "Docs", items: docs("#cat-nav-hover") },
+            { label: "Products", children: products("#cat-nav-hover") },
+            { href: "#cat-nav-hover", label: "Docs", children: docs("#cat-nav-hover") },
             { href: "#cat-nav-hover", label: "Pricing" },
           ],
         })}</div>
@@ -161,7 +161,7 @@ export function cases(): CatalogueCase[] {
           brand: "Acme",
           attrs: { dir: "rtl" },
           links: [
-            { label: "Products", items: products("#cat-nav-rtl") },
+            { label: "Products", children: products("#cat-nav-rtl") },
             { href: "#cat-nav-rtl", label: "Pricing" },
           ],
         })}</div>
@@ -216,7 +216,7 @@ export function cases(): CatalogueCase[] {
           links: [
             { href: "#cat-nav-indicator", label: "Overview" },
             { href: "#cat-nav-indicator", label: "Pricing", active: true },
-            { label: "Products", items: products("#cat-nav-indicator") },
+            { label: "Products", children: products("#cat-nav-indicator") },
             { href: "#cat-nav-indicator", label: "Customers" },
           ],
         })}</div>
@@ -233,7 +233,7 @@ export function cases(): CatalogueCase[] {
           links: [
             { href: "#cat-nav-more", label: "Overview" },
             { href: "#cat-nav-more", label: "Features" },
-            { label: "Products", items: products("#cat-nav-more") },
+            { label: "Products", children: products("#cat-nav-more") },
             { href: "#cat-nav-more", label: "Integrations" },
             { href: "#cat-nav-more", label: "Customers" },
             { href: "#cat-nav-more", label: "Pricing" },

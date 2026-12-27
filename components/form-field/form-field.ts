@@ -3,31 +3,48 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { resolveLabels } from "../../shared/labels.ts";
 
 /**
- * What a control needs to be announced correctly inside a FormField — the
- * one field contract every kit control takes the same way: `id`,
- * `describedBy` (its `aria-describedby`), `invalid` (`aria-invalid` and the
- * danger frame) and `required`. Pass them straight through:
- * `control: (a) => Input({ name: "email", ...a })` — `Input`, `Textarea`,
- * `NumberInput`, `Select`, `Combobox`, `FileInput`, `Dropzone`, `Editor`,
- * `Otp` and the pickers all take these four props by these names.
+ * What a control needs to be announced correctly inside a FormField: the
+ * field contract. Every kit control takes these props by these names and
+ * honours them, so the callback's argument is spread as it is:
+ * `control: (a) => Input({ name: "email", ...a })`. A page's own control
+ * maps them to `id`, `aria-describedby`, `aria-invalid`, `required` and
+ * `aria-labelledby`. (`requiredMessage` and `disabled` are the control's
+ * own props, spelled the same on every control that takes them.)
  */
 export type FieldA11y = {
+  /** The control's id, which the field's `<label for>` points at; empty when the field has no `id`. */
   id: string;
-  /** Put this on the control's `aria-describedby` — the error or help id. */
+  /** Goes on the control's `aria-describedby`: the error or help id. */
   describedBy?: string;
+  /** The field has an error: `aria-invalid="true"` and the danger frame. */
   invalid: boolean;
   /** The field is required (`FormField({ required })`): put `required` on the control too. */
   required: boolean;
   /**
-   * Id of the field's visible `<label>` (`<id>-label`), when it has one.
-   * The `<label for>` names the control a script builds (a Select's
-   * button, a picker's trigger); a control whose no-script native field
-   * is another element (`Select`, `TimePicker`, the date, month and
-   * date-time pickers) puts this on that field's `aria-labelledby`, so a
-   * page without the script still names it.
+   * Id of the field's visible `<label>` (`<id>-label`), when it has one,
+   * for `aria-labelledby`. The `<label for>` reaches one labelable
+   * element; a group (Segmented, Rating, Otp), a control in parts and the
+   * native field a page without the script shows are named by this.
    */
-  labelId?: string;
+  labelledBy?: string;
 };
+
+/**
+ * The accessible name of a field control as attributes. `ariaLabel` (or an
+ * `aria-label` in the caller's `attrs`) wins; otherwise the control is
+ * named by `labelledBy`, followed by `part`, the id of the element that
+ * says which part of the control this is ("Start time Minutes").
+ */
+export function nameAttrs(
+  props: { ariaLabel?: string; labelledBy?: string },
+  attrs?: Attrs,
+  part?: string,
+): Attrs {
+  const label = props.ariaLabel ?? attrs?.["aria-label"];
+  if (label !== undefined) return { "aria-label": label };
+  const by = props.labelledBy ?? attrs?.["aria-labelledby"];
+  return by ? { "aria-labelledby": part ? `${by} ${part}` : by } : {};
+}
 
 /** The words a `FormField` or `FormFieldset` prints of its own. */
 export type FormFieldLabels = {
@@ -45,7 +62,9 @@ export const FORM_FIELD_LABELS: FormFieldLabels = { optional: "(optional)" };
 export type FormFieldLayout = "stacked" | "horizontal";
 
 export type FormFieldProps = {
+  /** The control's id: the label's `for`, and the base of the `<id>-label`, `<id>-help` and `<id>-error` ids. Without it none of them are wired. */
   id?: string;
+  /** The field's visible label; without it the field has none. */
   label?: string | Html;
   /**
    * Marks the label with "*" and, when `control` is a function, hands
@@ -58,23 +77,24 @@ export type FormFieldProps = {
    * ("(optional)", `labels.optional`) and leave the required ones plain.
    */
   optional?: boolean;
+  /** Text under the control that describes it; an `error` takes its place. */
   help?: string | Html;
   /** Set this from `RapidFormError.fields[name]` (§6) to show a field error
    * instead of the help text. */
   error?: string;
   /**
    * The control. Pass a function to receive `{ id, describedBy, invalid,
-   * required }` so the control can wire `aria-describedby`, `aria-invalid`
-   * and `required` itself — a plain `Html` is fine when the control has no
-   * text to be described by.
+   * required, labelledBy }` ({@link FieldA11y}) and spread it on the
+   * control; a plain `Html` is fine when the control wires itself.
    */
   control: Html | ((a11y: FieldA11y) => Html);
   /** Span at the `md` breakpoint inside a `.form-grid`: 12 (default), 6, 4, 3. */
   span?: 12 | 6 | 4 | 3;
-  /** @default "stacked" */
+  /** Where the label sits: above the control, or beside it from 768px (see {@link FormFieldLayout}). @default "stacked" */
   layout?: FormFieldLayout;
   /** Built-in text, any subset replaced (see {@link FormFieldLabels}). */
   labels?: Partial<FormFieldLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -85,6 +105,10 @@ const marker = (props: { required?: boolean; optional?: boolean }, l: FormFieldL
     ? html`<span class="form-field__optional">${l.optional}</span>`
     : "";
 
+/**
+ * A label, a control and the help or error text under it, wired together: the
+ * label names the control and the text describes it.
+ */
 export function FormField(props: FormFieldProps): Html {
   const l = resolveLabels(FORM_FIELD_LABELS, props.labels);
   // Without an id there is nothing to point at: no `for`, no ids on the
@@ -93,9 +117,9 @@ export function FormField(props: FormFieldProps): Html {
   const id = props.id ?? "";
   const ref = (suffix: string) => (id ? `${id}-${suffix}` : undefined);
   const describedBy = props.error ? ref("error") : props.help ? ref("help") : undefined;
-  const labelId = props.label ? ref("label") : undefined;
+  const labelledBy = props.label ? ref("label") : undefined;
   const control = typeof props.control === "function"
-    ? props.control({ id, describedBy, invalid: Boolean(props.error), required: Boolean(props.required), labelId })
+    ? props.control({ id, describedBy, invalid: Boolean(props.error), required: Boolean(props.required), labelledBy })
     : props.control;
 
   return html`<div${
@@ -108,7 +132,7 @@ export function FormField(props: FormFieldProps): Html {
   }>${
     props.label &&
     html`
-      <label class="form-field__label" ${renderAttrs({ for: id || undefined, id: labelId })}>${props.label}${marker(
+      <label class="form-field__label" ${renderAttrs({ for: id || undefined, id: labelledBy })}>${props.label}${marker(
         props,
         l,
       )}</label>
@@ -133,7 +157,9 @@ export type FormFieldsetProps = {
   description?: string | Html;
   /** A message about the group as a whole (`RapidFormError.fields[name]` for a radio group). */
   error?: string;
+  /** Marks the legend with "*". */
   required?: boolean;
+  /** Marks the legend "(optional)" (`labels.optional`). */
   optional?: boolean;
   /** The controls: radios, checkboxes, an address block's FormFields. */
   content: Html;
@@ -141,7 +167,9 @@ export type FormFieldsetProps = {
   span?: 12 | 6 | 4 | 3;
   /** @default "stacked" — `horizontal` puts the legend beside the controls from 768px. */
   layout?: FormFieldLayout;
+  /** Built-in text, any subset replaced (see {@link FormFieldLabels}). */
   labels?: Partial<FormFieldLabels>;
+  /** Extra attributes on the `<fieldset>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -184,7 +212,9 @@ export function FormFieldset(props: FormFieldsetProps): Html {
 }
 
 export type FormGridProps = {
+  /** The fields; `FormField({ span })` sets how much of a row each takes. */
   fields: Html[];
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

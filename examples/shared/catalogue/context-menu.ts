@@ -30,7 +30,7 @@ const files: FileRow[] = [
   { name: "launch-video.mp4", owner: "Linus", size: "240 MB" },
 ];
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "context-menu",
     cases: [
@@ -45,7 +45,12 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               <p class="text-muted">2.4 MB · edited 2026-10-20</p>
             `,
             attrs: { "data-context-menu": "#cat-ctx-menu", tabindex: "0", class: "cat-narrow" },
-          })}${ContextMenu({ id: "cat-ctx-menu", ariaLabel: "File actions", items: fileItems })}
+          })}${ContextMenu({
+            id: "cat-ctx-menu",
+            csrfToken: routes.csrfToken,
+            ariaLabel: "File actions",
+            items: fileItems,
+          })}
         `,
       ),
       caseOf(
@@ -61,7 +66,11 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             rows: files,
             rowKey: (row) => row.name,
             rowAttrs: () => ({ "data-context-menu": "#cat-ctx-row-menu", tabindex: "0" }),
-          })}${ContextMenu({ id: "cat-ctx-row-menu", ariaLabel: "Row actions", content: Menu({ items: fileItems }) })}
+          })}${ContextMenu({
+            id: "cat-ctx-row-menu",
+            ariaLabel: "Row actions",
+            content: Menu({ items: fileItems, csrfToken: routes.csrfToken }),
+          })}
         `,
       ),
       caseOf(
@@ -72,7 +81,12 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             title: "notes.txt",
             subtitle: "Right-click, or focus it and press Shift+F10",
             attrs: { "data-context-menu": "#cat-ctx-model", tabindex: "0", class: "cat-narrow" },
-          })}${ContextMenu({ id: "cat-ctx-model", ariaLabel: "Note actions", items: modelItems })}
+          })}${ContextMenu({
+            id: "cat-ctx-model",
+            csrfToken: routes.csrfToken,
+            ariaLabel: "Note actions",
+            items: modelItems,
+          })}
         `,
       ),
     ],

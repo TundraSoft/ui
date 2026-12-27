@@ -10,10 +10,19 @@
  * level is reported through setCustomValidity so form.js shows the
  * message inline like any other rule. Input is handled in the capture
  * phase so the validity is already updated when form.js (a bubbling
- * listener) reads it for the same keystroke. A Caps Lock notice
+ * listener) reads it for the same keystroke. A new level is announced
+ * (uiLive, politely) once the typing pauses. A Caps Lock notice
  * ([data-password-caps]) shows while the key is on and the field focused.
  *
- * Masks ([data-mask], Input({ mask })): phone, date, time, currency, card,
+ * Whole values in a split field ([data-email-local], Input({ domains });
+ * [data-tel-national], Input({ countries })): a pasted "me@acme.com" or
+ * "+44 20 7946 0958" is split, the Select set and the rest left in the
+ * field; a typed one is split when the field is left. A domain or a code
+ * that is not offered stays as typed (or as rendered), with a custom validity
+ * (data-label-email-domain-refused, `{list}` the domains;
+ * data-label-country-code-refused).
+ *
+ * Masks ([data-mask], Input({ mask })): phone, time, currency, card,
  * postcode and custom patterns are formatted as typed, with the caret
  * kept after the same characters; `data-mask-raw` submits the raw value
  * through a hidden input the script adds. See the "masks" section.
@@ -26,9 +35,9 @@
  *
  * Wording comes from the markup (Input({ labels, passwordLabels })); the
  * English here is for hand-written markup that left it out: the toggle's
- * data-label-show / data-label-hide, the strength levels' data-levels,
+ * data-label-show / data-label-hide, the strength levels' data-label-level-1 … -4,
  * data-label-too-weak on a password input with a floor (a field's own
- * data-msg-strength wins), data-label-mask on a date or time mask (a
+ * data-msg-strength wins), data-label-mask on a time mask (a
  * field's own data-msg-mask wins) and data-label-counter on the counter
  * ("{n} / {max}").
  */
@@ -73,7 +82,12 @@
       strength.hidden = level === 0;
       const label = strength.querySelector("[data-password-label]");
       if (label) {
-        const levels = (label.getAttribute("data-levels") || "Too weak|Weak|Good|Strong").split("|");
+        const levels = [
+          label.getAttribute("data-label-level-1") ?? "Too weak",
+          label.getAttribute("data-label-level-2") ?? "Weak",
+          label.getAttribute("data-label-level-3") ?? "Good",
+          label.getAttribute("data-label-level-4") ?? "Strong",
+        ];
         label.textContent = level ? levels[level - 1] : "";
       }
     }
@@ -83,15 +97,36 @@
       input.setCustomValidity(
         weak
           ? input.getAttribute("data-msg-strength") || input.getAttribute("data-label-too-weak") ||
-            "Choose a stronger password"
+            "Choose a stronger password."
           : "",
       );
     }
   }
 
+  // The level is said when it changed and the typing has paused, never per
+  // keystroke; an emptied field says nothing.
+  const STRENGTH_PAUSE = 800;
+  const spokenLevel = new WeakMap(); // input → { timer, level }
+  function speakStrength(input) {
+    const root = input.closest("[data-password]");
+    const line = root?.querySelector("[data-password-label]")?.parentElement;
+    if (!line) return;
+    const state = spokenLevel.get(input) ?? { timer: 0, level: "0" };
+    spokenLevel.set(input, state);
+    clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+      const level = root.dataset.strengthLevel;
+      if (!input.isConnected || level === state.level) return;
+      state.level = level;
+      if (level !== "0") globalThis.uiLive.announce(line.textContent);
+    }, STRENGTH_PAUSE);
+  }
+
   document.addEventListener("input", (event) => {
     const input = event.target;
-    if (input?.matches?.("[data-password] .password__input")) updateStrength(input);
+    if (!input?.matches?.("[data-password] .password__input")) return;
+    updateStrength(input);
+    speakStrength(input);
   }, true);
 
   // The toggle says what it will do ("Show password" / "Hide password"):
@@ -146,6 +181,88 @@
   document.addEventListener("focusout", (event) => {
     if (event.target?.matches?.("[data-password] .password__input")) capsNotice(event.target, false);
   });
+
+  /* ----------------------------------- a whole value in a split field */
+  const SPLIT = "[data-email-local], [data-tel-national]";
+  const refused = new WeakSet(); // fields whose custom validity is ours
+
+  /** The control that posts the other part: the native select, or a single domain's hidden input. */
+  function otherPart(input) {
+    const group = input.closest("[data-email-domains], [data-tel-countries]");
+    return group?.querySelector(".select__native") ?? group?.querySelector("input[type=hidden]");
+  }
+  const offeredBy = (part) =>
+    part.matches("select") ? [...part.options].filter((o) => !o.disabled && o.value).map((o) => o.value) : [part.value];
+
+  /** `{ pick, rest }` for a whole value, `{ pick: undefined }` when its domain or code is not offered, null for a part. */
+  function splitWhole(input, offered) {
+    const text = input.value.trim();
+    if (input.hasAttribute("data-email-local")) {
+      const at = text.indexOf("@");
+      const domain = text.slice(at + 1).trim().toLowerCase();
+      if (at < 1 || !domain) return null;
+      return { pick: offered.find((d) => d.toLowerCase() === domain), rest: text.slice(0, at).trim() };
+    }
+    const digits = text.replace(/\D/g, "");
+    if (!text.startsWith("+") || !digits) return null;
+    const plain = (code) => code.replace(/\D/g, "");
+    // "+1242" before "+1": the longest code that fits.
+    const pick = offered.filter((c) => plain(c) && digits.startsWith(plain(c)))
+      .sort((a, b) => plain(b).length - plain(a).length)[0];
+    if (pick === undefined) return { pick };
+    // The code may be written with separators of its own ("+1 (242) …").
+    let left = plain(pick).length;
+    let i = 0;
+    while (left > 0) if (/\d/.test(text[i++])) left--;
+    const rest = text.slice(i).replace(/^[^\d(]+/, "");
+    return /\d/.test(rest) ? { pick, rest } : null;
+  }
+
+  /** Check a split field for a whole value; `apply` splits it. True when it was split. */
+  function takeWhole(input, apply) {
+    const part = otherPart(input);
+    if (!part || input.disabled || input.readOnly) return false;
+    const offered = offeredBy(part);
+    const whole = splitWhole(input, offered);
+    if (whole && whole.pick === undefined) {
+      const text = input.hasAttribute("data-email-local")
+        ? input.getAttribute("data-label-email-domain-refused") || "Use an address at one of these domains: {list}."
+        : input.getAttribute("data-label-country-code-refused") ||
+          "This country code is not in the list. Enter the number without it.";
+      input.setCustomValidity(globalThis.uiFormat.fill(text, { list: offered.join(", ") }));
+      refused.add(input);
+      return false;
+    }
+    if (refused.delete(input)) input.setCustomValidity("");
+    if (!whole || !apply) return false;
+    input.value = whole.rest;
+    if (part.value !== whole.pick) {
+      part.value = whole.pick;
+      part.dispatchEvent(new CustomEvent("select:refresh", { bubbles: true }));
+      part.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return true;
+  }
+
+  // Capture: split, or refused, before form.js and the counter read the
+  // field. A keystroke only checks: "me@acme.co" may still become
+  // "me@acme.com", so typed text is split once the field is left (or Enter
+  // submits), which `change` comes ahead of.
+  const KEYED = /^(?:insertText|insertCompositionText|delete|history)/;
+  document.addEventListener("input", (event) => {
+    const input = event.target;
+    if (event.isComposing || !input?.matches?.(SPLIT)) return;
+    const pasted = !KEYED.test(event.inputType ?? "");
+    takeWhole(input, pasted);
+    // A refused paste is complete as it is: say so now, not on leaving.
+    if (pasted && refused.has(input)) input.dispatchEvent(new Event("validate:check", { bubbles: true }));
+  }, true);
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (input?.matches?.(SPLIT) && takeWhole(input, true)) {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }, true);
 
   /* ------------------------------------------------------ counter */
   function updateCounter(control) {
@@ -207,7 +324,7 @@
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-    if (event.key.length !== 1) return;
+    if (event.key?.length !== 1) return;
     const at = event.target;
     if (at instanceof Element && at.closest(TYPING)) return;
     // A modal dialog owns the keyboard: only a search inside it answers.
@@ -314,8 +431,9 @@
   // the same way — and the caret is put back after the same number of
   // significant characters it followed before. Backspace over a literal
   // the mask inserted skips it and deletes the character before it.
-  // Impossible dates and times become a custom validity, set in the
-  // capture phase so form.js reads it fresh on the same keystroke.
+  // An impossible time, and a fixed shape left half typed, become
+  // a custom validity, set in the capture phase so form.js reads it fresh
+  // on the same keystroke.
   const DIGIT = /[0-9]/;
   // A pattern's slots and what each takes; any other character is a literal.
   const SLOTS = { "#": DIGIT, A: /\p{L}/u, "*": /[0-9\p{L}]/u };
@@ -374,11 +492,14 @@
     }
   }
 
+  /** The decimals the field's currency has (`data-mask-decimals`; two without it). */
+  const decimalsOf = (input) => Number(input.getAttribute("data-mask-decimals") ?? 2);
+
   /** The formatted text and, per character, whether it is one the person typed. */
   function format(input, text) {
     const kind = input.getAttribute("data-mask");
     const pattern = input.getAttribute("data-mask-pattern");
-    if (kind === "custom" || kind === "date" || kind === "time") return byPattern(text, pattern || "");
+    if (kind === "custom" || kind === "time") return byPattern(text, pattern || "");
     if (kind === "card") {
       // The grouping CardFields uses too (shared/js/card-number.js).
       const out = uiCard.group(text);
@@ -405,9 +526,10 @@
       // "1.234,5" (de-DE) and "1,234.5" (en-US) both read as 1234.5.
       const ungrouped = group === decimal ? text : text.split(group).join("");
       const cleaned = ungrouped.replace(new RegExp(`[^0-9${decimal.replace(/[.\\]/g, "\\$&")}]`, "g"), "");
+      const places = decimalsOf(input);
       const dot = cleaned.indexOf(decimal);
       const int = (dot < 0 ? cleaned : cleaned.slice(0, dot)).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-      const frac = dot < 0 ? null : cleaned.slice(dot + 1).replace(/\D/g, "").slice(0, 2);
+      const frac = dot < 0 || !places ? null : cleaned.slice(dot + 1).replace(/\D/g, "").slice(0, places);
       let out = int.replace(/\B(?=(\d{3})+(?!\d))/g, group);
       if (frac !== null) out += decimal + frac;
       return { text: out, sig: sigOf(out, DIGIT) };
@@ -431,21 +553,19 @@
 
   function checkMask(input, text) {
     const kind = input.getAttribute("data-mask");
-    if (kind !== "date" && kind !== "time") return;
-    let bad = ""; // the English for a refused value; a complete value only
-    if (kind === "date" && text.length === (input.getAttribute("data-mask-pattern") || "").length) {
-      const order = input.getAttribute("data-mask-order") || "mdy";
-      const nums = text.split("/").map(Number);
-      const d = nums[order.indexOf("d")];
-      const m = nums[order.indexOf("m")];
-      const y = nums[order.indexOf("y")];
-      const days = new Date(y, m, 0).getDate();
-      if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= days)) bad = "Enter a real date";
-    } else if (kind === "time" && text.length === 5) {
+    const length = (input.getAttribute("data-mask-pattern") || "").length;
+    if (!length) return;
+    let bad = ""; // the English for a refused value
+    let rule = "mask";
+    if (text && text.length < length) {
+      bad = "Complete this field.";
+      rule = "incomplete";
+    } else if (kind === "time" && text) {
       const [h, mi] = text.split(":").map(Number);
-      if (h > 23 || mi > 59) bad = "Enter a time between 00:00 and 23:59";
+      if (h > 23 || mi > 59) bad = "Enter a time between 00:00 and 23:59.";
     }
-    const msg = input.getAttribute("data-msg-mask") || input.getAttribute("data-label-mask");
+    const msg = input.getAttribute(`data-msg-${rule}`) ||
+      input.getAttribute(rule === "mask" ? "data-label-mask" : "data-label-mask-incomplete");
     input.setCustomValidity(bad && (msg || bad));
   }
 
@@ -474,7 +594,10 @@
     }
     checkMask(input, text);
     const raw = input.nextElementSibling;
-    if (input.hasAttribute("data-mask-raw") && raw?.matches("[data-mask-value]")) raw.value = rawOf(input, text);
+    if (input.hasAttribute("data-mask-raw") && raw?.matches("[data-mask-value]")) {
+      raw.value = rawOf(input, text);
+      raw.disabled = input.disabled;
+    }
   }
 
   // With `data-mask-raw` the name moves to a hidden input the script
@@ -487,6 +610,7 @@
       hidden.type = "hidden";
       hidden.name = input.name;
       hidden.setAttribute("data-mask-value", "");
+      hidden.disabled = input.disabled; // a disabled field posts nothing
       input.removeAttribute("name");
       input.after(hidden);
     }
@@ -520,37 +644,35 @@
     }
   });
 
-  // Currency: pad to two decimals once the field is left.
+  // Currency: pad to its decimals once the field is left.
   document.addEventListener("focusout", (event) => {
     const input = event.target;
     if (!input?.matches?.("[data-mask='currency']") || !input.value) return;
     const { decimal } = separators(input);
+    const places = decimalsOf(input);
     const i = input.value.indexOf(decimal);
     const frac = i < 0 ? "" : input.value.slice(i + 1);
-    if (frac.length < 2) {
-      input.value = (i < 0 ? input.value : input.value.slice(0, i)) + decimal + frac.padEnd(2, "0");
+    if (frac.length < places) {
+      input.value = (i < 0 ? input.value : input.value.slice(0, i)) + decimal + frac.padEnd(places, "0");
       applyMask(input, { caret: false });
     }
   });
 
-  // A form reset changes values without an `input` event: the counter, the
-  // clear button, the strength bar and an autosized box follow it.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      for (const control of form.elements) {
-        if (!control.matches?.("input, textarea")) continue;
-        if (control.hasAttribute("data-counter")) updateCounter(control);
-        if (control.closest("[data-input-clear]")) updateClear(control);
-        if (control.matches("[data-password] .password__input")) updateStrength(control);
-        if (control.hasAttribute("data-autosize")) autosize(control);
-      }
-    }, 0);
+  // A form reset changes values without an `input` event: the mask (its
+  // hidden raw value and its verdict, for an emptied field too), the
+  // counter, the clear button, the strength bar and an autosized box
+  // follow it.
+  uiReset("input, textarea", (control) => {
+    if (control.hasAttribute("data-mask")) applyMask(control, { caret: false });
+    if (control.matches(SPLIT)) takeWhole(control, false);
+    if (control.hasAttribute("data-counter")) updateCounter(control);
+    if (control.closest("[data-input-clear]")) updateClear(control);
+    if (control.matches("[data-password] .password__input")) updateStrength(control);
+    if (control.hasAttribute("data-autosize")) autosize(control);
   });
 
   uiInit("[data-mask]", prepareMask);
+  uiInit(SPLIT, (input) => takeWhole(input, false));
   uiInit("[data-password] .password__input", (input) => {
     if (input.value) updateStrength(input);
   });

@@ -13,7 +13,7 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "Show an average",
       note: "Read-only renders an image named with the value; halves are drawn.",
-      render: () => Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readOnly: true, size: "sm" }),
+      render: () => Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readonly: true, size: "sm" }),
     },
     {
       title: "Hearts that fill with liquid",

@@ -73,7 +73,13 @@ const docActions = (row: Doc): ExplorerActions => ({
     { label: row.kind === "folder" ? "Open" : "Details", href: "#" },
     { label: "Rename", href: "#" },
     { label: "Move to…", href: "#" },
-    { label: "Delete", href: "#", danger: true },
+    {
+      label: "Delete",
+      post: "?delete",
+      fields: { id: row.id },
+      danger: true,
+      confirm: `Delete ${row.label}?`,
+    },
   ],
 });
 
@@ -84,7 +90,14 @@ const iconActions = (row: Doc): ExplorerActions => ({
     { label: row.kind === "folder" ? "Open" : "Details", icon: row.kind === "folder" ? "folder" : "file", href: "#" },
     { label: "Rename", icon: "edit", href: "#" },
     { label: "Move to…", icon: "send", href: "#" },
-    { label: "Delete", icon: "trash", href: "#", danger: true },
+    {
+      label: "Delete",
+      icon: "trash",
+      post: "?delete",
+      fields: { id: row.id },
+      danger: true,
+      confirm: `Delete ${row.label}?`,
+    },
   ],
 });
 
@@ -111,7 +124,7 @@ const folderTree: TreeNode[] = [
             href: "#",
             icon: Icon("folder", { size: 16 }),
             expanded: true,
-            selected: true,
+            active: true,
             badge: "7 here · 40 in all",
             children: [
               {
@@ -149,7 +162,11 @@ const bulk = (...ops: [string, string][]) =>
         size: "sm",
         variant: op === "delete" ? "danger" : "outline",
         type: "submit",
-        attrs: { name: "op", value: op },
+        attrs: {
+          name: "op",
+          value: op,
+          "data-confirm": op === "delete" ? "Delete the selected rows?" : undefined,
+        },
       })
     )
   }`;
@@ -166,7 +183,7 @@ const link = (id: string, label: string, slug: string, to: string, extra: Partia
   label,
   href: "#",
   icon: Icon("link", { size: 16 }),
-  sub: html`<span class="text-mono">brv.ly/${slug}</span> → ${to}`,
+  sub: html`<span class="text-mono">lnk.test/${slug}</span> → ${to}`,
   clicks: 0,
   created: "Dec 2",
   ...extra,
@@ -202,14 +219,14 @@ const shortLinks: Link[] = [
     status: "Active",
     clicks: 611,
   }),
-  shortLink("press", "brv.ly", "press-kit", "northwind.com/press", { status: "Disabled", clicks: 48 }),
+  shortLink("press", "lnk.test", "press-kit", "northwind.com/press", { status: "Disabled", clicks: 48 }),
 ];
 
 const linkColumns: ExplorerColumn<Link>[] = [
   {
     key: "status",
     label: "Status",
-    cell: (row) => row.status ? Badge({ label: row.status, tone: STATUS[row.status] }) : "",
+    render: (row) => row.status ? Badge({ label: row.status, tone: STATUS[row.status] }) : "",
   },
   {
     key: "clicks",
@@ -217,7 +234,7 @@ const linkColumns: ExplorerColumn<Link>[] = [
     numeric: true,
     sortable: true,
     tile: true,
-    cell: (row) => row.clicks.toLocaleString("en-US"),
+    render: (row) => row.clicks.toLocaleString("en-US"),
   },
   { key: "created", label: "Created", sortable: true },
 ];
@@ -225,7 +242,7 @@ const linkColumns: ExplorerColumn<Link>[] = [
 const linkActions = (row: Link): ExplorerActions =>
   row.kind === "folder" ? { menu: [{ label: "Open", href: "#" }, { label: "Rename", href: "#" }] } : {
     quick: [
-      { label: "Copy short link", icon: "copy", copy: `https://brv.ly/${row.id}` },
+      { label: "Copy short link", icon: "copy", copy: `https://lnk.test/${row.id}` },
       { label: "QR code", icon: "image", attrs: { "data-modal-open": "#cat-explorer-qr" } },
       { label: "Open", icon: "externalLink", href: "#" },
     ],
@@ -237,7 +254,7 @@ const linkActions = (row: Link): ExplorerActions =>
     ],
   };
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "explorer",
     cases: [
@@ -245,6 +262,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "everything: folder panel (badges, a footer slot), breadcrumb, search on the page, selection with a bulk bar, quick actions, ⋮ menu, right-click (on a phone a folder picker of links, five levels deep — tree.phone: picker) (#cat-explorer-files)",
         Explorer<Doc>({
           id: "cat-explorer-files",
+          csrfToken: routes.csrfToken,
           ariaLabel: "Files in Campaigns 2026",
           items: docs,
           columns: docColumns,
@@ -262,10 +280,9 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           },
           path: [{ label: "Workspace", href: "#" }, { label: "Marketing", href: "#" }, { label: "Campaigns 2026" }],
           search: true,
-          selection: {
-            action: "?bulk",
-            actions: bulk(["Download", "download"], ["Move", "move"], ["Delete", "delete"]),
-          },
+          selectable: true,
+          bulkAction: "?bulk",
+          bulkActions: bulk(["Download", "download"], ["Move", "move"], ["Delete", "delete"]),
           actions: docActions,
           footer: "2 folders · 5 files",
         }),
@@ -274,12 +291,15 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "the same rows as tiles (view: grid) — a column with tile: true shows under the name; tree.phone: hidden leaves the breadcrumb alone on a phone (#cat-explorer-grid)",
         Explorer<Doc>({
           id: "cat-explorer-grid",
+          csrfToken: routes.csrfToken,
           ariaLabel: "Files as tiles",
           items: docs,
           tree: { nodes: folderTree, phone: "hidden" },
           columns: docColumns,
           view: "grid",
-          selection: { action: "?bulk", actions: bulk(["Move", "move"], ["Delete", "delete"]) },
+          selectable: true,
+          bulkAction: "?bulk",
+          bulkActions: bulk(["Move", "move"], ["Delete", "delete"]),
           actions: docActions,
         }),
       ),
@@ -301,22 +321,21 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               ariaLabel: "Status",
               variant: "pills",
               items: [
-                { label: "All", href: "?", current: true, count: 4 },
+                { label: "All", href: "?", active: true, count: 4 },
                 { label: "Active", href: "?status=eq:active", count: 2 },
                 { label: "Disabled", href: "?status=eq:disabled", count: 1 },
                 { label: "Expired", href: "?status=eq:expired", count: 1 },
               ],
             }),
             above: html`<div class="cluster">${Badge({ label: "UTM: spring-launch", mono: true })}${
-              Badge({ label: "Domain: brv.ly", mono: true })
+              Badge({ label: "Domain: lnk.test", mono: true })
             }${Badge({ label: "QR: styled", mono: true })}</div>`,
-            csrfToken: "demo-token",
-            selection: {
-              action: "?bulk",
-              actions: bulk(["Enable", "enable"], ["Disable", "disable"], ["Delete", "delete"]),
-              selectAll: { total: 128, fields: { status: "eq:active" } },
-              rowSelectable: (row) => row.kind === "item",
-            },
+            csrfToken: routes.csrfToken ?? "demo-token",
+            selectable: true,
+            bulkAction: "?bulk",
+            bulkActions: bulk(["Enable", "enable"], ["Disable", "disable"], ["Delete", "delete"]),
+            selectAll: { total: 128, fields: { status: "eq:active" } },
+            rowSelectable: (row) => row.kind === "item",
             actions: linkActions,
             footer: "1 folder · 4 links",
             pagination: Pagination({ page: 1, totalPages: 32, buildHref: (page) => `?page=${page}` }),
@@ -333,6 +352,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         'short links as the names: labelHtml draws each with a <wbr> after the host, wrap: "word" breaks a narrow column only there, and the ⋮ menu is still named from the plain label (#cat-explorer-short)',
         Explorer<Link>({
           id: "cat-explorer-short",
+          csrfToken: routes.csrfToken,
           ariaLabel: "Short links",
           items: shortLinks,
           columns: linkColumns.filter((column) => column.key !== "created"),
@@ -356,6 +376,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         'row actions as the in-row strip (actionsDisplay: "strip"): from 768px in a list the ⋮ opens a strip over the row, a tile or a phone card keeps the menu (#cat-explorer-strip)',
         Explorer<Doc>({
           id: "cat-explorer-strip",
+          csrfToken: routes.csrfToken,
           ariaLabel: "Files with strip actions",
           items: docs.slice(0, 4),
           columns: docColumns,
@@ -367,6 +388,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         'row actions as collapsed icons (actionsDisplay: "icons", actionsCollapse: true): from 768px in a list the quick actions stay out and the rest fold behind a ⋮ that slides them out over the row; right-click or Shift+F10 expands it; a tile or a phone card keeps the menu (#cat-explorer-icons)',
         Explorer<Doc>({
           id: "cat-explorer-icons",
+          csrfToken: routes.csrfToken,
           ariaLabel: "Files with folded icon actions",
           items: docs.slice(0, 4),
           columns: docColumns,

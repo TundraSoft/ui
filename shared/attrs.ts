@@ -24,6 +24,7 @@ export function mergeAttrs(base: Attrs | undefined, own: Attrs): Attrs {
  * they are validated instead of escaped — a name is never user data. */
 const NAME = /^[a-zA-Z_:][-a-zA-Z0-9_:.]*$/;
 
+/** Renders an object as HTML attributes: values are escaped, `undefined` ones are left out, and an invalid name throws. */
 export function renderAttrs(attrs: Attrs): Html {
   const parts = Object.entries(attrs)
     .filter((entry): entry is [string, string] => entry[1] !== undefined)

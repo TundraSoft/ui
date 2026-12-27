@@ -78,6 +78,12 @@ html:not(.js) .carousel__bar {
   display: none;
 }
 
+/* Every slide is on screen (carousel.js measures it): nothing to go to. */
+.carousel[data-carousel-fits] .carousel__bar,
+.carousel[data-carousel-fits] .carousel__controls {
+  display: none;
+}
+
 .carousel__dots {
   display: flex;
   align-items: center;
@@ -114,34 +120,13 @@ html:not(.js) .carousel__bar {
 }
 
 .carousel__dot:focus-visible {
-  outline-offset: 1px;
+  outline-offset: var(--ring-offset-tight);
 }
 
 .carousel__controls {
   display: flex;
   gap: var(--space-2);
   margin-inline-start: auto;
-}
-
-/* The autoplay's stop / start button leads the bar; its icon follows the
-   state (carousel.js renames it). Nothing to stop under reduced motion. */
-.carousel__rotate-icon {
-  display: inline-flex;
-}
-
-.carousel__rotate-icon--start,
-.carousel[data-carousel-stopped] .carousel__rotate-icon--stop {
-  display: none;
-}
-
-.carousel[data-carousel-stopped] .carousel__rotate-icon--start {
-  display: inline-flex;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .carousel__rotate {
-    display: none;
-  }
 }
 
 /* A paused autoplay shows it is paused: the active dot dims a touch. */
@@ -464,6 +449,23 @@ html:not(.js) .carousel--stack-noscript {
    right: the arrows turn with them. */
 [dir="rtl"] .carousel__button > svg {
   transform: scaleX(-1);
+}
+
+/* A touch screen: the dot keeps its size on a target 44px high and up to
+   32px wide (a long row narrows to 24px). The extra height reaches into the
+   space around the row, so nothing moves. */
+@media (pointer: coarse) {
+  .carousel__dots {
+    gap: 0;
+    min-width: 0;
+  }
+
+  .carousel__dot {
+    width: var(--space-6);
+    min-width: 24px;
+    height: var(--control-height-lg-base);
+    margin: calc((var(--space-4) - var(--control-height-lg-base)) / 2) 0;
+  }
 }
 
 /* Forced colours drop the dots' fill (they vanished, current one included):

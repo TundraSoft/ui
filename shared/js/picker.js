@@ -41,6 +41,49 @@
  *     The list keys every picker shares: ↑/↓ one, Home/End the ends,
  *     PageUp/PageDown `page` rows — clamped. undefined for any other key.
  *
+ *   uiPicker.clearable(selector, { button, clear, off?, focus? })
+ *     The × that empties a field (ClearButton, shared/clear.ts), found by
+ *     its own hook (`button`). A click on one that is not disabled, in a
+ *     field that is not `off(root)`, calls `clear(root)`: the picker empties
+ *     itself, fires what a pick fires and closes; then the element
+ *     `focus(root)` gives has focus, without scrolling. A picker whose focus
+ *     must move before its events (Combobox) leaves `focus` out.
+ *     Returns show(root, filled): the × shows while the field is filled and
+ *     neither it nor the field is off. Call it whenever the value changed.
+ *     Each call adds its own click listener, so two scripts that share a
+ *     button (a DateTimePicker around a DatePicker) act in the order they
+ *     registered.
+ *
+ *   uiPicker.left(root, event)
+ *     Where a `focusout` took the focus: "" while it stays in the picker —
+ *     also when it went nowhere because a button of the picker was pressed
+ *     (Safari focuses no pressed button) — "on" to another control, "away"
+ *     to nothing or to a box around the picker, such as a <dialog>.
+ *   uiPicker.movedOn(selector, run)
+ *     run(root, event) once focus moved on to another control: what closes
+ *     a floating panel. "away" is the outside click's to answer: a press on
+ *     an option or a day does just that before its click lands.
+ *
+ *   uiPicker.blocked(root, trigger)
+ *     May the picker not open? Its trigger is disabled, or the root is
+ *     read-only. Every way of opening asks it before doing anything, and
+ *     `open` itself refuses to show a hidden panel then.
+ *
+ *   uiPicker.keep(input)
+ *     The native field of a picker, once the script holds its value: what
+ *     it was rendered with is kept in `data-initial` (a form reset goes back
+ *     to it: a hidden input's value is its attribute), and the field becomes
+ *     a hidden input, because one hidden with constraints on could block a
+ *     submit with nothing to show. A required picker's reporting field
+ *     (`data-validate-proxy`) stays as it is, for the browser to check. True
+ *     when it was turned.
+ *
+ * The keys every picker shares are here too: Alt+↑ closes an open one with
+ * focus back on its field, and Alt+↓ opens a date, month or colour picker
+ * from its trigger button (↓ alone as well, for the colour picker). The
+ * lists and the time picker, whose fields take typing, open on Alt+↓
+ * themselves.
+ *
  * The z-index every open panel and its root take is `--z-popover`, above
  * a sticky header, a save bar or a phone tab bar (`--z-sticky`); each
  * component's stylesheet says so on its own rules.
@@ -106,7 +149,7 @@
 
   function open(root, o) {
     const { panel, trigger } = o;
-    if (!root || !panel) return;
+    if (!root || !panel || (panel.hidden && blocked(root, trigger))) return;
     globalThis.uiMotion.cancelExit(panel);
     panel.hidden = false;
     root.setAttribute(OPEN, "");
@@ -162,11 +205,81 @@
     }
   }
 
+  function keep(input) {
+    const { value } = input;
+    if (!input.hasAttribute("data-initial")) input.setAttribute("data-initial", value);
+    if (input.type === "hidden" || input.hasAttribute("data-validate-proxy")) return false;
+    input.type = "hidden";
+    input.value = value;
+    return true;
+  }
+
+  const READONLY = "[data-datepicker-readonly], [data-monthpicker-readonly], [data-timepicker-readonly]";
+  const blocked = (root, trigger) => !!trigger?.disabled || root.matches(READONLY);
+
+  function left(root, event) {
+    const to = event.relatedTarget;
+    if (to ? root.contains(to) : globalThis.uiPointer.pressedIn(root)) return "";
+    return to && !to.contains(root) ? "on" : "away";
+  }
+
+  function movedOn(selector, run) {
+    document.addEventListener("focusout", (event) => {
+      const root = event.target.closest?.(selector);
+      if (root && left(root, event) === "on") run(root, event);
+    });
+  }
+
+  function clearable(selector, { button, clear, off, focus }) {
+    const stopped = (x, root) => x.disabled || !!off?.(root);
+    document.addEventListener("click", (event) => {
+      const x = event.target.closest?.(button);
+      const root = x?.closest(selector);
+      if (!root || stopped(x, root)) return;
+      clear(root);
+      focus?.(root)?.focus({ preventScroll: true });
+    });
+    return (root, filled) => {
+      const x = root.querySelector(button);
+      if (x) x.hidden = !filled || stopped(x, root);
+    };
+  }
+
+  const TRIGGER = "[data-datepicker-trigger], [data-monthpicker-trigger], [data-color-picker-trigger]";
+  // Registered before any picker's own listener, which then finds the key handled.
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const from = event.target instanceof Element ? event.target : null;
+    if (event.altKey && event.key === "ArrowUp") {
+      const root = from?.closest(`[${OPEN}]`);
+      const o = placed.get(root);
+      if (!o?.close) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      o.close("escape");
+      const now = document.activeElement;
+      if (!now || now === document.body || o.panel.contains(now)) globalThis.uiFocus.to(o.trigger);
+      return;
+    }
+    if (event.key !== "ArrowDown") return;
+    const trigger = from?.closest(TRIGGER);
+    if (!trigger || trigger.disabled || trigger.getAttribute("aria-expanded") === "true") return;
+    if (!event.altKey && !trigger.matches("[data-color-picker-trigger]")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    trigger.click();
+  });
+
   globalThis.uiPicker = {
     open,
     close,
     place: (root, o) => place(root, o ?? placed.get(root) ?? {}),
     isOpen: (root) => !!root?.hasAttribute(OPEN),
     step,
+    clearable,
+    left,
+    movedOn,
+    blocked,
+    keep,
   };
 })();

@@ -14,6 +14,7 @@ export type ResendLabels = {
 export const RESEND_LABELS: ResendLabels = { wait: "Send again in {s}s" };
 
 export type ResendProps = {
+  /** The button's id. */
   id?: string;
   /** What it does once the wait is over: "Send a new code". */
   label: string;
@@ -35,15 +36,20 @@ export type ResendProps = {
   action?: string;
   /** With `action`: the region the reply replaces (`data-target`) and how (`data-swap`). */
   target?: string;
+  /**
+   * With `action`: how the reply goes into `target` (`data-swap`). Without it
+   * the reply replaces the target's contents.
+   */
   swap?: "outer" | "append" | "prepend";
   /** Count down from the first render (the code was just sent). `false` starts ready. @default true */
   waiting?: boolean;
-  /** @default "ghost" */
+  /** The button's look. @default "ghost" */
   variant?: ButtonVariant;
-  /** @default "sm" */
+  /** The button's size. @default "sm" */
   size?: ButtonSize;
   /** Built-in text; see `ResendLabels`. */
   labels?: Partial<ResendLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

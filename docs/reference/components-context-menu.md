@@ -20,21 +20,23 @@ carrying `data-context-menu="#<id>"` (context-menu.js). It is placed at
 the pointer, flips to stay on screen, walks its items with the arrow
 keys, Home / End and type-ahead (→ / ← for a submenu), and closes on a pick, Escape, an outside click, a scroll or a
 resize — focus returns to the element it opened on. Rendered hidden;
-without the script the browser's own context menu stays.
+without the script the browser's own context menu stays. `context-menu:open`
+and `context-menu:close` (`detail.trigger`: the element it opened on) bubble
+from it.
 
 ## Types
 
 ### `ContextMenuProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: triggers point at it with `data-context-menu="#<id>"`. |
-| `content` | `Html` |  | The items — a `Menu({ items, menu: true })`, or any list of `.menu__link` links and buttons. |
-| `items` | `MenuItem[]` |  | The items in the kit's shared model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints — see `MenuItem`). Wins over `content`. |
-| `csrfToken` | `string` |  | `view.csrfToken`, for `items` that `post`. |
-| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
-| `ariaLabel` | `string` |  | Accessible name of the menu. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: triggers point at it with `data-context-menu="#<id>"`. |
+| `content` | `Html` |  |  | The items — a `Menu({ items, menu: true })`, or any list of `.menu__link` links and buttons. |
+| `items` | `MenuItem[]` |  |  | The items in the kit's shared model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints — see `MenuItem`). Wins over `content`. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for `items` that `post`. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `ariaLabel` | `string` |  |  | Accessible name of the menu. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -106,6 +108,13 @@ Classes defined by `components/context-menu/context-menu.css` — structural, to
 
 ## Behaviour
 
-`components/context-menu/context-menu.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/context-menu/context-menu.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-context-menu`, `data-context-menu-panel`, `data-side`, `data-toggle`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `context-menu:close` |  | `trigger` | on the menu when it closes, as its exit animation starts |
+| `context-menu:open` |  | `trigger` | on the menu when it opens; `trigger` is the element it opened on |

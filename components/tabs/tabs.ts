@@ -1,7 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import { Count } from "../badge/badge.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
+import { badgeOf, type BadgeTone, Count } from "../badge/badge.ts";
 
 /**
  * Where the tab list sits. `"vertical"` puts it beside the panels from
@@ -30,19 +32,21 @@ export type TabsSize = "sm" | "md" | "lg";
 
 /** What a tab (in `Tabs`) and a tab link (in `TabLinks`) can carry beside its label. */
 type TabExtras = {
-  /** Before the label. */
-  icon?: Html;
+  /** Before the label: a kit icon by name, or markup. */
+  icon?: IconSlot;
   /** A number after the label: plain, or markup (a compact figure). */
   count?: number | string | Html;
   /** The exact figure as a tooltip when `count` is rounded. */
   countTitle?: string;
-  /** After the label: a plan or status `Badge`. */
-  badge?: Html;
+  /** After the label, a plan or a status: a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. */
+  badge?: string | number | Html;
+  /** The tone of a text or number `badge`; an `Html` one keeps its own. @default "neutral" */
+  badgeTone?: BadgeTone;
 };
 
 /** Icon, label, count and badge, in that order: one markup for both strips. */
 const tabContent = (item: TabExtras & { label: string | Html }): Html =>
-  html`${item.icon ? html`<span class="tabs__icon">${item.icon}</span>` : ""}${item.label}${
+  html`${item.icon ? html`<span class="tabs__icon">${iconOf(item.icon, 16)}</span>` : ""}${item.label}${
     item.count === undefined ? "" : html`
       ${Count({
         value: typeof item.count === "number" ? String(item.count) : item.count,
@@ -50,7 +54,7 @@ const tabContent = (item: TabExtras & { label: string | Html }): Html =>
         attrs: { class: "tabs__count" },
       })}
     `
-  }${item.badge ?? ""}`;
+  }${badgeOf(item.badge, item.badgeTone)}`;
 
 export type TabItem = TabExtras & {
   /** Page-unique: becomes `tab-<id>` / `panel-<id>`, and the `#tab-<id>`
@@ -74,13 +78,13 @@ export type TabsProps = {
   items: TabItem[];
   /** The selected tab's id. @default the first tab that is not disabled */
   active?: string;
-  /** @default "horizontal" */
+  /** Where the strip sits, see {@link TabsOrientation}. @default "horizontal" */
   orientation?: TabsOrientation;
-  /** @default "underline" */
+  /** How the selected tab is marked, see {@link TabsVariant}. @default "underline" */
   variant?: TabsVariant;
-  /** @default "glide" */
+  /** How the mark moves to a newly selected tab, see {@link TabsIndicator}. @default "glide" */
   indicator?: TabsIndicator;
-  /** @default "md" */
+  /** The strip's size, see {@link TabsSize}. @default "md" */
   size?: TabsSize;
   /** The tab list's accessible name, when no heading beside it names it. */
   ariaLabel?: string;
@@ -171,17 +175,11 @@ export type TabLink = TabExtras & {
   /** The page this tab is. */
   href: string;
   /** The page being shown. */
-  current?: boolean;
+  active?: boolean;
   /** Extra attributes on the link (`data-action` + `data-target` + `data-push` for a swap). */
   attrs?: Attrs;
 };
 
-/**
- * Tabs that are pages: the same strip, but each tab is a link to its own
- * URL and the content is whatever that page renders below — no panels,
- * no script. The current one carries `aria-current="page"`. Use `Tabs`
- * when the panels are all on this page.
- */
 /** The words a `TabLinks` prints of its own. */
 export type TabLinksLabels = {
   /** The `<nav>`'s accessible name when `ariaLabel` gives none. @default "Sections" */
@@ -203,11 +201,11 @@ export type TabLinksProps = {
    * page); below that they are the horizontal strip. @default "horizontal"
    */
   orientation?: TabsOrientation;
-  /** @default "underline" */
+  /** How the selected tab is marked, see {@link TabsVariant}. @default "underline" */
   variant?: TabsVariant;
-  /** @default "glide" */
+  /** How the mark moves to a newly selected tab, see {@link TabsIndicator}. @default "glide" */
   indicator?: TabsIndicator;
-  /** @default "md" */
+  /** The strip's size, see {@link TabsSize}. @default "md" */
   size?: TabsSize;
   /** Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). */
   listAttrs?: Attrs;
@@ -219,8 +217,9 @@ export type TabLinksProps = {
 
 /**
  * Tabs that are pages: a `<nav>` of links in the tab strip's look, the
- * current one `aria-current="page"`. Needs no script; with it the
- * indicator glides and a long strip scrolls to the current link.
+ * current one `aria-current="page"`, the content whatever each page renders
+ * below. Use `Tabs` when the panels are all on this page. Needs no script;
+ * with it the indicator glides and a long strip scrolls to the current link.
  */
 export function TabLinks(props: TabLinksProps): Html {
   const l = resolveLabels(TAB_LINKS_LABELS, props.labels);
@@ -228,7 +227,7 @@ export function TabLinks(props: TabLinksProps): Html {
     html`<a${
       classAttrs(
         "tabs__tab",
-        mergeAttrs(item.attrs, { href: item.href, "aria-current": item.current ? "page" : undefined }),
+        mergeAttrs(item.attrs, { href: item.href, "aria-current": item.active ? "page" : undefined }),
       )
     }>${tabContent(item)}</a>`
   );

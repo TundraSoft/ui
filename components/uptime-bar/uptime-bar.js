@@ -2,10 +2,10 @@
  * UptimeBar ([data-uptime]):
  * - Detail: hovering or focusing a bar writes its `data-uptime-text` into
  *   the `[data-uptime-detail]` line (aria-hidden: the bar's own sr-only
- *   label is what a screen reader reads); leaving puts `data-uptime-idle`
- *   back. In tip mode the bars carry `data-tip` and tooltip.js shows it.
- * - Keyboard: the bars are one Tab stop (roving tabindex); ←/→ step,
- *   Home/End jump, skipping bars a phone hides.
+ *   label is what a screen reader reads); leaving goes back to the
+ *   focused day, or puts `data-uptime-idle` back. In tip mode the bars carry `data-tip` and tooltip.js shows it.
+ * - Keyboard: the bars are one Tab stop (roving tabindex); ←/→ step
+ *   (the way the page reads), Home/End jump, skipping bars a phone hides.
  * - Entrance: a list that is not yet on screen gets `.uptime--rise` and
  *   each bar its index as --i (CSSOM); `.is-in` when it comes into view
  *   plays the rise and the incident rings, once. One already on screen at
@@ -29,7 +29,7 @@
       if (day) say(day);
     });
     list.addEventListener("pointerleave", () => {
-      if (!list.contains(document.activeElement)) say(null);
+      say(list.contains(document.activeElement) ? document.activeElement.closest(".uptime__day") : null);
     });
     list.addEventListener("focusin", (event) => say(event.target.closest(".uptime__day")));
     list.addEventListener("focusout", (event) => {
@@ -38,12 +38,9 @@
 
     list.addEventListener("keydown", (event) => {
       const all = days().filter(shown);
-      const at = all.indexOf(event.target);
-      if (at < 0) return;
-      const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: all.length - 1 }[event.key];
-      if (next === undefined) return;
+      const to = globalThis.uiKeys.move(event, all, { axis: "x", within: list, wrap: false });
+      if (!to) return;
       event.preventDefault();
-      const to = all[Math.max(0, Math.min(all.length - 1, next))];
       for (const day of days()) day.tabIndex = day === to ? 0 : -1;
       to.focus();
     });

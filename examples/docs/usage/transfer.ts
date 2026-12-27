@@ -29,7 +29,6 @@ export const usage: Record<string, UsageExample[]> = {
         Transfer({
           id: "regions",
           name: "regions",
-          size: "sm",
           searchable: false,
           required: true,
           requiredMessage: "Pick at least one region.",

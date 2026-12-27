@@ -7,7 +7,7 @@
  * The <output> text is server-rendered (possibly via a `format()` the
  * browser cannot run), so it is only rewritten on user input — using
  * `data-slider-labels` for stepped sliders or `data-slider-unit` for
- * counted ones.
+ * counted ones. The same words are the input's `aria-valuetext`.
  *
  * A range slider (`data-slider-range`) is two native inputs over one
  * track, `[data-slider-from]` and `[data-slider-to]`. The browser moves
@@ -16,6 +16,9 @@
  * cross, writes both values into the output (`data-label-range`), and
  * moves the nearer thumb to a press on the track. Every change a person
  * makes is announced as `slider:change` on the root.
+ *
+ * @event slider:change { value, valueEnd }: on the root as the value moves;
+ *   `valueEnd` is there for a range only
  */
 (() => {
   const RANGE = "[data-slider-range]";
@@ -37,29 +40,6 @@
     const pct = max === min ? 0 : ((Number(input.value) - min) / (max - min)) * 100;
     root.style.setProperty("--slider-pct", `${pct.toFixed(2)}%`);
     return root;
-  }
-
-  function label(root, input) {
-    const out = root.querySelector("[data-slider-output]");
-    if (!out) return;
-    const value = Number(input.value);
-    const labels = root.getAttribute("data-slider-labels");
-    if (labels) {
-      const step = Number(input.step || 1);
-      const i = Math.round((value - Number(input.min || 0)) / step);
-      let parsed = [];
-      try {
-        parsed = JSON.parse(labels);
-      } catch { /* malformed — fall through to the number */ }
-      out.textContent = parsed[i] ?? input.value;
-      root.querySelectorAll(".slider__scale-item").forEach((el, n) => {
-        el.classList.toggle("slider__scale-item--active", n === i);
-      });
-      return;
-    }
-    const unit = root.getAttribute("data-slider-unit");
-    const one = root.getAttribute("data-slider-unit-one") || unit;
-    out.textContent = unit ? `${input.value} ${value === 1 ? one : unit}` : input.value;
   }
 
   function announce(root, detail) {
@@ -133,20 +113,34 @@
     return { text: `${input.value} ${value === 1 ? one : unit}`, spoken: true };
   }
 
+  /** Say a value in the readout's words, or leave a bare number to the browser. */
+  function speak(input, word) {
+    // A server `format()` cannot run here: the words come from the scale
+    // or the unit, and without either the number speaks for itself.
+    if (word.spoken) input.setAttribute("aria-valuetext", word.text);
+    else input.removeAttribute("aria-valuetext");
+  }
+
+  /** The readout, the spoken value and the lit scale label of a slider with one thumb. */
+  function label(root, input) {
+    const word = wording(root, input);
+    speak(input, word);
+    const out = root.querySelector("[data-slider-output]");
+    if (out) out.textContent = word.text;
+    root.querySelectorAll(".slider__scale-item").forEach((el, n) => {
+      el.classList.toggle("slider__scale-item--active", n === word.index);
+    });
+  }
+
   function labelRange(root) {
     const pair = thumbs(root);
     if (!pair) return;
     const words = pair.map((input) => wording(root, input));
-    pair.forEach((input, i) => {
-      // A server `format()` cannot run here: the words come from the scale
-      // or the unit, and without either the number speaks for itself.
-      if (words[i].spoken) input.setAttribute("aria-valuetext", words[i].text);
-      else input.removeAttribute("aria-valuetext");
-    });
+    pair.forEach((input, i) => speak(input, words[i]));
     const out = root.querySelector("[data-slider-output]");
     if (out) {
       const shape = root.getAttribute("data-label-range") || "{from} – {to}";
-      out.textContent = shape.replace("{from}", () => words[0].text).replace("{to}", () => words[1].text);
+      out.textContent = globalThis.uiFormat.fill(shape, { from: words[0].text, to: words[1].text });
     }
     const active = words.map((word) => word.index);
     root.querySelectorAll(".slider__scale-item").forEach((el, n) => {

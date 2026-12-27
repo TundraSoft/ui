@@ -5,9 +5,13 @@
   flex-direction: column;
   justify-content: center;
   max-width: 40rem;
-  min-height: calc(100vh - var(--scroll-padding-top));
+  min-height: calc(100vh - var(--layout-header-room, var(--scroll-padding-top)));
   margin-inline: auto;
   padding: var(--space-16) var(--space-4);
+
+  @supports (height: 100svh) {
+    min-height: calc(100svh - var(--layout-header-room, var(--scroll-padding-top)));
+  }
 }
 
 .error-page__meta {
@@ -30,7 +34,7 @@
 .error-page__details th,
 .error-page__details td {
   padding: var(--space-1) var(--space-3);
-  text-align: left;
+  text-align: start;
   border-bottom: var(--border-width) solid var(--color-border);
 }
 

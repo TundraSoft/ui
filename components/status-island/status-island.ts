@@ -21,15 +21,15 @@ export type StatusIslandLabels = {
 export const STATUS_ISLAND_LABELS: StatusIslandLabels = { expand: "Show details", collapse: "Hide details" };
 
 export type StatusIslandProps = {
-  /** @default "status-island" */
+  /** The island's id; its line is `<id>-text` and its detail `<id>-detail`. @default "status-island" */
   id?: string;
-  /** @default "idle" */
+  /** The state it renders in, see {@link StatusIslandState}; `idle` renders it hidden. @default "idle" */
   state?: StatusIslandState;
   /** The one line: "Uploading 3 files", "Published". */
   text?: string | Html;
   /** More, shown when the island is opened (a list of files, a link). */
   detail?: Html;
-  /** @default "top" */
+  /** Floats it at the top or the bottom middle of the screen. @default "top" */
   position?: StatusIslandPosition;
   /**
    * Follow a live channel: a `rapid:push` on it whose data carries
@@ -38,6 +38,7 @@ export type StatusIslandProps = {
   channel?: string;
   /** Built-in text; see `StatusIslandLabels`. */
   labels?: Partial<StatusIslandLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -56,7 +57,7 @@ const ICONS = html`
  * pops, from one state to the next: it widens for a longer line, its icon
  * turns from a spinner into a tick, and with `detail` it opens into a
  * card. A page renders one; the server sets its state with a swap of the
- * whole island, a `channel` push, or `uiIsland.show(el, { state, text })`
+ * whole island, a `channel` push, or `uiStatusIsland.show(el, { state, text })`
  * from a script. `idle` hides it.
  *
  * It speaks through `uiLive.announce` rather than being a live region
@@ -87,7 +88,7 @@ export function StatusIsland(props: StatusIslandProps = {}): Html {
         "status-island",
         attrs,
         props.position === "bottom" && "status-island--bottom",
-      )}><div class="status-island__bar"><span class="status-island__icon" aria-hidden="true">${ICONS}</span><span class="status-island__text" data-island-text>${props
+      )}><div class="status-island__bar"><span class="status-island__icon" aria-hidden="true">${ICONS}</span><span class="status-island__text" id="${id}-text" data-island-text>${props
         .text ??
         ""}</span><button type="button" class="status-island__toggle" data-island-toggle aria-expanded="false" aria-controls="${id}-detail" aria-label="${l
         .expand}"${props.detail ? "" : html`
@@ -95,6 +96,6 @@ export function StatusIsland(props: StatusIslandProps = {}): Html {
       `}>${Icon("chevronDown", {
         size: 14,
       })}</button></div><div class="status-island__detail" id="${id}-detail" data-island-detail hidden>${props.detail ??
-        ""}</div><span class="status-island__progress" aria-hidden="true"></span></div>
+        ""}</div><span class="status-island__progress" role="progressbar" aria-labelledby="${id}-text" aria-valuemin="0" aria-valuemax="100" hidden></span></div>
   `;
 }

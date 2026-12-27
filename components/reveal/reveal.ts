@@ -19,19 +19,23 @@ export type RevealDelay = "0" | "1" | "2" | "3";
 export type RevealTag = "div" | "section" | "li" | "span";
 
 export type RevealProps = {
+  /** What arrives. */
   content: Html;
-  /** @default "rise" */
+  /** How it arrives (see {@link RevealEffect}). @default "rise" */
   effect?: RevealEffect;
   /** Where a `clip` reveal uncovers from; ignored by the other effects. @default "bottom" */
   from?: RevealFrom;
-  /** @default "0" */
+  /**
+   * How long it waits after it comes into view, in steps of 80 ms. Inside a
+   * staggered group its place in the group decides instead. @default "0"
+   */
   delay?: RevealDelay;
   /**
    * Reveal once and stay (default). `false` hides it again when it
    * scrolls out, so it replays on the way back.
    */
   once?: boolean;
-  /** @default "div" */
+  /** The element it renders as. @default "div" */
   tag?: RevealTag;
   /**
    * Start the block transparent until it is in view. Off by default, so
@@ -41,6 +45,7 @@ export type RevealProps = {
    * they do.) @default false
    */
   hide?: boolean;
+  /** Extra attributes on the element; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -75,7 +80,7 @@ export function Reveal(props: RevealProps): Html {
 export type RevealGroupProps = {
   /** Each item becomes its own `Reveal`. */
   items: Html[];
-  /** @default "rise" */
+  /** How each item arrives. @default "rise" */
   effect?: RevealEffect;
   /** Where each item of a `clip` group uncovers from. @default "bottom" */
   from?: RevealFrom;
@@ -85,11 +90,16 @@ export type RevealGroupProps = {
    * @default true
    */
   stagger?: boolean;
+  /**
+   * Reveals each item once and keeps it; `false` hides it again when it scrolls
+   * out, so it replays. @default true
+   */
   once?: boolean;
   /** Each item starts transparent (see `RevealProps.hide`). @default false */
   hide?: boolean;
   /** The group element. @default "div" */
   tag?: "div" | "ul";
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -120,16 +130,18 @@ const PARALLAX_FACTOR: Record<ParallaxSpeed, string> = { slow: "0.1", medium: "0
 export type ParallaxDirection = "both" | "down";
 
 export type ParallaxProps = {
+  /** What drifts. */
   content: Html;
-  /** @default "medium" */
+  /** How far it drifts against the scroll (see {@link ParallaxSpeed}). @default "medium" */
   speed?: ParallaxSpeed;
   /**
    * The narrowest viewport, in px, the block drifts at; below it it rests
    * (a picture that sits beside text only from 992px, say).
    */
   minWidth?: number;
-  /** @default "both" */
+  /** Which way it may drift (see {@link ParallaxDirection}). @default "both" */
   direction?: ParallaxDirection;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -160,6 +172,7 @@ export type LazySectionProps = {
   placeholder: Html;
   /** How far ahead of the viewport to fetch. @default "200px 0px" */
   rootMargin?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -186,8 +199,9 @@ export function LazySection(props: LazySectionProps): Html {
 export type ScrollProgressPosition = "top" | "bottom";
 
 export type ScrollProgressProps = {
+  /** The bar's id. */
   id?: string;
-  /** @default "top" */
+  /** Which edge of the screen the bar sits on. @default "top" */
   position?: ScrollProgressPosition;
   /**
    * A selector for the element whose reading the bar tracks — an article.
@@ -195,6 +209,7 @@ export type ScrollProgressProps = {
    * scroll-driven animations draws it with no script at all.
    */
   target?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -238,20 +253,40 @@ export type CountUpProps = {
   value: number;
   /** Where the count starts. @default 0 */
   from?: number;
-  /** @default "base" */
+  /**
+   * How long the count runs once the number is first seen: `fast` 0.6 s, `base`
+   * 1.2 s, `slow` 2 s. @default "base"
+   */
   duration?: CountUpDuration;
-  /** @default "number" */
+  /** How the number is written (see {@link CountUpFormat}). @default "number" */
   format?: CountUpFormat;
-  /** `Intl` locale for grouping and currency; the page's `lang` when unset. */
+  /**
+   * `Intl` locale for grouping and currency, in the markup and (as
+   * `data-count-locale`) while it counts. @default "en"
+   */
   locale?: string;
-  /** Decimal places; inferred from the value when unset. */
+  /**
+   * Decimal places. Unset, the figure shows the ones it has, two at most:
+   * 4.8 as "4.8", a percent of 0.42 as "42%", and money that is not whole
+   * with its cents.
+   */
   decimals?: number;
-  /** @default "span" */
+  /** The element it renders as. @default "span" */
   tag?: CountUpTag;
+  /** Extra attributes on the element; a `class` merges. */
   attrs?: Attrs;
 };
 
 const COUNT_MS: Record<CountUpDuration, string> = { fast: "600", base: "1200", slow: "2000" };
+
+/** The decimal places a figure shows when `decimals` is unset. */
+function decimalsOf(value: number, format: CountUpFormat): number {
+  if (format === "integer") return 0;
+  const style = typeof format === "object" ? format.intl?.style : format.split(":")[0];
+  const shown = Number((style === "percent" ? value * 100 : value).toFixed(2));
+  if (Number.isInteger(shown)) return 0;
+  return style === "currency" || !Number.isInteger(Number((shown * 10).toFixed(2))) ? 2 : 1;
+}
 
 /** `Intl.NumberFormat` options for a format (reveal.js builds the same). */
 function intlOptions(format: CountUpFormat, decimals: number): Intl.NumberFormatOptions {
@@ -293,17 +328,18 @@ function intlOptions(format: CountUpFormat, decimals: number): Intl.NumberFormat
  */
 export function CountUp(props: CountUpProps): Html {
   const format = props.format ?? "number";
-  const decimals = props.decimals ?? (format === "integer" || Number.isInteger(props.value) ? 0 : 2);
+  const decimals = props.decimals ?? decimalsOf(props.value, format);
   const affix = typeof format === "object" ? format : undefined;
+  const locale = props.locale ?? "en";
   const text = `${affix?.prefix ?? ""}${
-    new Intl.NumberFormat(props.locale ?? "en", intlOptions(format, decimals)).format(props.value)
+    new Intl.NumberFormat(locale, intlOptions(format, decimals)).format(props.value)
   }${affix?.suffix ?? ""}`;
   const attrs = mergeAttrs(props.attrs, {
     "data-count-up": String(props.value),
     "data-count-from": props.from === undefined ? undefined : String(props.from),
     "data-count-duration": COUNT_MS[props.duration ?? "base"],
     "data-count-format": format === "number" ? undefined : typeof format === "object" ? JSON.stringify(format) : format,
-    "data-count-locale": props.locale,
+    "data-count-locale": locale,
     "data-count-decimals": String(decimals),
   });
   switch (props.tag) {
@@ -351,18 +387,14 @@ export const SCROLL_STEPS_LABELS: ScrollStepsLabels = { name: "Steps" };
 export type ScrollStepsProps = {
   /** Required: the step ids derive from it. */
   id: string;
+  /** The steps, in reading order; the first is current to begin with. */
   steps: ScrollStep[];
-  /** @default "md" */
+  /** How tall each step's scroll band is from 768px: 60, 80 or 100 vh for `sm`, `md`, `lg`. @default "md" */
   height?: ScrollStepsHeight;
   /** Which side the stage sits on at ≥ 768. @default "end" */
   stage?: "start" | "end";
   /** Accessible name of the step list. @default `labels.name` ("Steps") */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text; see `ScrollStepsLabels`. */
   labels?: Partial<ScrollStepsLabels>;
   /**
@@ -372,6 +404,7 @@ export type ScrollStepsProps = {
   dim?: boolean;
   /** How the stage changes picture. See {@link ScrollStepsTransition}. @default "crossfade" */
   transition?: ScrollStepsTransition;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -432,7 +465,7 @@ function withIdPrefix(media: Html, prefix: string): Html {
  * focus inside a picture moves to the new picture as the step changes.
  */
 export function ScrollSteps(props: ScrollStepsProps): Html {
-  const l = resolveLabels(SCROLL_STEPS_LABELS, props.labels, { name: props.ariaLabel ?? props.label });
+  const l = resolveLabels(SCROLL_STEPS_LABELS, props.labels, { name: props.ariaLabel });
   const attrs = mergeAttrs(props.attrs, { id: props.id, "data-scroll-steps": "" });
   const cls = cx(
     "scroll-steps",

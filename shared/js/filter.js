@@ -43,6 +43,9 @@
  * the scope's `data-label-results-one` / `data-label-results-other`
  * (`{n}` is the count); English is only the fallback for hand-written
  * markup.
+ *
+ * @event filter:applied { visible, total }: on the scope after its items were
+ *   filtered
  */
 (() => {
   // The item's text with element boundaries kept as line breaks, so
@@ -75,7 +78,10 @@
         !row.closest("[data-filter-follow]") && !row.hasAttribute("data-filter-skip")
       );
     }
-    return [...scope.querySelectorAll("[data-filter-item]")];
+    // An item inside another (a marked card in a CardGrid's marked cell) is part of that one.
+    return [...scope.querySelectorAll("[data-filter-item]")].filter((el) =>
+      !el.parentElement.closest("[data-filter-item]")
+    );
   }
 
   /** Radios and checkboxes count only while checked; an empty value filters nothing. */
@@ -118,10 +124,9 @@
           ? empty.textContent.trim()
           : visible === 1
           ? scope.getAttribute("data-label-results-one") || "1 result"
-          : (scope.getAttribute("data-label-results-other") || "{n} results").replace(
-            "{n}",
-            () => visible.toLocaleString("en-US"),
-          );
+          : globalThis.uiFormat.fill(scope.getAttribute("data-label-results-other") || "{n} results", {
+            n: visible.toLocaleString("en-US"),
+          });
         globalThis.uiLive.announce(words);
       }, 500),
     );

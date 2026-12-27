@@ -15,12 +15,19 @@ CommandList(props: CommandListProps): Html
 ```
 
 The result list alone — what a route returns for a swap of `#<id>-list`.
+A fragment of rows without an element of its own, so it takes no `attrs`:
+`CommandItem.attrs` reach a row, `Command({ attrs })` the root.
 
 ### `Command`
 
 ```ts
 Command(props: CommandProps): Html
 ```
+
+The command palette: a search field over a list of links and commands.
+Floating (⌘K, Ctrl+K or `[data-command-open]` opens it; the page behind
+is inert and does not scroll while it is open) or `inline` in the page.
+Filtered in the browser, or by the server with `action`.
 
 ## Types
 
@@ -31,59 +38,60 @@ One result of the palette: a link (`href`) or a command — a button whose
 `data-action` + `data-target`, `data-confirm`), or that the app runs on
 the cancelable `command:run` event.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes |  |
-| `group` | `string` |  |  |
-| `href` | `string` |  |  |
-| `icon` | `IconName | Html` |  | A kit icon name, or your own `Html`. @default `chevronRight` |
-| `badge` | `string` |  | Two-letter badge instead of an icon — used for record results. |
-| `meta` | `string` |  |  |
-| `shortcut` | `string` |  | A keyboard shortcut (`"⌘+N"`, `"g p"`): drawn as `ShortcutKeys` and bound through `shortcutAttrs({ activate: true, whenHidden: true })`, so typing it runs the command with the palette closed, and the page's `?` dialog lists it (under `group`). |
-| `keywords` | `string[]` |  | Other words the client-side filter matches on ("theme", "night" for "Toggle dark mode"). |
-| `value` | `string` |  | In `command:run`'s `detail.value`. @default the label |
-| `attrs` | `Attrs` |  | Extra attributes on the option; its own (`id`, `role`, `href`) win, `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes |  | The result's text, which the browser-side filter matches along with `keywords`. |
+| `group` | `string` |  |  | A heading shown above the item; consecutive items with the same `group` share one. |
+| `href` | `string` |  |  | Makes the item a link to this URL; without it the item is a button. |
+| `icon` | `IconSlot` |  | `chevronRight` | A kit icon name, or your own `Html`. |
+| `mark` | `string` |  |  | A two-letter mark drawn where the icon would be ("AK"), for record results. |
+| `meta` | `string` |  |  | Small text shown after the label. |
+| `shortcut` | `string` |  |  | A keyboard shortcut (`"mod+N"`, `"g p"`): drawn as `ShortcutKeys` and bound through `shortcutAttrs({ activate: true, whenHidden: true })`, so typing it runs the command with the palette closed, and the page's `?` dialog lists it (under `group`). |
+| `keywords` | `string[]` |  |  | Other words the client-side filter matches on ("theme", "night" for "Toggle dark mode"). |
+| `value` | `string` |  | the label | In `command:run`'s `detail.value`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the option; its own (`id`, `role`, `href`) win, `class` merges. |
 
 ### `CommandLabels`
 
 The words a `Command` palette prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | yes | Accessible name of the floating palette's dialog, when `ariaLabel` gives none. @default "Command palette" |
-| `input` | `string` | yes | Accessible name of the search input. @default "Run a command" |
-| `placeholder` | `string` | yes | Placeholder of the search input. @default "Search commands" |
-| `dismiss` | `string` | yes | The key cap on the dismiss button. @default "esc" |
-| `close` | `string` | yes | Accessible name of the dismiss button (an × on a touch screen). @default "Close" |
-| `open` | `string` | yes | The `?` dialog's entry for the ⌘K / Ctrl+K shortcut that opens a floating palette. @default "Open the command palette" |
-| `move` | `string` | yes | Footer hint after the arrows. @default "move" |
-| `run` | `string` | yes | Footer hint after the return sign. @default "run" |
-| `empty` | `string` | yes | Shown when nothing matches. @default "Nothing matches that." |
-| `resultsOne` | `string` | yes | The footer's count for exactly one result; `{n}` is the number. @default "{n} result" |
-| `resultsOther` | `string` | yes | The footer's count otherwise. @default "{n} results" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `label` | `string` | yes | `"Command palette"` | Accessible name of the floating palette's dialog, when `ariaLabel` gives none. |
+| `input` | `string` | yes | `"Run a command"` | Accessible name of the search input. |
+| `placeholder` | `string` | yes | `"Search commands"` | Placeholder of the search input. |
+| `dismiss` | `string` | yes | `"esc"` | The key cap on the dismiss button. |
+| `close` | `string` | yes | `"Close"` | Accessible name of the dismiss button (an × on a touch screen). |
+| `open` | `string` | yes | `"Open the command palette"` | The `?` dialog's entry for the ⌘K / Ctrl+K shortcut that opens a floating palette. |
+| `move` | `string` | yes | `"move"` | Footer hint after the arrows. |
+| `run` | `string` | yes | `"run"` | Footer hint after the return sign. |
+| `empty` | `string` | yes | `"No matches."` | Shown when nothing matches. |
+| `resultsOne` | `string` | yes | `"{n} result"` | The footer's count for exactly one result; `{n}` is the number. |
+| `resultsOther` | `string` | yes | `"{n} results"` | The footer's count otherwise. |
 
 ### `CommandProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the result list is the swap target. |
-| `query` | `string` |  |  |
-| `items` | `CommandItem[]` | yes |  |
-| `action` | `string` |  | URL that returns a fresh `CommandList(...)` fragment for `?q=<text>`; command.js debounces `input` and swaps it in via `window.rapid.swap()`. Without it the rendered items are filtered client-side. |
-| `open` | `boolean` |  |  |
-| `inline` | `boolean` |  | Renders in normal flow instead of over an overlay. |
-| `ariaLabel` | `string` |  | Accessible name of the floating palette dialog. @default `labels.label`, "Command palette" |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CommandLabels}). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the result list is the swap target. |
+| `query` | `string` |  |  | The text the search field starts with; its first match in each label is marked, and the items are not filtered by it. |
+| `items` | `CommandItem[]` | yes |  | The results, in the order shown. |
+| `action` | `string` |  |  | URL that returns a fresh `CommandList(...)` fragment for `?q=<text>`; command.js debounces `input` and swaps it in via `window.rapid.swap()`. Without it the rendered items are filtered client-side. |
+| `open` | `boolean` |  |  | Renders the floating palette open; without it the palette is `hidden` until something opens it. An `inline` one always shows. |
+| `inline` | `boolean` |  |  | Renders in normal flow instead of over an overlay. |
+| `ariaLabel` | `string` |  | `labels.label`, "Command palette" | Accessible name of the floating palette dialog. |
+| `labels` | `Partial<CommandLabels>` |  |  | Built-in text, any subset replaced (see [`CommandLabels`](#commandlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; its own (`id`, `data-command`) win, `class` merges. |
 
 ### `CommandListProps`
 
 ```ts
-type CommandListProps = Pick
+type CommandListProps = Pick<CommandProps, "id" | "items" | "query" | "labels">
 ```
 
 ## Constants
 
-- `COMMAND_LABELS`: `CommandLabels` — English defaults of {@link CommandLabels}.
+- `COMMAND_LABELS`: `CommandLabels` — English defaults of [`CommandLabels`](#commandlabels).
 
 ## Usage
 
@@ -106,7 +114,7 @@ html`
     labels: { placeholder: "Jump to…" },
     items: [
       { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
-      { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
+      { label: "Contoso Ltd", group: "Clients", mark: "CL", href: "/clients/contoso" },
     ],
   })}
 `
@@ -114,11 +122,11 @@ html`
 
 ```html
 <button type="button" class="btn btn--outline btn--sm" data-command-open="#palette">Search</button>
-<div class="command" id="palette" data-command data-label-empty="Nothing matches that." data-label-results-one="{n} result" data-label-results-other="{n} results" hidden>
+<div class="command" id="palette" data-command="" data-label-results-one="{n} result" data-label-results-other="{n} results" hidden="">
   <div class="command__sheet" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="command__search">
       <span class="command__search-icon">
-        <svg width="17" height="17" width="2" …>…</svg>
+        <svg width="17" height="17" …>…</svg>
       </span>
       <input class="command__input" type="text" role="combobox" autocomplete="off" aria-label="Run a command" aria-controls="palette-list" aria-expanded="true" value="" placeholder="Jump to…" data-command-action="/fragments/commands" data-command-target="#palette-list">
       <button type="button" class="command__esc" data-command-dismiss aria-label="Close">
@@ -128,16 +136,16 @@ html`
           </span>
         </span>
         <span class="command__esc-icon" aria-hidden="true">
-          <svg width="16" height="16" width="2" …>…</svg>
+          <svg width="16" height="16" …>…</svg>
         </span>
       </button>
     </div>
-    <span hidden data-shortcut="⌘+K" data-shortcut-label="Open the command palette"></span>
+    <span hidden data-shortcut="mod+K" data-shortcut-label="Open the command palette"></span>
     <div class="command__list" id="palette-list" role="listbox">
       <div class="command__group" role="presentation">Actions</div>
-      <button class="command__item" id="palette-item-0" role="option" type="button" data-shortcut="N" data-shortcut-group="Actions" data-shortcut-label="New invoice" data-shortcut-activate="hidden" aria-keyshortcuts="N">
+      <button class="command__item" id="palette-item-0" role="option" tabindex="-1" type="button" data-shortcut="N" data-shortcut-group="Actions" data-shortcut-label="New invoice" data-shortcut-activate="hidden" aria-keyshortcuts="N">
         <span class="command__item-icon">
-          <svg width="16" height="16" width="2" …>…</svg>
+          <svg width="16" height="16" …>…</svg>
         </span>
         <span class="command__item-label">New invoice</span>
         <span class="command__shortcut">
@@ -147,10 +155,11 @@ html`
         </span>
       </button>
       <div class="command__group" role="presentation">Clients</div>
-      <a class="command__item" id="palette-item-1" role="option" href="/clients/contoso">
-        <span class="command__item-badge">CL</span>
+      <a class="command__item" id="palette-item-1" role="option" tabindex="-1" href="/clients/contoso">
+        <span class="command__item-mark">CL</span>
         <span class="command__item-label">Contoso Ltd</span>
       </a>
+      <div class="command__empty" role="option" aria-disabled="true" hidden="">No matches.</div>
     </div>
     <div class="command__footer">
       <span class="command__hint">&uarr;&darr; move</span>
@@ -167,30 +176,35 @@ html`
 CommandList({
   id: "palette",
   query: "con",
-  items: [{ label: "Contoso Ltd", badge: "CL", href: "/clients/contoso" }],
+  items: [{ label: "Contoso Ltd", mark: "CL", href: "/clients/contoso" }],
 })
 ```
 
 ```html
-<a class="command__item" id="palette-item-0" role="option" href="/clients/contoso">
-  <span class="command__item-badge">CL</span>
+<a class="command__item" id="palette-item-0" role="option" tabindex="-1" href="/clients/contoso">
+  <span class="command__item-mark">CL</span>
   <span class="command__item-label">
     <strong class="command__match">Con</strong>
     toso Ltd
   </span>
 </a>
+<div class="command__empty" role="option" aria-disabled="true" hidden="">No matches.</div>
 ```
 
 ## CSS hooks
 
 Classes defined by `components/command/command.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.command`, `.command--inline`, `.command__count`, `.command__empty`, `.command__esc`, `.command__esc-icon`, `.command__esc-key`, `.command__footer`, `.command__group`, `.command__hint`, `.command__input`, `.command__item`, `.command__item-badge`, `.command__item-icon`, `.command__item-label`, `.command__item-meta`, `.command__list`, `.command__match`, `.command__search`, `.command__search-icon`, `.command__sheet`, `.command__shortcut`, `.command__trigger`, `.hide-sm`, `.kbd__key`, `.kbd__plus`, `.shortcut-keys`
+`.command`, `.command--inline`, `.command__count`, `.command__empty`, `.command__esc`, `.command__esc-icon`, `.command__esc-key`, `.command__footer`, `.command__group`, `.command__hint`, `.command__input`, `.command__item`, `.command__item-icon`, `.command__item-label`, `.command__item-mark`, `.command__item-meta`, `.command__list`, `.command__match`, `.command__search`, `.command__search-icon`, `.command__sheet`, `.command__shortcut`, `.command__trigger`, `.hide-sm`, `.kbd__key`, `.kbd__plus`, `.shortcut-keys`
 
 ## Behaviour
 
-`components/command/command.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/command/command.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-command`, `data-command-action`, `data-command-dismiss`, `data-command-keywords`, `data-command-open`, `data-command-target`, `data-command-value`, `data-editor`, `data-label-empty`, `data-label-results-one`, `data-label-results-other`, `data-theme-toggle`.
+Attributes it reads or writes: `data-action`, `data-command`, `data-command-action`, `data-command-dismiss`, `data-command-keywords`, `data-command-open`, `data-command-target`, `data-command-value`, `data-editor`, `data-label-results-one`, `data-label-results-other`, `data-theme-toggle`, `data-toast-region`.
 
-Events: `command:run`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `command:run` | yes | `label`, `value`, `href` | on the picked item, before its link is followed and the palette closes |

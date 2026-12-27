@@ -22,8 +22,9 @@ free) by any element carrying `data-sheet-open="#<id>"`; closed by
 `dismissible` and `guard` narrow that). Slides in from `side` on a wide
 screen; below 768px it is always a bottom sheet with a drag handle,
 capped at 85% of the small viewport, scrolling inside, its footer clear
-of the home indicator. The header and footer stay put while the body
-scrolls. `sheet:open` (detail.opener) and `sheet:close` bubble from it.
+of the home indicator. Focus starts on a form's `autofocus` or first
+field, as in `Modal`. The header and footer stay put while the body
+scrolls. `sheet:open` (detail.trigger) and `sheet:close` bubble from it.
 
 ## Types
 
@@ -53,24 +54,24 @@ Panel width (height for a bottom sheet): sm 20rem, md 28rem, lg 40rem.
 
 ### `SheetProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: a trigger opens it by id (`data-sheet-open="#<id>"`). |
-| `title` | `string | Html` |  | Heading in the sticky header; omit for a bare panel and give `ariaLabel`. |
-| `body` | `string | Html` | yes | The scrolling content. |
-| `footer` | `string | Html` |  | Sticky row at the foot — the actions of a form in the sheet. |
-| `side` | `SheetSide` |  | Edge it slides in from. @default "end" |
-| `size` | `SheetSize` |  | Default: "md". |
-| `ariaLabel` | `string` |  | Accessible name when there is no visible title. |
-| `describedBy` | `string` |  | Ids (space-separated) of what describes the sheet (`aria-describedby`), read after its name. |
-| `headingLevel` | `DialogHeadingLevel` |  | The title's heading level. @default 2 |
-| `labels` | `Partial` |  | Built-in text; see `SheetLabels`. |
-| `open` | `boolean` |  | Open as soon as it is on the page — on load, and when a swap puts it there (sheet.js). Re-render a form's sheet with `open` after a failed submit so its errors are in front of the person. |
-| `closable` | `boolean` |  | `false`: a flow that must finish — no × in the header, and the backdrop and Escape do nothing either. Its own buttons (a footer's Cancel, `[data-sheet-close]`) are the only way out, so give it one. Default: true. |
-| `dismissible` | `boolean` |  | `false`: the × stays, but the backdrop and Escape do nothing, so a misclick never throws away a half-filled form. @default true |
-| `guard` | `boolean` |  | Ask before closing it while it holds unsaved input; see `Modal`'s `guard`. |
-| `resetOnClose` | `boolean` |  | Reset the forms inside whenever it closes; see `Modal`'s `resetOnClose`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: a trigger opens it by id (`data-sheet-open="#<id>"`). |
+| `title` | `string \| Html` |  |  | Heading in the sticky header; omit for a bare panel and give `ariaLabel`. |
+| `body` | `string \| Html` | yes |  | The scrolling content. |
+| `footer` | `string \| Html` |  |  | Sticky row at the foot — the actions of a form in the sheet. |
+| `side` | `SheetSide` |  | `"end"` | Edge it slides in from. |
+| `size` | `SheetSize` |  | `"md"` | The panel's width, or a bottom sheet's height, see [`SheetSize`](#sheetsize). |
+| `ariaLabel` | `string` |  |  | Accessible name when there is no visible title. |
+| `describedBy` | `string` |  |  | Ids (space-separated) of what describes the sheet (`aria-describedby`), read after its name. |
+| `headingLevel` | `DialogHeadingLevel` |  | `2` | The title's heading level. |
+| `labels` | `Partial<SheetLabels>` |  |  | Built-in text; see `SheetLabels`. |
+| `open` | `boolean` |  |  | Open as soon as it is on the page — on load, and when a swap puts it there (sheet.js). Re-render a form's sheet with `open` after a failed submit so its errors are in front of the person. |
+| `closable` | `boolean` |  | `true` | `false`: a flow that must finish — no × in the header, and the backdrop and Escape do nothing either. Its own buttons (a footer's Cancel, `[data-sheet-close]`) are the only way out, so give it one. |
+| `dismissible` | `boolean` |  | `true` | `false`: the × stays, but the backdrop and Escape do nothing, so a misclick never throws away a half-filled form. |
+| `guard` | `boolean` |  |  | Ask before closing it while it holds unsaved input; see `Modal`'s `guard`. |
+| `resetOnClose` | `boolean` |  |  | Reset the forms inside whenever it closes; see `Modal`'s `resetOnClose`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<dialog>`; a `class` merges. |
 
 ## Constants
 
@@ -117,7 +118,7 @@ html`
     <div class="sheet__header">
       <h2 class="sheet__title" id="edit-member-title">Edit member</h2>
       <button type="button" class="sheet__close" data-sheet-close aria-label="Close">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
     </div>
     <div class="sheet__body" data-dropdown-clip>
@@ -163,7 +164,7 @@ Sheet({
     <div class="sheet__header">
       <h2 class="sheet__title" id="invite-title">Invite a teammate</h2>
       <button type="button" class="sheet__close" data-sheet-close aria-label="Close">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </button>
     </div>
     <div class="sheet__body" data-dropdown-clip>
@@ -184,10 +185,17 @@ Sheet({
 
 Classes defined by `components/sheet/sheet.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox--creating`, `.float-escaped`, `.sheet`, `.sheet--bottom`, `.sheet--end`, `.sheet--lg`, `.sheet--sm`, `.sheet--start`, `.sheet__body`, `.sheet__close`, `.sheet__footer`, `.sheet__handle`, `.sheet__header`, `.sheet__panel`, `.sheet__title`
+`.btn`, `.btn--icon`, `.combobox--creating`, `.float-escaped`, `.sheet`, `.sheet--bottom`, `.sheet--end`, `.sheet--lg`, `.sheet--sm`, `.sheet--start`, `.sheet__body`, `.sheet__close`, `.sheet__footer`, `.sheet__handle`, `.sheet__header`, `.sheet__panel`, `.sheet__title`
 
 ## Behaviour
 
-`components/sheet/sheet.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/sheet/sheet.js` and `shared/js/dialog.js` ship in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-sheet`, `data-sheet-autoopen`, `data-sheet-autoopened`, `data-sheet-close`, `data-sheet-open`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `sheet:close` |  |  | on the dialog once it has closed |
+| `sheet:open` |  | `trigger` | on the dialog once it is open |

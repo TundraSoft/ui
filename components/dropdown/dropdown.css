@@ -118,7 +118,7 @@ html:not(.js) .dropdown__search {
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: var(--font-size-sm);
+  font-size: max(var(--field-font-size-min), var(--font-size-sm));
 
   &::placeholder {
     color: var(--color-text-subtle);
@@ -145,4 +145,11 @@ html:not(.js) .dropdown__search {
   position: fixed;
   inset-inline: auto;
   margin-top: 0;
+}
+
+/* A touch screen: the search box is a field like any other. */
+@media (pointer: coarse) {
+  .dropdown__search {
+    height: var(--control-height-lg-base);
+  }
 }

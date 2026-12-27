@@ -6,7 +6,7 @@ export type GridColSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 /**
  * The grid's breakpoints, mobile first: `xs` is every width, `sm` from
  * 576px, `md` from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from
- * 1400px — the same bands the layouts and the `.d-*-*` utilities use
+ * 1400px — the same bands the layouts and the `.hide-*` helpers use
  * (`xl` was 1400px in earlier releases; `xxl` is that width now).
  */
 export type GridBreakpoint = "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
@@ -31,6 +31,7 @@ export type GridGap = "sm" | "md" | "lg";
 export type GridItemSize = "sm" | "md" | "lg";
 
 export type GridProps = {
+  /** The cells, in order, usually one `GridCol` each. */
   items: Html[];
   /**
    * Below 768px the grid is one column (every item full width) unless
@@ -47,6 +48,7 @@ export type GridProps = {
    * are not cards (stats, links, logos); a set of cards is a `CardGrid`.
    */
   minItem?: GridItemSize;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -77,7 +79,9 @@ export type GridColProps = {
    * (`col-xs-N` … `col-xxl-N`): `{ xs: 6, md: 4, xl: 3 }`.
    */
   span?: GridColSpan | GridColSpans;
+  /** What the cell holds. */
   content: Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

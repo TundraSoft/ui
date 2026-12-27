@@ -42,6 +42,10 @@
  *   uiSuggest.range(detail)   the token as a Range (contenteditable)
  *   uiSuggest.replace(detail, text)
  *   uiSuggest.close()
+ *
+ * @event suggest:pick (can be cancelled) { trigger, value, label, option,
+ *   query, field, start, end, node }: on the field, before the picked suggestion
+ *   replaces what was typed
  */
 (() => {
   const MAX = 40; // a "query" this long is prose, not a search
@@ -216,7 +220,7 @@
       const text = n === 1
         ? count.getAttribute("data-label-match-one") || "{n} match"
         : count.getAttribute("data-label-match-other") || "{n} matches";
-      count.textContent = text.replace("{n}", String(n));
+      count.textContent = globalThis.uiFormat.fill(text, { n });
     }
   }
 
@@ -387,8 +391,8 @@
     if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
       event.stopPropagation();
-      const next = key === "ArrowDown" ? current + 1 : current < 0 ? -1 : current - 1;
-      activate(listbox, options, next, s.field);
+      const next = globalThis.uiListbox.next(options, key === "ArrowDown" ? 1 : -1, current);
+      if (next >= 0) activate(listbox, options, next, s.field);
     } else if ((key === "Enter" || (key === "Tab" && !event.shiftKey)) && current >= 0) {
       event.preventDefault();
       event.stopPropagation();

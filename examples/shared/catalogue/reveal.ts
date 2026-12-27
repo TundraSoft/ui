@@ -15,12 +15,13 @@ import {
 import { SkeletonCard } from "../../../components/skeleton/skeleton.ts";
 import { caseCopy, caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
 const froms: RevealFrom[] = ["bottom", "top", "left", "right", "center"];
 
 const photo = (seed: string) =>
   html`
-    <img src="https://picsum.photos/seed/${seed}/800/450" width="800" height="450" alt="A placeholder photograph"
+    <img src="${picture(seed, 800, 450)}" width="800" height="450" alt="A placeholder photograph"
       loading="lazy" decoding="async">
   `;
 
@@ -222,7 +223,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           id: "cat-scroll-steps-fade",
           height: "sm",
           transition: "fade-in",
-          label: "Fade-in steps",
+          ariaLabel: "Fade-in steps",
           steps: [
             {
               content: html`
@@ -248,7 +249,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             id: "cat-scroll-steps-md",
             height: "md",
             stage: "start",
-            label: "How it works",
+            ariaLabel: "How it works",
             dim: false,
             steps: [
               {

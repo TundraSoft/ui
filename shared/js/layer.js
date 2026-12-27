@@ -7,11 +7,21 @@
  *     A panel that just opened goes on top of the stack. `close(reason)`
  *     is the component's own close; it is called with "outside" or
  *     "escape". `trigger` counts as inside the layer and gets focus back
- *     after an Escape; `inside` lists more elements that count as inside
+ *     after an Escape, and after a press outside that focused nothing; `inside` lists more elements that count as inside
  *     (the component's root). `dismiss: "pointerdown"` closes on the press
  *     rather than the click (a context menu).
+ *   uiLayer.transient(el, close, { trigger? })
+ *     Something small that is open without being a panel (a swipe row's
+ *     actions, an avatar fan-out, an action strip, a tip): Escape closes
+ *     it, before the panel or the dialog around it, and nothing else about
+ *     it changes — an outside click stays the component's own. `el` is the
+ *     element that holds it (it must not be a panel of its own).
  *   uiLayer.closed(panel)
  *     The component closed it itself (a pick, its trigger): off the stack.
+ *   uiLayer.triggerOf(node)
+ *     The trigger of the nearest panel around `node` that was ever opened
+ *     here, open still or not: where focus goes back to when `node`, an
+ *     item of a menu that has since closed, cannot take it.
  *
  * A click outside a layer closes it — unless the click landed in a layer
  * opened above it (a colour picker inside a popover keeps the popover).
@@ -29,6 +39,7 @@
  */
 (() => {
   const stack = [];
+  const triggers = new WeakMap(); // panel → its trigger, kept after it closes
 
   // A panel swapped out, or hidden by something other than its component
   // (a trigger handled by toggle.js), is no longer open.
@@ -58,6 +69,15 @@
     if (!panel || typeof close !== "function") return;
     closed(panel);
     stack.push({ panel, close, trigger, inside, dismiss });
+    if (trigger) triggers.set(panel, trigger);
+  }
+
+  // `dismiss: "none"`: no press closes it here, nor does it keep a panel under it open.
+  const transient = (el, close, { trigger = null } = {}) => open(el, { close, trigger, dismiss: "none" });
+
+  function triggerOf(node) {
+    for (let up = node?.parentElement; up; up = up.parentElement) if (triggers.has(up)) return triggers.get(up);
+    return null;
   }
 
   function closed(panel) {
@@ -73,7 +93,9 @@
     // From the top down: a press inside a layer keeps it and every layer
     // under it (they opened it); the layers above it it is outside of close.
     let kept = false;
+    let trigger = null;
     for (const layer of layers.reverse()) {
+      if (layer.dismiss === "none") continue;
       if (kept || holds(layer, node)) {
         kept = true;
         continue;
@@ -81,6 +103,12 @@
       if (layer.dismiss !== kind) continue;
       closed(layer.panel);
       layer.close("outside");
+      trigger = layer.trigger;
+    }
+    // A press on something that takes no focus left it nowhere: back to the
+    // trigger, as Escape does. (Before the click, on a press, it is not known yet.)
+    if (kind === "click" && document.activeElement === document.body && trigger?.isConnected) {
+      trigger.focus({ preventScroll: true });
     }
   }
   // Capture: before a component's own click handler can open another
@@ -112,5 +140,5 @@
     if (lost && layer.trigger?.isConnected) layer.trigger.focus({ preventScroll: true });
   });
 
-  globalThis.uiLayer = { open, closed, isOpen: (panel) => indexOf(panel) >= 0 };
+  globalThis.uiLayer = { open, transient, closed, triggerOf, isOpen: (panel) => indexOf(panel) >= 0 };
 })();

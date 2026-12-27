@@ -37,14 +37,14 @@ The figure's maximum inline size.
 
 ### `FigureProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `media` | `Html` | yes | An image, a video, a chart. |
-| `caption` | `string | Html` |  |  |
-| `align` | `FigureAlign` |  |  |
-| `size` | `FigureSize` |  |  |
-| `clip` | `boolean` |  | Clip the media to the figure's rounded box (and paint the sunken ground behind it). `false` leaves the media as it is drawn — for media that carries its own shape, radius, outline or shadow (a device mockup, a rounded card), which the clip would cut square. @default true |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `media` | `Html` | yes |  | An image, a video, a chart. |
+| `caption` | `string \| Html` |  |  | Text under the media, in a `<figcaption>`. Without it there is none. |
+| `align` | `FigureAlign` |  | `"start"` | Where the figure sits in its container, see [`FigureAlign`](#figurealign); `center` also centres the caption. |
+| `size` | `FigureSize` |  |  | The figure's widest: `sm` 20rem, `md` 32rem, `lg` 48rem. Without it the figure may be as wide as its container. |
+| `clip` | `boolean` |  | `true` | Clip the media to the figure's rounded box (and paint the sunken ground behind it). `false` leaves the media as it is drawn — for media that carries its own shape, radius, outline or shadow (a device mockup, a rounded card), which the clip would cut square. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<figure>`; a `class` merges. |
 
 ## Usage
 

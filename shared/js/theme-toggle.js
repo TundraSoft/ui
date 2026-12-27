@@ -32,7 +32,11 @@
  * styles/motion.css). While it runs the page shows a snapshot and takes no
  * clicks, so it is opt-in; it falls back to the cross-fade where View
  * Transitions are missing, while another one (a rAPId swap) is running,
- * and under reduced motion (no transition at all).
+ * and under reduced motion (no transition at all). `"fade"` on a toggle
+ * keeps the cross-fade where the page asks for the wipe.
+ *
+ * @event theme:change { theme }: on `<html>` after a toggle; save it to render
+ *   `data-theme` from the server
  */
 (() => {
   const KEY = "ui-theme";
@@ -98,7 +102,7 @@
       }
       root.dispatchEvent(new CustomEvent("theme:change", { bubbles: true, detail: { theme: next } }));
     };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+    if (globalThis.uiMotion.reduced()) return apply();
 
     const wipe = trigger.closest("[data-theme-transition]")?.getAttribute("data-theme-transition") === "wipe";
     if (wipe && typeof document.startViewTransition === "function" && !document.activeViewTransition) {

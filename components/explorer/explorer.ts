@@ -1,8 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon, type IconName } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { Icon, type IconName, iconOf } from "../../shared/icons.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
 import type { ActionStripCollapse } from "../action-strip/action-strip.ts";
 import { Breadcrumb, type BreadcrumbItem } from "../breadcrumb/breadcrumb.ts";
 import { Button, CopyButton } from "../button/button.ts";
@@ -39,7 +40,7 @@ export type ExplorerLabels = {
   resize: string;
   /** Accessible name of a row's ⋮ menu; `{name}` is the row's label. @default "Actions for {name}" */
   actions: string;
-  /** Shown when a client-side search matches nothing. @default "Nothing matches your search." */
+  /** Shown when a client-side search matches nothing. @default "No matches." */
   noMatches: string;
   /** The phone folder picker's caption, before the current folder. @default "Folder" */
   folder: string;
@@ -55,7 +56,7 @@ export const EXPLORER_LABELS: ExplorerLabels = {
   folders: "Folders",
   resize: "Resize the folder panel",
   actions: "Actions for {name}",
-  noMatches: "Nothing matches your search.",
+  noMatches: "No matches.",
   folder: "Folder",
 };
 
@@ -86,13 +87,14 @@ export type ExplorerWrap = "anywhere" | "word";
 export type ExplorerActionsDisplay = "menu" | "strip" | "icons";
 
 /** The tint of a row's icon square. */
-export type ExplorerTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+export type ExplorerTone = Tone;
 
 /**
  * One row. Extend it with whatever your columns read
  * (`type Link = ExplorerItem & { clicks: number }`).
  */
 export type ExplorerItem = {
+  /** `folder` or `item`: it sets the default icon and tint, and only an `item` can open a `sheet`. */
   kind: ExplorerKind;
   /** Unique within the listing: the row key, the checkbox value, part of ids. */
   id: string;
@@ -116,8 +118,8 @@ export type ExplorerItem = {
    * a `[data-sheet-open]` button. The caller renders the sheet.
    */
   sheet?: string;
-  /** The leading icon: any `Html` (an `Icon`, a favicon `<img>`). Default: a folder or a file. */
-  icon?: Html;
+  /** The leading icon: a kit icon's name, or any `Html` (a favicon `<img>`). Default: a folder or a file. */
+  icon?: IconSlot;
   /** The icon square's tint. Default: `accent` for a folder, `neutral` for an item. */
   tone?: ExplorerTone;
   /** A second line under the name in list view (a short link above its destination). */
@@ -127,8 +129,14 @@ export type ExplorerItem = {
 };
 
 export type ExplorerColumn<T> = {
+  /**
+   * The column's id, unique among the columns (`name` is the first column's):
+   * its sort key, and without `render` the row property it shows.
+   */
   key: string;
+  /** The column's heading. */
   label: string;
+  /** Makes the heading a sort link. It needs `ExplorerProps.buildSortHref`. */
   sortable?: boolean;
   /** Right-aligned, tabular figures. */
   numeric?: boolean;
@@ -139,7 +147,7 @@ export type ExplorerColumn<T> = {
    * for a folder and an item (a folder's link count, a link's clicks).
    * Default: the row's `key` property as text.
    */
-  cell?: (row: T) => Html | string;
+  render?: (row: T) => Html | string;
   /** Also shown on a grid tile, under the name (a size, a click count). */
   tile?: boolean;
   /** Attributes on the column heading; a `class` merges. */
@@ -157,7 +165,8 @@ export type ExplorerColumn<T> = {
 export type ExplorerQuickAction = {
   /** The button's accessible name and tooltip, and the menu item's text. */
   label: string;
-  icon: IconName | Html;
+  /** The button's icon: a kit icon by name, or your own markup. The ⋮ menu item shows `label` alone. */
+  icon: IconSlot;
   /** A link (Open). */
   href?: string;
   /** Copy this value to the clipboard (shared/js/copy.js). */
@@ -176,15 +185,15 @@ export type ExplorerActions = {
 };
 
 export type ExplorerTree = {
-  /** The folders. Mark the open one `selected`; give a node a `badge` for a count or a lock. */
+  /** The folders. Mark the open one `active`; give a node a `badge` for a count or a lock. */
   nodes: TreeNode[];
   /** Under the tree: a "New folder" link, a usage meter, a plan limit, Trash. */
   footer?: Html;
   /** The panel's share of the width, in percent. @default 24 */
   initial?: number;
-  /** @default 16 */
+  /** The narrowest the folder panel can be dragged, in percent. @default 16 */
   min?: number;
-  /** @default 40 */
+  /** The widest the folder panel can be dragged, in percent. @default 40 */
   max?: number;
   /** Remember a dragged width under this `localStorage` key. */
   storageKey?: string;
@@ -198,6 +207,7 @@ export type ExplorerTree = {
  * and pushes the URL.
  */
 export type ExplorerSearch = {
+  /** The URL the search form GETs. */
   action: string;
   /** The query parameter. @default "q" */
   name?: string;
@@ -207,26 +217,12 @@ export type ExplorerSearch = {
   fields?: Readonly<Record<string, string>>;
 };
 
-export type ExplorerSelection<T extends ExplorerItem = ExplorerItem> = {
-  /** The POST target of the bulk bar's buttons (each a submit with `name="op"`). */
-  action: string;
-  /** The bulk bar's buttons. */
-  actions: Html;
-  /** The checkboxes' name. @default "selected" */
-  name?: string;
-  /** Row ids rendered checked (a reply after a failed bulk action). */
-  selected?: string[];
-  /** "Select all N matching": the filters it applies to travel as `fields`. */
-  selectAll?: DataTableSelectAll;
-  /** Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. */
-  rowSelectable?: (row: T) => boolean;
-};
-
 export type ExplorerProps<T extends ExplorerItem> = {
   /** Required and stable: every id inside derives from it, and a swap targets `#<id>`. */
   id: string;
   /** The listing's accessible name ("Links in Campaigns"). */
   ariaLabel: string;
+  /** The rows of the open folder, in the order given. */
   items: T[];
   /** The columns after the name. Leave out any the viewer may not see: a column is never shown empty. */
   columns?: ExplorerColumn<T>[];
@@ -234,6 +230,10 @@ export type ExplorerProps<T extends ExplorerItem> = {
   name?: { label?: string; sortable?: boolean };
   /** The current sort, and the URL of each sort (a server sort, like `DataTable`). */
   sort?: { key: string; dir: "asc" | "desc" };
+  /**
+   * The URL that sorts by a column: each sortable heading becomes a link that
+   * swaps the explorer and updates the address. Without it no heading sorts.
+   */
   buildSortHref?: (key: string, dir: "asc" | "desc") => string;
   /** A folder panel beside the listing (hidden below 768px). Leave it out for none. */
   tree?: ExplorerTree;
@@ -255,8 +255,20 @@ export type ExplorerProps<T extends ExplorerItem> = {
   toolbar?: Html;
   /** A full-width strip under the top row, above the rows (the open folder's settings). */
   above?: Html;
-  /** Row checkboxes and a bulk bar. */
-  selection?: ExplorerSelection<T>;
+  /** Row checkboxes and, with `bulkActions`, a bulk bar: this and the six props below are `DataTable`'s. */
+  selectable?: boolean;
+  /** The checkboxes' form field name. @default "selected" */
+  selectName?: string;
+  /** Row ids rendered checked (a reply after a failed bulk action). */
+  selected?: string[];
+  /** The POST target of the bulk bar's buttons; the reply replaces the explorer. */
+  bulkAction?: string;
+  /** The bulk bar's buttons, each a submit with `name="op"`. */
+  bulkActions?: Html;
+  /** "Select all N matching": the filters it applies to travel as `fields`. */
+  selectAll?: DataTableSelectAll;
+  /** Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. */
+  rowSelectable?: (row: T) => boolean;
   /** Each row's quick actions and ⋮ menu. */
   actions?: (row: T) => ExplorerActions;
   /** Right-clicking a row (or Shift+F10 in it) opens its ⋮ menu. @default true when there are actions */
@@ -292,6 +304,7 @@ export type ExplorerProps<T extends ExplorerItem> = {
   csrfToken?: string;
   /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
   csrfField?: string;
+  /** Replaces any of the explorer's own words (see `ExplorerLabels`); the table's words are `tableLabels`. */
   labels?: Partial<ExplorerLabels>;
   /** Words of the underlying `DataTable` (the bulk bar's count, "Select all"). */
   tableLabels?: Partial<DataTableLabels>;
@@ -302,10 +315,8 @@ export type ExplorerProps<T extends ExplorerItem> = {
 const TONES: Record<ExplorerKind, ExplorerTone> = { folder: "accent", item: "neutral" };
 
 /** The icon square, tinted. Exported for a tile or a sheet that shows the same icon. */
-export function ExplorerIcon(icon: IconName | Html, tone: ExplorerTone = "neutral"): Html {
-  return html`<span class="explorer__icon explorer__icon--${tone}" aria-hidden="true">${
-    typeof icon === "string" ? Icon(icon, { size: 18 }) : icon
-  }</span>`;
+export function ExplorerIcon(icon: IconSlot, tone: ExplorerTone = "neutral"): Html {
+  return html`<span class="explorer__icon explorer__icon--${tone}" aria-hidden="true">${iconOf(icon, 18)}</span>`;
 }
 
 function nameCell<T extends ExplorerItem>(row: T, tile: ExplorerProps<T>["tile"]): Html {
@@ -345,7 +356,7 @@ function flatten(nodes: TreeNode[], depth = 0, out: { node: TreeNode; depth: num
  */
 function folderPicker(tree: ExplorerTree, l: ExplorerLabels): Html {
   const flat = flatten(tree.nodes);
-  const current = flat.find(({ node }) => node.selected)?.node;
+  const current = flat.find(({ node }) => node.active)?.node;
   return html`
     <details class="explorer__picker">
       <summary class="explorer__picker-trigger"><span
@@ -354,17 +365,17 @@ function folderPicker(tree: ExplorerTree, l: ExplorerLabels): Html {
           : l.folders}</span>${Icon("chevronDown", { size: 14 })}</summary>
       <ul class="explorer__picker-list" aria-label="${l.folders}">${flat.map(({ node, depth }) => {
         const inner = html`
-          ${node.icon ? html`<span class="explorer__pick-icon">${node.icon}</span>` : ""}<span
+          ${node.icon ? html`<span class="explorer__pick-icon">${iconOf(node.icon, 16)}</span>` : ""}<span
             class="explorer__pick-text">${node.label}</span>${node.badge !== undefined && node.badge !== ""
               ? html`<span class="explorer__pick-badge">${node.badge}</span>`
               : ""}
         `;
         return html`<li class="explorer__pick explorer__pick--l${Math.min(depth, 5)}">${
-          node.href
+          node.href && !node.disabled
             ? html`<a${
               classAttrs("explorer__pick-link", {
                 href: node.href,
-                "aria-current": node.selected ? "page" : undefined,
+                "aria-current": node.active ? "page" : undefined,
               })
             }>${inner}</a>`
             : html`<span class="explorer__pick-link explorer__pick-link--group">${inner}</span>`
@@ -375,14 +386,14 @@ function folderPicker(tree: ExplorerTree, l: ExplorerLabels): Html {
 }
 
 function quickButton(action: ExplorerQuickAction): Html {
-  const icon = typeof action.icon === "string" ? Icon(action.icon, { size: 15 }) : action.icon;
+  const icon = iconOf(action.icon, 15);
   if (action.copy !== undefined) {
     return CopyButton({
       value: action.copy,
       iconOnly: true,
       icon,
       label: action.label,
-      attrs: mergeAttrs(action.attrs, { title: action.label }),
+      attrs: mergeAttrs(action.attrs, { "data-tip": action.label }),
     });
   }
   return Button({
@@ -392,7 +403,7 @@ function quickButton(action: ExplorerQuickAction): Html {
     size: "sm",
     iconStart: icon,
     label: action.label,
-    attrs: mergeAttrs(action.attrs, { title: action.label }),
+    attrs: mergeAttrs(action.attrs, { "data-tip": action.label }),
   });
 }
 
@@ -413,7 +424,7 @@ function viewSwitch<T extends ExplorerItem>(props: ExplorerProps<T>, view: Explo
           // focus back on the link that asked by its id.
           id: `${props.id}-view-${value}`,
           href: props.viewHref(value),
-          title: label,
+          "data-tip": label,
           "aria-current": on ? "true" : undefined,
           "data-action": props.viewHref(value),
           "data-target": `#${props.id}`,
@@ -423,7 +434,7 @@ function viewSwitch<T extends ExplorerItem>(props: ExplorerProps<T>, view: Explo
       }>${inner}</a>`
       : html`
         <button type="button" ${classAttrs("explorer__view", {
-          title: label,
+          "data-tip": label,
           "aria-pressed": on ? "true" : "false",
           "data-explorer-view": value,
         })}>${inner}</button>
@@ -496,6 +507,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       key: "name",
       label: name.label ?? l.name,
       sortable: name.sortable,
+      rowHeader: true,
       render: (row) => nameCell(row, props.tile),
       cellAttrs: { class: "explorer__name-cell" },
     },
@@ -506,7 +518,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       numeric: column.numeric,
       mono: column.mono,
       headAttrs: column.headAttrs,
-      render: column.cell ?? ((row) => String((row as Record<string, unknown>)[column.key] ?? "")),
+      render: column.render ?? ((row) => String((row as Record<string, unknown>)[column.key] ?? "")),
       cellAttrs: (row) => {
         const own = typeof column.cellAttrs === "function" ? column.cellAttrs(row) : column.cellAttrs;
         return mergeAttrs(own, { class: cx("explorer__cell", column.tile && "explorer__cell--tile", own?.class) });
@@ -553,7 +565,6 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       `
       : menu;
   };
-  const selection = props.selection;
   const listing = html`<div class="explorer__panel">${
     DataTable<T>({
       id: `${props.id}-table`,
@@ -566,13 +577,13 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       rowAttrs: (row) => ({ "data-explorer-kind": row.kind }),
       sort: props.sort,
       buildSortHref: props.buildSortHref,
-      selectable: Boolean(selection),
-      selectName: selection?.name,
-      selected: selection?.selected,
-      bulkAction: selection?.action,
-      bulkActions: selection?.actions,
-      selectAll: selection?.selectAll,
-      rowSelectable: selection?.rowSelectable,
+      selectable: props.selectable,
+      selectName: props.selectName,
+      selected: props.selected,
+      bulkAction: props.bulkAction,
+      bulkActions: props.bulkActions,
+      selectAll: props.selectAll,
+      rowSelectable: props.rowSelectable,
       // The table swaps the whole explorer: the server cannot tell which
       // region asked, and answers with the explorer.
       swapTarget: `#${props.id}`,
@@ -586,7 +597,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
             quick.length ? html`<span class="explorer__quick">${quick.map(quickButton)}</span>` : ""
           }${
             items.length
-              ? rowMenus(`${props.id}-act-${row.id}`, l.actions.replace("{name}", row.label), items, menu)
+              ? rowMenus(`${props.id}-act-${row.id}`, fillLabel(l.actions, { name: row.label }), items, menu)
               : ""
           }</div>`;
         }

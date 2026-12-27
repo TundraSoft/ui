@@ -1,7 +1,8 @@
 /*
  * Rating: the radios do the work. This dispatches `rating:change`
- * ({ value }) on the group and, with data-rating-clearable, lets a
- * click on the already-picked star clear the rating.
+ * ({ value }) on the group, moves the arrow keys the way the stars read,
+ * and with data-rating-clearable lets a click on the already-picked star,
+ * Delete or Backspace clear the rating. A form reset fires no event.
  *
  * Effects (rating--pop|sweep|spark|liquid): a pick marks each newly
  * filled star's label `is-filling` and the picked one `is-picked` (the
@@ -9,35 +10,65 @@
  * (the transitions do) — so the rendered value never replays on load.
  * Each star whose fill changes gets --rating-delay: filled stars one after
  * another from the lowest, emptied ones from the highest down.
+ *
+ * @event rating:change { value }: on the group when a star is picked
  */
 (() => {
+  const INPUT = ".rating__input";
+  const groupOf = (el) => el?.closest?.("[data-rating]");
+  /** The stars that can be picked, lowest first: they sit reversed in the DOM (so CSS can fill "up to the pick"). */
+  const starsOf = (group) => [...group.querySelectorAll(`${INPUT}:not(:disabled)`)].reverse();
+  const valueOf = (group) => Number(group.querySelector(`${INPUT}:checked`)?.value ?? 0);
+
+  function check(input, on) {
+    input.checked = on;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   document.addEventListener("click", (event) => {
     const label = event.target.closest?.("[data-rating-clearable] .rating__label");
     if (!label) return;
     const input = document.getElementById(label.getAttribute("for") ?? "");
     if (!(input instanceof HTMLInputElement) || input.disabled || !input.checked) return;
     event.preventDefault();
-    input.checked = false;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    check(input, false);
   });
 
-  // The radios sit reversed in the DOM (so CSS can fill "up to the pick"),
-  // which would make Right/Up move to a lower star: move in visual order.
+  // The browser's own arrow keys follow the DOM order, which is reversed:
+  // these go the way the stars read (mirrored right to left), ↑ one up and
+  // ↓ one down, Home / End to the ends. A rating is an amount, so they stop
+  // at one star and at the last rather than wrapping from most to least.
   document.addEventListener("keydown", (event) => {
-    const keys = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
-    const step = keys[event.key];
     const input = event.target;
-    if (!step || !(input instanceof HTMLInputElement) || !input.classList.contains("rating__input")) return;
-    const group = input.closest("[data-rating]");
+    const group = input.matches?.(INPUT) && groupOf(input);
     if (!group) return;
-    const all = [...group.querySelectorAll(".rating__input:not(:disabled)")].reverse(); // visual order: 1 … max
-    const i = all.indexOf(input);
-    const next = all[(i + step + all.length) % all.length];
-    if (!next) return;
+    const keys = globalThis.uiKeys;
+    if ((event.key === "Delete" || event.key === "Backspace") && !keys.modified(event)) {
+      if (!group.hasAttribute("data-rating-clearable")) return;
+      event.preventDefault();
+      const picked = group.querySelector(`${INPUT}:checked`);
+      if (picked) check(picked, false);
+      return;
+    }
+    const step = keys.step(event, { within: group }) || -keys.step(event, { axis: "y" });
+    const edge = keys.edge(event);
+    if (!step && !edge) return;
     event.preventDefault();
-    next.checked = true;
+    const all = starsOf(group);
+    const next = edge ? all.at(edge === "first" ? 0 : -1) : all[all.indexOf(input) + step];
+    if (!next || next.checked) return;
     next.focus();
-    next.dispatchEvent(new Event("change", { bubbles: true }));
+    check(next, true);
+  });
+
+  // Nothing picked: Tab would land on the first radio in the DOM, the last
+  // star. Focus that comes from outside goes on to the first one. (A press
+  // on a star focuses that star, and stays.)
+  document.addEventListener("focusin", (event) => {
+    const group = event.target.matches?.(INPUT) && groupOf(event.target);
+    if (!group || group.contains(event.relatedTarget) || globalThis.uiPointer.pressedIn(group)) return;
+    const first = starsOf(group)[0];
+    if (first && first !== event.target && !valueOf(group)) first.focus({ preventScroll: true });
   });
 
   const STEP = { pop: 70, sweep: 150, spark: 0, liquid: 110 };
@@ -75,12 +106,17 @@
     });
   }
 
+  // A form reset puts the radios back; the value goes with them, and no effect plays.
+  globalThis.uiReset("[data-rating]", (group) => {
+    group.dataset.ratingValue = String(valueOf(group));
+    delete group.dataset.ratingLive;
+    group.querySelectorAll(".rating__label").forEach((label) => label.classList.remove("is-filling", "is-picked"));
+  });
+
   document.addEventListener("change", (event) => {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement) || !input.classList.contains("rating__input")) return;
-    const group = input.closest("[data-rating]");
+    const group = event.target.matches?.(INPUT) && groupOf(event.target);
     if (!group) return;
-    const value = Number(group.querySelector(".rating__input:checked")?.value ?? 0);
+    const value = valueOf(group);
     stagger(group, value);
     group.dispatchEvent(new CustomEvent("rating:change", { bubbles: true, detail: { value } }));
   });

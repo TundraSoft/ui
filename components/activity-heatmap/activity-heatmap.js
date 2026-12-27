@@ -34,23 +34,15 @@
     });
 
     grid.addEventListener("keydown", (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const { uiKeys, uiFormat } = globalThis;
       const all = days();
       const at = all.indexOf(event.target);
       if (at < 0) return;
-      const rtl = getComputedStyle(grid).direction === "rtl";
-      const week = rtl ? -7 : 7;
-      const next = {
-        ArrowLeft: at - week,
-        ArrowRight: at + week,
-        ArrowUp: at - 1,
-        ArrowDown: at + 1,
-        Home: 0,
-        End: all.length - 1,
-      }[event.key];
-      if (next === undefined) return;
+      const edge = uiKeys.edge(event);
+      const by = uiKeys.step(event, { axis: "x", within: grid }) * 7 || uiKeys.step(event, { axis: "y" });
+      if (!edge && !by) return;
       event.preventDefault();
-      const to = all[Math.max(0, Math.min(all.length - 1, next))];
+      const to = edge ? all.at(edge === "first" ? 0 : -1) : all[uiFormat.clamp(at + by, 0, all.length - 1)];
       for (const day of all) day.tabIndex = day === to ? 0 : -1;
       to.focus();
     });

@@ -15,7 +15,7 @@ export const usage: Record<string, UsageExample[]> = {
         html`${comments.map((text) => html`<li>${text}</li>`)}${
           LoadMore({
             id: "comments-more",
-            as: "li",
+            tag: "li",
             href: withQuery("/posts/42/comments", { sort: "newest", page: "2" }, { page: 3 }),
           })
         }`,
@@ -26,7 +26,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         LoadMore({
           id: "orders-more",
-          as: "tr",
+          tag: "tr",
           colspan: 4,
           auto: true,
           autoLimit: 3,

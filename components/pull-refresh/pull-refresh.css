@@ -3,7 +3,7 @@
  * from its top. pull-refresh.js writes --pull-refresh-y (the content's
  * travel, px) and --pull-refresh-progress (0–1, the pull against the
  * line) through the CSSOM, and the state on the root:
- * idle | pulling | armed | refreshing | settling.
+ * idle | pulling | armed | refreshing | failed | settling.
  * --pull-refresh-height caps the scroll box; --pull-refresh-hold is the
  * cue's height, which is where the content waits while it refreshes.
  */
@@ -102,14 +102,17 @@
   color: var(--color-text);
 }
 
-.pull-refresh[data-pull-refresh-state="refreshing"] {
-  & .pull-refresh__arrow {
-    display: none;
-  }
+.pull-refresh[data-pull-refresh-state="refreshing"] .pull-refresh__spinner {
+  display: inline-block;
+}
 
-  & .pull-refresh__spinner {
-    display: inline-block;
-  }
+/* A failure's words stand alone, held where the spinner was. */
+.pull-refresh:is([data-pull-refresh-state="refreshing"], [data-pull-refresh-state="failed"]) .pull-refresh__arrow {
+  display: none;
+}
+
+.pull-refresh[data-pull-refresh-state="failed"] .pull-refresh__cue {
+  color: var(--color-danger);
 }
 
 .pull-refresh__content {

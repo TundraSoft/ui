@@ -2,7 +2,7 @@
  * Tabs: click or arrow-key selection with a roving tabindex, and a
  * `#tab-<id>` deep link honoured on load, on hashchange and after a rAPId
  * swap. The arrow keys follow the list as it is laid out: Left / Right
- * along a horizontal strip, Up / Down along a vertical list (from 768px
+ * along a horizontal strip (swapped right to left: uiKeys), Up / Down along a vertical list (from 768px
  * with `orientation: "vertical"`; `aria-orientation` is kept in step),
  * Home / End either way. A tab with `aria-disabled="true"` is skipped by
  * the keys and ignored by clicks and deep links. Choosing a tab dispatches
@@ -18,6 +18,10 @@
  * A horizontal strip longer than its box scrolls sideways with no
  * scrollbar; the end that hides more tabs fades (`data-more-start` /
  * `data-more-end`, shared/js/scroll.js), so a mouse user sees there is more.
+ *
+ * @event tabs:change { tab, panel }: on the tab when another panel is shown
+ * @listens tabs:refresh: measures the indicator again after a tab's text
+ *   changed
  */
 (() => {
   const disabled = (tab) => tab.getAttribute("aria-disabled") === "true";
@@ -35,24 +39,16 @@
   document.addEventListener("keydown", (event) => {
     const tab = event.target.closest?.(".tabs__tab");
     if (!tab || tab.tagName === "A") return;
-    const [back, forward] = vertical(tab.parentElement) ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
-    if (![back, forward, "Home", "End"].includes(event.key)) return;
     const all = [...tab.parentElement.querySelectorAll(":scope > .tabs__tab")];
-    const usable = all.filter((candidate) => !disabled(candidate));
-    if (!usable.length) return;
-    let next;
-    if (event.key === "Home") next = usable[0];
-    else if (event.key === "End") next = usable[usable.length - 1];
-    else {
-      // From where focus is (possibly a disabled tab a click focused) to
-      // the nearest tab that can be chosen, wrapping at the ends.
-      const step = event.key === forward ? 1 : -1;
-      let index = all.indexOf(tab);
-      do {
-        index = (index + step + all.length) % all.length;
-      } while (disabled(all[index]));
-      next = all[index];
-    }
+    // From where focus is (possibly a disabled tab a click focused) to the
+    // nearest tab that can be chosen, wrapping at the ends.
+    const end = globalThis.uiKeys.edge(event);
+    const next = globalThis.uiKeys.move(event, all.filter((t) => !disabled(t) || (t === tab && !end)), {
+      axis: vertical(tab.parentElement) ? "y" : "x",
+      within: tab.parentElement,
+      current: tab,
+    });
+    if (!next || disabled(next)) return;
     event.preventDefault();
     // A keyboard action never animates: the clip copy jumps.
     if (next.getAttribute("aria-selected") !== "true") globalThis.uiClip.instant(next.parentElement);

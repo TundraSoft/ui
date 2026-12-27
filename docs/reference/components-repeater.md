@@ -20,7 +20,7 @@ when rows are added, removed or moved: use it in a row's own heading.
 ### `Repeater`
 
 ```ts
-Repeater<T>(props: RepeaterProps): Html
+Repeater<T>(props: RepeaterProps<T>): Html
 ```
 
 A list of field rows a person can add to and remove from: invoice
@@ -37,12 +37,12 @@ new row's first control (after a removal, to the next row's, else to
 Add), removals and moves are announced, and `repeater:change` fires.
 At `min` and `max` the buttons are `aria-disabled` and described by the
 reason; they stay focusable so the reason can be reached. `<name>-count`
-posts the number of rows.
+posts the number of rows. A form reset (and a save bar's Discard) puts
+back the rows as they were rendered.
 
-A cloned row is not initialised by other components' scripts: fields
-that work by delegation (a plain Input, Textarea, Select, Checkbox,
-Switch) are fine in a row; one that sets itself up on load (DatePicker
-and so `Input({ type: "date" })`, TimePicker, Slider) is not.
+Any field works in a cloned row, pickers and sliders included: the kit's
+scripts set up what arrives in the page. Write every id and name with
+the index, as `row` says.
 
 ## Types
 
@@ -52,40 +52,40 @@ Every built-in piece of text. `{n}` is a row's position (from 1), `{to}`
 the position it moved to, `{min}` and `{max}` the bounds. Name the thing
 the list holds: `{ add: "Add line", row: "Line {n}", … }`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `add` | `string` | yes | The Add button. @default "Add row" |
-| `row` | `string` | yes | A row's accessible name. @default "Row {n}" |
-| `remove` | `string` | yes | A row's Remove button (its accessible name). @default "Remove row {n}" |
-| `up` | `string` | yes | A row's move-up button (its accessible name). @default "Move row {n} up" |
-| `down` | `string` | yes | A row's move-down button (its accessible name). @default "Move row {n} down" |
-| `removed` | `string` | yes | Announced after a removal (repeater.js). @default "Row {n} removed" |
-| `moved` | `string` | yes | Announced after a move (repeater.js). @default "Row {n} moved to position {to}" |
-| `min` | `string` | yes | Why Remove is unavailable at `min`. @default "No fewer than {min}." |
-| `max` | `string` | yes | Why Add is unavailable at `max`; shown beside it. @default "No more than {max}." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `add` | `string` | yes | `"Add row"` | The Add button. |
+| `row` | `string` | yes | `"Row {n}"` | A row's accessible name. |
+| `remove` | `string` | yes | `"Remove row {n}"` | A row's Remove button (its accessible name). |
+| `up` | `string` | yes | `"Move row {n} up"` | A row's move-up button (its accessible name). |
+| `down` | `string` | yes | `"Move row {n} down"` | A row's move-down button (its accessible name). |
+| `removed` | `string` | yes | `"Row {n} removed."` | Announced after a removal (repeater.js). |
+| `moved` | `string` | yes | `"Row {n} moved to position {to}."` | Announced after a move (repeater.js). |
+| `min` | `string` | yes | `"Rows needed: {min}."` | Why Remove is unavailable at `min`. |
+| `max` | `string` | yes | `"Row limit reached: {max}."` | Why Add is unavailable at `max`; shown beside it. |
 
 ### `RepeaterProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | The root's id; the bound notes are `<id>-min` and `<id>-max`. |
-| `name` | `string` | yes | The prefix of every field in the list. A row's fields are named `<name>-<index>-<field>` (`lines-0-qty`) and its ids start the same way: flat names, because rAPId's body parser keeps a form's keys as they are and `formState()` hands back only top-level strings, so an indexed flat name survives a validation re-render where a repeated name (an array) or a nested one would be dropped. `rowsFrom(body, name)` in `@tundralibs/ui/shared/compose` reads them back as rows. |
-| `row` | `(index: number | string, value: T) => Html` | yes | One row's fields. Called with a number for each real row and once with the placeholder string for the `<template>` row the script clones, so write every id, name, `for` and `aria-*` reference with the index in it: `` `${name}-${index}-qty` ``. When rows are removed or moved the script renumbers `<name>-<index>` wherever it appears in an attribute (never in a `value`). For the visible position use `RepeaterNumber`. |
-| `rows` | `typeOperator` |  | The rows to render, one value each (`rowsFrom(values, name)` after a failed submit). |
-| `min` | `number` |  | Fewest rows; that many are rendered even with no values. @default 0 |
-| `max` | `number` |  | Most rows. |
-| `reorder` | `boolean` |  | Move up / move down buttons on every row. |
-| `label` | `string | Html` |  | A visible caption over the rows; names the group. |
-| `ariaLabel` | `string` |  | The group's accessible name when there is no `label`. |
-| `opName` | `string` |  | The name the Add, Remove and move buttons submit under. Their values are `add`, `remove:<index>`, `up:<index>` and `down:<index>` (`rowOpFrom` reads them). @default `<name>-op` |
-| `placeholder` | `string` |  | The stand-in for the index in the template row. @default "__i__" |
-| `defaultSubmit` | `boolean` |  | A hidden submit button ahead of the rows. Enter in a text field presses a form's first submit button, which would otherwise be this list's first Remove; with it, Enter submits the form itself (no button's name is posted). Turn it off only when the form has a submit button of its own before the Repeater. @default true |
-| `labels` | `Partial` |  | Built-in text, any subset replaced: name the thing the rows hold (see {@link RepeaterLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The root's id; the bound notes are `<id>-min` and `<id>-max`. |
+| `name` | `string` | yes |  | The prefix of every field in the list. A row's fields are named `<name>-<index>-<field>` (`lines-0-qty`) and its ids start the same way: flat names, because rAPId's body parser keeps a form's keys as they are and `formState()` hands back only top-level strings, so an indexed flat name survives a validation re-render where a repeated name (an array) or a nested one would be dropped. `rowsFrom(body, name)` in `@tundralibs/ui/shared/compose` reads them back as rows. |
+| `row` | `(index: number \| string, value?: T) => Html` | yes |  | One row's fields. Called with a number for each real row and once with the placeholder string for the `<template>` row the script clones, so write every id, name, `for` and `aria-*` reference with the index in it: `` `${name}-${index}-qty` ``. When rows are removed or moved the script renumbers `<name>-<index>` wherever it appears in an attribute (never in a `value`). For the visible position use `RepeaterNumber`. |
+| `rows` | `readonly T[]` |  |  | The rows to render, one value each (`rowsFrom(values, name)` after a failed submit). |
+| `min` | `number` |  | `0` | Fewest rows; that many are rendered even with no values. |
+| `max` | `number` |  |  | Most rows. |
+| `reorder` | `boolean` |  |  | Move up / move down buttons on every row. |
+| `label` | `string \| Html` |  |  | A visible caption over the rows; names the group. |
+| `ariaLabel` | `string` |  |  | The group's accessible name when there is no `label`. |
+| `opName` | `string` |  | `<name>-op` | The name the Add, Remove and move buttons submit under. Their values are `add`, `remove:<index>`, `up:<index>` and `down:<index>` (`rowOpFrom` reads them). |
+| `placeholder` | `string` |  | `"__i__"` | The stand-in for the index in the template row. |
+| `defaultSubmit` | `boolean` |  | `true` | A hidden submit button ahead of the rows. Enter in a text field presses a form's first submit button, which would otherwise be this list's first Remove; with it, Enter submits the form itself (no button's name is posted). Turn it off only when the form has a submit button of its own before the Repeater. |
+| `labels` | `Partial<RepeaterLabels>` |  |  | Built-in text, any subset replaced: name the thing the rows hold (see [`RepeaterLabels`](#repeaterlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `REPEATER_LABELS`: `RepeaterLabels` — English defaults of {@link RepeaterLabels}.
+- `REPEATER_LABELS`: `RepeaterLabels` — English defaults of [`RepeaterLabels`](#repeaterlabels).
 
 ## Usage
 
@@ -138,7 +138,7 @@ Form({
 
 ```html
 <form class="form" id="invoice" action="/invoices" method="post">
-  <div class="repeater" id="lines" role="group" aria-labelledby="lines-label" data-repeater="lines" data-repeater-min="1" data-repeater-max="20" data-repeater-placeholder="__i__" data-label-row="Line {n}" data-label-remove="Remove line {n}" data-label-up="Move row {n} up" data-label-down="Move row {n} down" data-label-removed="Line {n} removed" data-label-moved="Row {n} moved to position {to}">
+  <div class="repeater" id="lines" role="group" aria-labelledby="lines-label" data-repeater="lines" data-repeater-min="1" data-repeater-max="20" data-repeater-placeholder="__i__" data-label-row="Line {n}" data-label-remove="Remove line {n}" data-label-up="Move row {n} up" data-label-down="Move row {n} down" data-label-removed="Line {n} removed" data-label-moved="Row {n} moved to position {to}.">
     <div class="repeater__label" id="lines-label">Lines</div>
     <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
     <input type="hidden" name="lines-count" value="1" data-repeater-count>
@@ -154,11 +154,11 @@ Form({
               <label class="form-field__label" for="lines-0-qty" id="lines-0-qty-label">Qty</label>
               <div class="number-input" data-number-input>
                 <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </button>
                 <input class="input number-input__field" type="number" inputmode="decimal" id="lines-0-qty" name="lines-0-qty" value="2" min="1">
                 <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </button>
               </div>
             </div>
@@ -166,7 +166,7 @@ Form({
         </div>
         <div class="repeater__actions" data-repeater-actions>
           <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="lines-op" value="remove:0" formnovalidate="" aria-label="Remove line 1" aria-disabled="true" aria-describedby="lines-min" data-repeater-remove="">
-            <svg width="15" height="15" width="2" width="14" height="15" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </button>
         </div>
       </div>
@@ -183,11 +183,11 @@ Form({
               <label class="form-field__label" for="lines-__i__-qty" id="lines-__i__-qty-label">Qty</label>
               <div class="number-input" data-number-input>
                 <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </button>
                 <input class="input number-input__field" type="number" inputmode="decimal" id="lines-__i__-qty" name="lines-__i__-qty" min="1">
                 <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
-                  <svg width="14" height="14" width="2" …>…</svg>
+                  <svg width="14" height="14" …>…</svg>
                 </button>
               </div>
             </div>
@@ -195,20 +195,19 @@ Form({
         </div>
         <div class="repeater__actions" data-repeater-actions>
           <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="lines-op" value="remove:__i__" formnovalidate="" aria-label="Remove line {n}" data-repeater-remove="">
-            <svg width="15" height="15" width="2" width="14" height="15" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </button>
         </div>
       </div>
     </template>
     <div class="repeater__foot">
       <button type="submit" class="btn btn--outline btn--sm" name="lines-op" value="add" formnovalidate="" data-repeater-add="">
-        <svg width="15" height="15" width="2" …>…</svg>
+        <svg width="15" height="15" …>…</svg>
         Add line
       </button>
-      <span class="repeater__note" id="lines-max" data-repeater-note="max" hidden="">No more than 20.</span>
+      <span class="repeater__note" id="lines-max" data-repeater-note="max" hidden="">Row limit reached: 20.</span>
     </div>
-    <span id="lines-min" data-repeater-note="min" hidden>No fewer than 1.</span>
-    <div class="sr-only" role="status" data-repeater-status></div>
+    <span id="lines-min" data-repeater-note="min" hidden>Rows needed: 1.</span>
   </div>
   <div class="form-actions">
     <button type="submit" class="btn">Save invoice</button>
@@ -235,29 +234,29 @@ Repeater({
       name: `phones-${index}`,
       type: "tel",
       value: phone?.value,
-      attrs: { "aria-label": "Phone number" },
+      ariaLabel: "Phone number",
     }),
 })
 ```
 
 ```html
-<div class="repeater" id="phones" role="group" aria-label="Phone numbers" data-repeater="phones" data-repeater-min="0" data-repeater-max="3" data-repeater-placeholder="__i__" data-label-row="Number {n}" data-label-remove="Remove number {n}" data-label-up="Move row {n} up" data-label-down="Move row {n} down" data-label-removed="Row {n} removed" data-label-moved="Row {n} moved to position {to}">
+<div class="repeater" id="phones" role="group" aria-label="Phone numbers" data-repeater="phones" data-repeater-min="0" data-repeater-max="3" data-repeater-placeholder="__i__" data-label-row="Number {n}" data-label-remove="Remove number {n}" data-label-up="Move row {n} up" data-label-down="Move row {n} down" data-label-removed="Row {n} removed." data-label-moved="Row {n} moved to position {to}.">
   <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
   <input type="hidden" name="phones-count" value="1" data-repeater-count>
   <div class="repeater__rows" data-repeater-rows>
     <div class="repeater__row" role="group" data-repeater-row aria-label="Number 1" data-repeater-index="0">
       <div class="repeater__fields" data-repeater-fields>
-        <input type="tel" class="input" aria-label="Phone number" id="phones-0" name="phones-0" value="+44 20 7946 0958">
+        <input type="tel" class="input" id="phones-0" name="phones-0" value="+44 20 7946 0958" aria-label="Phone number">
       </div>
       <div class="repeater__actions" data-repeater-actions>
         <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="phones-op" value="up:0" formnovalidate="" aria-label="Move row 1 up" aria-disabled="true" data-repeater-up="">
-          <svg width="15" height="15" width="2" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </button>
         <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="phones-op" value="down:0" formnovalidate="" aria-label="Move row 1 down" aria-disabled="true" data-repeater-down="">
-          <svg width="15" height="15" width="2" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </button>
         <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="phones-op" value="remove:0" formnovalidate="" aria-label="Remove number 1" data-repeater-remove="">
-          <svg width="15" height="15" width="2" width="14" height="15" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </button>
       </div>
     </div>
@@ -265,29 +264,28 @@ Repeater({
   <template data-repeater-template>
     <div class="repeater__row" role="group" data-repeater-row aria-label="Number {n}" data-repeater-index="__i__">
       <div class="repeater__fields" data-repeater-fields>
-        <input type="tel" class="input" aria-label="Phone number" id="phones-__i__" name="phones-__i__">
+        <input type="tel" class="input" id="phones-__i__" name="phones-__i__" aria-label="Phone number">
       </div>
       <div class="repeater__actions" data-repeater-actions>
         <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="phones-op" value="up:__i__" formnovalidate="" aria-label="Move row {n} up" data-repeater-up="">
-          <svg width="15" height="15" width="2" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </button>
         <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="phones-op" value="down:__i__" formnovalidate="" aria-label="Move row {n} down" data-repeater-down="">
-          <svg width="15" height="15" width="2" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </button>
         <button type="submit" class="btn btn--ghost btn--sm btn--icon repeater__button" name="phones-op" value="remove:__i__" formnovalidate="" aria-label="Remove number {n}" data-repeater-remove="">
-          <svg width="15" height="15" width="2" width="14" height="15" …>…</svg>
+          <svg width="15" height="15" …>…</svg>
         </button>
       </div>
     </div>
   </template>
   <div class="repeater__foot">
     <button type="submit" class="btn btn--outline btn--sm" name="phones-op" value="add" formnovalidate="" data-repeater-add="">
-      <svg width="15" height="15" width="2" …>…</svg>
+      <svg width="15" height="15" …>…</svg>
       Add number
     </button>
-    <span class="repeater__note" id="phones-max" data-repeater-note="max" hidden="">No more than 3.</span>
+    <span class="repeater__note" id="phones-max" data-repeater-note="max" hidden="">Row limit reached: 3.</span>
   </div>
-  <div class="sr-only" role="status" data-repeater-status></div>
 </div>
 ```
 
@@ -299,8 +297,12 @@ Classes defined by `components/repeater/repeater.css` — structural, token-driv
 
 ## Behaviour
 
-`components/repeater/repeater.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/repeater/repeater.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-dirty`, `data-guard`, `data-label-down`, `data-label-moved`, `data-label-remove`, `data-label-removed`, `data-label-row`, `data-label-up`, `data-repeater`, `data-repeater-`, `data-repeater-actions`, `data-repeater-add`, `data-repeater-count`, `data-repeater-down`, `data-repeater-fields`, `data-repeater-index`, `data-repeater-leaving`, `data-repeater-max`, `data-repeater-min`, `data-repeater-new`, `data-repeater-note`, `data-repeater-number`, `data-repeater-placeholder`, `data-repeater-remove`, `data-repeater-row`, `data-repeater-rows`, `data-repeater-status`, `data-repeater-template`, `data-repeater-up`.
+Attributes it reads or writes: `data-dirty`, `data-guard`, `data-label-down`, `data-label-moved`, `data-label-remove`, `data-label-removed`, `data-label-row`, `data-label-up`, `data-repeater`, `data-repeater-actions`, `data-repeater-add`, `data-repeater-count`, `data-repeater-down`, `data-repeater-fields`, `data-repeater-index`, `data-repeater-leaving`, `data-repeater-max`, `data-repeater-min`, `data-repeater-new`, `data-repeater-note`, `data-repeater-number`, `data-repeater-placeholder`, `data-repeater-remove`, `data-repeater-row`, `data-repeater-rows`, `data-repeater-template`, `data-repeater-up`.
 
-Events: `repeater:change`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `repeater:change` |  | `type`, `index`, `row`, `count`, `from` | on the root when a row is added, removed or moved (`from` for a move) |

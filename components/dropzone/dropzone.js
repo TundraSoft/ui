@@ -1,28 +1,29 @@
 /*
- * Dropzone: drag-over highlight and client-side removal of a pending row
- * ([data-dropzone-remove]). The actual upload is the form's job — the
+ * Dropzone: drag-over highlight, a row for every picked file and what
+ * happens to it on the way up. The actual upload is the form's job — the
  * real <input type="file"> covers the area, so click and keyboard open
  * the picker with no script at all.
  *
- * Upload progress: when a form[data-action] holding a dropzone with
- * picked files submits, one pending row per file is added — a clone of
- * the row the server rendered into the dropzone's
- * <template data-dropzone-row> (so the row is drawn in one place, the
- * template), filled with the file's name, size and type tag — and rAPId's
- * `rapid:progress` events
- * (`{ url, loaded, total }`, emitted on the swap target while a
- * multipart body streams out) fill the bars. `total` is 0 when the
- * browser cannot compute it — the bar stays indeterminate. Bytes reach
- * 100% before the server has answered, so the rows stay pending until
- * `rapid:swapped` replaces them with the server's own rows, or
- * `rapid:error` marks them failed. Without the runtime the submit is a
- * plain navigation and none of this runs.
+ * Picked files: on `change` each file gets a row, a clone of the one the
+ * server rendered into the dropzone's <template data-dropzone-row> (so the
+ * row is drawn in one place, the template), filled with the file's name,
+ * size and type tag. Its Remove ([data-dropzone-remove]) takes the file out
+ * of the input; on a server-rendered row without a route the same button
+ * only takes the row away. A form reset clears the rows with the input.
+ *
+ * Upload progress: when a form[data-action] holding picked files submits
+ * and rAPId's runtime sends the request (`rapid:request`), those rows turn
+ * pending, and `rapid:progress` fills their bars. A total the browser
+ * cannot compute leaves the bar indeterminate. Bytes reach 100% before the
+ * server has answered, so the rows stay pending until the reply replaces
+ * them with the server's own rows, or a failure marks them. Without the
+ * runtime the submit is a plain navigation and none of this runs.
  *
  * Wording comes from attributes on the dropzone (Dropzone({ labels })):
- * data-label-uploading (`{name}` is the file), data-label-failed, and the
- * sizes data-label-size-bytes, data-label-size-kb and data-label-size-mb
- * (`{n}` is the number). The English below is only for hand-written
- * markup that left them out.
+ * data-label-remove and data-label-uploading (`{name}` is the file),
+ * data-label-failed, and the sizes data-label-size-bytes,
+ * data-label-size-kb and data-label-size-mb (`{n}` is the number). The
+ * English below is only for hand-written markup that left them out.
  */
 (() => {
   for (const type of ["dragenter", "dragover"]) {
@@ -40,11 +41,6 @@
     });
   }
 
-  document.addEventListener("click", (event) => {
-    const remove = event.target.closest?.("[data-dropzone-remove]");
-    if (remove) remove.closest(".dropzone__file")?.remove();
-  });
-
   /* ------------------------------------------------ what is accepted */
   // The picker filters by `accept`; a drop onto the input does not. Every
   // pick is checked (uiFiles.check) against accept, data-max-size and
@@ -52,20 +48,26 @@
   // data-msg-max-files, and the first problem is the input's custom
   // validity, so the validator reports it and the submit waits.
 
+  const inputOf = (zone) => zone.querySelector("input[type=file]");
+  const check = (zone) => globalThis.uiFiles.check(inputOf(zone), zone);
+
   // Capture: the validity is current before form.js reads it on the same change.
   document.addEventListener("change", (event) => {
-    const input = event.target;
-    if (input.matches?.("[data-dropzone] .dropzone__input")) {
-      globalThis.uiFiles.check(input, input.closest("[data-dropzone]"));
-    }
+    const zone = event.target.matches?.(".dropzone__input") && event.target.closest("[data-dropzone]");
+    if (!zone) return;
+    check(zone);
+    draw(zone);
   }, true);
 
-  /* ------------------------------------------------ upload progress */
+  /* --------------------------------------------- rows of picked files */
 
   /** A label the template rendered on the dropzone, with its `{key}` placeholders filled. */
   const label = (zone, name, fallback, values) => globalThis.uiFormat.fill(zone.getAttribute(name) || fallback, values);
 
-  /** The pending row's structure, for a dropzone written by hand without the template. */
+  const PICKED = "[data-dropzone-picked]";
+  const pickedRows = (zone) => [...zone.querySelectorAll(PICKED)];
+
+  /** The row's structure, for a dropzone written by hand without the template. */
   function bareRow() {
     const el = (tag, className, ...children) => {
       const node = document.createElement(tag);
@@ -78,23 +80,29 @@
     const line = el("span", "dropzone__file-row", el("span", "dropzone__file-name"), el("span", "dropzone__file-size"));
     return el(
       "div",
-      "dropzone__file dropzone__file--pending",
+      "dropzone__file",
       el("span", "dropzone__file-icon"),
       el("span", "dropzone__file-body", line, bar),
     );
   }
 
-  /**
-   * A pending row for a picked file: the row the server rendered into the
-   * dropzone's <template data-dropzone-row>, cloned and filled in.
-   */
-  function pendingRow(zone, file) {
+  /** Waiting in the input (Remove, no bar) or on its way up (a bar, no Remove). */
+  function setPending(row, pending) {
+    row.classList.toggle("dropzone__file--pending", pending);
+    const bar = row.querySelector("progress");
+    if (bar) bar.hidden = !pending;
+    const remove = row.querySelector("[data-dropzone-remove]");
+    if (remove) remove.hidden = pending;
+  }
+
+  function rowOf(zone, file) {
     const template = zone.querySelector("template[data-dropzone-row]");
     const row = template?.content?.firstElementChild?.cloneNode(true) ?? bareRow();
     const set = (selector, text) => {
       const el = row.querySelector(selector);
       if (el) el.textContent = text;
     };
+    row.setAttribute("data-dropzone-picked", "");
     set(".dropzone__file-icon", (file.name.split(".").pop() || "").slice(0, 4).toLowerCase());
     set(".dropzone__file-name", file.name);
     set(".dropzone__file-size", globalThis.uiFiles.size(zone, file.size));
@@ -102,81 +110,84 @@
       "aria-label",
       label(zone, "data-label-uploading", "Uploading {name}", { name: file.name }),
     );
+    row.querySelector("[data-dropzone-remove]")?.setAttribute(
+      "aria-label",
+      label(zone, "data-label-remove", "Remove {name}", { name: file.name }),
+    );
+    setPending(row, false);
     return row;
   }
 
-  /** url → { dropzone, rows } for uploads in flight, keyed by the form's action. */
-  const uploads = new Map();
-
-  document.addEventListener("submit", (event) => {
-    const form = event.target;
-    if (!form?.matches?.("form[data-action]")) return;
-    const zone = form.querySelector("[data-dropzone]");
-    const input = zone?.querySelector("input[type=file]");
-    if (!zone || !input?.files?.length) return;
+  /** One row per file the input holds, after the server's own rows. */
+  function draw(zone) {
+    const files = [...(inputOf(zone)?.files ?? [])];
+    pickedRows(zone).forEach((row) => row.remove());
     let list = zone.querySelector(".dropzone__files");
-    if (!list) {
+    if (files.length && !list) {
       list = document.createElement("div");
       list.className = "dropzone__files";
       zone.append(list);
     }
-    const rows = [...input.files].map((file) => {
-      const row = pendingRow(zone, file);
-      list.append(row);
-      return row;
-    });
-    // The region the reply is swapped into: rAPId reports a failure on it
-    // (rapid:error carries a status and body, no url).
-    const selector = form.getAttribute("data-target");
-    const target = (selector && globalThis.uiFind(selector)) || form;
-    uploads.set(form.getAttribute("data-action"), { zone, rows, form, target });
+    list?.append(...files.map((file) => rowOf(zone, file)));
+    if (list && !list.children.length) list.remove();
+  }
+
+  document.addEventListener("click", (event) => {
+    const row = event.target.closest?.("[data-dropzone-remove]")?.closest(".dropzone__file");
+    const zone = row?.closest("[data-dropzone]");
+    if (!zone) return;
+    const at = [...zone.querySelectorAll(".dropzone__file")].indexOf(row);
+    if (row.matches(PICKED)) globalThis.uiFiles.drop(inputOf(zone), pickedRows(zone).indexOf(row));
+    else row.remove();
+    // The button is gone: on to the next row's, else the area.
+    const next = zone.querySelectorAll(".dropzone__file")[at]?.querySelector(".dropzone__remove");
+    globalThis.uiFocus.to(next, inputOf(zone));
   });
 
-  document.addEventListener("rapid:progress", (event) => {
-    const entry = uploads.get(event.detail?.url);
-    if (!entry) return;
-    const { loaded, total } = event.detail;
-    for (const row of entry.rows) {
-      const bar = row.querySelector("progress");
-      if (!bar) continue;
-      if (total > 0) bar.value = Math.min(100, Math.round((loaded / total) * 100));
-      else bar.removeAttribute("value");
+  globalThis.uiReset("[data-dropzone]", (zone) => {
+    check(zone);
+    draw(zone);
+  });
+  // A page the browser restores can come back with its picks.
+  globalThis.uiInit("[data-dropzone]", (zone) => {
+    if (inputOf(zone)?.files?.length) {
+      check(zone);
+      draw(zone);
     }
   });
 
-  // rapid:swapped names the url; rapid:error does not, so a failed upload
-  // is found by where the event was dispatched: the swap target (or the
-  // form), which may hold the dropzone or be the dropzone.
-  const entryFor = (event) => {
-    const url = event.detail?.url;
-    if (url && uploads.has(url)) return [url, uploads.get(url)];
-    const at = event.target;
-    if (!(at instanceof Node)) return undefined;
-    for (const [key, entry] of uploads) {
-      if (entry.target === at || entry.form === at || at.contains(entry.zone) || entry.zone.contains(at)) {
-        return [key, entry];
-      }
-    }
-    return undefined;
-  };
+  /* ------------------------------------------------ upload progress */
 
-  const settle = (event, failed) => {
-    const found = entryFor(event);
-    if (!found) return;
-    const [url, entry] = found;
-    uploads.delete(url);
-    if (!failed) return; // the server's reply replaced the rows
-    for (const row of entry.rows) {
-      if (!row.isConnected) continue;
-      row.classList.remove("dropzone__file--pending");
-      row.classList.add("dropzone__file--error");
-      row.querySelector("progress")?.remove();
-      const message = document.createElement("span");
-      message.className = "dropzone__file-error";
-      message.textContent = label(entry.zone, "data-label-failed", "Upload failed", {});
-      row.querySelector(".dropzone__file-body")?.append(message);
-    }
-  };
-  document.addEventListener("rapid:swapped", (event) => settle(event, false));
-  document.addEventListener("rapid:error", (event) => settle(event, true));
+  // Capture: the watch stands before the runtime's own listener sends the request.
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form?.matches?.("form[data-action]")) return;
+    const zones = [...form.querySelectorAll("[data-dropzone]")].filter((zone) => inputOf(zone)?.files?.length);
+    if (!zones.length) return;
+    const watch = globalThis.uiRequests.watch(event.submitter ?? form, form);
+    const each = (run) =>
+      zones.filter((zone) => zone.isConnected).forEach((zone) => pickedRows(zone).forEach((r) => run(r, zone)));
+    watch.start = () => {
+      zones.forEach(draw); // afresh: a second try starts without the first one's failure
+      each((row) => setPending(row, true));
+    };
+    watch.progress = (share) =>
+      each((row) => {
+        const bar = row.querySelector("progress");
+        if (!bar) return;
+        if (share === null) bar.removeAttribute("value");
+        else bar.value = Math.round(share * 100);
+      });
+    watch.done = (ok) =>
+      each((row, zone) => {
+        setPending(row, false); // still here: the reply went elsewhere, or failed
+        if (ok) return;
+        row.classList.add("dropzone__file--error");
+        row.querySelector("progress")?.remove();
+        const message = document.createElement("span");
+        message.className = "dropzone__file-error";
+        message.textContent = label(zone, "data-label-failed", "Upload failed", {});
+        row.querySelector(".dropzone__file-body")?.append(message);
+      });
+  }, true);
 })();

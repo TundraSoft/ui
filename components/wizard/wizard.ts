@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
 
 /** The text `Wizard` prints of its own. */
 export type WizardLabels = {
@@ -28,7 +28,9 @@ export type WizardStepStatus = "pending" | "active" | "done" | "error";
 export type WizardOrientation = "horizontal" | "vertical";
 
 export type WizardStep = {
+  /** The step's name, beside its number. */
   label: string | Html;
+  /** The step's state, see {@link WizardStepStatus}. @default "pending" */
   status?: WizardStepStatus;
   /**
    * Makes the step a link back to its page — a done (or error) step a
@@ -41,14 +43,16 @@ export type WizardStep = {
 };
 
 export type WizardProps = {
+  /** The root element's `id`. */
   id?: string;
+  /** The steps, in order. */
   steps: WizardStep[];
   /**
    * The current step's body. Leave it out to draw the step strip alone —
    * a multi-page flow whose pages carry their own content.
    */
   content?: Html;
-  /** @default "horizontal" */
+  /** A strip across the top or a list down the side, see {@link WizardOrientation}. @default "horizontal" */
   orientation?: WizardOrientation;
   /** The step list's accessible name ("Import steps"). */
   ariaLabel?: string;
@@ -56,6 +60,7 @@ export type WizardProps = {
   labels?: Partial<WizardLabels>;
   /** Attributes on the `<ol>` itself (a class merges). */
   listAttrs?: Attrs;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -100,10 +105,7 @@ export function Wizard(props: WizardProps): Html {
     }</li>`;
   });
 
-  const progress = l.progress.replace("{n}", () => String(Math.min(current, total))).replace(
-    "{total}",
-    () => String(total),
-  );
+  const progress = fillLabel(l.progress, { n: Math.min(current, total), total });
 
   return html`
     <div ${classAttrs(

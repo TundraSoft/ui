@@ -22,8 +22,10 @@ export type HeroHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type HeroProps = {
   /** A short line above the title — a product name, a launch tag. */
   eyebrow?: string | Html;
+  /** The headline, a heading of `headingLevel`. */
   title: string | Html;
-  text?: string | Html;
+  /** The paragraph under the title, as `Section`'s `lead`. */
+  lead?: string | Html;
   /** Buttons, usually a primary and an outline one. */
   actions?: Html;
   /** An `<img>`, a `<video>`, an illustration — anything that fills a box. */
@@ -34,13 +36,13 @@ export type HeroProps = {
    * a device mockup that brings its own edge. @default true
    */
   mediaFrame?: boolean;
-  /** @default "start" */
+  /** Where the text and actions sit; a `split` hero centres them only below 992px. @default "start" */
   align?: HeroAlign;
-  /** @default "stacked" */
+  /** `split` puts the media beside the text from 992px; `stacked` puts it under. @default "stacked" */
   layout?: HeroLayout;
-  /** @default "lg" */
+  /** The title's scale: `lg` is larger than `md`. @default "lg" */
   size?: HeroSize;
-  /** @default "default" */
+  /** The band's background (see {@link HeroGround}). @default "default" */
   ground?: HeroGround;
   /** The title's heading level. @default 1 */
   headingLevel?: HeroHeadingLevel;
@@ -54,13 +56,15 @@ export type HeroProps = {
   /**
    * Fill the first screen: at least the small viewport's height (`svh`,
    * so a phone's collapsing toolbar never pushes the bottom off) minus
-   * `--hero-fill-offset` (default `--scroll-padding-top`, the sticky
-   * header's height), the text centred in the room. With a `footer`, hero
-   * and footer together are exactly that first screen.
+   * `--hero-fill-offset` (default: the room the layout's header takes,
+   * `--layout-header-room`, sticky or not; outside a layout,
+   * `--scroll-padding-top`), the text centred in the room. With a
+   * `footer`, hero and footer together are exactly that first screen.
    */
   fill?: boolean;
   /** A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. */
   footer?: Html;
+  /** Extra attributes on the `<section>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -114,7 +118,7 @@ export function Hero(props: HeroProps): Html {
         <div class="hero__body">${props.eyebrow && html`<p class="hero__eyebrow">${props.eyebrow}</p>`}${title(
           props.headingLevel ?? 1,
           props.title,
-        )}${props.text && html`<p class="hero__text">${props.text}</p>`}${props
+        )}${props.lead && html`<p class="hero__lead">${props.lead}</p>`}${props
           .actions && html`<div class="hero__actions">${props.actions}</div>`}</div>${media}
       </div>${props.footer && html`
         <div class="container hero__footer" ${inverse}>${props.footer}</div>

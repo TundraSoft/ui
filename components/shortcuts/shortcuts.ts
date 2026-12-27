@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import type { Attrs } from "../../shared/attrs.ts";
-import { classAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { cx } from "../../shared/classnames.ts";
 import { inline } from "../../shared/inline.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { Modal } from "../modal/modal.ts";
@@ -13,7 +13,7 @@ export type ShortcutsLabels = {
   close: string;
   /** The filter box's placeholder and name. @default "Filter shortcuts" */
   filter: string;
-  /** Shown when the filter matches nothing. @default "No shortcut matches." */
+  /** Shown when the filter matches nothing. @default "No matches." */
   empty: string;
   /** Between the steps of a sequence ("g then b"). @default "then" */
   then: string;
@@ -32,7 +32,7 @@ export const SHORTCUTS_LABELS: ShortcutsLabels = {
   title: "Keyboard shortcuts",
   close: "Close",
   filter: "Filter shortcuts",
-  empty: "No shortcut matches.",
+  empty: "No matches.",
   then: "then",
   or: "or",
   other: "Other",
@@ -43,7 +43,7 @@ export const SHORTCUTS_LABELS: ShortcutsLabels = {
 /**
  * A key spec, split: alternatives (`/` between them) of sequences (a space
  * between steps) of chords (`+` between keys). `"g b"` is one alternative
- * of two one-key steps, `"⌘+K"` one step of two keys, `"j / k"` two
+ * of two one-key steps, `"mod+K"` one step of two keys, `"j / k"` two
  * alternatives. A lone `/` or `+` is the key itself.
  */
 export function parseShortcut(keys: string): string[][][] {
@@ -56,41 +56,54 @@ export function parseShortcut(keys: string): string[][][] {
   return alternatives.filter((steps) => steps.length > 0);
 }
 
-/** `"⌘+K"` → `["⌘", "K"]`; `"+"` and `"Ctrl++"` keep their plus key. */
+/** `"mod+K"` → `["mod", "K"]`; `"+"` and `"Ctrl++"` keep their plus key. */
 function chord(token: string): string[] {
   if (token === "+") return ["+"];
   if (token.endsWith("++")) return [...token.slice(0, -2).split("+").filter(Boolean), "+"];
   return token.split("+").filter(Boolean);
 }
 
-const cap = (key: string) => html`<kbd class="kbd__key">${key}</kbd>`;
+/** The platform's command key: ⌘ on Apple's, Ctrl elsewhere. The markup says Ctrl; shortcuts.js completes it. */
+const isMod = (key: string) => key.toLowerCase() === "mod";
+const cap = (key: string) =>
+  isMod(key) ? html`<kbd class="kbd__key" data-shortcut-mod>Ctrl</kbd>` : html`<kbd class="kbd__key">${key}</kbd>`;
 const plus = html`<span class="kbd__plus" aria-hidden="true">+</span>`;
 const word = (text: string) => html`<span class="kbd__plus shortcut-keys__word">${text}</span>`;
+
+/** Between a chord's keys: `+`, or only a space when it holds `mod` ("Ctrl K", "⌘ K"). */
+const joint = (keys: string[]): Html | string => keys.some(isMod) ? " " : plus;
 
 /** Keycap size: `sm` for a menu row or a tooltip. */
 export type ShortcutKeysSize = "sm" | "md";
 
 export type ShortcutKeysProps = {
-  /** A key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). */
+  /**
+   * A key spec: `"?"`, `"mod+K"`, `"g b"` (g then b), `"j / k"` (j or k).
+   * `mod` is the platform's command key: ⌘ on Apple's, Ctrl elsewhere (and
+   * without the script).
+   */
   keys: string;
-  /** @default "md" */
+  /** `sm` draws smaller keycaps, for a menu row or a tooltip. @default "md" */
   size?: ShortcutKeysSize;
   /** Built-in text (`then`, `or`); see `ShortcutsLabels`. */
   labels?: Partial<ShortcutsLabels>;
+  /** Extra attributes on the root `<span>`; a `class` merges. */
   attrs?: Attrs;
 };
 
 /**
- * A key spec drawn as keycaps, the `Kbd` component's markup: chords joined
- * by `+`, the steps of a sequence by "then", alternatives by "or". The
+ * A key spec drawn as keycaps: chords joined
+ * by `+` (a `mod` chord by a space: ⌘ K, Ctrl K), the steps of a sequence by "then", alternatives by "or". The
  * keyboard-shortcut dialog draws every entry this way; use it in a menu
  * item, a tooltip or a help page so they read the same. It is the kit's
- * one key renderer: `Kbd` and the command palette's chips draw through it.
+ * one key renderer: menu rows and the command palette's chips draw through it.
  */
 export function ShortcutKeys(props: ShortcutKeysProps): Html {
   const l = resolveLabels(SHORTCUTS_LABELS, props.labels);
   const alternatives = parseShortcut(props.keys).map((steps) =>
-    steps.map((keys, i) => html`${i > 0 ? word(l.then) : ""}${keys.map((k, j) => html`${j > 0 ? plus : ""}${cap(k)}`)}`)
+    steps.map((keys, i) =>
+      html`${i > 0 ? word(l.then) : ""}${keys.map((k, j) => html`${j > 0 ? joint(keys) : ""}${cap(k)}`)}`
+    )
   );
   return inline(
     html`<span${classAttrs("kbd shortcut-keys", props.attrs, props.size === "sm" && "kbd--sm")}>${
@@ -100,7 +113,7 @@ export function ShortcutKeys(props: ShortcutKeysProps): Html {
 }
 
 export type ShortcutAttrsOptions = {
-  /** The key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). */
+  /** The key spec: `"?"`, `"mod+K"` (⌘ on Apple's platforms, Ctrl elsewhere), `"g b"` (g then b), `"j / k"` (j or k). */
   keys: string;
   /** What the shortcut does, as the dialog lists it ("Go to the board"). */
   label: string;
@@ -110,7 +123,7 @@ export type ShortcutAttrsOptions = {
    * Press the element (`click()`) when its keys are typed: a link follows,
    * a button runs. Never while typing in a field, never with a modifier
    * the spec does not name; a sequence's next key must come within a
-   * second. shortcuts.js dispatches a cancelable `shortcut:activate`
+   * second. shortcuts.js dispatches a cancelable `shortcuts:activate`
    * first (`detail.keys` is the alternative typed); preventing it keeps
    * the click, for an element whose script handles the keys itself.
    */
@@ -128,6 +141,7 @@ const ARIA_KEYS: Record<string, string> = {
   "⌘": "Meta",
   cmd: "Meta",
   meta: "Meta",
+  mod: "Control",
   "⌃": "Control",
   ctrl: "Control",
   control: "Control",
@@ -144,7 +158,8 @@ const ARIA_KEYS: Record<string, string> = {
  * The attributes that declare a keyboard shortcut on any element, for the
  * page's `ShortcutsDialog` to list (`?` opens it) and, with `activate`,
  * for shortcuts.js to press. An activating shortcut without a sequence
- * also gets `aria-keyshortcuts`, so a screen reader announces it.
+ * also gets `aria-keyshortcuts`, so a screen reader announces it (`mod`
+ * reads "Control"; shortcuts.js makes it "Meta" on Apple's platforms).
  */
 export function shortcutAttrs(options: ShortcutAttrsOptions): Attrs {
   const alternatives = parseShortcut(options.keys);
@@ -162,12 +177,14 @@ export function shortcutAttrs(options: ShortcutAttrsOptions): Attrs {
 }
 
 export type ShortcutsDialogProps = {
-  /** @default "shortcuts" */
+  /** The `<dialog>`'s id; the list inside it is `<id>-groups`. @default "shortcuts" */
   id?: string;
   /** Render the filter box above the list. @default true */
   filter?: boolean;
   /** Built-in text; see `ShortcutsLabels`. */
   labels?: Partial<ShortcutsLabels>;
+  /** Extra attributes on the `<dialog>`; its own win, `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -192,7 +209,11 @@ export function ShortcutsDialog(props: ShortcutsDialogProps = {}): Html {
     id,
     title: l.title,
     labels: { close: l.close },
-    attrs: { class: "shortcuts", "data-shortcuts-dialog": "", "data-label-other": l.other },
+    attrs: mergeAttrs(props.attrs, {
+      class: cx("shortcuts", props.attrs?.class),
+      "data-shortcuts-dialog": "",
+      "data-label-other": l.other,
+    }),
     body: html`
       ${filter
         ? html`

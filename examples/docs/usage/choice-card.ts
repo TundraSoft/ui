@@ -15,7 +15,7 @@ export const usage: Record<string, UsageExample[]> = {
           type: "radio",
           name: "plan",
           label: "Plan",
-          columns: 3,
+          columns: "3",
           required: true,
           value: "team",
           hint: "You can change plans at any time.",

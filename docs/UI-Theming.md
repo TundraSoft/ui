@@ -58,7 +58,8 @@ Copying only the light `:root` is the classic mistake: the toggle then flips the
 
 ## Tokens
 
-All in `tokens/default.css`, on `:root`, dark variants in the two blocks described above.
+All in `tokens/default.css`, on `:root` (but `--color-hover`, unset by default), dark variants in the two blocks
+described above.
 
 **Colour**
 
@@ -68,9 +69,15 @@ All in `tokens/default.css`, on `:root`, dark variants in the two blocks describ
 - Surfaces: `--color-canvas` (page ground), `--color-surface` (card ground), `--color-surface-alt`,
   `--color-surface-sunken`, `--color-surface-inverse`, `--color-overlay`. At night `--color-surface-sunken` is expected
   to sit a step _above_ the canvas (lighter), as the default palette's does: the quiet fills that use it (subtle
-  buttons, the neutral alert, hover grounds) vanish on a sunken that steps down. The small discs that must show whatever
-  the theme does have knobs of their own, `--compare-table-mark-ground` and `--timeline-marker-ground` (default: an 8%
-  tint of the text colour).
+  buttons, the neutral alert) vanish on a sunken that steps down.
+- Hover: `--color-hover`, the ground of everything plain under the pointer: a row, an option, a menu link, a calendar
+  day, an outline or ghost button. It is unset by default: a hover takes the surrounding sunken surface, so a region
+  that sets `--color-surface-sunken` for itself (a sidebar that stays dark) needs nothing more. Set it on `:root` or on
+  a region to change the hover ground there. A ghost button on a hovered table or list row takes `--color-border`
+  instead, because the row is in the hover ground already. Filled controls (a primary, accent, danger or subtle button)
+  keep hover colours of their own.
+- The small discs that must show whatever the theme does have knobs of their own, `--compare-table-mark-ground` and
+  `--timeline-marker-ground` (default: an 8% tint of the text colour).
 - Text: `--color-text`, `--color-text-muted`, `--color-text-subtle` (the lightest legal text, ≥ 4.5:1),
   `--color-text-inverse`, `--color-disabled`, `--color-disabled-text`.
 - Borders: `--color-border`, `--color-border-subtle`, `--color-border-strong`, `--color-border-control` (form-control
@@ -97,28 +104,71 @@ heights are fixed, not padding-derived); `--container-max-width`.
 
 **Touch**: on a coarse pointer (a phone, a tablet) `--control-height-md-base` takes the 44px of
 `--control-height-lg-base`, so every default-size control is a 44px target; density still scales it, and a theme that
-sets `--control-height-md-base` itself keeps its own value. The small icon buttons (an alert's, a banner's, a toast's or
-a dialog's ×, a chip's remove, the CodeBlock copy) keep their look and take taps over 44px around their centre.
+sets `--control-height-md-base` itself keeps its own value. `--field-font-size-min` is 16px there too (0 otherwise), so
+a phone never zooms the page in on a focused field.
+
+What the kit keeps on a touch screen: a control takes a press over 44px of its height, or as much of it as its
+neighbours leave, and is at least 24px wide; two press areas do not overlap. A mouse layout does not change by a pixel,
+because every one of these rules sits under `@media (pointer: coarse)`.
+
+- Default-size controls, rows to pick (list options, menu rows, tree links) and what is packed (calendar days, stars,
+  colour presets, editor tools) are drawn that size.
+- Small buttons, small pickers and the small icon buttons (a dialog's or a toast's ×, a chip's remove, the CodeBlock
+  copy) keep their look and their row its height: an invisible area around them takes the press. The area reaches up to
+  44px and stops half-way to a neighbour, so it is less where controls stand close: a table's rows, lines of buttons
+  that wrap, the tokens of a multi Combobox.
+- A plain small `Input` has no such area (an `<input>` cannot hold one). Browsers give a near miss to the field.
+
+To keep it in a theme, size controls through `--control-height-*-base`, not with a height of your own, and leave
+`--control-height-lg-base` at 44px or more: it is the size of a press area. Where your own CSS puts small buttons closer
+than the kit does, tell the row half its gap, and the areas stop there:
+
+```css
+.acme-actions {
+  gap: var(--space-1);
+  --press-room-inline: calc(var(--space-1) / 2); /* sideways */
+  --press-room-block: calc(var(--space-1) / 2); /* up and down, when the row wraps */
+}
+```
+
+A control that stands alone can be given more: `--press-room-inline: 44px` makes a small icon button's area 44px wide.
+
+**Closed picker fields**: a Select, a Combobox and the date, month, time and colour pickers share one field, beside an
+`Input` without a step: a lead (flag, tone dot, avatar, swatch), the value, its × and a glyph. `--field-glyph-size`
+(15px) is the glyph; the pickers' roots set `--field-height`, `--field-inset`, `--field-radius`, `--field-font-size` and
+`--field-lead-size` for their size, so a rule on `.combobox` or `.datepicker` retunes one of them.
 
 **Density**: the three control heights are `calc(var(--control-height-<size>-base) * var(--density))` — bases of
 30/36/44px and a factor of `1` on `:root`. Put `data-density="compact"` (0.85 — a 36px control becomes 30.6px) or
 `data-density="comfortable"` (1.15) on `<html>`, `<body>` or any region to retune every button, input, select and
-segmented control inside it; `data-density="default"` resets a nested region. A theme retunes the `-base` sizes (density
-keeps working) or sets a height outright (that height opts out of the factor). Setting `--density` on a region of your
-own is not enough on its own: a custom property resolves its `var()`s where it is declared, so re-derive the three
-heights in that rule the way `[data-density]` does in `styles/base.css`. Nothing else reads the factor — spacing and
-type stay put, so a compact table is still readable.
+segmented control inside it, and with them every row that reads as a control: list options, command results, menu, tree
+and list-group rows, time slots, Transfer rows, tabs, pagination and navbar links. `data-density="default"` resets a
+nested region. A theme retunes the `-base` sizes (density keeps working) or sets a height outright (that height opts out
+of the factor). Setting `--density` on a region of your own is not enough on its own: a custom property resolves its
+`var()`s where it is declared, so re-derive the three heights in that rule the way `[data-density]` does in
+`styles/base.css`. Nothing else reads the factor — spacing and type stay put, so a compact table is still readable. A
+row of your own follows with
+`padding-block: calc(var(--space-2) + (var(--control-height-md) - var(--control-height-md-base)) / 2)`: the padding you
+want at the default density, plus half of what the field beside it gained. On a touch screen the kit's rows stay at
+least 44px at every density.
 
 **Focus**: `--ring-color`, `--ring-width`, `--ring-offset` — every focus ring reads these, so set them (on `:root`, or
-on a region to retint the rings inside it). `--focus-ring-color|width|offset` are kept as read-only aliases for code
-that reads them; setting one changes no ring.
+on a region to retint the rings inside it). Two more offsets are for a ring that sits elsewhere: `--ring-offset-inset`
+(inside the box, for a control its container would clip) and `--ring-offset-tight` (1px, for a small control).
+`--focus-ring-color|width|offset` are kept as read-only aliases for code that reads them; setting one changes no ring.
 
 **Motion and stacking**: `--duration-fast|base|slow|enter|exit` and `--ease-out|exit|in|in-out|spring|settle|drawer`,
-`--duration-settle` (the `--transition-fast|base|slow` shorthands are built from them);
+`--duration-settle`, `--duration-spin` (one turn of a spinner); the `--transition-fast|base|slow` shorthands are built
+from them. `--origin-start` / `--origin-end` are the side a panel grows from (left and right, swapped right to left).
 `--z-dropdown|sticky|popover|overlay|modal|toast`. See [Motion](#motion) below.
 
+**State**: `--disabled-opacity` (0.5) is how far a disabled part fades where a colour cannot say it: a drawn box (a
+checkbox, a switch), or text that is muted already (a tab, an editor tool).
+
 **Layout**: `--layout-max-width`, `--layout-measure`, `--layout-focus-width`, `--layout-sidebar-width`,
-`--layout-rail-width`, `--layout-aside-width`, `--layout-pane-width`, `--layout-gutter`, `--scroll-padding-top`.
+`--layout-rail-width`, `--layout-aside-width`, `--layout-pane-width`, `--layout-gutter`, `--scroll-padding-top` (the
+room kept under a sticky header; `header-offset.js` measures the header and writes the real height over it, unless
+something set the property on `<html>` itself).
 
 **Charts**: `--apx-accent`, `--apx-fore`, `--apx-grid`, `--apx-surface`, `--apx-series-1 … 6` — see
 [Charts](./UI-Charts.md).
@@ -153,6 +203,43 @@ frame, a preview iframe, a CMS: `body { font: 14px system-ui; color: #000; backg
 layered reset — black text on a dark theme's cards and the system font instead of yours. They use plain `html` / `body`
 selectors, so they compete on the host's terms (the later stylesheet wins) and a theme's own `body { … }`, loaded after
 `ui.css`, still overrides them. Do not restate them in a theme to "fix" a host; load `ui.css` after the host's styles.
+
+---
+
+## Names you can rely on
+
+The same thing has the same name in every component, so a selector can be guessed before it is looked up. New components
+follow these rules, and `examples/tests/test-templates.ts` holds them.
+
+| What                                      | How it is written                      | Example                                           |
+| ----------------------------------------- | -------------------------------------- | ------------------------------------------------- |
+| A component's main class                  | its folder's name                      | `.datepicker`, `.data-table`                      |
+| A state that changes while the page is up | `.is-<state>` on the element in it     | `.combobox.is-open`, `.kanban__card.is-dragging`  |
+| A choice made when the markup is rendered | a `--modifier`                         | `.card--elevated`, `.input--sm`                   |
+| Disabled                                  | `--disabled`, beside the native state  | `.transfer--disabled`, `.color-picker--disabled`  |
+| A state ARIA already has                  | the attribute, always present          | `[aria-expanded="true"]`, `[aria-current="page"]` |
+| A value or a setting for the script       | `data-*`, never a bare state           | `data-toast-duration="4000"`                      |
+| A component's own custom property         | `--<component>-<thing>`, words in full | `--color-picker-preset`, `--segmented-padding`    |
+
+- States: `is-open`, `is-dragging`, `is-closing` (the exit animation is running). Write the component's class with it,
+  `.datepicker.is-open`: `.is-open` alone matches every open thing on the page. While a card or a list item is dragged
+  `<html>` may carry the class too.
+- ARIA: `aria-expanded`, `aria-selected`, `aria-current`, `aria-pressed`, `aria-busy` and `aria-invalid` are the hook
+  where a component sets them. A native `<details>` or `<dialog>` has its own `[open]`.
+- Older marks that are still attributes keep their names: the keyboard-lifted item (`data-kanban-lifted`,
+  `data-sortable-lifted`), the form's `data-dirty` and `data-saving`, a region's `data-busy`.
+- Main classes: six components have a shorter class than their folder, kept because apps and themes already use them:
+  `.btn` (button), `.bell` (notification-bell), `.kbd` (the keycap in shortcuts), `.uptime` (uptime-bar), `.heatmap`
+  (activity-heatmap) and `.like` (like-button). There will be no seventh.
+- Custom properties: an effect is its own block, so its knobs start with the effect's name (`--beam-*`, `--shimmer-*`,
+  `--decode-color`).
+
+### Script globals
+
+A component script that offers functions puts them on one global, `ui` plus the component's name: `uiStatusIsland.show`,
+`uiLiquidGauge.set`, `uiNotificationBell.set`, `uiStreamingText.append`, `uiStatusMark.draw`, or the name of the
+template it serves, `uiConfirmModal.ask`. A shared helper is `ui` plus its file's name in `shared/js/` (`uiLive`,
+`uiMotion`).
 
 ---
 
@@ -199,7 +286,7 @@ marked `data-theme-when="light"` or `"dark"` shows only in that mode. A toggle w
 The switch cross-fades the page's surfaces by default. `data-theme-transition="wipe"` on the toggle (or on `<html>`, for
 every toggle) grows the new palette as a circle from the button instead, over `--theme-wipe-duration` (450ms), through a
 View Transition; where View Transitions are missing, under reduced motion, or while a swap's own transition runs, it
-falls back to the cross-fade.
+falls back to the cross-fade. `"fade"` on one toggle keeps the cross-fade on a page that wipes.
 
 A theme that wants dark mode adds its two dark blocks with the same selectors as `tokens/default.css`, and the same
 `screen` condition:
@@ -236,7 +323,7 @@ system's light preference and its first click is a no-op.
 
 ## Motion
 
-Every panel in the kit enters and leaves the same way, and every move is built from five durations and four curves, so a
+Every panel in the kit enters and leaves the same way, and every move is built from the duration and curve tokens, so a
 theme retunes the whole feel from the tokens alone — `--duration-enter: 160ms` makes everything snappier,
 `--ease-spring: linear` takes the bounce out of the segmented thumb and the tab indicator.
 
@@ -312,8 +399,9 @@ under `demo/` in both modes for console errors and the same computed-style check
 
 `deno task test:visual` compares every demo page at 1440 and 375, light and dark, with the perceptual hashes in
 `examples/tests/visual-baseline.json` (stored per browser platform — fonts and line wraps differ between macOS and
-Linux). A page that drifts past 5% of its cells (`VISUAL_TOLERANCE=0.08` to loosen) is rendered once more on a fresh
-page, and fails only when the drift repeats, naming the page and the screenshot in `.test-output/visual/`. When the
-change is the point, look at the screenshot, then `deno task test:visual:update` and commit the JSON.
-`VISUAL_PAGES=navigation,admin/forms` limits a run (and an update, which then merges) to the pages whose path contains
-one of the names; `VISUAL_SAVE=1` keeps every screenshot. A platform with no baseline passes with a note.
+Linux). A page that drifts past 5% of its cells (`VISUAL_TOLERANCE=0.08` to loosen) is captured again up to three times,
+then rendered once more on a fresh page, and fails only when every one of them drifts, naming the page and the
+screenshot in `.test-output/visual/`. When the change is the point, look at the screenshot, then
+`deno task test:visual:update` and commit the JSON. `VISUAL_PAGES=navigation,admin/forms` limits a run (and an update,
+which then merges) to the pages whose path contains one of the names; `VISUAL_SAVE=1` keeps every screenshot. A platform
+with no baseline passes with a note.

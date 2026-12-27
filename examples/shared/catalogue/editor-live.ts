@@ -23,7 +23,7 @@ const plan = [
   "Everything before the spring launch.",
   "",
   "## Links",
-  "- Create **brv.ly/spring** with UTM tags",
+  "- Create **lnk.test/spring** with UTM tags",
   "- Add the QR code to the poster",
   "- Share with partners",
   "- Pin the link in the team channel",
@@ -175,7 +175,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       }</div>`,
     ),
     caseOf(
-      "autosave that fails — the status bar says Not saved, with Retry (statusBar false still shows the save state) (#cat-ed-offline)",
+      "autosave that fails — the status bar says Not saved, with Try again (statusBar false still shows the save state) (#cat-ed-offline)",
       html`<div data-demo-runtime>${
         Editor({
           id: "cat-ed-offline",

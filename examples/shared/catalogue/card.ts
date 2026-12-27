@@ -12,6 +12,7 @@ import { FormField } from "../../../components/form-field/form-field.ts";
 import { Input } from "../../../components/input/input.ts";
 import { caseOf, caseRow, type CatalogueCase } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
 /** The actions of a link group: one menu the ⋮, a right-click and Shift+F10 all open. */
 export const groupActions = (name: string): RowAction[] => [
@@ -39,6 +40,7 @@ const domains: { tone: CardStatusTone; host: string; label: string; note: string
   { tone: "warning", host: "links.acme.io", label: "Pending", note: "DNS record not found yet" },
   { tone: "danger", host: "promo.acme.com", label: "Failing", note: "Certificate expired 2 days ago" },
   { tone: "info", host: "beta.acme.dev", label: "Updating", note: "Migrating to the new edge" },
+  { tone: "accent", host: "new.acme.com", label: "New", note: "Added today" },
   { tone: "neutral", host: "old.acme.net", label: "Paused", note: "Paused: redirects are off" },
 ];
 
@@ -60,6 +62,7 @@ export const acmeForm = (
 ): Html =>
   CardEdit({
     id: "cat-card-edit",
+    csrfToken: routes.csrfToken,
     title: "Edit organisation",
     action: routes.cardEdit("save"),
     cancelHref: routes.cardEdit("view"),
@@ -96,7 +99,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
           title: "spring-26",
           subtitle: "12 links · Marketing",
           body: stat("4,812", "clicks this week"),
-          menu: { items: groupActions("spring-26") },
+          menu: { csrfToken: routes.csrfToken, items: groupActions("spring-26") },
         }),
         Card({
           id: "cat-card-menu-link",
@@ -104,7 +107,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
           title: "docs",
           subtitle: "48 links · Product",
           body: stat("1,204", "clicks this week"),
-          menu: { display: "menu", items: groupActions("docs") },
+          menu: { csrfToken: routes.csrfToken, display: "menu", items: groupActions("docs") },
         }),
       ),
     ),
@@ -116,10 +119,11 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
         subtitle: "3 links · Email",
         body: stat("1,930", "clicks this week"),
         menu: {
+          csrfToken: routes.csrfToken,
           display: "icons",
           items: [
             { label: "Open", icon: "externalLink", href: "#n42" },
-            { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/n42" } },
+            { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://lnk.test/n42" } },
             { label: "Delete", icon: "trash", danger: true, post: "?delete", confirm: "Delete newsletter-42?" },
           ],
         },
@@ -133,19 +137,20 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
         subtitle: "5 links · Social",
         body: stat("612", "clicks this week"),
         menu: {
+          csrfToken: routes.csrfToken,
           display: "icons",
           collapse: true,
           items: [
             { label: "Open", icon: "externalLink", href: "#sc" },
             { label: "Edit", icon: "edit", href: "#sc-edit" },
-            { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/sc" } },
+            { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://lnk.test/sc" } },
             { label: "Delete", icon: "trash", danger: true, post: "?delete", confirm: "Delete summer-camp?" },
           ],
         },
       }),
     ),
     caseOf(
-      "status success / warning / danger / info / neutral — a coloured start edge (it flips in RTL; a thick system-colour edge in forced colours) and the state in words; neutral says it in screen-reader text only (badge: false) because its body does (#cat-card-status-<tone>)",
+      "status success / warning / danger / info / accent / neutral — a coloured start edge (it flips in RTL; a thick system-colour edge in forced colours) and the state in words; neutral says it in screen-reader text only (badge: false) because its body does (#cat-card-status-<tone>)",
       caseRow(
         ...domains.map((d) =>
           Card({
@@ -163,16 +168,16 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
         Card({
           id: "cat-card-select",
           title: "Launch post",
-          subtitle: "brv.ly/launch",
+          subtitle: "lnk.test/launch",
           select: { value: "launch" },
           footer: Badge({ label: "12 clicks" }),
         }),
         Card({
           id: "cat-card-select-on",
           title: "Pricing page",
-          subtitle: "brv.ly/price",
+          subtitle: "lnk.test/price",
           select: { value: "price", checked: true },
-          menu: { items: groupActions("pricing") },
+          menu: { csrfToken: routes.csrfToken, items: groupActions("pricing") },
         }),
       ),
     ),
@@ -186,7 +191,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
     caseOf(
       'as "form" — the card is the form itself (what CardEdit renders); no posting menu item inside it',
       Card({
-        as: "form",
+        tag: "form",
         title: "Rename",
         attrs: { method: "get", action: "#", "aria-label": "Rename the group" },
         body: Input({ name: "rename", value: "spring-26", attrs: { "aria-label": "New name" } }),
@@ -199,7 +204,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
         Card({
           id: "cat-card-tilt",
           href: "#spring",
-          media: { src: "https://picsum.photos/seed/41/600/338", alt: "", ratio: "16x9" },
+          media: { src: picture(41, 600, 338), alt: "", ratio: "16x9" },
           title: "Spring launch",
           subtitle: "12 links · 4.8k clicks",
           attrs: effectAttrs({ tilt: true }),
@@ -207,7 +212,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
         Card({
           id: "cat-card-tilt-2",
           href: "#partners",
-          media: { src: "https://picsum.photos/seed/42/600/338", alt: "", ratio: "16x9" },
+          media: { src: picture(42, 600, 338), alt: "", ratio: "16x9" },
           title: "Partner kit",
           subtitle: "Shared with 3 partners",
           attrs: effectAttrs({ tilt: 8 }),

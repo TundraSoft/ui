@@ -3,6 +3,7 @@ import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 import { frameHeader } from "../header.ts";
 
 export type ArticleLayoutProps = {
+  /** The header across the top of the frame; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. */
   header?: Html;
   /**
    * A full-width second row under the header: an announcement or ticker
@@ -10,15 +11,21 @@ export type ArticleLayoutProps = {
    * the strip instead of widening the page.
    */
   subheader?: Html;
+  /** The page itself, inside an `<article>` in the reading column. */
   content: Html;
   /** Table of contents, related posts, author card… */
   aside?: Html;
+  /** Which side of the column the aside sits on from 992px (`"end"` is the right, or the left in a right-to-left page); below that it is under the content. @default "end" */
   asideSide?: "start" | "end";
+  /** Under the content, in the frame's `<footer>`. Without it there is no footer. */
   footer?: Html;
   /** `reading` (default) caps at --layout-measure; `wide` at --layout-max-width. */
   measure?: "reading" | "wide";
+  /** `false` lets the header scroll away with the page. @default true */
   stickyHeader?: boolean;
+  /** The id of the `<main>` content region, for skip links and swaps. @default "main-content" */
   contentId?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

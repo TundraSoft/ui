@@ -12,6 +12,13 @@
   flex-direction: row-reverse;
 }
 
+/* The drawer (sidebar.css, below 992px) hangs from that side too. */
+.layout--sidebar-end > .layout__body > .sidebar {
+  --sidebar-drawer-start: auto;
+  --sidebar-drawer-end: 0;
+  --sidebar-drawer-side: -1;
+}
+
 .layout__aside {
   flex: 0 0 var(--layout-aside-width);
   padding: var(--layout-gutter);
@@ -74,10 +81,5 @@
     top: var(--scroll-padding-top);
     align-self: flex-start;
     height: calc(100vh - var(--scroll-padding-top));
-  }
-
-  .layout--static-header .layout__body > .sidebar {
-    top: 0;
-    height: 100vh;
   }
 }

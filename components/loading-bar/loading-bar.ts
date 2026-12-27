@@ -12,7 +12,7 @@ export type LoadingBarLabels = {
 export const LOADING_BAR_LABELS: LoadingBarLabels = { name: "Loading" };
 
 export type LoadingBarProps = {
-  /** @default "loading-bar" */
+  /** The bar's `id`, on its root. @default "loading-bar" */
   id?: string;
   /** What a screen reader calls the bar while it shows. @default `labels.name` ("Loading") */
   ariaLabel?: string;

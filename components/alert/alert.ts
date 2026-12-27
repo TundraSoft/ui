@@ -1,10 +1,11 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
 
-export type AlertVariant = "neutral" | "success" | "warning" | "danger" | "info";
+export type AlertTone = Tone;
 
 /** The words an `Alert` prints of its own. */
 export type AlertLabels = {
@@ -33,22 +34,26 @@ function dismissedCookie(cookieHeader: string | null | undefined, name: string):
 }
 
 export type AlertProps = {
+  /** The alert's id. */
   id?: string;
-  variant?: AlertVariant;
+  /** The status it speaks in: colour, default icon and default `role`. `accent` is the theme's hue, for news that is no status. @default "neutral" */
+  tone?: AlertTone;
+  /** The first line, in bold. */
   title?: string | Html;
+  /** The message. */
   body?: string | Html;
   /** Plain list-style messages. */
   items?: string[];
   /** Per-field messages, e.g. `RapidFormError.fields` — rendered name + message. */
   fields?: Readonly<Record<string, string>>;
-  /** Leading icon (an `Icon(...)` or other markup); status variants get one by default. Pass `false` to suppress. */
-  icon?: Html | false;
+  /** Leading icon: an icon name or markup; status tones get one by default. Pass `false` to suppress. */
+  icon?: IconSlot | false;
   /**
    * How a screen reader announces it. `"alert"` interrupts (an error, a
    * warning); `"status"` waits its turn (a confirmation, a note); `"none"`
    * renders no live role (a static notice that was on the page from the
    * start); `"note"` marks a static aside (a callout, a tip) that is not
-   * announced. Defaults by variant: `alert` for warning and danger, `status`
+   * announced. Defaults by tone: `alert` for warning and danger, `status`
    * for neutral, success and info.
    */
   role?: "alert" | "status" | "note" | "none";
@@ -76,24 +81,27 @@ export type AlertProps = {
   storageKey?: string;
   /** Built-in text, any subset replaced (see {@link AlertLabels}). */
   labels?: Partial<AlertLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
-const VARIANT_CLASS: Record<AlertVariant, string> = {
+const TONE_CLASS: Record<AlertTone, string> = {
   neutral: "",
+  accent: "alert--accent",
   success: "alert--success",
   warning: "alert--warning",
   danger: "alert--danger",
   info: "alert--info",
 };
 
-function defaultIcon(variant: AlertVariant): Html | undefined {
-  switch (variant) {
+function defaultIcon(tone: AlertTone): Html | undefined {
+  switch (tone) {
     case "success":
       return Icon("check", { size: 17 });
     case "warning":
-    case "danger":
       return Icon("warning", { size: 17 });
+    case "danger":
+      return Icon("xCircle", { size: 17 });
     case "info":
       return Icon("info", { size: 17 });
     default:
@@ -101,12 +109,16 @@ function defaultIcon(variant: AlertVariant): Html | undefined {
   }
 }
 
+/**
+ * A message in the page: what happened, or what needs attention, in one of six
+ * tones, with an icon, actions and an optional dismiss button.
+ */
 export function Alert(props: AlertProps): Html {
   const l = resolveLabels(ALERT_LABELS, props.labels);
-  const variant = props.variant ?? "neutral";
-  const className = cx("alert", VARIANT_CLASS[variant]);
-  const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
-  const role = props.role ?? (variant === "warning" || variant === "danger" ? "alert" : "status");
+  const tone = props.tone ?? "neutral";
+  const className = cx("alert", TONE_CLASS[tone]);
+  const icon = props.icon === false ? undefined : props.icon ? iconOf(props.icon, 17) : defaultIcon(tone);
+  const role = props.role ?? (tone === "warning" || tone === "danger" ? "alert" : "status");
 
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
@@ -145,7 +157,7 @@ export type FormErrorAlertOptions = {
    * A field left out takes the label of its control in the form once the
    * script runs (form.js); without either, only the message shows.
    */
-  labels?: Readonly<Record<string, string>>;
+  fieldLabels?: Readonly<Record<string, string>>;
   /** The id of each field's control, where it is not the field name itself. @default the name */
   ids?: Readonly<Record<string, string>>;
 };
@@ -166,13 +178,13 @@ export function FormErrorAlert(
     return html`
       <li class="alert__field form-errors__item"
         data-field="${name}"><a class="form-errors__link" href="#${id}"><span
-            class="alert__field-name form-errors__name">${options.labels?.[name] ??
+            class="alert__field-name form-errors__name">${options.fieldLabels?.[name] ??
               ""}</span><span class="form-errors__message">${message}</span></a></li>
     `;
   });
 
   return Alert({
-    variant: "danger",
+    tone: "danger",
     title: error.message,
     body: items.length ? html`<ul class="alert__list form-errors__list">${items}</ul>` : undefined,
     attrs: { tabindex: "-1", "data-form-errors": "" },

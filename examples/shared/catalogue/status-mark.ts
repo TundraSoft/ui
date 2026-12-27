@@ -13,7 +13,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`<div class="cat-row" id="cat-marks">${StatusMark({ tone: "success", caption: "Payment sent" })}${
           StatusMark({ tone: "danger", caption: "Card declined" })
         }${StatusMark({ tone: "warning", caption: "Check the address" })}<button type="button"
-          class="btn btn--outline btn--sm" data-demo-call="uiMarks.draw"
+          class="btn btn--outline btn--sm" data-demo-call="uiStatusMark.draw"
           data-demo-target="#cat-marks [data-status-mark]">Replay</button></div>`,
       ),
       caseOf(

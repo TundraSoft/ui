@@ -25,6 +25,11 @@
  *    and the Unread tab's RollingNumber, and fires `inbox:count`.
  * Escape and an outside click close the floating panel through popover.js
  * and uiLayer, with focus back on the bell.
+ *
+ * @event inbox:count { unread }: on the root when the number of unread items
+ *   changes
+ * @event inbox:read (can be cancelled) { ids, all }: on the root, before the
+ *   items are marked read and the form posts
  */
 (() => {
   const ROOT = "[data-inbox]";
@@ -52,9 +57,9 @@
     const max = Number(root.dataset.max) || 99;
     root.dataset.unread = String(n);
     const bell = root.querySelector("[data-bell]");
-    if (bell) globalThis.uiBell?.set(bell, n);
+    if (bell) globalThis.uiNotificationBell?.set(bell, n);
     const number = root.querySelector("[data-inbox-count] [data-rolling-number]");
-    if (number && n > 0) globalThis.uiRolling?.set(number, Math.min(n, max));
+    if (number && n > 0) globalThis.uiRollingNumber?.set(number, Math.min(n, max));
     root.querySelectorAll("[data-inbox-more]").forEach((el) => {
       el.hidden = n <= max;
     });

@@ -17,6 +17,13 @@
  *   uiFormat.fill(text, values) → text
  *     Fills each `{key}` of a label (a `data-label-*` wording) from
  *     `values`'s own keys; an unknown `{key}` stays as written.
+ *
+ *   uiFormat.url(template, values) → URL | null
+ *     Fills each `{key}` of an action URL from pushed data, encoded; null
+ *     when a value is missing or not a string or number, so nothing is
+ *     fetched from a half-filled address.
+ *
+ *   uiFormat.clamp(value, min, max), uiFormat.pad(n, length = 2)
  */
 (() => {
   function options(spec, decimals, name) {
@@ -83,5 +90,18 @@
   const fill = (text, values) =>
     text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
 
-  globalThis.uiFormat = { number, fill };
+  function url(template, values) {
+    let complete = true;
+    const filled = (template ?? "").replace(/\{([\w-]+)\}/g, (_, key) => {
+      const value = globalThis.uiLive.value(values, key);
+      if (value === null) complete = false;
+      return encodeURIComponent(value ?? "");
+    });
+    return complete && filled ? filled : null;
+  }
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const pad = (n, length = 2) => String(n).padStart(length, "0");
+
+  globalThis.uiFormat = { number, fill, url, clamp, pad };
 })();

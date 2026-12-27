@@ -12,6 +12,7 @@ export type CollapsibleProps = {
    * The panel is `<id>-panel`.
    */
   id: string;
+  /** The trigger's text, set as a heading. */
   title: string | Html;
   /**
    * Beside the title, before the open/close mark: a count, a status
@@ -19,8 +20,10 @@ export type CollapsibleProps = {
    * read with the title.
    */
   meta?: string | Html;
+  /** What the panel holds, shown while the row is open. */
   content: Html;
-  defaultOpen?: boolean;
+  /** Rendered open. @default false */
+  open?: boolean;
   /**
    * Rows sharing a name are exclusive: opening one closes the others — the
    * native `<details name>`, so it holds without the script in a browser
@@ -33,6 +36,7 @@ export type CollapsibleProps = {
    * any level. @default 3
    */
   headingLevel?: CollapsibleHeadingLevel;
+  /** Extra attributes on the root `<details>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -64,7 +68,7 @@ export function Collapsible(props: CollapsibleProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         name: props.name,
-        open: props.defaultOpen ? "" : undefined,
+        open: props.open ? "" : undefined,
       }),
     )}>
       <summary class="collapsible__trigger">
@@ -83,6 +87,7 @@ export function Collapsible(props: CollapsibleProps): Html {
 }
 
 export type AccordionProps = {
+  /** The accordion's id: the rows share it as their `name` (unless `multiple`), and their default ids start with it. */
   id: string;
   /** Each row's `id` (default `<accordion id>-<index>`) is its deep-link target. */
   items: Array<Omit<CollapsibleProps, "id" | "name" | "attrs" | "headingLevel"> & { id?: string }>;
@@ -93,6 +98,7 @@ export type AccordionProps = {
   multiple?: boolean;
   /** The level of every row's heading — see `CollapsibleProps.headingLevel`. @default 3 */
   headingLevel?: CollapsibleHeadingLevel;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

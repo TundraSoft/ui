@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Badge } from "../badge/badge.ts";
 import { NumberInput, type NumberInputLabels } from "../number-input/number-input.ts";
 import { RollingNumber } from "../rolling-number/rolling-number.ts";
@@ -42,6 +42,12 @@ export type PricingLabels = {
    * `{amount}` is what the year costs. Default "{amount} billed yearly".
    */
   billedYearly: string;
+  /**
+   * What a screen reader hears when the switch changes every price;
+   * `{period}` is the option picked (`toggle.monthly` / `toggle.yearly`).
+   * Default "{period} prices shown".
+   */
+  periodShown: string;
 };
 
 /** English defaults of `PricingLabels`. */
@@ -56,6 +62,7 @@ export const PRICING_LABELS: PricingLabels = {
   recommended: "Recommended",
   hint: "About {feature}",
   billedYearly: "{amount} billed yearly",
+  periodShown: "{period} prices shown",
 };
 
 /** A billing period of the monthly / yearly switch. */
@@ -80,16 +87,17 @@ export type PricingSeats = {
   id: string;
   /** The field's name, what the form posts. Give each plan its own when several carry seats. @default "seats" */
   name?: string;
-  /** @default 1 */
+  /** The lowest count the control allows. @default 1 */
   min?: number;
+  /** The highest count the control allows. */
   max: number;
-  /** @default 1 */
+  /** How much one step of the control adds. @default 1 */
   step?: number;
   /** The count the page opens with (the server's, after a round trip). @default min */
   value?: number;
   /** The control's label. @default labels.seats */
   label?: string;
-  /** @default "slider" */
+  /** Which control sets the count (see {@link PricingSeatsControl}). @default "slider" */
   control?: PricingSeatsControl;
   /** Words after the total: what `amount` is per. @default labels.totalPeriod */
   period?: string;
@@ -115,7 +123,9 @@ export type PricingFeature = string | {
   hint?: string | Html;
 };
 
+/** A plan. It needs a price: `price` as text, or `amount` as a number. */
 export type PricingPlan = {
+  /** The plan's name, a heading of `headingLevel`. */
   name: string;
   /**
    * The price as shown — "$12", "Free", "Let's talk". Required unless
@@ -137,7 +147,9 @@ export type PricingPlan = {
   seats?: PricingSeats;
   /** "per seat / month" — the line under the price. */
   period?: string;
+  /** A line under the name. */
   description?: string | Html;
+  /** What the plan offers, one row each; a feature it lacks is struck through. */
   features: PricingFeature[];
   /** The call to action — a `Button({ href })`. */
   action: Html;
@@ -148,7 +160,7 @@ export type PricingPlan = {
   recommended?: boolean;
   /** A label on the card's top edge — "Most popular". @default labels.recommended on a `recommended` plan */
   badge?: string;
-};
+} & ({ price: string | Html } | { amount: number });
 
 export type PricingToggle = {
   /** Label of the first option. */
@@ -188,8 +200,12 @@ export type PricingToggle = {
 export type PricingTableProps = {
   /** The table's id; also the base of its feature hints' ids (`<id>-hint-<plan>-<feature>`). */
   id?: string;
+  /** The plans, side by side, in order. */
   plans: PricingPlan[];
-  /** @default "3" */
+  /**
+   * How many plans sit in a row from 768px (one on a phone; `"4"` is two by two
+   * until 992px). @default "3"
+   */
   columns?: PricingColumns;
   /** The plans' names' heading level — one below the section's title. @default 3 */
   headingLevel?: PricingHeadingLevel;
@@ -217,6 +233,7 @@ export type PricingTableProps = {
   labels?: Partial<PricingLabels>;
   /** Built-in text of a `control: "number"` seat field's steppers. */
   numberLabels?: Partial<NumberInputLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -270,7 +287,7 @@ function feature(f: PricingFeature, i: number, ctx: FeatureContext): Html {
     InfoTip({
       id: `${ctx.base}-hint-${ctx.plan + 1}-${i + 1}`,
       content: hint,
-      ariaLabel: typeof label === "string" ? ctx.l.hint.replace("{feature}", () => label) : undefined,
+      ariaLabel: typeof label === "string" ? fillLabel(ctx.l.hint, { feature: label }) : undefined,
     });
   return html`
     <li class="${cx("pricing__feature", !included && "pricing__feature--off")}"><span class="pricing__feature-icon"
@@ -433,13 +450,14 @@ export function PricingTable(props: PricingTableProps): Html {
   const attrs = mergeAttrs(props.attrs, {
     "data-pricing": "",
     "data-billing": period,
+    ...(period ? labelAttrs({ periodShown: l.periodShown }) : {}),
   });
   const percent = props.toggle?.save === true ? savingPercent(props.plans) : undefined;
   const saveText = typeof props.toggle?.save === "string"
     ? props.toggle.save
     : percent === undefined
     ? undefined
-    : l.save.replace("{percent}", () => String(percent));
+    : fillLabel(l.save, { percent });
   // Shown while yearly is picked: `hidden` otherwise, which a page without
   // the script overrides (data-noscript-open, reset.css) — it shows both prices.
   const save = saveText &&

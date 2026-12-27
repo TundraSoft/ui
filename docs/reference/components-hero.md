@@ -60,32 +60,32 @@ type HeroGround = SectionGround
 
 The title's heading level. A hero further down a page (a second one) takes 2.
 
-- `"1"`
-- `"2"`
-- `"3"`
-- `"4"`
-- `"5"`
-- `"6"`
+- `1`
+- `2`
+- `3`
+- `4`
+- `5`
+- `6`
 
 ### `HeroProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `eyebrow` | `string | Html` |  | A short line above the title — a product name, a launch tag. |
-| `title` | `string | Html` | yes |  |
-| `text` | `string | Html` |  |  |
-| `actions` | `Html` |  | Buttons, usually a primary and an outline one. |
-| `media` | `Html` |  | An `<img>`, a `<video>`, an illustration — anything that fills a box. |
-| `mediaFrame` | `boolean` |  | Draw the media in a frame: rounded, shadowed and clipped. `false` places it as it is — a transparent product render, an illustration, a device mockup that brings its own edge. @default true |
-| `align` | `HeroAlign` |  | Default: "start". |
-| `layout` | `HeroLayout` |  | Default: "stacked". |
-| `size` | `HeroSize` |  | Default: "lg". |
-| `ground` | `HeroGround` |  | Default: "default". |
-| `headingLevel` | `HeroHeadingLevel` |  | The title's heading level. @default 1 |
-| `parallax` | `boolean` |  | The media drifts against the scroll (see `Parallax`); still under reduced motion and on touch screens. It never covers the actions: a split hero drifts only from 992px (where media and text sit side by side), a stacked one only downwards, away from the text above it. |
-| `fill` | `boolean` |  | Fill the first screen: at least the small viewport's height (`svh`, so a phone's collapsing toolbar never pushes the bottom off) minus `--hero-fill-offset` (default `--scroll-padding-top`, the sticky header's height), the text centred in the room. With a `footer`, hero and footer together are exactly that first screen. |
-| `footer` | `Html` |  | A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `eyebrow` | `string \| Html` |  |  | A short line above the title — a product name, a launch tag. |
+| `title` | `string \| Html` | yes |  | The headline, a heading of `headingLevel`. |
+| `lead` | `string \| Html` |  |  | The paragraph under the title, as `Section`'s `lead`. |
+| `actions` | `Html` |  |  | Buttons, usually a primary and an outline one. |
+| `media` | `Html` |  |  | An `<img>`, a `<video>`, an illustration — anything that fills a box. |
+| `mediaFrame` | `boolean` |  | `true` | Draw the media in a frame: rounded, shadowed and clipped. `false` places it as it is — a transparent product render, an illustration, a device mockup that brings its own edge. |
+| `align` | `HeroAlign` |  | `"start"` | Where the text and actions sit; a `split` hero centres them only below 992px. |
+| `layout` | `HeroLayout` |  | `"stacked"` | `split` puts the media beside the text from 992px; `stacked` puts it under. |
+| `size` | `HeroSize` |  | `"lg"` | The title's scale: `lg` is larger than `md`. |
+| `ground` | `HeroGround` |  | `"default"` | The band's background (see [`HeroGround`](#heroground)). |
+| `headingLevel` | `HeroHeadingLevel` |  | `1` | The title's heading level. |
+| `parallax` | `boolean` |  |  | The media drifts against the scroll (see `Parallax`); still under reduced motion and on touch screens. It never covers the actions: a split hero drifts only from 992px (where media and text sit side by side), a stacked one only downwards, away from the text above it. |
+| `fill` | `boolean` |  |  | Fill the first screen: at least the small viewport's height (`svh`, so a phone's collapsing toolbar never pushes the bottom off) minus `--hero-fill-offset` (default: the room the layout's header takes, `--layout-header-room`, sticky or not; outside a layout, `--scroll-padding-top`), the text centred in the room. With a `footer`, hero and footer together are exactly that first screen. |
+| `footer` | `Html` |  |  | A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the `<section>`; a `class` merges. |
 
 ## Usage
 
@@ -99,7 +99,7 @@ Put it in `StackedLayout({ width: "bleed" })`; its own `.container` keeps the te
 Hero({
   eyebrow: "Invoicing for small teams",
   title: "Get paid on time, every time.",
-  text: "Send invoices your customers can pay in one click, and let the reminders chase the late ones.",
+  lead: "Send invoices your customers can pay in one click, and let the reminders chase the late ones.",
   actions: html`
     ${Button({ label: "Start free", size: "lg", href: "/signup" })}${Button({
       label: "See a demo",
@@ -122,7 +122,7 @@ Hero({
     <div class="hero__body">
       <p class="hero__eyebrow">Invoicing for small teams</p>
       <h1 class="hero__title">Get paid on time, every time.</h1>
-      <p class="hero__text">Send invoices your customers can pay in one click, and let the reminders chase the late ones.</p>
+      <p class="hero__lead">Send invoices your customers can pay in one click, and let the reminders chase the late ones.</p>
       <div class="hero__actions">
         <a class="btn btn--lg" href="/signup">Start free</a>
         <a class="btn btn--outline btn--lg" href="/demo">See a demo</a>
@@ -140,7 +140,7 @@ Hero({
 ```ts
 Hero({
   title: "One place for every invoice",
-  text: "A calmer month end.",
+  lead: "A calmer month end.",
   align: "center",
   ground: "inverse",
   size: "md",
@@ -152,7 +152,7 @@ Hero({
   <div class="container hero__inner" data-ground="inverse">
     <div class="hero__body">
       <h1 class="hero__title">One place for every invoice</h1>
-      <p class="hero__text">A calmer month end.</p>
+      <p class="hero__lead">A calmer month end.</p>
     </div>
   </div>
 </section>
@@ -160,12 +160,12 @@ Hero({
 
 ### The first screen, with a facts strip
 
-`fill` makes the band at least `100svh` minus `--hero-fill-offset` (the sticky header, `--scroll-padding-top` by default); the `footer` sits inside it, so hero and facts are exactly the first screen.
+`fill` makes the band at least `100svh` minus `--hero-fill-offset` (the room the layout's header takes, `--layout-header-room` by default); the `footer` sits inside it, so hero and facts are exactly the first screen.
 
 ```ts
 Hero({
   title: "Short links your customers trust",
-  text: "Branded domains, live analytics and a team plan that grows with you.",
+  lead: "Branded domains, live analytics and a team plan that grows with you.",
   align: "center",
   fill: true,
   actions: Button({ label: "Start free", size: "lg", href: "/signup" }),
@@ -183,7 +183,7 @@ Hero({
   <div class="container hero__inner">
     <div class="hero__body">
       <h1 class="hero__title">Short links your customers trust</h1>
-      <p class="hero__text">Branded domains, live analytics and a team plan that grows with you.</p>
+      <p class="hero__lead">Branded domains, live analytics and a team plan that grows with you.</p>
       <div class="hero__actions">
         <a class="btn btn--lg" href="/signup">Start free</a>
       </div>
@@ -200,6 +200,6 @@ Hero({
 
 ## CSS hooks
 
-Classes defined by `components/hero/hero.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/hero/hero.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.hero`, `.hero--accent`, `.hero--center`, `.hero--fill`, `.hero--inverse`, `.hero--md`, `.hero--split`, `.hero--sunken`, `.hero__actions`, `.hero__body`, `.hero__eyebrow`, `.hero__footer`, `.hero__inner`, `.hero__media`, `.hero__media--plain`, `.hero__text`, `.hero__title`
+`.hero`, `.hero--accent`, `.hero--center`, `.hero--fill`, `.hero--inverse`, `.hero--md`, `.hero--split`, `.hero--sunken`, `.hero__actions`, `.hero__body`, `.hero__eyebrow`, `.hero__footer`, `.hero__inner`, `.hero__lead`, `.hero__media`, `.hero__media--plain`, `.hero__title`

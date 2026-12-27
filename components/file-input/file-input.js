@@ -28,6 +28,9 @@
  *
  * `file-input:change` ({ files: [{ name, size, type }], removed }) bubbles
  * from the root after every pick and every clear.
+ *
+ * @event file-input:change { files, removed }: on the root when the choice
+ *   changes; `files` holds `{ name, size, type }` each
  */
 (() => {
   /** root → { file, url }: the object URL its preview shows. */
@@ -153,15 +156,10 @@
   });
 
   // A reset empties the input and unchecks the flag; the face follows once it has.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    setTimeout(() => {
-      form.querySelectorAll?.("[data-file-input]").forEach((root) => {
-        const input = inputOf(root);
-        if (input) validate(input);
-        paint(root);
-      });
-    }, 0);
+  globalThis.uiReset("[data-file-input]", (root) => {
+    const input = inputOf(root);
+    if (input) validate(input);
+    paint(root);
   });
 
   globalThis.uiInit("[data-file-input]", (root) => {

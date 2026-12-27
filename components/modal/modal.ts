@@ -1,5 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
@@ -37,9 +38,20 @@ export type ModalPhone = "sheet" | "center" | "full";
 export type DialogHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type ModalProps = {
+  /** The `<dialog>`'s id: a `data-modal-open="#<id>"` trigger opens it, and the title is `<id>-title`. */
   id: string;
+  /**
+   * Heading in the header. Without one the header holds only the ×: give
+   * `ariaLabel`. A dialog with no header at all is `closable: false`,
+   * which also turns off Escape and the backdrop.
+   */
   title?: string | Html;
+  /** The content between the header and the footer; it scrolls when it is too tall for the dialog. */
   body: string | Html;
+  /**
+   * The row of actions under the body, aligned to the end; it stays in view while a long body scrolls. Without it there
+   * is no footer.
+   */
   footer?: string | Html;
   /** Accessible name when there is no visible title. */
   ariaLabel?: string;
@@ -51,22 +63,28 @@ export type ModalProps = {
   describedBy?: string;
   /** The title's heading level. @default 2 */
   headingLevel?: DialogHeadingLevel;
-  /** @default "md" */
+  /** The box's width, see {@link ModalSize}. @default "md" */
   size?: ModalSize;
   /** How it sits on a phone (below 576px). @default "sheet" */
   phone?: ModalPhone;
   /**
-   * `false`: only its own buttons close it — the ×, `[data-modal-close]`,
-   * a submit's reply. The backdrop and Escape do nothing, so a misclick
-   * never throws away a half-filled form. Make sure it has a way out.
+   * `false`: a flow that must finish — no × in the header, and the
+   * backdrop and Escape do nothing either. Its own buttons (a footer's
+   * Cancel, `[data-modal-close]`) are the only way out, so give it one.
    * @default true
+   */
+  closable?: boolean;
+  /**
+   * `false`: the × stays, but the backdrop and Escape do nothing, so a
+   * misclick never throws away a half-filled form. @default true
    */
   dismissible?: boolean;
   /**
    * Ask before closing it while it holds unsaved input: typing in it marks
    * it dirty, and the backdrop, Escape, the × or Cancel then ask in the
    * page's `ConfirmModal` ("Discard changes?", `labels.guard*`) first. A
-   * valid submit or a reset clears the mark.
+   * valid submit or a reset clears the mark, and so does an `Editor`'s
+   * autosave when its text is the only thing changed.
    */
   guard?: boolean;
   /** Built-in text; see `ModalLabels`. */
@@ -85,6 +103,7 @@ export type ModalProps = {
    * time. modal.js calls `form.reset()`; every kit control follows a reset.
    */
   resetOnClose?: boolean;
+  /** Extra attributes on the `<dialog>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -114,12 +133,17 @@ export function dialogHeading(
  * `attrs: { "data-modal-open": "#<id>" }` (see modal.js), never by
  * toggling a CSS class; `.showModal()` is what gets the browser's
  * built-in focus-trapping and `::backdrop` for free.
+ *
+ * With a form inside, focus starts on the field marked `autofocus`, else
+ * on the first one; without one, on the ×. Opened by touch it stays on the
+ * ×, so the phone's keyboard does not cover the form.
  */
 export function Modal(props: ModalProps): Html {
   const l = resolveLabels(MODAL_LABELS, props.labels);
   const titleId = `${props.id}-title`;
   const size = props.size ?? "md";
   const phone = props.phone ?? "sheet";
+  const closable = props.closable !== false;
   return html`<dialog${
     classAttrs(
       "modal",
@@ -133,25 +157,24 @@ export function Modal(props: ModalProps): Html {
       "aria-label": props.title ? undefined : props.ariaLabel,
       "aria-describedby": props.describedBy,
       "data-modal-autoopen": props.open ? "" : undefined,
-      "data-modal-reset-on-close": props.resetOnClose ? "" : undefined,
-      "data-dialog-dismiss": props.dismissible === false ? "button" : undefined,
+      "data-dialog-reset-on-close": props.resetOnClose ? "" : undefined,
+      "data-dialog-dismiss": !closable || props.dismissible === false ? "button" : undefined,
       "data-dialog-guard": props.guard ? "" : undefined,
       ...(props.guard
         ? labelAttrs({ guardTitle: l.guardTitle, guardText: l.guardText, guardConfirm: l.guardConfirm })
         : {}),
     })
   }>${
-    props.title &&
+    (props.title || closable) &&
     html`
       <div
-        class="modal__header">${dialogHeading(
-          props.headingLevel,
-          "modal__title",
-          titleId,
-          props.title,
-        )}<button type="button" class="modal__close" data-modal-close aria-label="${l.close}">${Icon("x", {
-          size: 16,
-        })}</button></div>
+        class="modal__header">${props.title
+          ? dialogHeading(props.headingLevel, "modal__title", titleId, props.title)
+          : html`<span></span>`}${closable
+          ? html`<button type="button" class="modal__close" data-modal-close aria-label="${l.close}">${
+            Icon("x", { size: 16 })
+          }</button>`
+          : ""}</div>
     `
   }<div class="modal__body" data-dropdown-clip>${props.body}</div>${
     props.footer && html`<div class="modal__footer">${props.footer}</div>`
@@ -176,7 +199,7 @@ export type ConfirmModalLabels = Pick<ModalLabels, "close"> & {
    * `{value}` is what has to be typed. Default "Type {value} to confirm."
    */
   type: string;
-  /** Read after the OK button's name when it must be held (`data-confirm-hold`). Default "press and hold to confirm" */
+  /** Read after the OK button's name when it must be held (`data-confirm-hold`). Default "Press and hold to confirm" */
   hold: string;
 };
 
@@ -187,16 +210,18 @@ export const CONFIRM_MODAL_LABELS: ConfirmModalLabels = {
   confirm: "Confirm",
   cancel: "Cancel",
   type: "Type {value} to confirm.",
-  hold: "press and hold to confirm",
+  hold: "Press and hold to confirm",
 };
 
 export type ConfirmModalProps = {
-  /** @default "confirm-dialog" */
+  /** The `<dialog>`'s id; the question's text is `<id>-text`. @default "confirm-dialog" */
   id?: string;
   /** The dialog's heading. @default `labels.title` ("Are you sure?") */
   title?: string;
   /** Built-in text; see `ConfirmModalLabels`. */
   labels?: Partial<ConfirmModalLabels>;
+  /** Extra attributes on the `<dialog>`; a `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -230,23 +255,24 @@ export function ConfirmModal(props: ConfirmModalProps = {}): Html {
     labels: { close: l.close },
     phone: "center",
     describedBy: `${id}-text`,
-    attrs: {
-      class: "modal--confirm",
+    attrs: mergeAttrs(props.attrs, {
+      class: cx("modal--confirm", props.attrs?.class as string | undefined),
       role: "alertdialog",
       "data-confirm-dialog": "",
       ...labelAttrs({ confirm: l.confirm }),
-    },
+    }),
     body: html`
       <p class="modal__text" id="${id}-text" data-confirm-text></p><label class="modal__type" data-confirm-type-field
         hidden><span
-              class="modal__type-label" data-confirm-type-label data-label-type="${l
-                .type}"></span><input class="input" type="text" autocomplete="off" spellcheck="false" data-confirm-type-input></label>
+              class="modal__type-label"${renderAttrs(
+                labelAttrs({ type: l.type }),
+              )}></span><input class="input" type="text" autocomplete="off" spellcheck="false" data-confirm-type-input></label>
     `,
     footer: html`
       <button type="button" class="btn btn--ghost" data-modal-close>${l
         .cancel}</button><button type="button" class="btn"
         data-confirm-ok><span data-confirm-ok-text>${l.confirm}</span><span class="btn__hold" aria-hidden="true"
-          data-confirm-ok-fill></span><span class="sr-only" data-confirm-hold-hint hidden>, ${l.hold}</span></button>
+          data-confirm-ok-fill></span><span class="sr-only" data-confirm-hold-hint hidden>. ${l.hold}</span></button>
     `,
   });
 }

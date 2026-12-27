@@ -11,7 +11,7 @@
   --modal-width: 32rem;
   border: none;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-inset-top), var(--shadow-xl);
   padding: 0;
   width: 100%;
   max-width: min(var(--modal-width), calc(100vw - 2 * var(--space-4)));
@@ -158,4 +158,21 @@
   gap: var(--space-2);
   margin-top: var(--space-3);
   font-size: var(--font-size-sm);
+}
+
+/* On a phone the actions wrap to rows of their own, and a label wider than
+   the dialog wraps inside its button instead of being cut off. */
+@media screen and (max-width: 575.98px) {
+  .modal__footer {
+    flex-wrap: wrap;
+  }
+
+  .modal__footer .btn:not(.btn--icon) {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--control-height-md);
+    padding-block: var(--space-1);
+    line-height: var(--line-height-tight);
+    white-space: normal;
+  }
 }

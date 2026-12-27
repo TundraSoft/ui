@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/datepicke
 ### `formatDate`
 
 ```ts
-formatDate(value?: string, labels?: Partial): string
+formatDate(value?: string, labels?: Partial<Pick<DatePickerLabels, "date" | "monthsShort">>): string
 ```
 
 `"2026-09-14"` → `"14 Sep 2026"`, the way the trigger writes a date
@@ -43,7 +43,7 @@ year (`"2025-W53"`: 2025 has 52).
 ### `formatWeek`
 
 ```ts
-formatWeek(value?: string, template = …: string): string
+formatWeek(value?: string, template?: string): string
 ```
 
 `"2026-W49"` → `"Week 49, 2026"` (`template` takes `{week}` and `{year}`); `""` for anything else.
@@ -67,15 +67,39 @@ month it draws, so a cell is drawn in one place.
 DatePicker(props: DatePickerProps): Html
 ```
 
-A date, a range of dates or (`week`) an ISO week: a trigger and a
-calendar panel. Client mode (no `buildDayHref` / `buildMonthHref`) is
-run by datepicker.js over a native date field, which is what a page
-without the script shows and posts; server mode's month and day links
-are swaps that re-render the picker. Every word it prints is in
-`labels` — month and weekday names included — and what the script
-writes later travels on the root as `data-label-*`.
+A date, a range of dates or (`week`) an ISO week. Client mode (no
+`buildDayHref` / `buildMonthHref`) is a field to type in, day, month and
+year in the order of `format`, with a calendar button at its end
+(`calendar: false` leaves it out); datepicker.js runs both over a native
+date field, which is what a page without the script shows and posts.
+Weeks and server mode are picked: a trigger and the calendar panel;
+server mode's month and day links are swaps that re-render the picker.
+What posts is ISO either way. Every word it prints is in `labels`, month
+and weekday names included, and what the script writes or reports later
+travels on the root as `data-label-*`. In client mode `datepicker:change`
+(`detail: { value, valueEnd }`) fires on the root for every change a
+person makes.
 
 ## Types
+
+### `DatePickerFormat`
+
+How a typed date is written: day, month and four-digit year in one of
+the three usual orders, with one separator (slash, dash, dot or space).
+It words the field alone; what posts is always ISO `yyyy-mm-dd`.
+
+- `"dd/mm/yyyy"`
+- `"dd-mm-yyyy"`
+- `"dd.mm.yyyy"`
+- `"dd mm yyyy"`
+- `"mm/dd/yyyy"`
+- `"mm-dd-yyyy"`
+- `"mm.dd.yyyy"`
+- `"mm dd yyyy"`
+- `"yyyy/mm/dd"`
+- `"yyyy-mm-dd"`
+- `"yyyy.mm.dd"`
+- `"yyyy mm dd"`
 
 ### `DatePickerLabels`
 
@@ -91,32 +115,49 @@ when the page declares a language other than English
 server-mode picker (its links re-render it) shows what the template
 rendered.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `placeholder` | `string` | yes | The trigger's text while no date is picked. @default "Pick a date" |
-| `start` | `string` | yes | A range: the trigger's text for a start that is not picked yet, and the name of the first no-script field. @default "Start date" |
-| `end` | `string` | yes | A range: the same for the end. @default "End date" |
-| `field` | `string` | yes | Accessible name of the field a page without the script shows. @default "Date" |
-| `panel` | `string` | yes | Accessible name of the panel. @default "Calendar" |
-| `previousYear` | `string` | yes | The button that goes a year back. @default "Previous year" |
-| `previousMonth` | `string` | yes | The button that goes a month back. @default "Previous month" |
-| `nextMonth` | `string` | yes | The button that goes a month on. @default "Next month" |
-| `nextYear` | `string` | yes | The button that goes a year on. @default "Next year" |
-| `apply` | `string` | yes | The submit button beside the presets. @default "Apply" |
-| `clear` | `string` | yes | Accessible name of the × that empties the field (`clearable`). @default "Clear date" |
-| `incomplete` | `string` | yes | Reported (by datepicker.js) for a required range with a start and no end, unless `incompleteMessage` words it for this field. Default: "Pick an end date.". |
-| `months` | `string[]` | yes | Twelve month names, January first: the panel's heading and each day's accessible name. @default `MONTH_NAMES` |
-| `monthsShort` | `string[]` | yes | Twelve short names, January first: the date on the trigger. @default `MONTH_NAMES_SHORT` |
-| `weekdays` | `string[]` | yes | Seven column headings, Monday first (`weekStart: "sunday"` moves Sunday to the front). @default "M", "T", "W", "T", "F", "S", "S" |
-| `date` | `string` | yes | A date on the trigger; `{month}` is the short name. @default "{day} {month} {year}" |
-| `day` | `string` | yes | A day's accessible name; `{month}` is the full name. @default "{day} {month} {year}" |
-| `heading` | `string` | yes | The panel's heading. @default "{month} {year}" |
-| `week` | `string` | yes | A picked week, on the trigger and in each day's accessible name: `{week}` and `{year}` are replaced. @default "Week {week}, {year}" |
-| `weekDay` | `string` | yes | A day's accessible name in week mode: `{day}` is the day's own name, `{week}` its week's. @default "{day}, {week}" |
-| `weekPlaceholder` | `string` | yes | The trigger's text while no week is picked. @default "Pick a week" |
-| `weekColumn` | `string` | yes | The heading of the week-number column. @default "Wk" |
-| `weekField` | `string` | yes | Accessible name of the field a page without the script shows in week mode. @default "Week" |
-| `weekFormat` | `string` | yes | The hint inside that field — a text box where the browser has no week input. @default "YYYY-Www" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `format` | `DatePickerFormat` | yes | `"dd/mm/yyyy"` | A setting, not text to translate: the order and separator of a typed date (one of [`DatePickerFormat`](#datepickerformat), spelled as there), for every field these labels reach (`withLabels(DatePicker, { format: "mm/dd/yyyy" })`); a field's own `format` wins. |
+| `dayPart` | `string` | yes | `"Day"` | Accessible name of the part that takes the day. |
+| `monthPart` | `string` | yes | `"Month"` | The same for the month. |
+| `yearPart` | `string` | yes | `"Year"` | The same for the year. |
+| `dayPlaceholder` | `string` | yes | `"DD"` | What the day's part shows while it is empty. |
+| `monthPlaceholder` | `string` | yes | `"MM"` | The same for the month. |
+| `yearPlaceholder` | `string` | yes | `"YYYY"` | The same for the year. |
+| `toggle` | `string` | yes | `"Choose a date"` | Accessible name of the typed field's calendar button. |
+| `placeholder` | `string` | yes | `"Pick a date"` | Server mode: the trigger's text while no date is picked. |
+| `start` | `string` | yes | `"Start date"` | A range: the name of its first date (server mode: also the trigger's text while it is not picked). |
+| `end` | `string` | yes | `"End date"` | A range: the same for the end. |
+| `field` | `string` | yes | `"Date"` | Accessible name of the field when nothing else names it. |
+| `panel` | `string` | yes | `"Calendar"` | Accessible name of the panel. |
+| `previousYear` | `string` | yes | `"Previous year"` | The button that goes a year back. |
+| `previousMonth` | `string` | yes | `"Previous month"` | The button that goes a month back. |
+| `nextMonth` | `string` | yes | `"Next month"` | The button that goes a month on. |
+| `nextYear` | `string` | yes | `"Next year"` | The button that goes a year on. |
+| `apply` | `string` | yes | `"Apply"` | The submit button beside the presets; it needs a surrounding form. |
+| `clear` | `string` | yes | `"Clear date"` | Accessible name of the × that empties the field (`clearable`). |
+| `incomplete` | `string` | yes | `"Enter a full date."` | Reported (by datepicker.js) for a date only part way typed. |
+| `impossible` | `string` | yes | `"That date does not exist."` | Reported for a day that is on no calendar (31 February, a 25th month). It stays as typed. |
+| `min` | `string` | yes | `"Pick {min} or later."` | Reported for a date before `min`; `{min}` is filled, written as `date`. |
+| `max` | `string` | yes | `"Pick {max} or earlier."` | Reported for a date after `max`; `{max}` is filled. |
+| `unavailable` | `string` | yes | `"That day is not available."` | Reported for a day `disabledDates` or `disabledWeekdays` closes. |
+| `startMissing` | `string` | yes | `"Enter the start date."` | Reported for a range with an end and no start. |
+| `endMissing` | `string` | yes | `"Enter the end date."` | Reported for a required range with a start and no end. |
+| `endBeforeStart` | `string` | yes | `"The end date is before the start date."` | Reported for a range that ends before it starts. |
+| `months` | `string[]` | yes | `MONTH_NAMES` | Twelve month names, January first: the panel's heading and each day's accessible name. |
+| `monthsShort` | `string[]` | yes | `MONTH_NAMES_SHORT` | Twelve short names, January first: a date in a message or on a server-mode trigger. |
+| `weekdays` | `string[]` | yes | `"M"`, "T", "W", "T", "F", "S", "S" | Seven column headings, Monday first (`weekStart: "sunday"` moves Sunday to the front). |
+| `date` | `string` | yes | `"{day} {month} {year}"` | A date in a message or on a server-mode trigger; `{month}` is the short name. |
+| `day` | `string` | yes | `"{day} {month} {year}"` | A day's accessible name; `{month}` is the full name. |
+| `heading` | `string` | yes | `"{month} {year}"` | The panel's heading. |
+| `week` | `string` | yes | `"Week {week}, {year}"` | A picked week, on the trigger and in each day's accessible name: `{week}` and `{year}` are replaced. |
+| `weekDay` | `string` | yes | `"{day}, {week}"` | A day's accessible name in week mode: `{day}` is the day's own name, `{week}` its week's. |
+| `required` | `string` | yes | `"Enter a date."` | Reported while a `required` picker is empty, unless `requiredMessage` words it. |
+| `weekRequired` | `string` | yes | `"Pick a week."` | The same in week mode. |
+| `weekPlaceholder` | `string` | yes | `"Pick a week"` | The trigger's text while no week is picked. |
+| `weekColumn` | `string` | yes | `"Wk"` | The heading of the week-number column. |
+| `weekField` | `string` | yes | `"Week"` | Accessible name of the field a page without the script shows in week mode. |
+| `weekFormat` | `string` | yes | `"YYYY-Www"` | The hint inside that field — a text box where the browser has no week input. |
 
 ### `DatePickerWeekStart`
 
@@ -125,43 +166,64 @@ The day a calendar week starts on.
 - `"monday"`
 - `"sunday"`
 
+### `DatePickerMessages`
+
+This one field's wording for its rules besides `required`
+(`requiredMessage`). The defaults are the same keys of
+[`DatePickerLabels`](#datepickerlabels). Not for a server-mode picker; a week picker
+reads `min` and `max`.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `incomplete` | `string` |  | `labels.incomplete` | A date only part way typed. |
+| `impossible` | `string` |  | `labels.impossible` | A day that is on no calendar. |
+| `min` | `string` |  | `labels.min` | A date before `min`; `{min}` is filled. |
+| `max` | `string` |  | `labels.max` | A date after `max`; `{max}` is filled. |
+| `unavailable` | `string` |  | `labels.unavailable` | A day `disabledDates` or `disabledWeekdays` closes. |
+| `startMissing` | `string` |  | `labels.startMissing` | A range with an end and no start. |
+| `endMissing` | `string` |  | `labels.endMissing` | A required range with a start and no end. |
+| `endBeforeStart` | `string` |  | `labels.endBeforeStart` | A range that ends before it starts. |
+
 ### `DatePickerProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the panel is a swap target for month navigation. |
-| `name` | `string` | yes |  |
-| `start` | `string` |  | ISO yyyy-mm-dd. |
-| `end` | `string` |  |  |
-| `year` | `number` |  | Month shown; defaults to the month of `start`. |
-| `month` | `number` |  |  |
-| `today` | `string` |  |  |
-| `range` | `boolean` |  |  |
-| `min` | `string` |  |  |
-| `max` | `string` |  |  |
-| `buildMonthHref` | `(year: number, month: number) => string` |  | Server mode: month nav and day picks are GET links that rAPId swaps (`outer`) into `#<id>` — the route answers with the re-rendered `DatePicker`. Omit both and datepicker.js runs the calendar client-side (month nav, picking, range selection) with no server. |
-| `buildDayHref` | `(iso: string) => string` |  |  |
-| `presets` | `{ label: string; href: string }[]` |  |  |
-| `open` | `boolean` |  |  |
-| `align` | `"start" | "end"` |  | Which edge of the trigger the floating panel aligns to. |
-| `inline` | `boolean` |  | Render the panel in normal flow instead of floating below the trigger. |
-| `disabled` | `boolean` |  | Disable the trigger (and the hidden inputs). |
-| `required` | `boolean` |  | Client mode: a date must be picked (a range: both ends). The native field carries `required`, so a page without the script enforces it; enhanced, the field stays a (CSS-hidden) date input that reports through the trigger — `Form({ validate: true })` shows the message in the field's error slot, a plain form blocks the submit and shows it the same way. Server mode ignores it (each pick is a round trip; the route checks). The server must check it either way. |
-| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
-| `incompleteMessage` | `string` |  | This field's wording for a required range with a start and no end. @default `labels.incomplete` |
-| `invalid` | `boolean` |  | Paint the error state on the trigger (a server-side `RapidFormError` for this field). |
-| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script date fields'). |
-| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`): the native field a page without the script shows takes it as `aria-labelledby`. |
-| `week` | `boolean` |  | Client mode only: pick a whole ISO 8601 week instead of a day. The calendar gains a week-number column, a day lights up its whole row, and a pick takes the week. The value posts as `YYYY-Www` — the ISO week-numbering year, which is not always the calendar year (29 December 2026 is in `2026-W53`, and so is 2 January 2027) — and the trigger reads "Week 49, 2026". `start` is the picked week (`YYYY-Www`, or any date in it), `min` / `max` are weeks too; `range` is ignored. Without the script the control is a native `<input type="week">`, with a `pattern` and placeholder for the browsers that show a text box there. `weekDates()` turns the posted value into its Monday and Sunday. |
-| `weekStart` | `DatePickerWeekStart` |  | The day each row starts on. ISO weeks (`week`) always start on Monday, so week mode ignores it. @default "monday" |
-| `disabledDates` | `string[] | ((iso: string) => boolean)` |  | Days that cannot be picked inside `min`–`max` — holidays, booked days: ISO dates, or a predicate the server runs. Server mode asks the predicate for each month it renders; client mode draws other months in the browser, so the predicate is run here for every day between `min` and `max` (else from a year before the month shown to two years after it, four years at most) and the answer travels as a list. The arrow keys step over these days. Not in week mode. The server must refuse them too: a page without the script shows a native date field. |
-| `disabledWeekdays` | `number[]` |  | Weekdays that cannot be picked, 0 = Sunday … 6 = Saturday (`[0, 6]`: no weekends). Not in week mode. |
-| `clearable` | `boolean` |  | Client mode: a × at the end of the trigger empties the field (a range: both ends) while it holds a value. @default false |
-| `size` | `InputSize` |  | Trigger height and type size, matching `Input({ size })`. @default "md" |
-| `ariaLabel` | `string` |  | Accessible name of the trigger when no `<label for>` names it (a toolbar filter); the date shown follows it. |
-| `labelledBy` | `string` |  | Id(s) of what names the trigger (a heading, a caption); wins over `ariaLabel`. |
-| `labels` | `Partial` |  | Built-in text, month and weekday names included, any subset replaced (see {@link DatePickerLabels}). |
-| `attrs` | `Attrs` |  | Extra attributes for the root; a caller's `class` is merged. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the panel is a swap target for month navigation. |
+| `name` | `string` | yes |  | Posts under this name (a range also `<name>_end`). |
+| `value` | `string` |  |  | The picked date, ISO yyyy-mm-dd (with `range`, where it starts; with `week`, the week). |
+| `valueEnd` | `string` |  |  | With `range`: the end date, ISO yyyy-mm-dd. Posted as `<name>_end`. |
+| `year` | `number` |  |  | Month shown; defaults to the month of `value`. |
+| `month` | `number` |  |  | The month shown, 0 to 11. |
+| `today` | `string` |  |  | The day marked as today, ISO yyyy-mm-dd. Pass it where the markup must not change with the clock. |
+| `range` | `boolean` |  |  | A start and an end date. |
+| `format` | `DatePickerFormat` |  | `labels.format`, "dd/mm/yyyy" | How the typed date is written in this field: the order of day, month and year and what stands between them. The value stays ISO, both ways. Client mode only, and not with `week`. |
+| `calendar` | `boolean` |  | `true` | `false`: no calendar and no button for it, the date is typed (a birth date, where a calendar only slows the person). Where `format` applies. |
+| `autocomplete` | `"off" \| "bday"` |  | `"off"` | `"bday"`: a birth date the browser may fill in: the parts carry `bday-day`, `bday-month` and `bday-year`, the no-script field `bday`. A single typed date only (not a `range`, a `week` or server mode). |
+| `min` | `string` |  |  | The first day that can be picked, ISO yyyy-mm-dd (with `week`, a week). |
+| `max` | `string` |  |  | The last day that can be picked, ISO yyyy-mm-dd (with `week`, a week). |
+| `buildMonthHref` | `(year: number, month: number) => string` |  |  | Server mode: month nav and day picks are GET links that rAPId swaps (`outer`) into `#<id>` — the route answers with the re-rendered `DatePicker`. Omit both and datepicker.js runs the calendar client-side (month nav, picking, range selection) with no server, and the date can be typed as well. |
+| `buildDayHref` | `(iso: string) => string` |  |  | Server mode: the link a day follows (see `buildMonthHref`). |
+| `presets` | `{ label: string; href: string }[]` |  |  | Shortcut links under the calendar, each a GET that rAPId swaps like a day's. With any, an Apply button (`labels.apply`) follows them: it is a submit button, so it needs a surrounding form, and does nothing without one. |
+| `open` | `boolean` |  |  | Render the panel open. |
+| `align` | `"start" \| "end"` |  |  | Which edge of the field the floating panel aligns to. |
+| `inline` | `boolean` |  |  | Render the panel in normal flow instead of floating below the trigger. |
+| `disabled` | `boolean` |  |  | Disable the field (and the inputs that post). |
+| `required` | `boolean` |  |  | Client mode: a date must be given (a range: both ends). The native field carries `required`, so a page without the script enforces it; enhanced, the first part reports for the whole field, like the other rules (`min`, `max`, a closed day, a date that does not exist): `Form({ validate: true })` shows the message in the field's error slot, a plain form blocks the submit and the browser shows it. Server mode ignores it (each pick is a round trip; the route checks). The server must check it either way. |
+| `requiredMessage` | `string` |  | `labels.required` (`labels.weekRequired` with `week`) | This field's wording while it is empty. |
+| `messages` | `DatePickerMessages` |  |  | Messages for the picker's other rules (see [`DatePickerMessages`](#datepickermessages)). |
+| `readonly` | `boolean` |  |  | The date shows and posts but cannot be changed: the calendar does not open (an `inline` one shows the date and takes no pick), and there is no clear button. Not a disabled look, and a screen reader hears "read-only". |
+| `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  |  | Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the first part, or the trigger (and the no-script date fields). |
+| `week` | `boolean` |  |  | Client mode only: pick a whole ISO 8601 week instead of a day. The calendar gains a week-number column, a day lights up its whole row, and a pick takes the week. The value posts as `YYYY-Www` — the ISO week-numbering year, which is not always the calendar year (29 December 2026 is in `2026-W53`, and so is 2 January 2027) — and the trigger reads "Week 49, 2026". `value` is the picked week (`YYYY-Www`, or any date in it), `min` / `max` are weeks too; `range` is ignored. Without the script the control is a native `<input type="week">`, with a `pattern` and placeholder for the browsers that show a text box there. `weekDates()` turns the posted value into its Monday and Sunday. |
+| `weekStart` | `DatePickerWeekStart` |  | `"monday"` | The day each row starts on. ISO weeks (`week`) always start on Monday, so week mode ignores it. |
+| `disabledDates` | `string[] \| ((iso: string) => boolean)` |  |  | Days that cannot be picked inside `min`–`max` — holidays, booked days: ISO dates, or a predicate the server runs. Server mode asks the predicate for each month it renders; client mode draws other months in the browser, so the predicate is run here for every day between `min` and `max` (else from a year before the month shown to two years after it, four years at most) and the answer travels as a list. The arrow keys step over these days, and typing one is reported. Not in week mode. The server must refuse them too: a page without the script shows a native date field. |
+| `disabledWeekdays` | `number[]` |  |  | Weekdays that cannot be picked, 0 = Sunday … 6 = Saturday (`[0, 6]`: no weekends). Not in week mode. |
+| `clearable` | `boolean` |  | `false` | Client mode: a × at the end of the field empties it (a range: both ends) while it holds anything. |
+| `size` | `InputSize` |  | `"md"` | The field's height and type size, matching `Input({ size })`. |
+| `ariaLabel` | `string` |  |  | Accessible name when nothing visible names the picker (a toolbar filter); wins over `labelledBy`. Each part's own name follows it. |
+| `labelledBy` | `string` |  |  | Id of the visible label that names the picker (a FormField passes it): the `aria-labelledby` of the field, of each part before its own name ("Due date Month"), and of the native field a page without the script shows. |
+| `labels` | `Partial<DatePickerLabels>` |  |  | Built-in text, month and weekday names included, any subset replaced (see [`DatePickerLabels`](#datepickerlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes for the root; a caller's `class` is merged. |
 
 ### `DatePickerPanelProps`
 
@@ -171,7 +233,7 @@ type DatePickerPanelProps = DatePickerProps
 
 ## Constants
 
-- `DATE_PICKER_LABELS`: `DatePickerLabels` — English defaults of {@link DatePickerLabels}. Weeks start on Monday, like the rest of the library.
+- `DATE_PICKER_LABELS`: `DatePickerLabels` — English defaults of [`DatePickerLabels`](#datepickerlabels). Weeks start on Monday, like the rest of the library.
 
 ## Usage
 
@@ -179,93 +241,375 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 
 ### A due date
 
-Without `buildMonthHref`/`buildDayHref` the picker runs on the client; the hidden input carries the ISO value under `name`. `Input({ type: "date" })` renders this.
+Without `buildMonthHref`/`buildDayHref` the picker runs on the client: the date is typed or picked, and posts as ISO under `name`. `Input({ type: "date" })` renders this.
 
 ```ts
-DatePicker({ id: "due", name: "due", start: "2026-10-15", min: "2026-09-18", today: "2026-09-18" })
+DatePicker({ id: "due", name: "due", value: "2026-10-15", min: "2026-09-18", today: "2026-09-18" })
 ```
 
 ```html
-<div class="datepicker datepicker--client" id="due" data-datepicker="" data-datepicker-min="2026-09-18" data-datepicker-today="2026-09-18" data-label-placeholder="Pick a date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
-  <button type="button" id="due-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="due-panel" data-datepicker-trigger data-field-control aria-haspopup="dialog">
-    <span class="datepicker__trigger-icon">
-      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+<div class="datepicker datepicker--client" id="due" data-datepicker="" data-datepicker-min="2026-09-18" data-datepicker-today="2026-09-18" data-validate-group="" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec" data-datepicker-typed="" data-label-incomplete="Enter a full date." data-label-impossible="That date does not exist." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
+  <div class="datepicker__field" role="group" aria-label="Date">
+    <span class="datepicker__parts" data-datepicker-group="start">
+      <input id="due-day" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="DD" value="15" role="spinbutton" aria-label="Day" aria-valuemin="1" aria-valuemax="31" aria-valuenow="15" data-datepicker-part="day" data-field-control="">
+      <span class="datepicker__sep" aria-hidden="true">/</span>
+      <input id="due-month" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="MM" value="10" role="spinbutton" aria-label="Month" aria-valuemin="1" aria-valuemax="12" aria-valuenow="10" aria-valuetext="10, October" data-datepicker-part="month" data-validate-skip="">
+      <span class="datepicker__sep" aria-hidden="true">/</span>
+      <input id="due-year" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="YYYY" value="2026" role="spinbutton" aria-label="Year" aria-valuemin="1" aria-valuemax="9999" aria-valuenow="2026" data-datepicker-part="year" data-validate-skip="">
     </span>
-    <span id="due-trigger-text" data-datepicker-label>15 Oct 2026</span>
-  </button>
+    <button type="button" id="due-trigger" class="datepicker__toggle" aria-label="Choose a date" aria-haspopup="dialog" aria-expanded="false" aria-controls="due-panel" data-datepicker-trigger="">
+      <svg width="15" height="15" …>…</svg>
+    </button>
+  </div>
   <input type="date" id="due-value" class="input datepicker__native" name="due" value="2026-10-15" min="2026-09-18" aria-label="Date" data-datepicker-start="">
   <div class="datepicker__panel" id="due-panel" role="dialog" aria-label="Calendar" hidden>
     <div class="datepicker__header">
       <span class="datepicker__nav-group">
-        <button type="button" class="datepicker__nav" aria-label="Previous year" data-nav="prev-year" data-month="2025-9">
-          <svg width="14" height="14" width="2" …>…</svg>
+        <button type="button" class="datepicker__nav" aria-label="Previous year" data-nav="prev-year" data-month="2025-9" aria-disabled="true">
+          <svg width="14" height="14" …>…</svg>
         </button>
         <button type="button" class="datepicker__nav" aria-label="Previous month" data-nav="prev" data-month="2026-8">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </span>
-      <span class="datepicker__month" aria-live="polite">October 2026</span>
+      <span class="datepicker__month" id="due-heading" aria-live="polite">October 2026</span>
       <span class="datepicker__nav-group">
         <button type="button" class="datepicker__nav" aria-label="Next month" data-nav="next" data-month="2026-10">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
         <button type="button" class="datepicker__nav" aria-label="Next year" data-nav="next-year" data-month="2027-9">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </span>
     </div>
-    <div class="datepicker__grid">
-      <div class="datepicker__weekdays" aria-hidden="true">
-        <span class="datepicker__weekday">M</span>
-        <span class="datepicker__weekday">T</span>
-        <span class="datepicker__weekday">W</span>
-        <span class="datepicker__weekday">T</span>
-        <span class="datepicker__weekday">F</span>
-        <span class="datepicker__weekday">S</span>
-        <span class="datepicker__weekday">S</span>
+    <div class="datepicker__grid" role="grid" aria-labelledby="due-heading">
+      <div class="datepicker__weekdays" role="row">
+        <span class="datepicker__weekday" role="columnheader">M</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">W</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">F</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
       </div>
-      <div class="datepicker__days">
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-09-28" aria-label="28 September 2026" tabindex="-1">28</button>
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-09-29" aria-label="29 September 2026" tabindex="-1">29</button>
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-09-30" aria-label="30 September 2026" tabindex="-1">30</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-01" aria-label="1 October 2026" tabindex="-1">1</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-02" aria-label="2 October 2026" tabindex="-1">2</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-03" aria-label="3 October 2026" tabindex="-1">3</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-04" aria-label="4 October 2026" tabindex="-1">4</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-05" aria-label="5 October 2026" tabindex="-1">5</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-06" aria-label="6 October 2026" tabindex="-1">6</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-07" aria-label="7 October 2026" tabindex="-1">7</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-08" aria-label="8 October 2026" tabindex="-1">8</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-09" aria-label="9 October 2026" tabindex="-1">9</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-10" aria-label="10 October 2026" tabindex="-1">10</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-11" aria-label="11 October 2026" tabindex="-1">11</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-12" aria-label="12 October 2026" tabindex="-1">12</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-13" aria-label="13 October 2026" tabindex="-1">13</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-14" aria-label="14 October 2026" tabindex="-1">14</button>
-        <button type="button" class="datepicker__day datepicker__day--start" data-day="2026-10-15" aria-label="15 October 2026" aria-pressed="true" tabindex="0">15</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-16" aria-label="16 October 2026" tabindex="-1">16</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-17" aria-label="17 October 2026" tabindex="-1">17</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-18" aria-label="18 October 2026" tabindex="-1">18</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-19" aria-label="19 October 2026" tabindex="-1">19</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-20" aria-label="20 October 2026" tabindex="-1">20</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-21" aria-label="21 October 2026" tabindex="-1">21</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-22" aria-label="22 October 2026" tabindex="-1">22</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-23" aria-label="23 October 2026" tabindex="-1">23</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-24" aria-label="24 October 2026" tabindex="-1">24</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-25" aria-label="25 October 2026" tabindex="-1">25</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-26" aria-label="26 October 2026" tabindex="-1">26</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-27" aria-label="27 October 2026" tabindex="-1">27</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-28" aria-label="28 October 2026" tabindex="-1">28</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-29" aria-label="29 October 2026" tabindex="-1">29</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-30" aria-label="30 October 2026" tabindex="-1">30</button>
-        <button type="button" class="datepicker__day" data-day="2026-10-31" aria-label="31 October 2026" tabindex="-1">31</button>
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-11-01" aria-label="1 November 2026" tabindex="-1">1</button>
+      <div class="datepicker__days" role="rowgroup">
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-09-28" aria-label="28 September 2026" tabindex="-1">28</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-09-29" aria-label="29 September 2026" tabindex="-1">29</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-09-30" aria-label="30 September 2026" tabindex="-1">30</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-01" aria-label="1 October 2026" tabindex="-1">1</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-02" aria-label="2 October 2026" tabindex="-1">2</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-03" aria-label="3 October 2026" tabindex="-1">3</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-04" aria-label="4 October 2026" tabindex="-1">4</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-05" aria-label="5 October 2026" tabindex="-1">5</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-06" aria-label="6 October 2026" tabindex="-1">6</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-07" aria-label="7 October 2026" tabindex="-1">7</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-08" aria-label="8 October 2026" tabindex="-1">8</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-09" aria-label="9 October 2026" tabindex="-1">9</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-10" aria-label="10 October 2026" tabindex="-1">10</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-11" aria-label="11 October 2026" tabindex="-1">11</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-12" aria-label="12 October 2026" tabindex="-1">12</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-13" aria-label="13 October 2026" tabindex="-1">13</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-14" aria-label="14 October 2026" tabindex="-1">14</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--start" data-day="2026-10-15" aria-label="15 October 2026" aria-pressed="true" tabindex="0">15</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-16" aria-label="16 October 2026" tabindex="-1">16</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-17" aria-label="17 October 2026" tabindex="-1">17</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-18" aria-label="18 October 2026" tabindex="-1">18</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-19" aria-label="19 October 2026" tabindex="-1">19</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-20" aria-label="20 October 2026" tabindex="-1">20</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-21" aria-label="21 October 2026" tabindex="-1">21</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-22" aria-label="22 October 2026" tabindex="-1">22</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-23" aria-label="23 October 2026" tabindex="-1">23</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-24" aria-label="24 October 2026" tabindex="-1">24</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-25" aria-label="25 October 2026" tabindex="-1">25</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-26" aria-label="26 October 2026" tabindex="-1">26</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-27" aria-label="27 October 2026" tabindex="-1">27</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-28" aria-label="28 October 2026" tabindex="-1">28</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-29" aria-label="29 October 2026" tabindex="-1">29</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-30" aria-label="30 October 2026" tabindex="-1">30</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-10-31" aria-label="31 October 2026" tabindex="-1">31</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-11-01" aria-label="1 November 2026" tabindex="-1">1</button>
+          </div>
+        </div>
       </div>
       <template data-datepicker-day>
-        <button type="button" class="datepicker__day" data-day=""></button>
+        <div class="datepicker__cell" role="gridcell">
+          <button type="button" class="datepicker__day" data-day=""></button>
+        </div>
       </template>
     </div>
   </div>
+</div>
+```
+
+### Month first, and a birth date
+
+`format` is how the date is written; what posts stays `yyyy-mm-dd`. Set it once for an app with `withLabels(DatePicker, { format: "mm/dd/yyyy" })`. `calendar: false` leaves the calendar out where typing is quicker.
+
+```ts
+html`${DatePicker({ id: "ships", name: "ships", format: "mm/dd/yyyy", today: "2026-09-18" })}${
+  DatePicker({ id: "born", name: "born", calendar: false, max: "2026-09-18", today: "2026-09-18" })
+}`
+```
+
+```html
+<div class="datepicker datepicker--client" id="ships" data-datepicker="" data-datepicker-today="2026-09-18" data-validate-group="" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec" data-datepicker-typed="" data-label-incomplete="Enter a full date." data-label-impossible="That date does not exist." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
+  <div class="datepicker__field" role="group" aria-label="Date">
+    <span class="datepicker__parts" data-datepicker-group="start">
+      <input id="ships-month" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="MM" value="" role="spinbutton" aria-label="Month" aria-valuemin="1" aria-valuemax="12" data-datepicker-part="month" data-field-control="">
+      <span class="datepicker__sep" aria-hidden="true">/</span>
+      <input id="ships-day" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="DD" value="" role="spinbutton" aria-label="Day" aria-valuemin="1" aria-valuemax="31" data-datepicker-part="day" data-validate-skip="">
+      <span class="datepicker__sep" aria-hidden="true">/</span>
+      <input id="ships-year" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="YYYY" value="" role="spinbutton" aria-label="Year" aria-valuemin="1" aria-valuemax="9999" data-datepicker-part="year" data-validate-skip="">
+    </span>
+    <button type="button" id="ships-trigger" class="datepicker__toggle" aria-label="Choose a date" aria-haspopup="dialog" aria-expanded="false" aria-controls="ships-panel" data-datepicker-trigger="">
+      <svg width="15" height="15" …>…</svg>
+    </button>
+  </div>
+  <input type="date" id="ships-value" class="input datepicker__native" name="ships" value="" aria-label="Date" data-datepicker-start="">
+  <div class="datepicker__panel" id="ships-panel" role="dialog" aria-label="Calendar" hidden>
+    <div class="datepicker__header">
+      <span class="datepicker__nav-group">
+        <button type="button" class="datepicker__nav" aria-label="Previous year" data-nav="prev-year" data-month="2025-8">
+          <svg width="14" height="14" …>…</svg>
+        </button>
+        <button type="button" class="datepicker__nav" aria-label="Previous month" data-nav="prev" data-month="2026-7">
+          <svg width="14" height="14" …>…</svg>
+        </button>
+      </span>
+      <span class="datepicker__month" id="ships-heading" aria-live="polite">September 2026</span>
+      <span class="datepicker__nav-group">
+        <button type="button" class="datepicker__nav" aria-label="Next month" data-nav="next" data-month="2026-9">
+          <svg width="14" height="14" …>…</svg>
+        </button>
+        <button type="button" class="datepicker__nav" aria-label="Next year" data-nav="next-year" data-month="2027-8">
+          <svg width="14" height="14" …>…</svg>
+        </button>
+      </span>
+    </div>
+    <div class="datepicker__grid" role="grid" aria-labelledby="ships-heading">
+      <div class="datepicker__weekdays" role="row">
+        <span class="datepicker__weekday" role="columnheader">M</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">W</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">F</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
+      </div>
+      <div class="datepicker__days" role="rowgroup">
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-08-31" aria-label="31 August 2026" tabindex="-1">31</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-01" aria-label="1 September 2026" tabindex="-1">1</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-02" aria-label="2 September 2026" tabindex="-1">2</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-03" aria-label="3 September 2026" tabindex="-1">3</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-04" aria-label="4 September 2026" tabindex="-1">4</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-05" aria-label="5 September 2026" tabindex="-1">5</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-06" aria-label="6 September 2026" tabindex="-1">6</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-07" aria-label="7 September 2026" tabindex="-1">7</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-08" aria-label="8 September 2026" tabindex="-1">8</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-09" aria-label="9 September 2026" tabindex="-1">9</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-10" aria-label="10 September 2026" tabindex="-1">10</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-11" aria-label="11 September 2026" tabindex="-1">11</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-12" aria-label="12 September 2026" tabindex="-1">12</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-13" aria-label="13 September 2026" tabindex="-1">13</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-14" aria-label="14 September 2026" tabindex="-1">14</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-15" aria-label="15 September 2026" tabindex="-1">15</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-16" aria-label="16 September 2026" tabindex="-1">16</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-17" aria-label="17 September 2026" tabindex="-1">17</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--today" data-day="2026-09-18" aria-label="18 September 2026" aria-current="date" tabindex="0">18</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-19" aria-label="19 September 2026" tabindex="-1">19</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-20" aria-label="20 September 2026" tabindex="-1">20</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-21" aria-label="21 September 2026" tabindex="-1">21</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-22" aria-label="22 September 2026" tabindex="-1">22</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-23" aria-label="23 September 2026" tabindex="-1">23</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-24" aria-label="24 September 2026" tabindex="-1">24</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-25" aria-label="25 September 2026" tabindex="-1">25</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-26" aria-label="26 September 2026" tabindex="-1">26</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-27" aria-label="27 September 2026" tabindex="-1">27</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-28" aria-label="28 September 2026" tabindex="-1">28</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-29" aria-label="29 September 2026" tabindex="-1">29</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-09-30" aria-label="30 September 2026" tabindex="-1">30</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-01" aria-label="1 October 2026" tabindex="-1">1</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-02" aria-label="2 October 2026" tabindex="-1">2</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-03" aria-label="3 October 2026" tabindex="-1">3</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-04" aria-label="4 October 2026" tabindex="-1">4</button>
+          </div>
+        </div>
+      </div>
+      <template data-datepicker-day>
+        <div class="datepicker__cell" role="gridcell">
+          <button type="button" class="datepicker__day" data-day=""></button>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+<div class="datepicker datepicker--client" id="born" data-datepicker="" data-datepicker-max="2026-09-18" data-datepicker-today="2026-09-18" data-validate-group="" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec" data-datepicker-typed="" data-label-incomplete="Enter a full date." data-label-impossible="That date does not exist." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
+  <div class="datepicker__field" role="group" aria-label="Date">
+    <span class="datepicker__parts" data-datepicker-group="start">
+      <input id="born-day" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="DD" value="" role="spinbutton" aria-label="Day" aria-valuemin="1" aria-valuemax="31" data-datepicker-part="day" data-field-control="">
+      <span class="datepicker__sep" aria-hidden="true">/</span>
+      <input id="born-month" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="MM" value="" role="spinbutton" aria-label="Month" aria-valuemin="1" aria-valuemax="12" data-datepicker-part="month" data-validate-skip="">
+      <span class="datepicker__sep" aria-hidden="true">/</span>
+      <input id="born-year" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="YYYY" value="" role="spinbutton" aria-label="Year" aria-valuemin="1" aria-valuemax="9999" data-datepicker-part="year" data-validate-skip="">
+    </span>
+  </div>
+  <input type="date" id="born-value" class="input datepicker__native" name="born" value="" max="2026-09-18" aria-label="Date" data-datepicker-start="">
 </div>
 ```
 
@@ -276,8 +620,8 @@ DatePicker({
   id: "period",
   name: "period",
   range: true,
-  start: "2026-09-01",
-  end: "2026-09-30",
+  value: "2026-09-01",
+  valueEnd: "2026-09-30",
   today: "2026-09-18",
   align: "end",
   presets: [{ label: "Last 7 days", href: "/reports?preset=7d" }, {
@@ -288,90 +632,190 @@ DatePicker({
 ```
 
 ```html
-<div class="datepicker datepicker--end datepicker--client" id="period" data-datepicker="" data-datepicker-range="" data-datepicker-today="2026-09-18" data-label-placeholder="Pick a date" data-label-start="Start date" data-label-end="End date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
-  <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-datepicker-trigger data-field-control aria-haspopup="dialog">
-    <span class="datepicker__trigger-icon">
-      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+<div class="datepicker datepicker--end datepicker--client" id="period" data-datepicker="" data-datepicker-range="" data-datepicker-today="2026-09-18" data-validate-group="" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec" data-datepicker-typed="" data-label-incomplete="Enter a full date." data-label-impossible="That date does not exist." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier." data-label-start-missing="Enter the start date." data-label-end-missing="Enter the end date." data-label-end-before-start="The end date is before the start date.">
+  <div class="datepicker__field datepicker__field--range" role="group" aria-label="Date">
+    <span class="datepicker__ends">
+      <span class="datepicker__parts" data-datepicker-group="start" id="period-group" role="group" aria-label="Start date">
+        <input id="period-day" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="DD" value="01" role="spinbutton" aria-label="Day" aria-labelledby="period-group period-day" aria-valuemin="1" aria-valuemax="31" aria-valuenow="1" data-datepicker-part="day" data-field-control="">
+        <span class="datepicker__sep" aria-hidden="true">/</span>
+        <input id="period-month" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="MM" value="09" role="spinbutton" aria-label="Month" aria-labelledby="period-group period-month" aria-valuemin="1" aria-valuemax="12" aria-valuenow="9" aria-valuetext="9, September" data-datepicker-part="month" data-validate-skip="">
+        <span class="datepicker__sep" aria-hidden="true">/</span>
+        <input id="period-year" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="YYYY" value="2026" role="spinbutton" aria-label="Year" aria-labelledby="period-group period-year" aria-valuemin="1" aria-valuemax="9999" aria-valuenow="2026" data-datepicker-part="year" data-validate-skip="">
+      </span>
+      <span class="datepicker__until">
+        <span class="datepicker__dash" aria-hidden="true">–</span>
+        <span class="datepicker__parts" data-datepicker-group="end" id="period-end-group" role="group" aria-label="End date">
+          <input id="period-end-day" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="DD" value="30" role="spinbutton" aria-label="Day" aria-labelledby="period-end-group period-end-day" aria-valuemin="1" aria-valuemax="31" aria-valuenow="30" data-datepicker-part="day" data-validate-skip="">
+          <span class="datepicker__sep" aria-hidden="true">/</span>
+          <input id="period-end-month" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="MM" value="09" role="spinbutton" aria-label="Month" aria-labelledby="period-end-group period-end-month" aria-valuemin="1" aria-valuemax="12" aria-valuenow="9" aria-valuetext="9, September" data-datepicker-part="month" data-validate-skip="">
+          <span class="datepicker__sep" aria-hidden="true">/</span>
+          <input id="period-end-year" class="datepicker__part" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="YYYY" value="2026" role="spinbutton" aria-label="Year" aria-labelledby="period-end-group period-end-year" aria-valuemin="1" aria-valuemax="9999" aria-valuenow="2026" data-datepicker-part="year" data-validate-skip="">
+        </span>
+      </span>
     </span>
-    <span id="period-trigger-text" data-datepicker-label>1 Sep 2026 – 30 Sep 2026</span>
-  </button>
+    <button type="button" id="period-trigger" class="datepicker__toggle" aria-label="Choose a date" aria-haspopup="dialog" aria-expanded="false" aria-controls="period-panel" data-datepicker-trigger="">
+      <svg width="15" height="15" …>…</svg>
+    </button>
+  </div>
   <input type="date" id="period-value" class="input datepicker__native" name="period" value="2026-09-01" aria-label="Start date" data-datepicker-start="">
   <input type="date" id="period-value-end" class="input datepicker__native" name="period_end" value="2026-09-30" aria-label="End date" data-datepicker-end="">
   <div class="datepicker__panel" id="period-panel" role="dialog" aria-label="Calendar" hidden>
     <div class="datepicker__header">
       <span class="datepicker__nav-group">
         <button type="button" class="datepicker__nav" aria-label="Previous year" data-nav="prev-year" data-month="2025-8">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
         <button type="button" class="datepicker__nav" aria-label="Previous month" data-nav="prev" data-month="2026-7">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </span>
-      <span class="datepicker__month" aria-live="polite">September 2026</span>
+      <span class="datepicker__month" id="period-heading" aria-live="polite">September 2026</span>
       <span class="datepicker__nav-group">
         <button type="button" class="datepicker__nav" aria-label="Next month" data-nav="next" data-month="2026-9">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
         <button type="button" class="datepicker__nav" aria-label="Next year" data-nav="next-year" data-month="2027-8">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </span>
     </div>
-    <div class="datepicker__grid">
-      <div class="datepicker__weekdays" aria-hidden="true">
-        <span class="datepicker__weekday">M</span>
-        <span class="datepicker__weekday">T</span>
-        <span class="datepicker__weekday">W</span>
-        <span class="datepicker__weekday">T</span>
-        <span class="datepicker__weekday">F</span>
-        <span class="datepicker__weekday">S</span>
-        <span class="datepicker__weekday">S</span>
+    <div class="datepicker__grid" role="grid" aria-labelledby="period-heading">
+      <div class="datepicker__weekdays" role="row">
+        <span class="datepicker__weekday" role="columnheader">M</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">W</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">F</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
       </div>
-      <div class="datepicker__days">
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-08-31" aria-label="31 August 2026" tabindex="-1">31</button>
-        <button type="button" class="datepicker__day datepicker__day--start" data-day="2026-09-01" aria-label="1 September 2026" aria-pressed="true" tabindex="0">1</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-02" aria-label="2 September 2026" tabindex="-1">2</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-03" aria-label="3 September 2026" tabindex="-1">3</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-04" aria-label="4 September 2026" tabindex="-1">4</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-05" aria-label="5 September 2026" tabindex="-1">5</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-06" aria-label="6 September 2026" tabindex="-1">6</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-07" aria-label="7 September 2026" tabindex="-1">7</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-08" aria-label="8 September 2026" tabindex="-1">8</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-09" aria-label="9 September 2026" tabindex="-1">9</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-10" aria-label="10 September 2026" tabindex="-1">10</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-11" aria-label="11 September 2026" tabindex="-1">11</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-12" aria-label="12 September 2026" tabindex="-1">12</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-13" aria-label="13 September 2026" tabindex="-1">13</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-14" aria-label="14 September 2026" tabindex="-1">14</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-15" aria-label="15 September 2026" tabindex="-1">15</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-16" aria-label="16 September 2026" tabindex="-1">16</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-17" aria-label="17 September 2026" tabindex="-1">17</button>
-        <button type="button" class="datepicker__day datepicker__day--today datepicker__day--in-range" data-day="2026-09-18" aria-label="18 September 2026" aria-current="date" tabindex="-1">18</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-19" aria-label="19 September 2026" tabindex="-1">19</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-20" aria-label="20 September 2026" tabindex="-1">20</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-21" aria-label="21 September 2026" tabindex="-1">21</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-22" aria-label="22 September 2026" tabindex="-1">22</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-23" aria-label="23 September 2026" tabindex="-1">23</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-24" aria-label="24 September 2026" tabindex="-1">24</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-25" aria-label="25 September 2026" tabindex="-1">25</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-26" aria-label="26 September 2026" tabindex="-1">26</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-27" aria-label="27 September 2026" tabindex="-1">27</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-28" aria-label="28 September 2026" tabindex="-1">28</button>
-        <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-29" aria-label="29 September 2026" tabindex="-1">29</button>
-        <button type="button" class="datepicker__day datepicker__day--end" data-day="2026-09-30" aria-label="30 September 2026" aria-pressed="true" tabindex="-1">30</button>
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-01" aria-label="1 October 2026" tabindex="-1">1</button>
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-02" aria-label="2 October 2026" tabindex="-1">2</button>
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-03" aria-label="3 October 2026" tabindex="-1">3</button>
-        <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-04" aria-label="4 October 2026" tabindex="-1">4</button>
+      <div class="datepicker__days" role="rowgroup">
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-08-31" aria-label="31 August 2026" tabindex="-1">31</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--start" data-day="2026-09-01" aria-label="1 September 2026" aria-pressed="true" tabindex="0">1</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-02" aria-label="2 September 2026" tabindex="-1">2</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-03" aria-label="3 September 2026" tabindex="-1">3</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-04" aria-label="4 September 2026" tabindex="-1">4</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-05" aria-label="5 September 2026" tabindex="-1">5</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-06" aria-label="6 September 2026" tabindex="-1">6</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-07" aria-label="7 September 2026" tabindex="-1">7</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-08" aria-label="8 September 2026" tabindex="-1">8</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-09" aria-label="9 September 2026" tabindex="-1">9</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-10" aria-label="10 September 2026" tabindex="-1">10</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-11" aria-label="11 September 2026" tabindex="-1">11</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-12" aria-label="12 September 2026" tabindex="-1">12</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-13" aria-label="13 September 2026" tabindex="-1">13</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-14" aria-label="14 September 2026" tabindex="-1">14</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-15" aria-label="15 September 2026" tabindex="-1">15</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-16" aria-label="16 September 2026" tabindex="-1">16</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-17" aria-label="17 September 2026" tabindex="-1">17</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--today datepicker__day--in-range" data-day="2026-09-18" aria-label="18 September 2026" aria-current="date" tabindex="-1">18</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-19" aria-label="19 September 2026" tabindex="-1">19</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-20" aria-label="20 September 2026" tabindex="-1">20</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-21" aria-label="21 September 2026" tabindex="-1">21</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-22" aria-label="22 September 2026" tabindex="-1">22</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-23" aria-label="23 September 2026" tabindex="-1">23</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-24" aria-label="24 September 2026" tabindex="-1">24</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-25" aria-label="25 September 2026" tabindex="-1">25</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-26" aria-label="26 September 2026" tabindex="-1">26</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-27" aria-label="27 September 2026" tabindex="-1">27</button>
+          </div>
+        </div>
+        <div class="datepicker__row" role="row">
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-28" aria-label="28 September 2026" tabindex="-1">28</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-09-29" aria-label="29 September 2026" tabindex="-1">29</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--end" data-day="2026-09-30" aria-label="30 September 2026" aria-pressed="true" tabindex="-1">30</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-01" aria-label="1 October 2026" tabindex="-1">1</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-02" aria-label="2 October 2026" tabindex="-1">2</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-03" aria-label="3 October 2026" tabindex="-1">3</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-04" aria-label="4 October 2026" tabindex="-1">4</button>
+          </div>
+        </div>
       </div>
       <template data-datepicker-day>
-        <button type="button" class="datepicker__day" data-day=""></button>
+        <div class="datepicker__cell" role="gridcell">
+          <button type="button" class="datepicker__day" data-day=""></button>
+        </div>
       </template>
     </div>
     <div class="datepicker__footer">
       <a class="datepicker__preset" href="/reports?preset=7d" data-action="/reports?preset=7d" data-target="#period" data-swap="outer" data-push>Last 7 days</a>
       <a class="datepicker__preset" href="/reports?preset=q" data-action="/reports?preset=q" data-target="#period" data-swap="outer" data-push>This quarter</a>
-      <button type="submit" class="datepicker__apply">Apply</button>
+      <button type="submit" class="btn btn--primary btn--sm datepicker__apply">Apply</button>
     </div>
   </div>
 </div>
@@ -382,106 +826,178 @@ DatePicker({
 `week` picks a whole ISO week and posts `YYYY-Www` — the week-numbering year, so 1 January 2027 is in `2026-W53`. `weekDates("2026-W49")` gives its Monday and Sunday in the handler; `Input({ type: "week" })` renders this.
 
 ```ts
-DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", today: "2026-12-02" })
+DatePicker({ id: "timesheet", name: "timesheet", week: true, value: "2026-W49", today: "2026-12-02" })
 ```
 
 ```html
 <div class="datepicker datepicker--client datepicker--week" id="timesheet" data-datepicker="" data-datepicker-today="2026-12-02" data-datepicker-week="" data-label-week="Week {week}, {year}" data-label-placeholder="Pick a week" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
   <button type="button" id="timesheet-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="timesheet-panel" data-datepicker-trigger data-field-control aria-haspopup="dialog">
+    <span class="datepicker__text" id="timesheet-trigger-text" data-datepicker-label>Week 49, 2026</span>
     <span class="datepicker__trigger-icon">
-      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+      <svg width="15" height="15" …>…</svg>
     </span>
-    <span id="timesheet-trigger-text" data-datepicker-label>Week 49, 2026</span>
   </button>
   <input type="week" id="timesheet-value" class="input datepicker__native" name="timesheet" value="2026-W49" pattern="\d{4}-W(0[1-9]|[1-4]\d|5[0-3])" placeholder="YYYY-Www" aria-label="Week" data-datepicker-start="">
   <div class="datepicker__panel" id="timesheet-panel" role="dialog" aria-label="Calendar" hidden>
     <div class="datepicker__header">
       <span class="datepicker__nav-group">
         <button type="button" class="datepicker__nav" aria-label="Previous year" data-nav="prev-year" data-month="2025-11">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
         <button type="button" class="datepicker__nav" aria-label="Previous month" data-nav="prev" data-month="2026-10">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </span>
-      <span class="datepicker__month" aria-live="polite">December 2026</span>
+      <span class="datepicker__month" id="timesheet-heading" aria-live="polite">December 2026</span>
       <span class="datepicker__nav-group">
         <button type="button" class="datepicker__nav" aria-label="Next month" data-nav="next" data-month="2027-0">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
         <button type="button" class="datepicker__nav" aria-label="Next year" data-nav="next-year" data-month="2027-11">
-          <svg width="14" height="14" width="2" …>…</svg>
+          <svg width="14" height="14" …>…</svg>
         </button>
       </span>
     </div>
-    <div class="datepicker__grid">
-      <div class="datepicker__weekdays" aria-hidden="true">
-        <span class="datepicker__weekday">Wk</span>
-        <span class="datepicker__weekday">M</span>
-        <span class="datepicker__weekday">T</span>
-        <span class="datepicker__weekday">W</span>
-        <span class="datepicker__weekday">T</span>
-        <span class="datepicker__weekday">F</span>
-        <span class="datepicker__weekday">S</span>
-        <span class="datepicker__weekday">S</span>
+    <div class="datepicker__grid" role="grid" aria-labelledby="timesheet-heading">
+      <div class="datepicker__weekdays" role="row">
+        <span class="datepicker__weekday" aria-hidden="true">Wk</span>
+        <span class="datepicker__weekday" role="columnheader">M</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">W</span>
+        <span class="datepicker__weekday" role="columnheader">T</span>
+        <span class="datepicker__weekday" role="columnheader">F</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
+        <span class="datepicker__weekday" role="columnheader">S</span>
       </div>
-      <div class="datepicker__days">
-        <div class="datepicker__week datepicker__week--selected" data-week="2026-W49">
+      <div class="datepicker__days" role="rowgroup">
+        <div class="datepicker__week datepicker__week--selected" role="row" data-week="2026-W49">
           <span class="datepicker__weeknumber" aria-hidden="true">49</span>
-          <button type="button" class="datepicker__day datepicker__day--outside datepicker__day--start" data-day="2026-11-30" aria-label="30 November 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">30</button>
-          <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-01" aria-label="1 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">1</button>
-          <button type="button" class="datepicker__day datepicker__day--today datepicker__day--in-range" data-day="2026-12-02" aria-label="2 December 2026, Week 49, 2026" aria-current="date" aria-pressed="true" tabindex="0">2</button>
-          <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-03" aria-label="3 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">3</button>
-          <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-04" aria-label="4 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">4</button>
-          <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-05" aria-label="5 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">5</button>
-          <button type="button" class="datepicker__day datepicker__day--end" data-day="2026-12-06" aria-label="6 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">6</button>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--outside datepicker__day--start" data-day="2026-11-30" aria-label="30 November 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">30</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-01" aria-label="1 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">1</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--today datepicker__day--in-range" data-day="2026-12-02" aria-label="2 December 2026, Week 49, 2026" aria-current="date" aria-pressed="true" tabindex="0">2</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-03" aria-label="3 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">3</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-04" aria-label="4 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">4</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--in-range" data-day="2026-12-05" aria-label="5 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">5</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="true">
+            <button type="button" class="datepicker__day datepicker__day--end" data-day="2026-12-06" aria-label="6 December 2026, Week 49, 2026" aria-pressed="true" tabindex="-1">6</button>
+          </div>
         </div>
-        <div class="datepicker__week" data-week="2026-W50">
+        <div class="datepicker__week" role="row" data-week="2026-W50">
           <span class="datepicker__weeknumber" aria-hidden="true">50</span>
-          <button type="button" class="datepicker__day" data-day="2026-12-07" aria-label="7 December 2026, Week 50, 2026" tabindex="-1">7</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-08" aria-label="8 December 2026, Week 50, 2026" tabindex="-1">8</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-09" aria-label="9 December 2026, Week 50, 2026" tabindex="-1">9</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-10" aria-label="10 December 2026, Week 50, 2026" tabindex="-1">10</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-11" aria-label="11 December 2026, Week 50, 2026" tabindex="-1">11</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-12" aria-label="12 December 2026, Week 50, 2026" tabindex="-1">12</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-13" aria-label="13 December 2026, Week 50, 2026" tabindex="-1">13</button>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-07" aria-label="7 December 2026, Week 50, 2026" tabindex="-1">7</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-08" aria-label="8 December 2026, Week 50, 2026" tabindex="-1">8</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-09" aria-label="9 December 2026, Week 50, 2026" tabindex="-1">9</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-10" aria-label="10 December 2026, Week 50, 2026" tabindex="-1">10</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-11" aria-label="11 December 2026, Week 50, 2026" tabindex="-1">11</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-12" aria-label="12 December 2026, Week 50, 2026" tabindex="-1">12</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-13" aria-label="13 December 2026, Week 50, 2026" tabindex="-1">13</button>
+          </div>
         </div>
-        <div class="datepicker__week" data-week="2026-W51">
+        <div class="datepicker__week" role="row" data-week="2026-W51">
           <span class="datepicker__weeknumber" aria-hidden="true">51</span>
-          <button type="button" class="datepicker__day" data-day="2026-12-14" aria-label="14 December 2026, Week 51, 2026" tabindex="-1">14</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-15" aria-label="15 December 2026, Week 51, 2026" tabindex="-1">15</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-16" aria-label="16 December 2026, Week 51, 2026" tabindex="-1">16</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-17" aria-label="17 December 2026, Week 51, 2026" tabindex="-1">17</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-18" aria-label="18 December 2026, Week 51, 2026" tabindex="-1">18</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-19" aria-label="19 December 2026, Week 51, 2026" tabindex="-1">19</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-20" aria-label="20 December 2026, Week 51, 2026" tabindex="-1">20</button>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-14" aria-label="14 December 2026, Week 51, 2026" tabindex="-1">14</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-15" aria-label="15 December 2026, Week 51, 2026" tabindex="-1">15</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-16" aria-label="16 December 2026, Week 51, 2026" tabindex="-1">16</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-17" aria-label="17 December 2026, Week 51, 2026" tabindex="-1">17</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-18" aria-label="18 December 2026, Week 51, 2026" tabindex="-1">18</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-19" aria-label="19 December 2026, Week 51, 2026" tabindex="-1">19</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-20" aria-label="20 December 2026, Week 51, 2026" tabindex="-1">20</button>
+          </div>
         </div>
-        <div class="datepicker__week" data-week="2026-W52">
+        <div class="datepicker__week" role="row" data-week="2026-W52">
           <span class="datepicker__weeknumber" aria-hidden="true">52</span>
-          <button type="button" class="datepicker__day" data-day="2026-12-21" aria-label="21 December 2026, Week 52, 2026" tabindex="-1">21</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-22" aria-label="22 December 2026, Week 52, 2026" tabindex="-1">22</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-23" aria-label="23 December 2026, Week 52, 2026" tabindex="-1">23</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-24" aria-label="24 December 2026, Week 52, 2026" tabindex="-1">24</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-25" aria-label="25 December 2026, Week 52, 2026" tabindex="-1">25</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-26" aria-label="26 December 2026, Week 52, 2026" tabindex="-1">26</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-27" aria-label="27 December 2026, Week 52, 2026" tabindex="-1">27</button>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-21" aria-label="21 December 2026, Week 52, 2026" tabindex="-1">21</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-22" aria-label="22 December 2026, Week 52, 2026" tabindex="-1">22</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-23" aria-label="23 December 2026, Week 52, 2026" tabindex="-1">23</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-24" aria-label="24 December 2026, Week 52, 2026" tabindex="-1">24</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-25" aria-label="25 December 2026, Week 52, 2026" tabindex="-1">25</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-26" aria-label="26 December 2026, Week 52, 2026" tabindex="-1">26</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-27" aria-label="27 December 2026, Week 52, 2026" tabindex="-1">27</button>
+          </div>
         </div>
-        <div class="datepicker__week" data-week="2026-W53">
+        <div class="datepicker__week" role="row" data-week="2026-W53">
           <span class="datepicker__weeknumber" aria-hidden="true">53</span>
-          <button type="button" class="datepicker__day" data-day="2026-12-28" aria-label="28 December 2026, Week 53, 2026" tabindex="-1">28</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-29" aria-label="29 December 2026, Week 53, 2026" tabindex="-1">29</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-30" aria-label="30 December 2026, Week 53, 2026" tabindex="-1">30</button>
-          <button type="button" class="datepicker__day" data-day="2026-12-31" aria-label="31 December 2026, Week 53, 2026" tabindex="-1">31</button>
-          <button type="button" class="datepicker__day datepicker__day--outside" data-day="2027-01-01" aria-label="1 January 2027, Week 53, 2026" tabindex="-1">1</button>
-          <button type="button" class="datepicker__day datepicker__day--outside" data-day="2027-01-02" aria-label="2 January 2027, Week 53, 2026" tabindex="-1">2</button>
-          <button type="button" class="datepicker__day datepicker__day--outside" data-day="2027-01-03" aria-label="3 January 2027, Week 53, 2026" tabindex="-1">3</button>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-28" aria-label="28 December 2026, Week 53, 2026" tabindex="-1">28</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-29" aria-label="29 December 2026, Week 53, 2026" tabindex="-1">29</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-30" aria-label="30 December 2026, Week 53, 2026" tabindex="-1">30</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day" data-day="2026-12-31" aria-label="31 December 2026, Week 53, 2026" tabindex="-1">31</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2027-01-01" aria-label="1 January 2027, Week 53, 2026" tabindex="-1">1</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2027-01-02" aria-label="2 January 2027, Week 53, 2026" tabindex="-1">2</button>
+          </div>
+          <div class="datepicker__cell" role="gridcell" aria-selected="false">
+            <button type="button" class="datepicker__day datepicker__day--outside" data-day="2027-01-03" aria-label="3 January 2027, Week 53, 2026" tabindex="-1">3</button>
+          </div>
         </div>
       </div>
       <template data-datepicker-day>
-        <button type="button" class="datepicker__day" data-day=""></button>
+        <div class="datepicker__cell" role="gridcell">
+          <button type="button" class="datepicker__day" data-day=""></button>
+        </div>
       </template>
       <template data-datepicker-week>
-        <div class="datepicker__week" data-week="">
+        <div class="datepicker__week" role="row" data-week="">
           <span class="datepicker__weeknumber" aria-hidden="true"></span>
         </div>
       </template>
@@ -492,14 +1008,24 @@ DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", 
 
 ## CSS hooks
 
-Classes defined by `components/datepicker/datepicker.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/datepicker/datepicker.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.datepicker`, `.datepicker--above`, `.datepicker--clearable`, `.datepicker--client`, `.datepicker--end`, `.datepicker--inline`, `.datepicker--lg`, `.datepicker--open`, `.datepicker--sm`, `.datepicker--week`, `.datepicker__apply`, `.datepicker__clear`, `.datepicker__day`, `.datepicker__day--end`, `.datepicker__day--in-range`, `.datepicker__day--outside`, `.datepicker__day--start`, `.datepicker__day--today`, `.datepicker__days`, `.datepicker__footer`, `.datepicker__grid`, `.datepicker__header`, `.datepicker__month`, `.datepicker__native`, `.datepicker__nav`, `.datepicker__nav-group`, `.datepicker__panel`, `.datepicker__preset`, `.datepicker__trigger`, `.datepicker__trigger--invalid`, `.datepicker__trigger-icon`, `.datepicker__week`, `.datepicker__week--disabled`, `.datepicker__week--selected`, `.datepicker__weekday`, `.datepicker__weekdays`, `.datepicker__weeknumber`, `.js`
+`.datepicker`, `.datepicker--above`, `.datepicker--clearable`, `.datepicker--client`, `.datepicker--end`, `.datepicker--inline`, `.datepicker--lg`, `.datepicker--readonly`, `.datepicker--sm`, `.datepicker--week`, `.datepicker__apply`, `.datepicker__cell`, `.datepicker__clear`, `.datepicker__dash`, `.datepicker__day`, `.datepicker__day--end`, `.datepicker__day--in-range`, `.datepicker__day--outside`, `.datepicker__day--start`, `.datepicker__day--today`, `.datepicker__days`, `.datepicker__ends`, `.datepicker__field`, `.datepicker__field--disabled`, `.datepicker__field--invalid`, `.datepicker__field--range`, `.datepicker__footer`, `.datepicker__grid`, `.datepicker__header`, `.datepicker__month`, `.datepicker__native`, `.datepicker__nav`, `.datepicker__nav-group`, `.datepicker__panel`, `.datepicker__part`, `.datepicker__parts`, `.datepicker__preset`, `.datepicker__row`, `.datepicker__sep`, `.datepicker__text`, `.datepicker__text--placeholder`, `.datepicker__toggle`, `.datepicker__trigger`, `.datepicker__trigger--invalid`, `.datepicker__trigger-icon`, `.datepicker__until`, `.datepicker__week`, `.datepicker__week--disabled`, `.datepicker__week--selected`, `.datepicker__weekday`, `.datepicker__weekdays`, `.datepicker__weeknumber`, `.js`
 
 ## Behaviour
 
-`components/datepicker/datepicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/datepicker/datepicker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-datepicker`, `data-datepicker-clear`, `data-datepicker-day`, `data-datepicker-disabled`, `data-datepicker-disabled-days`, `data-datepicker-end`, `data-datepicker-fixed-names`, `data-datepicker-label`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-range`, `data-datepicker-server`, `data-datepicker-start`, `data-datepicker-today`, `data-datepicker-trigger`, `data-datepicker-view`, `data-datepicker-week`, `data-datepicker-week-start`, `data-datetimepicker`, `data-day`, `data-initial`, `data-label-`, `data-label-date`, `data-label-day`, `data-label-end`, `data-label-heading`, `data-label-incomplete`, `data-label-months`, `data-label-months-short`, `data-label-placeholder`, `data-label-start`, `data-label-week`, `data-label-week-day`, `data-month`, `data-msg-incomplete`, `data-nav`, `data-target`, `data-validate-proxy`, `data-week`.
+Attributes it reads or writes: `data-action`, `data-datepicker`, `data-datepicker-clear`, `data-datepicker-day`, `data-datepicker-disabled`, `data-datepicker-disabled-days`, `data-datepicker-end`, `data-datepicker-error`, `data-datepicker-fixed-names`, `data-datepicker-group`, `data-datepicker-label`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-part`, `data-datepicker-range`, `data-datepicker-readonly`, `data-datepicker-required`, `data-datepicker-server`, `data-datepicker-start`, `data-datepicker-today`, `data-datepicker-trigger`, `data-datepicker-typed`, `data-datepicker-view`, `data-datepicker-week`, `data-datepicker-week-start`, `data-datetimepicker`, `data-day`, `data-initial`, `data-label`, `data-label-date`, `data-label-day`, `data-label-end-before-start`, `data-label-end-missing`, `data-label-heading`, `data-label-impossible`, `data-label-incomplete`, `data-label-max`, `data-label-min`, `data-label-months`, `data-label-months-short`, `data-label-placeholder`, `data-label-required`, `data-label-start-missing`, `data-label-unavailable`, `data-label-week`, `data-label-week-day`, `data-month`, `data-msg`, `data-nav`, `data-target`, `data-timepicker-part`, `data-week`.
 
-Events: `datepicker:refresh`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `datepicker:change` |  | `value`, `valueEnd` | on the root when a person changes the date, "" while it is not a whole one; `valueEnd` is there for a range only |
+
+Events a page can send it:
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `datepicker:refresh` |  | `value` | takes `detail.value` in when given, then draws the calendar again |

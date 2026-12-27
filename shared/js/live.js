@@ -27,7 +27,10 @@
  * the status island, LiveStatus, the notification bell, LiveFeed,
  * Presence and LoadMore all speak this way. `uiLive.announcer()` creates
  * the page's regions ahead of the first message, so the screen reader
- * already knows them when the message lands.
+ * already knows them when the message lands. It is the one way to speak:
+ * a script makes no live region of its own and writes nothing into the
+ * toast region (which is `aria-live="off"`). `text` may be a list of parts
+ * (a toast's text and its meta line): each is read as its own sentence.
  */
 (() => {
   const wanted = new Set();
@@ -131,29 +134,36 @@
     return page()?.polite ?? null;
   }
 
-  const pending = new WeakMap(); // region → { timer, text }
+  const pending = new WeakMap(); // region → { timer, said: string[] }
+
+  /** Parts as sentences: a full stop where one ends without punctuation and another follows. */
+  const sentences = (parts) =>
+    parts.map((p, i) => i < parts.length - 1 && !/[.!?:;,…。！？]$/.test(p) ? `${p}.` : p).join(" ");
 
   /**
    * Say `text` to a screen reader. `{ assertive: true }` interrupts (an
    * error, a lost connection); the default waits its turn. Two messages
-   * within the same beat are read as one, in order; the same words twice
-   * in one beat, once.
+   * within the same beat are read one after the other, as sentences; the
+   * same words twice in one beat, once. `text`: a string or a list of parts.
    */
   function announce(text, options = {}) {
-    if (typeof text !== "string" || !text.trim()) return;
+    const parts = [text].flat().filter((p) => typeof p === "string").map((p) => p.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    if (!parts.length) return;
     const el = target(options.assertive ? "assertive" : "polite");
     if (!el) return;
-    const st = pending.get(el) ?? { timer: 0, text: "" };
+    const st = pending.get(el) ?? { timer: 0, said: [] };
     // The same words twice in one beat (two LiveStatus on a page) are said once.
-    if (st.text === text || st.text.endsWith(` ${text}`)) return;
+    const message = sentences(parts);
+    if (st.said.includes(message)) return;
     clearTimeout(st.timer);
-    st.text = st.text ? `${st.text} ${text}` : text;
+    st.said.push(message);
     el.textContent = "";
     // A beat later: the same words twice in a row are still a change, and
     // a region created just now is known to the screen reader by then.
     st.timer = setTimeout(() => {
-      el.textContent = st.text;
-      st.text = "";
+      el.textContent = sentences(st.said);
+      st.said = [];
       st.timer = setTimeout(() => {
         el.textContent = "";
       }, 5000);

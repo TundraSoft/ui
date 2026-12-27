@@ -6,7 +6,8 @@
  * ↓ / Enter / Space open with focus on the first item, Home / End jump.
  * In a panel: ↑ ↓ walk the items (Home / End, type-ahead: uiMenu), → on
  * a submenu parent opens it and ← inside one comes back, otherwise ← →
- * switch to the neighbouring menu,
+ * switch to the neighbouring menu (all of them the other way round right
+ * to left: uiKeys),
  * Escape closes and returns focus to the button, Tab closes. An outside
  * press or a pick closes. Panels are fixed, placed under their button by
  * uiFloat.follow (re-placed on scroll, flipped above when there is no
@@ -109,20 +110,8 @@
     const button = event.target.closest?.("[data-menubar-button]");
     if (button) {
       const bar = button.closest("[data-menubar]");
-      let next;
+      const next = globalThis.uiKeys.move(event, buttonsOf(bar), { within: bar, current: button });
       switch (event.key) {
-        case "ArrowRight":
-          next = neighbour(button, 1);
-          break;
-        case "ArrowLeft":
-          next = neighbour(button, -1);
-          break;
-        case "Home":
-          next = buttonsOf(bar)[0];
-          break;
-        case "End":
-          next = buttonsOf(bar).at(-1);
-          break;
         case "ArrowDown":
         case "Enter":
         case " ":
@@ -142,8 +131,6 @@
             close(true);
           }
           return;
-        default:
-          return;
       }
       if (!next) return;
       event.preventDefault();
@@ -158,44 +145,17 @@
     // The kit's menu keys first (menu.js): ↑ ↓ Home End, type-ahead, and
     // → / ← into and out of a submenu; what they leave, the bar takes.
     if (event.key !== "Escape" && event.key !== "Tab" && globalThis.uiMenu.key(event, panel, { wrap: true })) return;
-    const items = itemsOf(panel);
-    const i = items.indexOf(event.target);
-    let next;
-    switch (event.key) {
-      case "ArrowDown":
-        next = items[(i + 1) % items.length];
-        break;
-      case "ArrowUp":
-        next = items[(i - 1 + items.length) % items.length];
-        break;
-      case "Home":
-        next = items[0];
-        break;
-      case "End":
-        next = items.at(-1);
-        break;
-      case "ArrowRight":
-      case "ArrowLeft": {
-        event.preventDefault();
-        const to = neighbour(openButton, event.key === "ArrowRight" ? 1 : -1);
-        rove(to.closest("[data-menubar]"), to);
-        open(to, "first");
-        return;
-      }
-      case "Escape":
-        event.preventDefault();
-        event.stopPropagation();
-        close(true);
-        return;
-      case "Tab":
-        close(false);
-        return;
-      default:
-        return;
-    }
-    if (!next) return;
-    event.preventDefault();
-    next.focus({ preventScroll: true });
+    const by = globalThis.uiKeys.step(event, { within: panel });
+    if (by) {
+      event.preventDefault();
+      const to = neighbour(openButton, by);
+      rove(to.closest("[data-menubar]"), to);
+      open(to, "first");
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    } else if (event.key === "Tab") close(false);
   });
 
   // The bar itself scrolling (a phone) moves the button away: close.

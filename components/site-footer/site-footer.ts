@@ -1,18 +1,24 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 
 export type SiteFooterColumn = {
+  /** The column's heading, which also names its list. */
   title: string;
+  /** The column's links, in order. */
   links: { label: string; href: string }[];
 };
 
 export type SiteFooterSocial = {
   /** The link's accessible name — "Acme on GitHub". The link shows only its icon, so it is required. */
   ariaLabel: string;
+  /** Where the icon links to. */
   href: string;
-  icon: Html;
+  /** An icon's name, or markup of your own (a brand's logo). */
+  icon: IconSlot;
 };
 
 /** The root element: `div` when something around it is already the `<footer>`. */
@@ -44,6 +50,7 @@ export type SiteFooterProps = {
   brand?: Html;
   /** A line under the brand. */
   tagline?: string | Html;
+  /** The columns of links, in one navigation landmark; an empty list renders none. */
   columns: SiteFooterColumn[];
   /** The legal line in the bottom bar — "© 2026 Acme". */
   bottom?: Html;
@@ -56,12 +63,13 @@ export type SiteFooterProps = {
    * a `<footer>`, and one may not hold another. @default "footer"
    */
   tag?: SiteFooterTag;
-  /** @default "default" */
+  /** The footer's background (see {@link SiteFooterGround}). @default "default" */
   ground?: SiteFooterGround;
   /** The columns' titles' heading level. @default 3 */
   headingLevel?: SiteFooterHeadingLevel;
   /** Built-in text; see `SiteFooterLabels`. */
   labels?: Partial<SiteFooterLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -128,7 +136,9 @@ export function SiteFooter(props: SiteFooterProps): Html {
             hasSocial &&
             html`<ul class="site-footer__social">${
               props.social!.map((s) =>
-                html`<li><a class="site-footer__social-link" href="${s.href}" aria-label="${s.ariaLabel}">${s.icon}</a></li>`
+                html`<li><a class="site-footer__social-link" href="${s.href}" aria-label="${s.ariaLabel}">${
+                  iconOf(s.icon, 18)
+                }</a></li>`
               )
             }</ul>`
           }</div>`}

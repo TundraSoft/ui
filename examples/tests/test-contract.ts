@@ -20,6 +20,7 @@ const runtime: Expectation[] = [
   { needle: "dataset.swap", usedBy: "data-swap=outer/append" },
   { needle: "dataset.method", usedBy: "data-method=post on RowActions items" },
   { needle: "data-load", usedBy: "lazy regions (Popover.loadFrom, skeleton regions)" },
+  { needle: "dataset.swapStatus", usedBy: "data-swap-status=422 on UnlockSequence's form (unlockFormAttrs)" },
   // Runtime config read once from <body data-*> (templates/core.ts documents them).
   { needle: "csrfCookie", usedBy: "core template / CSP docs (data-csrf-cookie)" },
   { needle: "csrfHeader", usedBy: "data-csrf-header" },
@@ -28,6 +29,7 @@ const runtime: Expectation[] = [
   // Events this library's scripts listen for.
   { needle: "'rapid:swapped'", usedBy: "every component script's re-init, busy.js, data-table.js" },
   { needle: "'rapid:error'", usedBy: "busy.js, dropzone.js, loading-bar.js, load-more.js" },
+  { needle: "'rapid:notice'", usedBy: "toast.js (the ToastRegion's notices)" },
   { needle: "'rapid:progress'", usedBy: "dropzone.js upload rows" },
   // Form submission semantics.
   { needle: "new FormData(form, submitter)", usedBy: "DataTable bulk buttons (name=op)" },

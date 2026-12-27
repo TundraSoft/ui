@@ -1,8 +1,10 @@
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { inline } from "../../shared/inline.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon, type IconName } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { Icon } from "../../shared/icons.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
 import { ActionStrip, type ActionStripCollapse, confirmAttrs } from "../action-strip/action-strip.ts";
 import { Checkbox } from "../choice/choice.ts";
 import { Dropdown, type DropdownLabels } from "../dropdown/dropdown.ts";
@@ -42,6 +44,7 @@ export type DataTableFilterOption = {
  *   text filter and a pick in a select submit it.
  */
 export type DataTableFilter = {
+  /** The control: `text` is a search box, `select` a list of `options`. */
   type: DataTableFilterType;
   /** `select`: the choices. A first "all" choice with an empty value is added for you. */
   options?: DataTableFilterOption[];
@@ -94,7 +97,7 @@ export type DataTableColumnToggle = {
 export type DataTableLabels = {
   /** Accessible name of the header checkbox that ticks every row. @default "Select all rows" */
   selectAllRows: string;
-  /** Accessible name of a row's checkbox; `{key}` is the row key. @default "Select row {key}" */
+  /** Accessible name of a row's checkbox; `{row}` is `rowLabel(row)`, `{key}` the row key. @default "Select row {row}" */
   selectRow: string;
   /** The row-actions column's heading, for assistive technology. @default "Actions" */
   actions: string;
@@ -102,7 +105,7 @@ export type DataTableLabels = {
   countOne: string;
   /** The bulk bar's count otherwise; `{n}` is the number. @default "{n} rows selected" */
   countOther: string;
-  /** The bulk bar's offer of every row the server matched (`selectAll`); `{n}` is the total. @default "Select all {n}" */
+  /** The bulk bar's offer of every row the server matched (`selectAll`); `{n}` is the total. @default "Select all {n} matching" */
   selectAll: string;
   /** The bulk bar's count once that offer is taken; `{n}` is the total. @default "All {n} selected" */
   allSelected: string;
@@ -139,7 +142,7 @@ export type DataTableLabels = {
   searchPlaceholder: string;
   /** What they show when the search matches nothing. @default "No matches." */
   searchEmpty: string;
-  /** Client-side filters: what shows when no row matches. @default "No matching rows." */
+  /** Client-side filters: what shows when no row matches. @default "No matches." */
   noMatches: string;
   /** `groups.count`: a group heading's count with one row. @default "1 row" */
   groupCountOne: string;
@@ -161,7 +164,7 @@ export type DataTableLabels = {
   liveAddedOne: string;
   /** `live`: announced when several land at once; `{n}` is the number. @default "{n} new rows" */
   liveAddedOther: string;
-  /** `live`: announced when a push replaced a row that was showing. @default "A row was updated" */
+  /** `live`: announced when a push replaced a row that was showing. @default "A row was updated." */
   liveUpdated: string;
   /**
    * Client-side filters: announced (politely, once typing pauses) when one
@@ -174,21 +177,31 @@ export type DataTableLabels = {
   total: string;
   /**
    * Shown in the table when one of its swaps fails (a sort, a page, a bulk
-   * operation, a filter: rAPId's `rapid:error` on the region). @default "The table could not be updated."
+   * operation, a filter: rAPId's `rapid:error` on the region). @default "Could not update the table. Try again."
    */
   error: string;
   /** The button beside that message: sends the failed request again. @default "Try again" */
   retry: string;
+  /** The label of the sort control that stands in for a header row out of sight (phone cards, an Explorer's tiles). @default "Sort by" */
+  sortBy: string;
+  /** One choice of it; `{column}` is the column's label, `{direction}` one of the next two. @default "{column}, {direction}" */
+  sortOption: string;
+  /** The word for an ascending sort, in `sortOption` and in the no-script direction control. @default "ascending" */
+  ascending: string;
+  /** The word for a descending sort, in `sortOption` and in the no-script direction control. @default "descending" */
+  descending: string;
+  /** What it shows while no sortable column is the sorted one. @default "Default order" */
+  sortNone: string;
 };
 
 /** English defaults of {@link DataTableLabels}. */
 export const DATA_TABLE_LABELS: DataTableLabels = {
   selectAllRows: "Select all rows",
-  selectRow: "Select row {key}",
+  selectRow: "Select row {row}",
   actions: "Actions",
   countOne: "1 row selected",
   countOther: "{n} rows selected",
-  selectAll: "Select all {n}",
+  selectAll: "Select all {n} matching",
   allSelected: "All {n} selected",
   clearSelection: "Clear selection",
   scroll: "Table",
@@ -205,7 +218,7 @@ export const DATA_TABLE_LABELS: DataTableLabels = {
   filterApply: "Apply filters",
   searchPlaceholder: "Search…",
   searchEmpty: "No matches.",
-  noMatches: "No matching rows.",
+  noMatches: "No matches.",
   groupCountOne: "1 row",
   groupCountOther: "{n} rows",
   subtotal: "Subtotal",
@@ -213,12 +226,17 @@ export const DATA_TABLE_LABELS: DataTableLabels = {
   chartSeries: "{label}: {values}",
   liveAddedOne: "1 new row",
   liveAddedOther: "{n} new rows",
-  liveUpdated: "A row was updated",
+  liveUpdated: "A row was updated.",
   resultsOne: "1 result",
   resultsOther: "{n} results",
   total: "Total",
-  error: "The table could not be updated.",
+  error: "Could not update the table. Try again.",
   retry: "Try again",
+  sortBy: "Sort by",
+  sortOption: "{column}, {direction}",
+  ascending: "ascending",
+  descending: "descending",
+  sortNone: "Default order",
 };
 
 /**
@@ -239,6 +257,7 @@ export type DataTableChartType = "bar" | "bars";
  * is in the cell as text.
  */
 export type DataTableChart<T> = {
+  /** `bar` draws one horizontal bar from a number, `bars` small columns from a series. */
   type: DataTableChartType;
   /** The number (`bar`) or the series (`bars`). @default the row's value for the column key */
   value?: (row: T) => number | readonly number[];
@@ -288,8 +307,14 @@ export type DataTableCellEdit<T> = {
 };
 
 export type DataTableColumn<T> = {
+  /**
+   * Identifies the column, unique in the table: without `render`, `chart` or
+   * `edit` its cells show the row's property of this name.
+   */
   key: string;
+  /** The column's heading, also its name in the Columns menu, the "Sort by" control and a phone's cards. */
   label: string;
+  /** Makes the heading a sort link. It needs `DataTableProps.buildSortHref`. */
   sortable?: boolean;
   /** Right-aligns and applies tabular figures. */
   numeric?: boolean;
@@ -297,6 +322,12 @@ export type DataTableColumn<T> = {
   mono?: boolean;
   /** Sticky first column. Only set this on one column. */
   pinned?: boolean;
+  /**
+   * The column names its row: its cells are `<th scope="row">`, so a
+   * screen reader says the name as it moves down another column. They look
+   * like the `<td>`s they replace. One column per table. @default false
+   */
+  rowHeader?: boolean;
   /**
    * From 768px, the column takes the row's spare width and cuts its text
    * short with an ellipsis instead of widening the table (a long URL, a
@@ -306,6 +337,7 @@ export type DataTableColumn<T> = {
    * phone layouts (sideways scroll, `cards`) are unchanged.
    */
   fill?: boolean;
+  /** The cell's content for a row. Without it the cell shows `row[key]` as text (an object as JSON). */
   render?: (row: T) => Html | string;
   /**
    * Extra attributes on this column's header cell (`data-*`, `title`…);
@@ -358,7 +390,9 @@ export type DataTableSelectAll = {
  * scrolls it sideways, edge fades showing there is more; `cards` re-lays
  * every row out as a card below 768px — each cell labelled with its column
  * heading (`data-label`, CSS only), the first column as the card's title,
- * numbers right-aligned, the checkbox and the actions at the corners. The
+ * every value at the start edge, the checkbox and the actions at the
+ * corners. "Select all rows" and, when columns sort, a "Sort by" `Select`
+ * stand above the cards in the header row's place. The
  * table's own frame goes, so the cards are not a box inside a box: they
  * line up with the column and the toolbar and footer are plain rows. A
  * flush table, a table in a flush `Card` body and a table in an `Explorer`
@@ -451,9 +485,16 @@ export type DataTableProps<T> = {
    * tables says "Invoices", not "table"; `ariaLabel` overrides the name.
    */
   title?: string;
+  /** The columns, in order. */
   columns: DataTableColumn<T>[];
+  /** The rows, drawn in the order given; when there are none, `empty` shows. */
   rows: T[];
+  /** A key for each row, unique in the table: its `data-row-key`, and the value its checkbox posts. */
   rowKey: (row: T) => string;
+  /**
+   * Adds a checkbox to each row and one in the header that ticks them all;
+   * `bulkActions` then act on the ticked rows.
+   */
   selectable?: boolean;
   /**
    * With `selectable`: whether this row gets a checkbox (default every
@@ -483,12 +524,20 @@ export type DataTableProps<T> = {
    * sections in a settings list. Rows are drawn in the order given.
    */
   rowGroup?: (row: T) => string | Html | undefined;
+  /** The keys (see `rowKey`) of the rows rendered ticked, with `selectable`. */
   selected?: string[];
   /** Form field name the row checkboxes submit under (default "selected"). */
   selectName?: string;
+  /**
+   * The current sort: with `buildSortHref`, that column's heading shows the
+   * direction. It does not reorder `rows`.
+   */
   sort?: { key: string; dir: "asc" | "desc" };
   /** Sort links are rAPId swaps (`outer` into `#<id>`, history push) —
-   * implement with `withQuery()` (§7) so other params survive. */
+   * implement with `withQuery()` (§7) so other params survive. With
+   * `responsive: "cards"` a "Sort by" `Select` offers the same URLs where
+   * the header row is out of sight (without the script, a disclosure with
+   * the same URLs as links). */
   buildSortHref?: (key: string, dir: "asc" | "desc") => string;
   /**
    * Bulk actions, shown only when `selected` is non-empty. With
@@ -525,7 +574,9 @@ export type DataTableProps<T> = {
   csrfField?: string;
   /** Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. */
   selectAll?: DataTableSelectAll;
+  /** Content at the top of the table, after `title` and before the Columns menu. */
   toolbar?: Html;
+  /** Content under the table, such as a `Pagination` or a row count. */
   footer?: Html;
   /**
    * A totals row at the foot of the table (`<tfoot>`, `.data-table__totals`):
@@ -547,6 +598,7 @@ export type DataTableProps<T> = {
    * its header and footer) is flush without this. @default false
    */
   flush?: boolean;
+  /** The content of an extra cell at the end of each row, usually a `RowActions`. */
   rowActions?: (row: T) => Html;
   /**
    * Caps the scroll body (sm 15rem / md 24rem / lg 36rem, the kit's one
@@ -597,7 +649,7 @@ export type DataTableProps<T> = {
   rowDetailAction?: (row: T) => string | undefined;
   /** Rows the server renders with their detail open. */
   expanded?: (row: T) => boolean;
-  /** What a row is called in accessible names (the detail toggle). @default the row key */
+  /** What a row is called in accessible names: its checkbox, its detail toggle, its editable cells. @default the row key */
   rowLabel?: (row: T) => string;
   /**
    * A "Columns" menu at the end of the toolbar listing every hideable
@@ -641,6 +693,7 @@ export type DataTableProps<T> = {
   selectLabels?: SelectProps["labels"];
   /** Built-in text of the `Input` a text column filter renders: its clear button (`InputLabels.clear`). */
   inputLabels?: InputProps["labels"];
+  /** Extra attributes on the root; a `class` merges, and the table's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -678,7 +731,7 @@ function header<T>(
 
   if (!col.sortable || !buildSortHref) {
     return html`
-      <th class="${cls}" ${renderAttrs(mergeAttrs(extra, colAttrs))}>${label}</th>
+      <th class="${cls}" ${renderAttrs(mergeAttrs({ scope: "col", ...extra }, colAttrs))}>${label}</th>
     `;
   }
 
@@ -689,19 +742,21 @@ function header<T>(
     <th class="${cls}"
       ${renderAttrs(mergeAttrs(
         {
+          scope: "col",
           ...extra,
           "aria-sort": active ? `${dir}ending` : undefined,
         },
         colAttrs,
       ))}><a class="data-table__sort" id="${baseId}-sort-${idPart(
         col.key,
-      )}" href="${href}" data-action="${href}" data-target="${tableId}" data-swap="outer" data-push>${label}${active
+      )}" href="${href}" data-action="${href}" data-target="${tableId}" data-swap="outer" data-push><span class="data-table__sort-name">${label}</span>${active
         ? Icon(dir === "asc" ? "chevronUp" : "chevronDown", { size: 11 })
         : SORT_HINT}</a></th>
   `;
 }
 
 export type RowAction = {
+  /** The action's text; with an `icon` under `display: "icons"`, the button's name and tooltip. */
   label: string;
   /** A link (GET). Without it (and without `post`) the item is a `<button>` — give it `attrs`. */
   href?: string;
@@ -738,7 +793,8 @@ export type RowAction = {
   /** The destructive one — rendered last, after a separator, in the danger colour. */
   danger?: boolean;
   /** `display: "icons"`: the icon button's glyph. Without one the item shows its label. */
-  icon?: IconName | Html;
+  icon?: IconSlot;
+  /** Extra attributes on the action's link or button; a `class` merges, and the confirmation attributes win. */
   attrs?: Attrs;
 };
 
@@ -752,7 +808,7 @@ export type RowActionsDisplay = "strip" | "menu" | "icons";
 
 /** The text `RowActions` prints of its own. */
 export type RowActionsLabels = {
-  /** Accessible name of the kebab and the group when neither `ariaLabel` nor `label` is given. @default "Actions" */
+  /** Accessible name of the kebab and the group when `ariaLabel` is not given. @default "Actions" */
   actions: string;
   /** Accessible name of the strip's close button. @default "Close actions" */
   close: string;
@@ -781,6 +837,7 @@ export type RowActionsProps = {
    * for INV-2048" — say which row. @default `labels.actions`
    */
   ariaLabel?: string;
+  /** The actions, in order. */
   items: RowAction[];
   /** `view.csrfToken`, for the items that `post`. */
   csrfToken?: string;
@@ -793,6 +850,11 @@ export type RowActionsProps = {
    * rendered here it has no search box, so today it prints none.)
    */
   dropdownLabels?: Partial<DropdownLabels>;
+  /**
+   * Extra attributes on the element that holds the actions: the strip, the
+   * Dropdown or the ActionStrip, by `display`. A `class` merges.
+   */
+  attrs?: Attrs;
 };
 
 /** One item: a link, a POST form, or a bare button. */
@@ -849,6 +911,7 @@ export function RowActions(props: RowActionsProps): Html {
       csrfToken: props.csrfToken,
       csrfField: props.csrfField,
       collapse: props.collapse,
+      attrs: props.attrs,
     });
   }
   const stripId = `${props.id}-strip`;
@@ -857,8 +920,12 @@ export function RowActions(props: RowActionsProps): Html {
   const item = (i: RowAction) => rowItem(i, props);
   return html`
     <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#${stripId}" aria-expanded="false"
-      aria-controls="${stripId}">${Icon("kebab", { size: 16 })}<span class="sr-only">${name}</span></button><div
-      class="data-table__row-actions" id="${stripId}" role="group" aria-label="${name}" hidden><div
+      aria-controls="${stripId}">${Icon("kebab", {
+        size: 16,
+      })}<span class="sr-only">${name}</span></button><div${classAttrs(
+        "data-table__row-actions",
+        mergeAttrs(props.attrs, { id: stripId, role: "group", "aria-label": name }),
+      )} hidden><div
         class="data-table__row-actions-view"><div class="data-table__row-actions-items">${plain.map(
           item,
         )}${danger.length
@@ -904,7 +971,7 @@ function rowMenu(props: RowActionsProps, name: string): Html {
     searchable: false,
     focusFirst: true,
     labels: props.dropdownLabels,
-    attrs: { class: "data-table__row-menu-root" },
+    attrs: { ...props.attrs, class: cx("data-table__row-menu-root", props.attrs?.class) },
     content: html`<ul class="data-table__row-menu-list">${plain.map(li)}${
       danger.length ? html`<li class="data-table__row-menu-sep" aria-hidden="true"></li>${danger.map(li)}` : ""
     }</ul>`,
@@ -938,18 +1005,28 @@ function cellOf<T extends Record<string, unknown>>(
     col.fill && !col.render && content === undefined && (typeof value === "string" || typeof value === "number")
       ? String(value)
       : undefined;
-  return html`
-    <td class="${cx(
+  // Everything a cell carries is the same whichever element it is.
+  const attrs = html`class="${
+    cx(
+      col.rowHeader && "data-table__row-header",
       col.pinned && "data-table__cell--pinned",
       col.mono && "data-table__mono",
       col.numeric && "data-table__num",
       col.fill && "data-table__cell--fill",
       ownClass,
       extraClass,
-    )}" ${renderAttrs(
+    )
+  }" ${
+    renderAttrs(
       mergeAttrs({ "data-label": labelled ? col.label : undefined, title, ...extra }, colAttrs),
-    )}>${content ??
-      (col.render ? col.render(row) : cell(row[col.key]))}</td>
+    )
+  }`;
+  const inner = content ?? (col.render ? col.render(row) : cell(row[col.key]));
+  const [open, tag] = col.rowHeader ? [html`th scope="row"`, html`th`] : [html`td`, html`td`];
+  // The whitespace is part of what a table has always rendered.
+  // deno-fmt-ignore
+  return html`
+    <${open} ${attrs}>${inner}</${tag}>
   `;
 }
 
@@ -991,9 +1068,10 @@ function chartHtml<T extends Record<string, unknown>>(
         svgLength(20 - h)
       }" width="8" height="${svgLength(h)}"></rect>`;
     });
-    const read = labels.chartSeries
-      .replace("{label}", () => chart.label ?? col.label)
-      .replace("{values}", () => series.map(format).join(", "));
+    const read = fillLabel(labels.chartSeries, {
+      label: chart.label ?? col.label,
+      values: series.map(format).join(", "),
+    });
     return html`
       <span
         class="data-table__chart data-table__chart--bars"><svg class="data-table__chart-svg" viewBox="0 0 ${String(
@@ -1052,7 +1130,7 @@ export function DataTableCellEditor<T extends Record<string, unknown>>(
     value: rejected && options.value !== undefined ? options.value : saved,
     savedValue: rejected ? saved : undefined,
     error: options.error,
-    ariaLabel: L.editCell.replace("{column}", () => col.label).replace("{row}", () => props.rowLabel?.(row) ?? key),
+    ariaLabel: fillLabel(L.editCell, { column: col.label, row: props.rowLabel?.(row) ?? key }),
     size: "sm",
     icons: true,
     blur: edit.blur,
@@ -1100,7 +1178,7 @@ function expandToggle(detail?: { open: boolean; controls: string; label: string 
 
 /**
  * The row under a row that holds its detail: one cell spanning the table.
- * `data-open` shows it (the script sets it; without the script every
+ * `.is-open` shows it (the script sets it; without the script every
  * detail shows). The wrap is the one-row grid that animates open and
  * shut, sticky at the scroll box's start and as wide as the box
  * (data-table.js writes `--data-table-view-width`), so a wide table's
@@ -1134,9 +1212,10 @@ function detailRow(id: string, key: string, detail: RowDetail, span: number, lab
         `
     }</div>`;
   return html`
-    <tr class="data-table__detail" id="${id}" data-detail-for="${key}" data-filter-follow${renderAttrs({
-      "data-open": detail.open ? "" : undefined,
-    })}>
+    <tr class="${cx(
+      "data-table__detail",
+      detail.open && "is-open",
+    )}" id="${id}" data-detail-for="${key}" data-filter-follow>
       <td class="data-table__detail-cell" colspan="${String(span)}">
         <div class="data-table__detail-wrap">
           <div class="data-table__detail-inner">
@@ -1146,6 +1225,77 @@ function detailRow(id: string, key: string, detail: RowDetail, span: number, lab
       </td>
     </tr>
   `;
+}
+
+/**
+ * "Sort by": the header row's sort links as one `Select`, for where that
+ * row is out of sight (CSS shows it there). A pick goes through a link
+ * that swaps like a header's own (data-table.js); without the script a
+ * `<details>` of plain links takes its place.
+ */
+function sortBy<T>(props: DataTableProps<T>, swapTarget: string, L: DataTableLabels): Html {
+  const build = props.buildSortHref;
+  const columns = props.columns.filter((col) => col.sortable && !(col.hidden && !props.columnToggle));
+  if (props.responsive !== "cards" || !build || !columns.length || !props.rows.length) return html``;
+  const dir = props.sort?.dir === "desc" ? "desc" : "asc";
+  const choices = columns.flatMap((col) =>
+    (["asc", "desc"] as const).map((way) => ({
+      label: fillLabel(L.sortOption, {
+        column: col.label,
+        direction: way === "asc" ? L.ascending : L.descending,
+      }),
+      href: build(col.key, way),
+      on: props.sort?.key === col.key && way === dir,
+    }))
+  );
+  const id = `${props.id}-sort-by`;
+  const on = choices.find((c) => c.on);
+  const words = {
+    ...props.selectLabels,
+    search: L.filterSearch,
+    searchPlaceholder: L.searchPlaceholder,
+    empty: L.searchEmpty,
+  };
+  return inline(html`
+    <div class="data-table__sort-by" data-print="hide">
+      <div class="data-table__sort-pick js-only"><span
+        class="data-table__sort-label" id="${id}-label">${L.sortBy}</span>${Select({
+          id,
+          labelledBy: `${id}-label`,
+          value: on?.href,
+          placeholder: on ? undefined : L.sortNone,
+          options: choices.map((c) => ({ value: c.href, label: c.label })),
+          searchable: 12,
+          labels: words,
+          attrs: { "data-table-sort-by": "" },
+        })}<a hidden${renderAttrs({
+          href: (on ?? choices[0]).href,
+          "data-target": swapTarget,
+          "data-swap": "outer",
+          "data-push": "",
+          "data-table-sort-link": "",
+        })}></a></div>
+      <details class="dropdown data-table__sort-fold">
+        <summary
+          class="btn btn--outline">${L.sortBy}${Icon("chevronDown", { size: 14 })}</summary>
+        <div class="dropdown__panel dropdown__panel--end">
+          <div class="dropdown__body">
+            <ul
+              class="menu__list menu__list--sm" aria-label="${L.sortBy}">${choices.map((c) =>
+                html`
+                  <li>
+                    <a${renderAttrs({
+                      class: cx("menu__link", c.on && "menu__link--active"),
+                      href: c.href,
+                      "aria-current": c.on ? "true" : undefined,
+                    })}>${c.label}</a></li>
+                `
+              )}</ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  `);
 }
 
 /**
@@ -1242,29 +1392,35 @@ function renderTable<T extends Record<string, unknown>>(
   };
   const expandable = props.rows.some((row) => detailOf(row) !== undefined) ||
     Boolean(only?.some((row) => detailOf(row) !== undefined));
-  // A function replacer: a `$` in a row's name is text, not a pattern.
-  const rowLabel = (row: T, key: string) => L.expand.replace("{row}", () => props.rowLabel?.(row) ?? key);
-  const selectRow = (key: string) => L.selectRow.replace("{key}", () => key);
+  const rowLabel = (row: T, key: string) => fillLabel(L.expand, { row: props.rowLabel?.(row) ?? key });
+  const selectRow = (row: T, key: string) => fillLabel(L.selectRow, { row: props.rowLabel?.(row) ?? key, key });
 
   // The checkboxes sit in a label that fills the cell, so the target is
   // the cell (24px at least), not the 16px box. The select-all one carries
   // its words too: hidden in the grid (the input has its name), shown above
   // the cards on a phone, where the header row is otherwise out of sight.
+  // A table with no rows has nothing to select: the cell stays, for the
+  // columns to line up, without its checkbox (a live one may get rows yet).
   const head = html`<tr>${
-    selectable
+    selectable && !props.rows.length && !props.live ? html`<th class="data-table__select"></th>` : selectable
       ? html`
         <th
-          class="data-table__select"><label class="data-table__select-hit"><input type="checkbox" id="${props
+          class="data-table__select"
+          scope="col"><label class="data-table__select-hit"><input type="checkbox" id="${props
             .id}-select-all" aria-label="${L.selectAllRows}"${renderAttrs({
               checked: allSelected ? "" : undefined,
             })} data-select-all><span class="data-table__select-all-text" aria-hidden="true">${L
             .selectAllRows}</span></label></th>
       `
       : ""
-  }${expandable ? html`<th class="data-table__expand"><span class="sr-only">${L.expandColumn}</span></th>` : ""}${
-    props.columns.map((c, i) => header(c, swapTarget, props.sort, props.buildSortHref, colAttrs[i], props.id))
   }${
-    props.rowActions ? html`<th class="data-table__actions"><span class="sr-only">${L.actions}</span></th>` : ""
+    expandable
+      ? html`<th class="data-table__expand" scope="col"><span class="sr-only">${L.expandColumn}</span></th>`
+      : ""
+  }${props.columns.map((c, i) => header(c, swapTarget, props.sort, props.buildSortHref, colAttrs[i], props.id))}${
+    props.rowActions
+      ? html`<th class="data-table__actions" scope="col"><span class="sr-only">${L.actions}</span></th>`
+      : ""
   }</tr>`;
 
   const filterCell = (col: DataTableColumn<T>, i: number): Html => {
@@ -1277,7 +1433,7 @@ function renderTable<T extends Record<string, unknown>>(
     const id = `${props.id}-filter-${col.key}`;
     const name = filter.name ?? col.key;
     const attrs: Attrs = {
-      "aria-label": filter.ariaLabel ?? L.filter.replace("{column}", () => col.label),
+      "aria-label": filter.ariaLabel ?? fillLabel(L.filter, { column: col.label }),
       form: filterFormId,
       "data-col-filter": col.key,
       // filter.js: a text filter matches anywhere in the column's cell
@@ -1395,7 +1551,7 @@ function renderTable<T extends Record<string, unknown>>(
       )} data-row-key="${key}">${!selectable ? "" : canSelect(row)
         ? html`
           <td
-            class="data-table__select"><label class="data-table__select-hit"><input type="checkbox" name="${selectName}" aria-label="${selectRow(key)}"${renderAttrs(
+            class="data-table__select"><label class="data-table__select-hit"><input type="checkbox" name="${selectName}" aria-label="${selectRow(row, key)}"${renderAttrs(
               { checked: isSelected ? "" : undefined, form: bulkFormId },
             )} data-select-row value="${key}"></label></td>
         `
@@ -1414,7 +1570,7 @@ function renderTable<T extends Record<string, unknown>>(
   let lastGroup: unknown;
   const body = sectioned ? [] : props.rows.map((row, index) => {
     const group = props.rowGroup?.(row);
-    const groupKey = group === undefined ? undefined : typeof group === "string" ? group : String(group);
+    const groupKey = group === undefined ? undefined : typeof group === "string" ? group : render(group);
     const heading = group !== undefined && (index === 0 || groupKey !== lastGroup)
       ? html`
         <tr class="data-table__group">
@@ -1468,7 +1624,7 @@ function renderTable<T extends Record<string, unknown>>(
     const count = !groups?.count
       ? ""
       : html`<span class="data-table__group-count">${
-        run.rows.length === 1 ? L.groupCountOne : L.groupCountOther.replace("{n}", () => fmtCount(run.rows.length))
+        run.rows.length === 1 ? L.groupCountOne : fillLabel(L.groupCountOther, { n: fmtCount(run.rows.length) })
       }</span>`;
     const label = html`<span class="data-table__group-label">${run.group ?? ""}</span>${count}`;
     const title = groups?.collapsible
@@ -1498,10 +1654,10 @@ function renderTable<T extends Record<string, unknown>>(
     ? html`<tfoot>${subtotalRow(props.totals, "data-table__subtotal data-table__totals", L.total)}</tfoot>`
     : "";
 
-  const count = selected.size === 1 ? L.countOne : L.countOther.replace("{n}", () => fmtCount(selected.size));
+  const count = selected.size === 1 ? L.countOne : fillLabel(L.countOther, { n: fmtCount(selected.size) });
   const all = props.selectAll;
   // `{n}` in a label is the total.
-  const ofAll = (label: string) => label.replace("{n}", () => fmtCount(all?.total ?? 0));
+  const ofAll = (label: string) => fillLabel(label, { n: fmtCount(all?.total ?? 0) });
   const offerLabel = ofAll(L.selectAll);
   const offer = all && all.total > 0
     ? html`
@@ -1512,9 +1668,11 @@ function renderTable<T extends Record<string, unknown>>(
           html`<input type="hidden" name="${name}" value="${value}">`
         )}<button type="button" class="data-table__bulk-all-button" data-bulk-select-all${renderAttrs({
           "data-total": String(all.total),
-          "data-label": offerLabel,
-          "data-selected": ofAll(L.allSelected),
-          "data-clear": L.clearSelection,
+          ...labelAttrs({
+            selectAll: offerLabel,
+            allSelected: ofAll(L.allSelected),
+            clearSelection: L.clearSelection,
+          }),
         })} hidden>${offerLabel}</button></span>
     `
     : "";
@@ -1524,12 +1682,12 @@ function renderTable<T extends Record<string, unknown>>(
       <div class="data-table__bulk" ${selected.size ? "" : html`
         hidden
       `}
-        data-bulk-bar><span class="data-table__bulk-count" data-bulk-count${renderAttrs({
+        data-bulk-bar><span class="data-table__bulk-count" data-bulk-count${renderAttrs(labelAttrs({
           // What data-table.js writes as rows are ticked: only wording
           // that is not its own default needs to travel.
-          "data-one": props.labels?.countOne,
-          "data-other": props.labels?.countOther,
-        })}>${count}</span>${offer}<span class="data-table__bulk-sep"></span>${props.bulkActions}</div>
+          countOne: props.labels?.countOne,
+          countOther: props.labels?.countOther,
+        }))}>${count}</span>${offer}<span class="data-table__bulk-sep"></span>${props.bulkActions}</div>
     `
     : "";
 
@@ -1602,7 +1760,7 @@ function renderTable<T extends Record<string, unknown>>(
         tabindex: named ? "0" : undefined,
         role: named ? "group" : undefined,
         "aria-label": named ? tableName ?? props.title ?? L.scroll : undefined,
-      })}>${filterForm}${bulkForm}<table class="data-table__table"${renderAttrs({
+      })}>${filterForm}${bulkForm}${sortBy(props, swapTarget, L)}<table class="data-table__table"${renderAttrs({
         "aria-labelledby": tableName ? undefined : titleId,
         "aria-label": tableName,
       })}><thead>${head}${filterRow}</thead>${bodies}${foot}</table>${props

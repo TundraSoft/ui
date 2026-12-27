@@ -20,7 +20,7 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "A checklist whose order is a form field",
       note:
-        "Put the list in a `<form>` (or point `form` at one): every item carries a hidden `order` input, so the values arrive in DOM order — `sortableOrder(body)` reads them in a handler and also applies a no-script Move up / Move down press (`fallback`).",
+        "Put the list in a `<form>` (or point `form` at one): every item carries a hidden `order` input, so the values arrive in DOM order — `sortableOrder(body)` reads them in a handler and also applies a Move up / Move down press from a page without the script (`fallback`; with the script those buttons move the item in place).",
       render: () =>
         SortableList({
           id: "checklist",
@@ -54,7 +54,7 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "Dashboard tiles that save as they are dropped",
       note:
-        "`autosubmit` calls `requestSubmit()` on the form after a drop that changed the order; with `data-action` on that form rAPId swaps the reply in. `sortable:change` (`detail: { ids, id, from, to }`) fires either way.",
+        "`autosubmit` calls `requestSubmit()` on the form after a drop that changed the order; with `data-action` on that form rAPId swaps the reply in. `sortable:change` (`detail: { id, from, to, fromIndex, toIndex, ids }`) fires either way, and cancelling it puts the item back and submits nothing.",
       render: () =>
         SortableList({
           id: "tiles",

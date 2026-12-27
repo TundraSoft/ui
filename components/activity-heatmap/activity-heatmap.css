@@ -28,7 +28,7 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.heatmap__total {
+.heatmap__summary {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
@@ -90,18 +90,18 @@
   align-items: center;
 
   /* Every other row is captioned: Mon, Wed, Fri. */
-  & > span:nth-child(odd) {
+  & > span:nth-child(even),
+  & > span:nth-child(7) {
     visibility: hidden;
   }
 }
 
-.heatmap--monday .heatmap__weekdays > span {
-  &:nth-child(odd) {
+.heatmap--sunday .heatmap__weekdays > span {
+  &:nth-child(even) {
     visibility: visible;
   }
 
-  &:nth-child(even),
-  &:nth-child(7) {
+  &:nth-child(odd) {
     visibility: hidden;
   }
 }

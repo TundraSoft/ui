@@ -11,7 +11,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/status-is
 ### `StatusIsland`
 
 ```ts
-StatusIsland(props = …: StatusIslandProps): Html
+StatusIsland(props?: StatusIslandProps): Html
 ```
 
 A small pill floating at the top (or bottom) middle of the screen that
@@ -19,7 +19,7 @@ says what the app is doing in the background — and morphs, rather than
 pops, from one state to the next: it widens for a longer line, its icon
 turns from a spinner into a tick, and with `detail` it opens into a
 card. A page renders one; the server sets its state with a swap of the
-whole island, a `channel` push, or `uiIsland.show(el, { state, text })`
+whole island, a `channel` push, or `uiStatusIsland.show(el, { state, text })`
 from a script. `idle` hides it.
 
 It speaks through `uiLive.announce` rather than being a live region
@@ -54,23 +54,23 @@ Where on the screen the island floats.
 
 The text a `StatusIsland` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `expand` | `string` | yes | Accessible name of the button that opens the detail. @default "Show details" |
-| `collapse` | `string` | yes | …and closes it again. @default "Hide details" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `expand` | `string` | yes | `"Show details"` | Accessible name of the button that opens the detail. |
+| `collapse` | `string` | yes | `"Hide details"` | …and closes it again. |
 
 ### `StatusIslandProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  | Default: "status-island". |
-| `state` | `StatusIslandState` |  | Default: "idle". |
-| `text` | `string | Html` |  | The one line: "Uploading 3 files", "Published". |
-| `detail` | `Html` |  | More, shown when the island is opened (a list of files, a link). |
-| `position` | `StatusIslandPosition` |  | Default: "top". |
-| `channel` | `string` |  | Follow a live channel: a `rapid:push` on it whose data carries `{ state, text, detail?, progress? }` (detail as plain lines) updates it. |
-| `labels` | `Partial` |  | Built-in text; see `StatusIslandLabels`. |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  | `"status-island"` | The island's id; its line is `<id>-text` and its detail `<id>-detail`. |
+| `state` | `StatusIslandState` |  | `"idle"` | The state it renders in, see [`StatusIslandState`](#statusislandstate); `idle` renders it hidden. |
+| `text` | `string \| Html` |  |  | The one line: "Uploading 3 files", "Published". |
+| `detail` | `Html` |  |  | More, shown when the island is opened (a list of files, a link). |
+| `position` | `StatusIslandPosition` |  | `"top"` | Floats it at the top or the bottom middle of the screen. |
+| `channel` | `string` |  |  | Follow a live channel: a `rapid:push` on it whose data carries `{ state, text, detail?, progress? }` (detail as plain lines) updates it. |
+| `labels` | `Partial<StatusIslandLabels>` |  |  | Built-in text; see `StatusIslandLabels`. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
@@ -92,19 +92,19 @@ StatusIsland({ id: "status-island", channel: "jobs" })
     <span class="status-island__icon" aria-hidden="true">
       <span class="status-island__spinner" data-for="busy"></span>
       <span data-for="done">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
       <span data-for="error">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </span>
-    <span class="status-island__text" data-island-text></span>
+    <span class="status-island__text" id="status-island-text" data-island-text></span>
     <button type="button" class="status-island__toggle" data-island-toggle aria-expanded="false" aria-controls="status-island-detail" aria-label="Show details" hidden>
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
   </div>
   <div class="status-island__detail" id="status-island-detail" data-island-detail hidden></div>
-  <span class="status-island__progress" aria-hidden="true"></span>
+  <span class="status-island__progress" role="progressbar" aria-labelledby="status-island-text" aria-valuemin="0" aria-valuemax="100" hidden></span>
 </div>
 ```
 
@@ -125,21 +125,21 @@ StatusIsland({
     <span class="status-island__icon" aria-hidden="true">
       <span class="status-island__spinner" data-for="busy"></span>
       <span data-for="done">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
       <span data-for="error">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </span>
-    <span class="status-island__text" data-island-text>Exporting 1,204 links</span>
+    <span class="status-island__text" id="export-island-text" data-island-text>Exporting 1,204 links</span>
     <button type="button" class="status-island__toggle" data-island-toggle aria-expanded="false" aria-controls="export-island-detail" aria-label="Show details">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
     </button>
   </div>
   <div class="status-island__detail" id="export-island-detail" data-island-detail hidden>
     <div>links-2026-12.csv</div>
   </div>
-  <span class="status-island__progress" aria-hidden="true"></span>
+  <span class="status-island__progress" role="progressbar" aria-labelledby="export-island-text" aria-valuemin="0" aria-valuemax="100" hidden></span>
 </div>
 ```
 
@@ -151,8 +151,6 @@ Classes defined by `components/status-island/status-island.css` — structural, 
 
 ## Behaviour
 
-`components/status-island/status-island.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/status-island/status-island.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-island-detail`, `data-island-text`, `data-island-toggle`, `data-label-collapse`, `data-label-expand`, `data-live-channel`, `data-state`, `data-status-island`.
-
-Events: `rapid:push`.

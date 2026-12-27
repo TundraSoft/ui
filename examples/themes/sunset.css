@@ -1,11 +1,12 @@
 :root {
-  /* #c2410c, not the brighter #ea580c: the brand orange is used as text
+  /* #b83e0c, not the brighter #ea580c: the brand orange is used as text
      (active tabs/links) and behind white text, and #ea580c is only 3.5:1
-     there. The bright one survives as --color-accent-inverse. */
-  --color-primary: #c2410c;
+     there (#c2410c still fell short on an accent-tinted ground, and on
+     the dark palette's inverse band). */
+  --color-primary: #b83e0c;
   --color-primary-strong: #9a3412;
   --color-primary-contrast: #ffffff;
-  --color-accent: #c2410c;
+  --color-accent: #b83e0c;
   --color-accent-strong: #9a3412;
   --color-accent-contrast: #ffffff;
   --color-accent-inverse: #fdba74;
@@ -45,7 +46,7 @@
     --color-accent: #fb923c;
     --color-accent-strong: #fdba74;
     --color-accent-contrast: #1f1410;
-    --color-accent-inverse: #ea580c;
+    --color-accent-inverse: #b83e0c;
     --color-secondary: #d2a480;
     --color-secondary-strong: #e2bc9c;
     --color-secondary-contrast: #1f1410;
@@ -78,7 +79,7 @@
     --color-accent: #fb923c;
     --color-accent-strong: #fdba74;
     --color-accent-contrast: #1f1410;
-    --color-accent-inverse: #ea580c;
+    --color-accent-inverse: #b83e0c;
     --color-secondary: #d2a480;
     --color-secondary-strong: #e2bc9c;
     --color-secondary-contrast: #1f1410;

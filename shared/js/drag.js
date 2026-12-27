@@ -47,6 +47,7 @@
   function watch({ down, start, move, end, rootClass }) {
     let press = null;
     let active = null;
+    let held = null; // the pointer of a drag Escape ended before its release
     const blockScroll = (event) => {
       if (active) event.preventDefault();
     };
@@ -80,9 +81,20 @@
       getSelection()?.removeAllRanges();
     }
 
+    /** The click a release is about to produce belongs to the drag. */
+    function swallowClick() {
+      const swallow = (click) => {
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      document.addEventListener("click", swallow, true);
+      setTimeout(() => document.removeEventListener("click", swallow, true), 0);
+    }
+
     function done() {
       const a = active;
       active = null;
+      held = a?.id ?? null;
       listen(false);
       document.documentElement.classList.remove(rootClass);
       try {
@@ -107,14 +119,9 @@
     function onUp(event) {
       if (mine(press, event)) abort();
       if (!mine(active, event)) return;
-      // The click this release is about to produce belongs to the drag.
-      const swallow = (click) => {
-        click.preventDefault();
-        click.stopPropagation();
-      };
-      document.addEventListener("click", swallow, true);
-      setTimeout(() => document.removeEventListener("click", swallow, true), 0);
+      swallowClick();
       end(true);
+      held = null;
     }
 
     function onCancel(event) {
@@ -122,7 +129,12 @@
       if (mine(active, event)) end(false);
     }
 
+    document.addEventListener("pointerup", (event) => {
+      if (held === event.pointerId) swallowClick();
+      held = null;
+    }, true);
     document.addEventListener("pointerdown", (event) => {
+      held = null;
       if (active || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
       abort(); // a press whose release never arrived
       const p = down(event);

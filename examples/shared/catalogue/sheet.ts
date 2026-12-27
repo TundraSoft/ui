@@ -71,7 +71,8 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             footer: html`
               ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-sheet-close": "" } })}${Button({
                 label: "Save changes",
-                attrs: { form: "cat-sheet-form-form", type: "button" },
+                type: "button",
+                attrs: { form: "cat-sheet-form-form" },
               })}
             `,
           })}

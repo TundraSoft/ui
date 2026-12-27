@@ -16,7 +16,7 @@ export const PROSE_LABELS: ProseLabels = { region: "Code" };
 export type ProseProps = {
   /** Rendered content — a document body, a Markdown preview, help text. */
   content: Html;
-  /** @default "md" */
+  /** The text size; the headings scale with it. @default "md" */
   size?: ProseSize;
   /** Cap the line length at `--layout-measure` (70ch). */
   measure?: boolean;

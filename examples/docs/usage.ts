@@ -239,8 +239,7 @@ const ownUsage: Record<string, UsageExample[]> = {
   "components/alert": [
     {
       title: "A status message",
-      render: () =>
-        Alert({ variant: "success", title: "Invoice sent", body: "Contoso Ltd will get it within a minute." }),
+      render: () => Alert({ tone: "success", title: "Invoice sent", body: "Contoso Ltd will get it within a minute." }),
     },
     {
       title: "The banner a failed form shows",
@@ -539,7 +538,7 @@ const ownUsage: Record<string, UsageExample[]> = {
               content: html`
                 <p>Within 14 days, in full.</p>
               `,
-              defaultOpen: true,
+              open: true,
             },
             {
               id: "plans",
@@ -553,6 +552,20 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/combobox": [
+    {
+      title: "An optional filter that can be emptied",
+      note: "`clearable` puts a × in a single field while it holds a pick; it fires `combobox:change` with no value.",
+      render: () =>
+        Combobox({
+          id: "city",
+          name: "city",
+          label: "City",
+          placeholder: "Any city",
+          clearable: true,
+          value: "accra",
+          options: [{ value: "accra", label: "Accra" }, { value: "lagos", label: "Lagos" }],
+        }),
+    },
     {
       title: "Tags with a category: a create form, saved by a route",
       render: () =>
@@ -655,7 +668,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           minChars: 2,
           action: "/fragments/people",
           options: [],
-          selected: ["u_8812"],
+          value: ["u_8812"],
           selectedOptions: [{ value: "u_8812", label: "Grace Hopper" }],
         }),
     },
@@ -700,7 +713,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           creatable: true,
           tags: { max: 5, maxLength: 24, pattern: "[a-z0-9-]+" },
           options: [],
-          selected: ["design", "ops"],
+          value: ["design", "ops"],
           hint: "Lowercase letters, digits and dashes; five at most.",
         }),
     },
@@ -717,7 +730,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           creatable: true,
           tags: true,
           options: ["TypeScript", "Deno", "PostCSS"].map((tag) => ({ value: tag, label: tag })),
-          selected: ["TypeScript"],
+          value: ["TypeScript"],
           required: true,
         }),
     },
@@ -760,7 +773,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             labels: { placeholder: "Jump to…" },
             items: [
               { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
-              { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
+              { label: "Contoso Ltd", group: "Clients", mark: "CL", href: "/clients/contoso" },
             ],
           })}
         `,
@@ -771,7 +784,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         CommandList({
           id: "palette",
           query: "con",
-          items: [{ label: "Contoso Ltd", badge: "CL", href: "/clients/contoso" }],
+          items: [{ label: "Contoso Ltd", mark: "CL", href: "/clients/contoso" }],
         }),
     },
   ],
@@ -1060,8 +1073,17 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "A due date",
       note:
-        'Without `buildMonthHref`/`buildDayHref` the picker runs on the client; the hidden input carries the ISO value under `name`. `Input({ type: "date" })` renders this.',
-      render: () => DatePicker({ id: "due", name: "due", start: "2026-10-15", min: "2026-09-18", today: "2026-09-18" }),
+        'Without `buildMonthHref`/`buildDayHref` the picker runs on the client: the date is typed or picked, and posts as ISO under `name`. `Input({ type: "date" })` renders this.',
+      render: () => DatePicker({ id: "due", name: "due", value: "2026-10-15", min: "2026-09-18", today: "2026-09-18" }),
+    },
+    {
+      title: "Month first, and a birth date",
+      note:
+        '`format` is how the date is written; what posts stays `yyyy-mm-dd`. Set it once for an app with `withLabels(DatePicker, { format: "mm/dd/yyyy" })`. `calendar: false` leaves the calendar out where typing is quicker.',
+      render: () =>
+        html`${DatePicker({ id: "ships", name: "ships", format: "mm/dd/yyyy", today: "2026-09-18" })}${
+          DatePicker({ id: "born", name: "born", calendar: false, max: "2026-09-18", today: "2026-09-18" })
+        }`,
     },
     {
       title: "A reporting range with presets",
@@ -1070,8 +1092,8 @@ const ownUsage: Record<string, UsageExample[]> = {
           id: "period",
           name: "period",
           range: true,
-          start: "2026-09-01",
-          end: "2026-09-30",
+          value: "2026-09-01",
+          valueEnd: "2026-09-30",
           today: "2026-09-18",
           align: "end",
           presets: [{ label: "Last 7 days", href: "/reports?preset=7d" }, {
@@ -1085,7 +1107,7 @@ const ownUsage: Record<string, UsageExample[]> = {
       note:
         '`week` picks a whole ISO week and posts `YYYY-Www` — the week-numbering year, so 1 January 2027 is in `2026-W53`. `weekDates("2026-W49")` gives its Monday and Sunday in the handler; `Input({ type: "week" })` renders this.',
       render: () =>
-        DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", today: "2026-12-02" }),
+        DatePicker({ id: "timesheet", name: "timesheet", week: true, value: "2026-W49", today: "2026-12-02" }),
     },
   ],
   "components/datetimepicker": [
@@ -1261,10 +1283,10 @@ const ownUsage: Record<string, UsageExample[]> = {
               "data-push": "",
             },
             content: html`
-              ${Input({ type: "search", name: "q", attrs: { "aria-label": "Search links" } })}${Select({
+              ${Input({ type: "search", name: "q", ariaLabel: "Search links" })}${Select({
                 name: "status",
                 options: [{ value: "", label: "Any status" }, { value: "active", label: "Active" }],
-                attrs: { "aria-label": "Status" },
+                ariaLabel: "Status",
               })}
             `,
           })}${Form({
@@ -1322,8 +1344,8 @@ const ownUsage: Record<string, UsageExample[]> = {
                       name: "email",
                       type: "email",
                       required: true,
+                      requiredMessage: "An email address is required.",
                       messages: {
-                        required: "An email address is required.",
                         type: "That does not look like an email address.",
                       },
                     }),
@@ -1827,7 +1849,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             {
               href: "/docs",
               label: "Docs",
-              items: [{ href: "/docs/start", label: "Getting started" }, {
+              children: [{ href: "/docs/start", label: "Getting started" }, {
                 href: "/docs/api",
                 label: "API reference",
                 active: true,
@@ -1848,7 +1870,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           hover: true,
           links: [{
             label: "Company",
-            items: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
+            children: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
           }],
         }),
     },
@@ -1878,9 +1900,9 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "A six-digit SMS code",
       note:
-        'One `autocomplete="one-time-code"` input submits under `name`; the cells are an enhancement. `autoSubmit` submits the form when the last cell fills.',
+        'One `autocomplete="one-time-code"` input submits under `name`; the cells are an enhancement. `autosubmit` submits the form when the last cell fills.',
       render: () =>
-        Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", groups: 3, autoSubmit: true }),
+        Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", groups: 3, autosubmit: true }),
     },
     {
       title: "The reply after a wrong code",
@@ -1893,7 +1915,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           label: "Enter the code we texted you",
           state: "bad",
           error: "That code did not work. Try again.",
-          autoSubmit: true,
+          autosubmit: true,
         }),
     },
   ],
@@ -2034,7 +2056,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           <div class="cluster">${Input({ name: "q", type: "search", size: "sm", placeholder: "Filter" })}${Select({
             name: "status",
             size: "sm",
-            attrs: { "aria-label": "Status" },
+            ariaLabel: "Status",
             options: [{ value: "", label: "Any status" }, { value: "active", label: "Active" }],
           })}</div>
         `,
@@ -2106,7 +2128,7 @@ const ownUsage: Record<string, UsageExample[]> = {
       render: () =>
         Sidebar({
           id: "console-nav",
-          brand: "Brevily",
+          brand: "Acme",
           head: html`${
             Button({
               label: html`<span class="sidebar__label">Create link</span>`,
@@ -2135,7 +2157,7 @@ const ownUsage: Record<string, UsageExample[]> = {
               <div
                 class="card__body stack stack--sm"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
                   value: 62,
-                  attrs: { "aria-label": "Links used" },
+                  ariaLabel: "Links used",
                 })}<a class="text-sm" href="/billing">Upgrade</a></div>
             </div>
           `,
@@ -2284,8 +2306,9 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A word that follows the state",
-      note: "Both words are rendered; CSS shows the one matching the checkbox, so no script swaps the text.",
-      render: () => Switch({ name: "analytics", checked: true, labels: { on: "On", off: "Off" } }),
+      note:
+        "Both words are rendered (`labels` replaces On and Off); CSS shows the one matching the checkbox, so no script swaps the text.",
+      render: () => Switch({ name: "analytics", checked: true, showState: true }),
     },
   ],
   "components/tabs": [
@@ -2325,7 +2348,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         TabLinks({
           ariaLabel: "Analytics",
           items: [
-            { label: "Clicks", href: "/analytics", current: true },
+            { label: "Clicks", href: "/analytics", active: true },
             { label: "Conversions", href: "/conversions", count: 12 },
           ],
         }),
@@ -2397,7 +2420,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         TabLinks({
           ariaLabel: "Account",
           orientation: "vertical",
-          items: [{ label: "Profile", href: "/account", current: true }, {
+          items: [{ label: "Profile", href: "/account", active: true }, {
             label: "Security",
             href: "/account/security",
           }],
@@ -2503,7 +2526,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         'Return this from a route the trigger appends into `#toast-region` (`data-target="#toast-region" data-swap="append"`).',
       render: () =>
         Toast({
-          variant: "success",
+          tone: "success",
           body: "Reminder sent to Contoso Ltd",
           action: {
             label: "Undo",
@@ -2687,7 +2710,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "Labelled tabs on a phone, the rest behind More",
       note:
-        "`tabBar.labels` puts each item's `label` under its icon on the phone tab bar (the desktop rail stays icon-only). With more items than `max` (5), the first four stay on the bar and the rest open from a More tab in a bottom `Sheet`. The bar sits above the home indicator once the viewport meta has `viewport-fit=cover`, and `--layout-tabbar-height` tells anything else pinned to the bottom how high it is.",
+        "`tabBar.showLabels` puts each item's `label` under its icon on the phone tab bar (the desktop rail stays icon-only). With more items than `max` (5), the first four stay on the bar and the rest open from a More tab in a bottom `Sheet`. The bar sits above the home indicator once the viewport meta has `viewport-fit=cover`, and `--layout-tabbar-height` tells anything else pinned to the bottom how high it is.",
       render: () =>
         RailLayout({
           items: [
@@ -2698,7 +2721,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             { href: "/team", label: "Team", icon: Icon("users", { size: 20 }) },
             { href: "/settings", label: "Settings", icon: Icon("settings", { size: 20 }) },
           ],
-          tabBar: { labels: true },
+          tabBar: { showLabels: true },
           content: html`
             <h1>Home</h1>
           `,

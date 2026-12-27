@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 
 export type StreamingTextProps = {
+  /** The root element's `id`. */
   id?: string;
   /** What is already there (a reply rendered whole, or the part streamed so far). */
   text?: string | Html;
@@ -20,6 +21,7 @@ export type StreamingTextProps = {
   channel?: string;
   /** Element to render. @default "div" */
   tag?: "div" | "p";
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -27,7 +29,7 @@ export type StreamingTextProps = {
  * Text that arrives a few words at a time — an AI reply, a log, a live
  * transcript. Each new run of words sharpens into place and a caret
  * marks the end while it streams. Fed by pushes on `channel`, or by a
- * script through `uiStream.append(el, text)` / `uiStream.done(el)`.
+ * script through `uiStreamingText.append(el, text)` / `uiStreamingText.done(el)`.
  * Without the script it shows the text the server rendered.
  */
 export function StreamingText(props: StreamingTextProps): Html {

@@ -27,7 +27,7 @@ export type SheetProps = {
   footer?: string | Html;
   /** Edge it slides in from. @default "end" */
   side?: SheetSide;
-  /** @default "md" */
+  /** The panel's width, or a bottom sheet's height, see {@link SheetSize}. @default "md" */
   size?: SheetSize;
   /** Accessible name when there is no visible title. */
   ariaLabel?: string;
@@ -59,6 +59,7 @@ export type SheetProps = {
   guard?: boolean;
   /** Reset the forms inside whenever it closes; see `Modal`'s `resetOnClose`. */
   resetOnClose?: boolean;
+  /** Extra attributes on the `<dialog>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -71,8 +72,9 @@ export type SheetProps = {
  * `dismissible` and `guard` narrow that). Slides in from `side` on a wide
  * screen; below 768px it is always a bottom sheet with a drag handle,
  * capped at 85% of the small viewport, scrolling inside, its footer clear
- * of the home indicator. The header and footer stay put while the body
- * scrolls. `sheet:open` (detail.opener) and `sheet:close` bubble from it.
+ * of the home indicator. Focus starts on a form's `autofocus` or first
+ * field, as in `Modal`. The header and footer stay put while the body
+ * scrolls. `sheet:open` (detail.trigger) and `sheet:close` bubble from it.
  */
 export function Sheet(props: SheetProps): Html {
   const l = resolveLabels(SHEET_LABELS, props.labels);

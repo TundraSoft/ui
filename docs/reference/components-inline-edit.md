@@ -64,46 +64,49 @@ and closes. A window that merely loses focus does neither.
 
 Every piece of built-in text, for translation. `{label}` is the field's `label` / `ariaLabel`.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `edit` | `string` | yes | Screen-reader text before the value on the text button. @default "Edit {label}" |
-| `save` | `string` | yes | The Save button (its accessible name with `icons`). @default "Save" |
-| `cancel` | `string` | yes | The Cancel button (its accessible name with `icons`). @default "Cancel" |
-| `failed` | `string` | yes | Shown in the error slot when the request fails (`rapid:error`, inline-edit.js). @default "Could not save. Try again." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `edit` | `string` | yes | `"Edit {label}"` | Screen-reader text before the value on the text button. |
+| `save` | `string` | yes | `"Save"` | The Save button (its accessible name with `icons`). |
+| `cancel` | `string` | yes | `"Cancel"` | The Cancel button (its accessible name with `icons`). |
+| `failed` | `string` | yes | `"Could not save. Try again."` | Shown in the error slot when the request fails (`rapid:error`, inline-edit.js). |
 
 ### `InlineEditProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes | Required: the field is `<id>-input`, the text button `<id>-text`, the error `<id>-input-error`. |
-| `name` | `string` | yes | The field's name: what the form posts. |
-| `value` | `string` |  | The current (saved) value. |
-| `label` | `string` |  | A visible label above the value. |
-| `ariaLabel` | `string` |  | The field's accessible name when there is no visible `label` (a title, a table cell). Give one of the two. |
-| `placeholder` | `string` |  | Shown as the text while the value is empty ("Add a description"), and as the field's placeholder. |
-| `multiline` | `boolean` |  | A textarea: Enter adds a line, Ctrl/Cmd+Enter saves. |
-| `rows` | `number` |  | Rows of the textarea. @default 3 |
-| `required` | `boolean` |  | Native constraint: the value cannot be empty. |
-| `maxLength` | `number` |  | Native constraint: the longest value, in characters. |
-| `requiredMessage` | `string` |  | Text for a missing `required` value (`data-msg-required`). Default: the browser's own. |
-| `inputAttrs` | `Attrs` |  | Anything else for the field itself: `type` (`"email"`, `"url"`…), `pattern`, `minlength`, `inputmode`, `autocomplete`, `data-msg-*`. |
-| `error` | `string` |  | The server's verdict on a rejected value. The component then renders open, the message under the field. |
-| `savedValue` | `string` |  | With `error`: the value that is still stored, when `value` is the rejected submission. Cancel goes back to it. |
-| `editing` | `boolean` |  | Render with the editor open. @default true with `error`, else false |
-| `blur` | `InlineEditBlur` |  | What focus leaving the editor does. @default "keep" |
-| `size` | `InlineEditSize` |  | Text and control size — see {@link InlineEditSize}. @default "md" |
-| `icons` | `boolean` |  | Save and Cancel as icon buttons (named by `labels`) — for a table cell. |
-| `form` | `boolean` |  | `false`: no `<form>` of its own — a bare field and buttons whose Save (and `blur: "save"`) submits the form around it. Use this inside another form. Default: true. |
-| `action` | `string` |  | Where the form posts (with `form`). Default: the current URL. |
-| `csrfToken` | `string` |  | `view.csrfToken`: rendered as the hidden field rAPId's `csrf()` checks when a POST arrives without the header (a submit without the script). |
-| `csrfField` | `string` |  | The CSRF field's name. @default "_csrf" |
-| `disabled` | `boolean` |  | Read-only: the text is shown, the button and the field are disabled. |
-| `labels` | `Partial` |  | Wording of the buttons, the text button's screen-reader prefix and the failed-save message, any subset replaced (see {@link InlineEditLabels}). |
-| `attrs` | `Attrs` |  | Root attributes. For an in-place save with rAPId put `data-action`, `data-target` (usually `#<id>`) and `data-swap="outer"` here and answer with this component re-rendered. |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | Required: the field is `<id>-input`, the text button `<id>-text`, the error `<id>-input-error`. |
+| `name` | `string` | yes |  | The field's name: what the form posts. |
+| `value` | `string` |  |  | The current (saved) value. |
+| `label` | `string` |  |  | A visible label above the value. |
+| `ariaLabel` | `string` |  |  | The field's accessible name when there is no visible `label` (a title, a table cell); wins over `labelledBy`. |
+| `labelledBy` | `string` |  |  | Id of a visible label outside the component (a FormField passes it) → `aria-labelledby` on the field, and before the value on the text button. |
+| `placeholder` | `string` |  |  | Shown as the text while the value is empty ("Add a description"), and as the field's placeholder. |
+| `multiline` | `boolean` |  |  | A textarea: Enter adds a line, Ctrl/Cmd+Enter saves. |
+| `rows` | `number` |  | `3` | Rows of the textarea. |
+| `required` | `boolean` |  |  | Native constraint: the value cannot be empty. |
+| `maxLength` | `number` |  |  | Native constraint: the longest value, in characters. |
+| `requiredMessage` | `string` |  |  | Text for a missing `required` value (`data-msg-required`). Default: the browser's own. |
+| `inputAttrs` | `Attrs` |  |  | Anything else for the field itself: `type` (`"email"`, `"url"`…), `pattern`, `minlength`, `inputmode`, `autocomplete`, `data-msg-*`. |
+| `invalid` | `boolean` |  |  | The error state without a message of its own (a FormField around it shows it): renders open, in the danger frame. |
+| `describedBy` | `string` |  |  | Id(s) of text that describes the field (a FormField's help or error), before its own `error`. |
+| `error` | `string` |  |  | The server's verdict on a rejected value. The component then renders open, the message under the field. |
+| `savedValue` | `string` |  |  | With `error`: the value that is still stored, when `value` is the rejected submission. Cancel goes back to it. |
+| `editing` | `boolean` |  | `true` with `error` or `invalid`, else false | Render with the editor open. |
+| `blur` | `InlineEditBlur` |  | `"keep"` | What focus leaving the editor does. |
+| `size` | `InlineEditSize` |  | `"md"` | Text and control size — see [`InlineEditSize`](#inlineeditsize). |
+| `icons` | `boolean` |  |  | Save and Cancel as icon buttons (named by `labels`) — for a table cell. |
+| `form` | `boolean` |  | `true` | `false`: no `<form>` of its own — a bare field and buttons whose Save (and `blur: "save"`) submits the form around it. Use this inside another form. |
+| `action` | `string` |  |  | Where the form posts (with `form`). Default: the current URL. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`: rendered as the hidden field rAPId's `csrf()` checks when a POST arrives without the header (a submit without the script). |
+| `csrfField` | `string` |  | `"_csrf"` | The CSRF field's name. |
+| `disabled` | `boolean` |  |  | Read-only: the text is shown, the button and the field are disabled. |
+| `labels` | `Partial<InlineEditLabels>` |  |  | Wording of the buttons, the text button's screen-reader prefix and the failed-save message, any subset replaced (see [`InlineEditLabels`](#inlineeditlabels)). |
+| `attrs` | `Attrs` |  |  | Root attributes. For an in-place save with rAPId put `data-action`, `data-target` (usually `#<id>`) and `data-swap="outer"` here and answer with this component re-rendered. |
 
 ## Constants
 
-- `INLINE_EDIT_LABELS`: `InlineEditLabels` — English defaults of {@link InlineEditLabels}.
+- `INLINE_EDIT_LABELS`: `InlineEditLabels` — English defaults of [`InlineEditLabels`](#inlineeditlabels).
 
 ## Usage
 
@@ -136,7 +139,7 @@ InlineEdit({
       <span class="sr-only">Edit Project title:</span>
       <span class="inline-edit__value" data-inline-edit-value="">Apollo</span>
       <span class="inline-edit__icon" aria-hidden="true">
-        <svg width="16" height="16" width="2" …>…</svg>
+        <svg width="16" height="16" …>…</svg>
       </span>
     </button>
     <input class="input inline-edit__input input--lg" type="text" id="project-title-input" name="title" aria-label="Project title" required="" maxlength="60" autocomplete="off" data-inline-edit-input="" value="Apollo">
@@ -172,7 +175,7 @@ InlineEdit({
       <span class="sr-only">Edit Description:</span>
       <span class="inline-edit__value" data-inline-edit-value="" data-placeholder="Add a description" data-empty="">Add a description</span>
       <span class="inline-edit__icon" aria-hidden="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </button>
     <textarea class="input input--multiline inline-edit__input" id="project-notes-input" name="notes" placeholder="Add a description" rows="3" autocomplete="off" data-inline-edit-input=""></textarea>
@@ -207,7 +210,7 @@ InlineEdit({
       <span class="sr-only">Edit Slug:</span>
       <span class="inline-edit__value" data-inline-edit-value="">spring sale</span>
       <span class="inline-edit__icon" aria-hidden="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </button>
     <input class="input inline-edit__input input--invalid" type="text" id="project-slug-input" name="slug" aria-label="Slug" autocomplete="off" data-inline-edit-input="" aria-invalid="true" aria-describedby="project-slug-input-error" value="spring sale">
@@ -243,7 +246,7 @@ InlineEdit({
       <span class="sr-only">Edit Display name:</span>
       <span class="inline-edit__value" data-inline-edit-value="">Ada Lovelace</span>
       <span class="inline-edit__icon" aria-hidden="true">
-        <svg width="14" height="14" width="2" …>…</svg>
+        <svg width="14" height="14" …>…</svg>
       </span>
     </button>
     <input class="input inline-edit__input" type="text" id="display-name-input" name="display-name" required="" autocomplete="off" data-inline-edit-input="" value="Ada Lovelace">
@@ -263,8 +266,14 @@ Classes defined by `components/inline-edit/inline-edit.css` — structural, toke
 
 ## Behaviour
 
-`components/inline-edit/inline-edit.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/inline-edit/inline-edit.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-editing`, `data-empty`, `data-inline-edit`, `data-inline-edit-`, `data-inline-edit-blur`, `data-inline-edit-cancel`, `data-inline-edit-input`, `data-inline-edit-open`, `data-inline-edit-saved`, `data-label-failed`, `data-placeholder`, `data-saving`, `data-target`, `data-validate`, `data-validate-proxy`.
+Attributes it reads or writes: `data-editing`, `data-empty`, `data-inline-edit`, `data-inline-edit-blur`, `data-inline-edit-cancel`, `data-inline-edit-input`, `data-inline-edit-open`, `data-inline-edit-saved`, `data-label-failed`, `data-placeholder`, `data-saving`, `data-target`, `data-validate`, `data-validate-proxy`.
 
-Events: `inline-edit:cancel`, `inline-edit:open`, `inline-edit:save`, `rapid:error`, `rapid:request`, `rapid:swapped`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `inline-edit:cancel` |  | `name`, `value` | on the root when it closes without a change kept |
+| `inline-edit:open` |  | `name`, `value` | on the root when the field opens |
+| `inline-edit:save` |  | `name`, `value`, `previous` | on the root when a value is kept |

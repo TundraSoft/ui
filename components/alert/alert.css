@@ -70,6 +70,14 @@
   }
 }
 
+.alert--accent {
+  border-inline-start-color: var(--color-accent);
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent) 8%, var(--color-surface));
+  }
+}
+
 .alert--success {
   background: var(--color-success-soft);
   border-inline-start-color: var(--color-success);
@@ -172,10 +180,6 @@ p.alert__text {
   text-underline-offset: 0.2em;
 }
 
-.form-errors__link:focus-visible {
-  outline-offset: 2px;
-}
-
 .alert__field-name.form-errors__name {
   font-family: inherit;
   font-size: inherit;
@@ -185,4 +189,17 @@ p.alert__text {
 
 .form-errors__name:empty {
   display: none;
+}
+
+/* A touch screen: a problem to go to is a 44px row. */
+@media (pointer: coarse) {
+  .form-errors__list {
+    gap: 0;
+  }
+
+  .form-errors__link {
+    align-content: center;
+    align-items: center;
+    min-height: var(--control-height-lg-base);
+  }
 }

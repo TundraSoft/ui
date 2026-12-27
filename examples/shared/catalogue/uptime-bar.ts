@@ -39,7 +39,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
-        "detail: tip — the day's text in the kit's tooltip; tones ok / warning / danger / none (#cat-uptime-tip)",
+        "detail: tip — the day's text in the kit's tooltip; tones success / warning / danger / neutral (#cat-uptime-tip)",
         UptimeBar({
           id: "cat-uptime-tip",
           title: "API",

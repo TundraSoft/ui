@@ -10,6 +10,10 @@
  */
 import { ensureDir, realPath } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
+import { html, render } from "@tundralibs/rapid/ui";
+import { Hero } from "../../components/hero/hero.ts";
+import { Navbar } from "../../components/navbar/navbar.ts";
+import { StackedLayout } from "../../layouts/stacked/stacked.ts";
 import { closeIsolated, isNetworkNoise, isolatedPage, launch, pool } from "./browser.ts";
 
 const outDir = ".test-output/layouts";
@@ -286,9 +290,141 @@ await pool(layouts.flatMap((name) => bands.map((band) => ({ name, band }))), asy
     }
   }
 
+  // The page always has a <main> on screen, and a skip link lands in it.
+  {
+    const views = name === "split" && band.width < 768 ? ["pane", "detail"] : [""];
+    for (const view of views) {
+      const main = await page.evaluate((view) => {
+        const layout = document.querySelector(".layout")!;
+        if (view) layout.classList.toggle("layout--show-detail", view === "detail");
+        const skip = document.createElement("a");
+        skip.href = "#main-content";
+        document.body.prepend(skip);
+        skip.click();
+        skip.remove();
+        const mains = [...document.querySelectorAll("main")];
+        const seen = mains.filter((m) => m.getClientRects().length > 0 && m.getBoundingClientRect().height > 50);
+        const target = document.getElementById("main-content")!;
+        const at = document.activeElement;
+        return {
+          mains: mains.length,
+          seen: seen.length,
+          lands: target.getClientRects().length > 0 || (!!at && at !== document.body && !!at.closest("main")),
+        };
+      }, view);
+      if (main.mains !== 1 || main.seen !== 1 || !main.lands) {
+        fail(
+          `${tag}: ${view || "page"}: no <main> on screen, or the skip link lands nowhere (${JSON.stringify(main)})`,
+        );
+      }
+    }
+    await page.evaluate(() => {
+      document.querySelector(".layout")!.classList.remove("layout--show-detail");
+      history.replaceState(null, "", location.pathname);
+      (document.activeElement as HTMLElement | null)?.blur();
+      scrollTo({ top: 0, behavior: "instant" });
+    });
+  }
+
+  // What sticks under the header starts at its foot, however tall it is, and
+  // an anchor lands clear of it; under a static header it takes the window.
+  {
+    const measure = () =>
+      page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await frame();
+        // Room to scroll, so sticky boxes are where they stick.
+        const room = document.createElement("div");
+        room.style.height = "3000px";
+        const content = document.querySelector("#main-content")!;
+        const heading = document.createElement("h2");
+        heading.textContent = "Anchor";
+        room.prepend(heading);
+        content.append(room);
+        scrollTo({ top: 400, behavior: "instant" });
+        await frame();
+        const header = document.querySelector(".layout__header")?.getBoundingClientRect();
+        const stuck = [".layout__body > .sidebar", ".layout__rail"].flatMap((sel) => {
+          const el = document.querySelector(sel);
+          if (!el || getComputedStyle(el).position !== "sticky") return [];
+          const r = el.getBoundingClientRect();
+          return [{ sel, top: r.top, bottom: r.bottom }];
+        });
+        heading.scrollIntoView({ block: "start", behavior: "instant" });
+        await frame();
+        const anchor = heading.getBoundingClientRect().top;
+        room.remove();
+        scrollTo({ top: 0, behavior: "instant" });
+        return { header: header?.bottom ?? 0, stuck, anchor };
+      });
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+    if (name !== "auth" && name !== "focus" && name !== "split") {
+      const sticky = await measure();
+      if (!sticky.stuck.every((s) => near(s.top, sticky.header) && near(s.bottom, band.height))) {
+        fail(`${tag}: a sticky column is not between the header and the window's foot (${JSON.stringify(sticky)})`);
+      }
+      if (sticky.anchor < sticky.header - 1) {
+        fail(`${tag}: an anchor lands under the header (${JSON.stringify(sticky)})`);
+      }
+      await page.evaluate(() => document.querySelector(".layout")!.classList.add("layout--static-header"));
+      const fixed = await measure();
+      if (!fixed.stuck.every((s) => near(s.top, 0) && near(s.bottom, band.height))) {
+        fail(`${tag}: a static header leaves a gap over a sticky column (${JSON.stringify(fixed)})`);
+      }
+      if (!near(fixed.anchor, 0)) {
+        fail(`${tag}: under a static header an anchor lands ${fixed.anchor}px below the window's top`);
+      }
+      await page.evaluate(() => document.querySelector(".layout")!.classList.remove("layout--static-header"));
+    }
+  }
+
   await page.screenshot({ path: `${outDir}/${name}-${band.name}.png`, fullPage: band.width < 768 ? false : true });
   await closeIsolated(page);
 });
+
+// A filled hero and a whole-page error end at the window's foot, whatever the
+// header does: it takes its room at the top of the page even when it is static.
+await pool([{ width: 1280, height: 900 }, { width: 375, height: 667 }], async (size) => {
+  const page = await isolatedPage(browser);
+  await page.setViewport(size);
+  await page.goto(`file://${root}/stacked.html`, { waitUntil: "networkidle0" });
+  const header = Navbar({ id: "fill-nav", brand: "Acme", links: [{ label: "Docs", href: "#" }] });
+  const cases = {
+    "a sticky header": { header, stickyHeader: true },
+    "a static header": { header, stickyHeader: false },
+    "a static header with a subheader": { header, subheader: html`<p>Notice</p>`, stickyHeader: false },
+    "no header": {},
+  };
+  for (const [what, frame] of Object.entries(cases)) {
+    for (
+      const [name, content] of [
+        ["hero--fill", Hero({ title: "T", fill: true, footer: html`<p>Facts</p>` })],
+        [
+          "error-page",
+          html`
+            <section class="error-page">
+              <h1>Not found</h1>
+            </section>
+          `,
+        ],
+      ] as const
+    ) {
+      const markup = render(StackedLayout({ ...frame, width: "bleed", content }));
+      await page.evaluate((next) => {
+        document.body.innerHTML = next;
+      }, markup);
+      await pause(150);
+      const bottom = await page.evaluate((cls) => {
+        scrollTo({ top: 0, behavior: "instant" });
+        return document.querySelector(`.${cls}`)!.getBoundingClientRect().bottom;
+      }, name);
+      if (Math.abs(bottom - size.height) > 2) {
+        fail(`stacked@${size.width}: .${name} under ${what} ends at ${bottom}px, the window at ${size.height}px`);
+      }
+    }
+  }
+  await closeIsolated(page);
+}, 2);
 
 await browser.close();
 console.log(

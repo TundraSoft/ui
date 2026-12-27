@@ -8,6 +8,7 @@ import { FloatingInput, Input } from "../../../components/input/input.ts";
 import { Toast } from "../../../components/toast/toast.ts";
 import { Badge } from "../../../components/badge/badge.ts";
 import { tipAttrs } from "../../../components/tooltip/tooltip.ts";
+import { CsrfField } from "../../../components/form/form.ts";
 import { Icon, type IconName } from "../../../shared/icons.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
@@ -64,7 +65,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         }${
           inert
             ? html`<template data-demo-fragment="${saveOk}" data-demo-delay="600">${
-              Toast({ variant: "success", body: "Saved.", meta: "just now", dismissible: true })
+              Toast({ tone: "success", body: "Saved.", meta: "just now", dismissible: true })
             }</template>`
             : ""
         }</div>`,
@@ -183,22 +184,26 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         `,
       ),
       caseOf(
-        "SwipeRow actions — drag a row sideways (finger or mouse) to uncover its buttons: Pin on the start side, Archive and Delete on the end; a long swipe past half the row runs the outer one (fullSwipe); ←/→ on a focused row, Tab into a button, Escape or a click elsewhere closes it (#cat-fx-actions)",
+        "SwipeRow actions — drag a row sideways (finger or mouse) to uncover its buttons: Pin and Details on the start side, Archive and Delete on the end; a long swipe past half the row runs the outer one (fullSwipe); ←/→ on a focused row, Tab into a button, Escape or a click elsewhere closes it (#cat-fx-actions)",
         html`<div data-demo-runtime><ul class="stack stack--sm" id="cat-fx-actions">${
           ["Invoice from Northwind", "Your export is ready", "Weekly digest"].map((title, i) =>
             SwipeRow({
               id: `cat-fx-act-${i}`,
+              csrfToken: routes.csrfToken,
               content: Card({ title, body: "Swipe either way.", attrs: { class: "card--flat" } }),
               fullSwipe: true,
               actions: {
-                start: [{ label: "Pin", icon: Icon("star", { size: 16 }), tone: "accent" }],
+                start: [
+                  { label: "Pin", icon: "star", tone: "accent" },
+                  { label: "Details", icon: "info", tone: "info" },
+                ],
                 end: [
-                  { label: "Archive", icon: Icon("download", { size: 16 }), tone: "warning" },
+                  { label: "Archive", icon: "download", tone: "warning" },
                   {
                     label: "Delete",
-                    icon: Icon("trash", { size: 16 }),
+                    icon: "trash",
                     tone: "danger",
-                    action: inert ? "?fx-delete" : `${routes.toast}/missing`,
+                    post: inert ? "?fx-delete" : `${routes.toast}/missing`,
                     attrs: effectAttrs({ fold: true }),
                   },
                 ],
@@ -223,7 +228,12 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
                     "data-target": `#cat-fx-fold-${i}`,
                     "data-swap": "outer",
                     ...effectAttrs({ fold: true }),
-                  })}>${Button({ label: "Delete", size: "sm", variant: "ghost", type: "submit" })}</form></li>
+                  })}>${CsrfField({ token: routes.csrfToken })}${Button({
+                    label: "Delete",
+                    size: "sm",
+                    variant: "ghost",
+                    type: "submit",
+                  })}</form></li>
               `
             )
         }</ul>${inert ? html`<template data-demo-fragment="?fx-delete" data-demo-delay="400"></template>` : ""}</div>`,

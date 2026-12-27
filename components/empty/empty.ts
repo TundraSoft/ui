@@ -1,14 +1,25 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { cx } from "../../shared/classnames.ts";
-import { Icon, type IconName } from "../../shared/icons.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { iconOf } from "../../shared/icons.ts";
+import type { HeadingLevel, IconSlot } from "../../shared/vocabulary.ts";
 
-/** An empty state's tone: `neutral` (nothing here yet) or `danger` (something failed — with a `code`). */
+/** Where it stands: a card of its own, a line inside a list or table, or a whole route. */
+export type EmptyVariant = "card" | "inline" | "page";
+
+/**
+ * An empty state's tone: `neutral` (nothing here yet) or `danger`
+ * (something failed, with a `code`). There is no other reason for a region
+ * to be empty, so the kit's other tones are left out.
+ */
 export type EmptyTone = "neutral" | "danger";
 
 /** The heading level an empty state's title can take. */
-export type EmptyHeadingLevel = 2 | 3 | 4 | 5 | 6;
+export type EmptyHeadingLevel = HeadingLevel;
 
 export type EmptyProps = {
+  /** The root's id. */
+  id?: string;
+  /** Names what is missing. */
   title: string;
   /**
    * Render the title as `<h2>`…`<h6>` so heading navigation finds the empty
@@ -18,18 +29,26 @@ export type EmptyProps = {
    * default heading would add one to every page that shows one.
    */
   headingLevel?: EmptyHeadingLevel;
+  /** The explanation under the title. */
   text?: string | Html;
   /** Between the text and the actions: a plan line, a note, a small list. */
   details?: Html;
   /** One of the library's icons by name, or your own markup (another icon set). */
-  icon?: IconName | Html;
+  icon?: IconSlot;
+  /** The buttons or links that put it right, after the text. */
   actions?: Html;
-  /** inline = inside a list/table region; page = a whole route. */
-  variant?: "card" | "inline" | "page";
-  /** @default "neutral" */
+  /**
+   * `card` is a bordered panel, `inline` a compact one for inside a list or
+   * table, `page` a tall one without a border for a route with nothing to show.
+   * @default "card"
+   */
+  variant?: EmptyVariant;
+  /** `danger` colours the border and icon for something that failed. @default "neutral" */
   tone?: EmptyTone;
-  /** Request id / status, shown monospaced. Danger tone only. */
+  /** A request id or a status, shown monospaced under the text; most useful with the `danger` tone. */
   code?: string;
+  /** Extra attributes on the root; a `class` merges. */
+  attrs?: Attrs;
 };
 
 /**
@@ -45,20 +64,15 @@ export function Empty(props: EmptyProps): Html {
     props.code ? html`<span class="empty__code">${props.code}</span>` : ""
   }`;
 
-  return html`<div class="${
-    cx(
+  return html`<div${
+    classAttrs(
       "empty",
+      mergeAttrs(props.attrs, { id: props.id }),
       inline && "empty--inline",
       props.variant === "page" && "empty--page",
       props.tone === "danger" && "empty--danger",
     )
-  }">${
-    props.icon
-      ? html`<span class="empty__icon">${
-        typeof props.icon === "string" ? Icon(props.icon, { size: inline ? 16 : 21 }) : props.icon
-      }</span>`
-      : ""
-  }${
+  }>${props.icon ? html`<span class="empty__icon">${iconOf(props.icon, inline ? 16 : 21)}</span>` : ""}${
     inline
       ? heading ? html`<div class="empty__body">${body}</div>` : html`<span class="empty__body">${body}</span>`
       : body

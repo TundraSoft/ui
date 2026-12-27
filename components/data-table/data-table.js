@@ -19,17 +19,18 @@
  * again returns to the ticked rows.
  *
  * Wording is the template's (`DataTable({ labels })`): the count's comes
- * from `data-one` / `data-other` on [data-bulk-count] (`{n}` = the
- * number), which the template writes whenever they are not the English
- * kept here for hand-written markup; the offer's from `data-label`,
- * `data-selected` and `data-clear` on its button. Nothing else here
- * writes text.
+ * from `data-label-count-one` / `data-label-count-other` on
+ * [data-bulk-count] (`{n}` = the number), which the template writes
+ * whenever they are not the English kept here for hand-written markup;
+ * the offer's from `data-label-select-all`, `data-label-all-selected` and
+ * `data-label-clear-selection` on its button. Nothing else here writes
+ * text.
  *
  * `DataTable.pinEnd`: see fitPinned.
  *
  * Detail rows (`rowDetail` / `rowDetailAction`): [data-row-expand] is the
  * toggle; its `aria-controls` names the detail row, which shows while it
- * carries `data-open`. Opening and closing animate the row's wrap
+ * carries `.is-open`. Opening and closing animate the row's wrap
  * (`.is-opening`, and `.is-closing` through uiMotion); a lazy detail's
  * placeholder ([data-detail-load][data-action]) is fetched once, on first
  * open, through `window.rapid.swap`, and shows its link when there is no
@@ -78,10 +79,11 @@
  * `--data-table-glow-duration`), and the change is announced through
  * `uiLive.announce` in the words of `data-label-live-one|other|updated`.
  *
- * Selection only ever counts the rows a person can see: "Select all"
- * ticks the rows a client filter (shared/js/filter.js, `filter:applied`)
- * left and the rows of open sections, and a row a filter hides or a
- * section folds is unticked, so a bulk operation never reaches rows
+ * Selection (the set is shared/js/selection.js; the bar, "Select all" and
+ * what is remembered are here) only ever counts the rows a person can see:
+ * "Select all" ticks the rows a client filter (shared/js/filter.js,
+ * `filter:applied`) left and the rows of open sections, and a row a filter
+ * hides or a section folds is unticked, so a bulk operation never reaches rows
  * nobody saw. Shift+click (or Shift+Space) on a row's checkbox sets every
  * visible row between it and the last one changed to the same state. A
  * change of the count is announced politely (`uiLive.announce`).
@@ -99,62 +101,79 @@
  * `data-more-end` (uiScroll.edges) while there is more to that side, so
  * the sticky cells draw the edge shadow the box's own fade cannot show
  * under them.
+ *
+ * @event data-table:expand { key, expanded }: on a row when its details open or
+ *   close
+ * @event data-table:columns { hidden, visible }: on the table when a person
+ *   shows or hides a column
+ * @event data-table:group { group, collapsed }: on a group's section when it
+ *   folds or unfolds
  */
 (() => {
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
-  const { uiInit, uiLive, uiMotion, uiScroll, uiFind } = globalThis;
+  const { uiInit, uiLive, uiMotion, uiScroll, uiFind, uiFocus, uiFormat, uiKeys, uiLayer, uiSelection } = globalThis;
+
+  /* ------------------------------------------------------------- selection */
+  /** A row a person can see: not hidden by a filter, not in a folded section. */
+  const shownRow = (box) => {
+    const row = box.closest("tr");
+    return Boolean(row) && !row.hidden && !row.closest("tbody[data-collapsed]");
+  };
+
+  /* Shift+click / Shift+Space on a row's checkbox: a range. */
+  let shiftSpace = false;
+  let shiftClick = false;
+  function takeShift() {
+    const held = shiftClick || shiftSpace;
+    shiftClick = shiftSpace = false;
+    return held;
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === " " && event.target.matches?.("[data-select-row]")) shiftSpace = event.shiftKey;
+  });
+  // A press on the label around a box forwards a click to the box, which
+  // may not carry the modifier: either click with Shift held counts.
+  document.addEventListener("click", (event) => {
+    if (event.target.closest?.(".data-table__select-hit") && event.shiftKey) shiftClick = true;
+  }, true);
+
+  const { own, boxes, set, pick, settle, text } = uiSelection({
+    root: ".data-table",
+    box: "[data-select-row]",
+    row: "tr",
+    on: "data-table__row--selected",
+    shown: shownRow,
+    shift: takeShift,
+    count: "[data-bulk-count]",
+    one: "1 row selected",
+    other: "{n} rows selected",
+    refresh,
+    // The bar's own words.
+    said: (_, count) => count.closest("[data-bulk-bar]")?.hidden ? text(count, 0) : count.textContent.trim(),
+    changed: remember,
+  });
 
   /** table id → Set of checked row keys, as of the last change. */
   const memory = new Map();
 
   function remember(table) {
     if (!table.id) return;
-    const keys = new Set();
-    table.querySelectorAll("[data-select-row]:checked").forEach((box) => keys.add(box.value));
-    memory.set(table.id, keys);
-  }
-
-  /** A row a person can see: not hidden by a filter, not in a folded section. */
-  const shownRow = (box) => {
-    const row = box.closest("tr");
-    return Boolean(row) && !row.hidden && !row.closest("tbody[data-collapsed]");
-  };
-  /** What matches inside this table and not inside a table nested in one of its details. */
-  const own = (table, selector) =>
-    [...table.querySelectorAll(selector)].filter((el) => el.closest(".data-table") === table);
-  /** This table's own row checkboxes, visible ones only by default. */
-  const rowBoxes = (table, all = false) => own(table, "[data-select-row]").filter((box) => all || shownRow(box));
-
-  /** Unticks the rows nobody can see any more; true when one was. */
-  function dropHidden(table) {
-    let dropped = false;
-    rowBoxes(table, true).forEach((box) => {
-      if (box.checked && !shownRow(box)) {
-        setRow(box, false);
-        dropped = true;
-      }
-    });
-    return dropped;
+    memory.set(table.id, new Set([...table.querySelectorAll("[data-select-row]:checked")].map((box) => box.value)));
   }
 
   function restore(table) {
     const keys = table.id && memory.get(table.id);
     if (!keys?.size) return;
     table.querySelectorAll("[data-select-row]").forEach((box) => {
-      if (keys.has(box.value)) setRow(box, true);
+      if (keys.has(box.value)) set(box, true);
     });
   }
-  const countText = (el, n) => {
-    const one = el.getAttribute("data-one") || "1 row selected";
-    const other = el.getAttribute("data-other") || "{n} rows selected";
-    return n === 1 ? one : other.replace("{n}", n.toLocaleString("en-US"));
-  };
 
   function refresh(table) {
     const bar = table.querySelector("[data-bulk-bar]");
-    const rows = rowBoxes(table);
-    const checked = rowBoxes(table, true).filter((box) => box.checked).length;
+    const rows = boxes(table);
+    const checked = boxes(table, true).filter((box) => box.checked).length;
 
     if (bar) {
       bar.hidden = checked === 0;
@@ -164,12 +183,15 @@
       if (everything && everything.value === "1" && checked < rows.length) everything.value = "";
       const taken = everything?.value === "1";
       const count = bar.querySelector("[data-bulk-count]");
-      if (count) count.textContent = taken && offer ? offer.getAttribute("data-selected") : countText(count, checked);
+      if (count) {
+        count.textContent = taken && offer ? offer.getAttribute("data-label-all-selected") : text(count, checked);
+      }
       if (offer) {
         const total = Number(offer.getAttribute("data-total") || 0);
         offer.hidden = !taken && (checked < rows.length || total <= rows.length);
-        offer.textContent = taken ? offer.getAttribute("data-clear") : offer.getAttribute("data-label");
-        offer.setAttribute("aria-pressed", String(taken));
+        offer.textContent = taken
+          ? offer.getAttribute("data-label-clear-selection")
+          : offer.getAttribute("data-label-select-all");
       }
     }
 
@@ -178,95 +200,21 @@
       all.checked = checked > 0 && checked === rows.length;
       all.indeterminate = checked > 0 && checked < rows.length;
     }
-    return checked;
   }
 
-  /* The count, said once the ticking pauses: the bar's own words. */
-  const sayTimers = new WeakMap();
-  function sayCount(table) {
-    const count = table.querySelector("[data-bulk-count]");
-    if (!count) return;
-    clearTimeout(sayTimers.get(table));
-    sayTimers.set(
-      table,
-      setTimeout(() => {
-        const bar = count.closest("[data-bulk-bar]");
-        uiLive.announce(bar?.hidden ? countText(count, 0) : count.textContent.trim());
-      }, 350),
-    );
-  }
-
-  /* Shift+click / Shift+Space: a range. The last box changed is the anchor. */
-  const anchors = new WeakMap();
-  let shiftSpace = false;
-  document.addEventListener("keydown", (event) => {
-    if (event.key === " " && event.target.matches?.("[data-select-row]")) shiftSpace = event.shiftKey;
-  });
-  /** Sets every visible box between the anchor and `box` to `on`; true when it did. */
-  function selectRange(table, box, on) {
-    const anchor = anchors.get(table);
-    if (!anchor || anchor === box || !anchor.isConnected) return false;
-    const boxes = rowBoxes(table);
-    const from = boxes.indexOf(anchor);
-    const to = boxes.indexOf(box);
-    if (from < 0 || to < 0) return false;
-    const [a, b] = from < to ? [from, to] : [to, from];
-    boxes.slice(a, b + 1).forEach((one) => setRow(one, on));
-    return true;
-  }
-  let shiftClick = false;
-  // A press on the label around a box forwards a click to the box, which
-  // may not carry the modifier: either click with Shift held counts.
-  document.addEventListener("click", (event) => {
-    if (event.target.closest?.(".data-table__select-hit") && event.shiftKey) shiftClick = true;
-  }, true);
-
-  function setRow(box, on) {
-    box.checked = on;
-    box.closest("tr")?.classList.toggle("data-table__row--selected", on);
-  }
-
-  document.addEventListener("change", (event) => {
-    const table = event.target.closest?.(".data-table");
+  document.addEventListener("change", ({ target }) => {
+    const table = target.matches?.("[data-select-all]") && target.closest(".data-table");
     if (!table) return;
-    if (event.target.matches("[data-select-all]")) {
-      // Only what can be seen: the rows a filter left, in open sections.
-      dropHidden(table);
-      rowBoxes(table).forEach((box) => setRow(box, event.target.checked));
-    } else if (event.target.matches("[data-select-row]")) {
-      const ranged = (shiftClick || shiftSpace) && selectRange(table, event.target, event.target.checked);
-      if (!ranged) setRow(event.target, event.target.checked);
-      anchors.set(table, event.target);
-    } else {
-      return;
-    }
-    shiftClick = shiftSpace = false;
-    refresh(table);
-    remember(table);
-    sayCount(table);
-  });
-
-  /* A client filter hid rows, or a section folded: what is out of sight
-     is no longer selected. */
-  function settleHidden(table) {
-    const dropped = dropHidden(table);
-    refresh(table);
-    if (!dropped) return;
-    remember(table);
-    sayCount(table);
-  }
-  document.addEventListener("filter:applied", (event) => {
-    const scope = event.target;
-    const tables = scope.matches?.(".data-table") ? [scope] : [...(scope.querySelectorAll?.(".data-table") ?? [])];
-    const around = scope.closest?.(".data-table");
-    if (around && !tables.includes(around)) tables.push(around);
-    tables.forEach(settleHidden);
+    takeShift();
+    // Only what can be seen: the rows a filter left, in open sections.
+    boxes(table, true).forEach((box) => shownRow(box) || set(box, false));
+    pick(table, boxes(table), target.checked);
   });
 
   function clearAll(table) {
     const everything = table.querySelector("[data-bulk-all]");
     if (everything) everything.value = "";
-    table.querySelectorAll("[data-select-row]").forEach((box) => setRow(box, false));
+    table.querySelectorAll("[data-select-row]").forEach((box) => set(box, false));
     refresh(table);
     remember(table);
   }
@@ -276,15 +224,19 @@
     const table = (clear ?? event.target.closest?.("[data-bulk-select-all]"))?.closest(".data-table");
     if (!table) return;
     const everything = table.querySelector("[data-bulk-all]");
-    if (clear || everything?.value === "1") clearAll(table);
-    else if (everything) {
+    if (clear || everything?.value === "1") {
+      clearAll(table);
+      // The bar went, and the button pressed with it.
+      uiFocus.to(...own(table, "[data-select-all]"), ...boxes(table));
+    } else if (everything) {
       everything.value = "1";
       refresh(table);
     }
   });
 
-  /* Row action strips: one open at a time, Escape / close / outside click
-     close it, focus returns to the kebab. */
+  /* Row action strips: one open at a time. Escape and Close shut it and
+     focus returns to the kebab; an outside click, or focus moving on to
+     something else, shuts it too. */
   const strips = () => document.querySelectorAll(".data-table__row-actions:not([hidden])");
   const MIN_STRIP = 240;
   const openerOf = (strip) => document.querySelector(`[data-row-actions="#${CSS.escape(strip.id)}"]`);
@@ -337,7 +289,6 @@
   });
 
   function hideStrip(strip) {
-    strip.classList.remove("is-closing");
     strip.hidden = true;
     strip.style.removeProperty("max-width");
     strip.closest("td")?.style.removeProperty("z-index");
@@ -346,13 +297,9 @@
   function closeStrip(strip, refocus) {
     const opener = openerOf(strip);
     opener?.setAttribute("aria-expanded", "false");
+    uiLayer.closed(strip);
     if (refocus) opener?.focus();
-    if (strip.hidden || strip.classList.contains("is-closing")) return;
-    // Play the slide out, then hide — unless motion is off (no animation
-    // runs, so animationend would never come).
-    strip.classList.add("is-closing");
-    if (getComputedStyle(strip).animationName === "none") hideStrip(strip);
-    else strip.addEventListener("animationend", () => hideStrip(strip), { once: true });
+    if (!strip.hidden) uiMotion.exit(strip, () => hideStrip(strip));
   }
 
   document.addEventListener("click", (event) => {
@@ -378,7 +325,10 @@
         return;
       }
       // Re-opening mid slide-out: settle it first, then open afresh.
-      if (strip.classList.contains("is-closing")) hideStrip(strip);
+      if (uiMotion.isExiting(strip)) {
+        uiMotion.cancelExit(strip);
+        hideStrip(strip);
+      }
       const open = strip.hidden;
       strips().forEach((s) => closeStrip(s, false));
       if (open) {
@@ -390,13 +340,15 @@
         // box and covers those cells while it is open.
         const scroll = strip.closest(".data-table__scroll");
         if (scroll) {
-          const left = scroll.getBoundingClientRect().left;
+          const box = scroll.getBoundingClientRect();
+          const rtl = uiKeys.rtl(scroll);
           const stuck = [
             ...strip.closest("tr").querySelectorAll(
-              "td.data-table__select, td.data-table__expand, td.data-table__cell--pinned",
+              "td.data-table__select, td.data-table__expand, .data-table__row > .data-table__cell--pinned",
             ),
           ]
-            .map((td) => td.getBoundingClientRect().right - left);
+            .map((td) => td.getBoundingClientRect())
+            .map((cell) => rtl ? box.right - cell.left : cell.right - box.left);
           const free = scroll.clientWidth - Math.max(0, ...stuck);
           const cover = free < MIN_STRIP;
           // A card is narrower than the box; a table row is at least as wide.
@@ -406,6 +358,7 @@
         }
         strip.hidden = false;
         opener.setAttribute("aria-expanded", "true");
+        uiLayer.transient(strip, () => closeStrip(strip, false), { trigger: opener });
         const items = strip.querySelector(".data-table__row-actions-items");
         if (items) markStrip(items);
         strip.querySelector("a, button")?.focus();
@@ -417,13 +370,17 @@
     });
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    const strip = event.target.closest?.(".data-table__row-actions");
-    if (!strip) return;
-    closeStrip(strip, true);
-    event.preventDefault();
-    event.stopPropagation();
+  document.addEventListener("focusout", (event) => {
+    const to = event.relatedTarget;
+    if (!to) return; // a press on nothing focusable, or the window lost focus
+    const holds = (strip, el) => strip.contains(el) || Boolean(openerOf(strip)?.contains(el));
+    strips().forEach((strip) => {
+      if (!holds(strip, event.target) || holds(strip, to)) return;
+      // An action's own question: its dialog hands focus back to the strip.
+      const dialog = to.closest("dialog");
+      if (dialog && !dialog.contains(strip)) return;
+      closeStrip(strip, false);
+    });
   });
 
   /**
@@ -525,7 +482,7 @@
 
   const isOpen = (detail) => {
     const wrap = wrapOf(detail);
-    return detail.hasAttribute("data-open") && !(wrap && uiMotion.isExiting(wrap));
+    return detail.classList.contains("is-open") && !(wrap && uiMotion.isExiting(wrap));
   };
 
   function setDetail(toggle, open, animate) {
@@ -540,7 +497,7 @@
         wrap.classList.toggle("is-opening", animate);
       }
       row?.classList.add("data-table__row--expanded");
-      detail.setAttribute("data-open", "");
+      detail.classList.add("is-open");
       if (wrap && animate) afterAnimation(wrap, () => wrap.classList.remove("is-opening"));
       loadDetail(detail);
       return true;
@@ -548,7 +505,7 @@
     // Focus inside a detail that is going away moves to its toggle.
     if (detail.contains(document.activeElement)) toggle.focus({ preventScroll: true });
     const done = () => {
-      detail.removeAttribute("data-open");
+      detail.classList.remove("is-open");
       row?.classList.remove("data-table__row--expanded");
       wrap?.classList.remove("is-opening");
     };
@@ -640,7 +597,7 @@
     const grid = table.querySelector(".data-table__table");
     if (!grid) return;
     const state = stateOf(form);
-    for (const section of [grid.tHead, ...grid.tBodies]) {
+    for (const section of [grid.tHead, ...grid.tBodies, grid.tFoot]) {
       for (const row of section?.rows ?? []) {
         for (const cell of row.cells) {
           const key = cell.getAttribute("data-col");
@@ -788,7 +745,7 @@
     const table = section.closest(".data-table");
     if (table) {
       captureGroups(table);
-      settleHidden(table);
+      settle(table);
     }
     section.dispatchEvent(
       new CustomEvent("data-table:group", {
@@ -859,26 +816,12 @@
   const LIVE_WORDS = {
     one: ["data-label-live-one", "1 new row"],
     other: ["data-label-live-other", "{n} new rows"],
-    updated: ["data-label-live-updated", "A row was updated"],
+    updated: ["data-label-live-updated", "A row was updated."],
   };
   // The words the template rendered on the root; the English is only for
   // hand-written markup that left them out.
   const liveWords = (table, name, n) =>
-    (table.getAttribute(LIVE_WORDS[name][0]) || LIVE_WORDS[name][1]).replace("{n}", () => String(n));
-
-  /** The action URL with each `{field}` filled from the push, or null when one is missing. */
-  function liveUrl(action, data) {
-    let complete = true;
-    const url = action.replace(/\{([A-Za-z0-9_-]+)\}/g, (_, field) => {
-      const value = uiLive.value(data, field);
-      if (value === null) {
-        complete = false;
-        return "";
-      }
-      return encodeURIComponent(value);
-    });
-    return complete && url ? url : null;
-  }
+    uiFormat.fill(table.getAttribute(LIVE_WORDS[name][0]) || LIVE_WORDS[name][1], { n });
 
   const ownRows = (table) => own(table, "tr[data-row-key]");
 
@@ -903,8 +846,12 @@
     const rows = ownRows(table);
     while (rows.length > max) {
       const old = fromEnd ? rows.pop() : rows.shift();
-      // Focus never falls to <body> with the row it was in.
-      if (old.contains(document.activeElement)) table.querySelector(".data-table__scroll")?.focus();
+      // Focus never falls to <body> with the row (or its detail) it was in:
+      // it goes to the row that is now at that end.
+      const to = uiFocus.first(fromEnd ? rows[rows.length - 1] : rows[0]);
+      for (const row of [old, old.nextElementSibling]) {
+        if (row === old || row?.matches("tr[data-detail-for]")) uiFocus.leave(row, { to });
+      }
       removeRow(old);
     }
   }
@@ -945,7 +892,8 @@
   const liveChains = new WeakMap();
   function receive(table, data) {
     if (typeof globalThis.rapid?.swap !== "function") return;
-    const url = liveUrl(table.getAttribute("data-live-action") || "", data);
+    // Null when the push lacks a field the URL names.
+    const url = uiFormat.url(table.getAttribute("data-live-action"), data);
     if (!url) return;
     const key = uiLive.value(data, table.getAttribute("data-live-key") || "key") ?? null;
     const chain = (liveChains.get(table) || Promise.resolve()).then(() => landRow(table, url, key)).catch(() => {});
@@ -983,6 +931,20 @@
       globalThis.open(link.href, "_blank", "noopener");
       return;
     }
+    link.click();
+  });
+
+  /* ----------------------------------------------------------- sort by */
+  /* The Select that stands in for a header row out of sight: a pick goes
+     through the link beside it, so it swaps, pushes, or without the
+     runtime navigates, just as a header's own link does. */
+  document.addEventListener("change", (event) => {
+    const select = event.target;
+    if (!select.matches?.("[data-table-sort-by]") || !select.value) return;
+    const link = select.closest(".data-table__sort-by")?.querySelector("[data-table-sort-link]");
+    if (!link) return;
+    link.setAttribute("href", select.value);
+    link.setAttribute("data-action", select.value);
     link.click();
   });
 
@@ -1034,8 +996,11 @@
     const retry = event.target.closest?.("[data-table-retry]");
     const table = retry?.closest(".data-table");
     if (!table) return;
-    retry.closest("[data-table-error]")?.remove();
     const trigger = lastTrigger.get(table);
+    const box = retry.closest("[data-table-error]");
+    // Back to what is being tried again, or whatever comes next on the page.
+    uiFocus.leave(box, { to: trigger?.submitter ?? trigger?.el });
+    box?.remove();
     if (!trigger?.el?.isConnected) return;
     if (trigger.el.matches("form")) {
       const submitter = trigger.submitter?.isConnected ? trigger.submitter : undefined;
@@ -1079,24 +1044,17 @@
   /* ------------------------------------------------- strip arrow keys
      A row's action strip is a toolbar: ←/→ walk its controls (Home/End the
      ends), as well as Tab. */
-  /** The index ←/→ (mirrored in RTL), Home or End moves to from `at` in a ring of `length`. */
-  function roving(key, at, length, rtl) {
-    if (key === "Home") return 0;
-    if (key === "End") return length - 1;
-    const forward = (key === "ArrowRight") !== rtl;
-    return (at + (forward ? 1 : -1) + length) % length;
-  }
   document.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.defaultPrevented) return;
     const items = event.target.closest?.(".data-table__row-actions");
     if (!items || event.target.matches("input, textarea, select")) return;
     const controls = [...items.querySelectorAll("a[href], button:not([disabled])")].filter((c) =>
       !c.closest("[hidden]")
     );
-    const at = controls.indexOf(event.target);
-    if (at < 0) return;
+    if (!controls.includes(event.target)) return;
+    const next = uiKeys.move(event, controls, { within: items });
+    if (!next) return;
     event.preventDefault();
-    controls[roving(event.key, at, controls.length, getComputedStyle(items).direction === "rtl")].focus();
+    next.focus();
   });
 
   function initAll(keepSelection) {

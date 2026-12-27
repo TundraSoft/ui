@@ -186,11 +186,11 @@ async function behaviours(engine: EngineName, browser: Browser): Promise<void> {
 
   await step("combobox", async () => {
     await page.$eval("#reviewer-list", (el) => el.setAttribute("hidden", ""));
-    await page.focus("#reviewer");
+    await page.click("#reviewer");
     await pause();
     check(
       await page.$eval("#reviewer-list", (el) => !el.hasAttribute("hidden")),
-      "combobox: focus did not open the list",
+      "combobox: a press did not open the list",
     );
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
@@ -218,6 +218,36 @@ async function behaviours(engine: EngineName, browser: Browser): Promise<void> {
     check(
       dp.value === "2026-09-16" && dp.type === "hidden" && dp.closed,
       `datepicker: a day pick did not land (${JSON.stringify(dp)})`,
+    );
+    // Typed straight through, separators and all.
+    await page.click("#cat-dp-1-day");
+    await page.keyboard.type("25/12/2026");
+    const typed = await page.$eval("#cat-dp-1-value", (el) => (el as HTMLInputElement).value);
+    check(typed === "2026-12-25", `datepicker: a typed date did not land (${typed})`);
+  });
+
+  await step("timepicker", async () => {
+    // A press on a filled hour selects it: the first digit replaces it (Safari leaves a caret).
+    const hour = await page.$$eval(
+      ".timepicker__part[data-timepicker-part=hour]",
+      (els) =>
+        (els as HTMLInputElement[]).find((el) =>
+          el.value && !el.disabled && !el.readOnly && el.getClientRects().length &&
+          !el.closest("[data-timepicker-hour12], [data-timepicker-min], [data-timepicker-max]")
+        )!.id,
+    );
+    await center(`#${hour}`);
+    await page.click(`#${hour}`);
+    await page.keyboard.type("0");
+    const first = await page.$eval(`#${hour}`, (el) => ({
+      value: (el as HTMLInputElement).value,
+      here: document.activeElement === el,
+    }));
+    await page.keyboard.type("745");
+    const typed = await page.$eval(`#${hour}-value`, (el) => (el as HTMLInputElement).value);
+    check(
+      first.value === "0" && first.here && typed === "07:45",
+      `timepicker: typing over a clicked hour (${JSON.stringify({ first, typed })})`,
     );
   });
 

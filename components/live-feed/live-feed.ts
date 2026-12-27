@@ -139,9 +139,9 @@ export type LiveFeedProps = {
    * there is no `action`, or no rAPId runtime to fetch it.
    */
   template?: Html;
-  /** @default "auto" */
+  /** Whether a push shows at once or waits behind the button; see {@link LiveFeedMode}. @default "auto" */
   mode?: LiveFeedMode;
-  /** @default "prepend" */
+  /** `prepend` puts new items on top, `append` at the end. @default "prepend" */
   insert?: LiveFeedInsert;
   /** The most items kept; the oldest leave first. */
   max?: number;
@@ -187,7 +187,7 @@ export function LiveFeed(props: LiveFeedProps): Html {
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
     "data-live-feed": "",
-    "data-live-feed-channel": props.channel,
+    "data-live-channel": props.channel,
     "data-live-feed-mode": props.mode ?? "auto",
     "data-live-feed-insert": insert,
     "data-live-feed-max": props.max ? String(props.max) : undefined,

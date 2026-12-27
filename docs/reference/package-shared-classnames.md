@@ -9,5 +9,7 @@ Import: `import { cx } from "@tundralibs/ui/shared/classnames"`
 ### `cx`
 
 ```ts
-cx(arg: Array): string
+cx(arg: Array<string | false | null | undefined>): string
 ```
+
+Joins class names with a space, leaving out `false`, `null`, `undefined` and empty strings.

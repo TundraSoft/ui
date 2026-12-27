@@ -97,12 +97,12 @@
 }
 
 a.calendar__day-number:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 
 a.calendar__day-number:focus-visible {
-  outline-offset: 1px;
+  outline-offset: var(--ring-offset-tight);
 }
 
 .calendar__day--today .calendar__day-number {
@@ -145,7 +145,7 @@ a.calendar__event:hover {
 }
 
 a.calendar__event:focus-visible {
-  outline-offset: 1px;
+  outline-offset: var(--ring-offset-tight);
 }
 
 .calendar__time {
@@ -209,18 +209,22 @@ a.calendar__event:focus-visible {
 }
 
 .calendar__more:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
   color: var(--color-text);
 }
 
 .calendar__more:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
-/* Past maxEvents a chip is folded until "+N more" (calendar.js drops the
-   class). */
+/* Past maxEvents a chip is folded until "+N more" (calendar.js marks the
+   day's list). */
 .calendar__event--folded {
   display: none;
+}
+
+.calendar__events.is-unfolded .calendar__event--folded {
+  display: flex;
 }
 
 /* The weekday beside the number: only the phone's agenda shows it (the
@@ -229,15 +233,24 @@ a.calendar__event:focus-visible {
   display: none;
 }
 
-/* Unfolded: the folded chips show. */
-.calendar__more[aria-expanded="true"] {
+/* A month without events: the grid says it by being empty, the phone's
+   list of days would be blank. */
+.calendar__none {
   display: none;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }
 
 /* Phone: the days with events, as a list. */
 @media screen and (max-width: 767.98px) {
-  .calendar__weekdays {
+  .calendar__weekdays,
+  .calendar--none .calendar__grid {
     display: none;
+  }
+
+  .calendar__none {
+    display: block;
   }
 
   .calendar__week {
@@ -293,5 +306,13 @@ a.calendar__event:focus-visible {
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--color-text-muted);
+  }
+}
+
+/* A phone's list of days on a touch screen: an event is a 44px row. */
+@media screen and (max-width: 767.98px) and (pointer: coarse) {
+  .calendar__event {
+    align-items: center;
+    min-height: var(--control-height-lg-base);
   }
 }

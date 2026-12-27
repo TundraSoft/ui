@@ -4,21 +4,9 @@ import { Grid, GridCol } from "../../../components/grid/grid.ts";
 import { Lightbox, type LightboxItem, LightboxLink } from "../../../components/lightbox/lightbox.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
-/**
- * A drawn "photograph" as a data URL: a sky, a sun and two hills, in a hue
- * per index. Drawn, not fetched, so the page renders the same offline and
- * in the visual baseline (a fetched photo flakes there).
- */
-const photo = (i: number, w: number, h: number): string => {
-  const hue = (i * 57 + 200) % 360;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" width="${w}" height="${h}" ` +
-    `preserveAspectRatio="xMidYMid slice"><rect width="160" height="100" fill="hsl(${hue} 55% 72%)"/>` +
-    `<circle cx="${30 + i * 18}" cy="30" r="12" fill="hsl(${(hue + 160) % 360} 80% 85%)"/>` +
-    `<path d="M0 80 L50 45 L95 80 Z" fill="hsl(${hue} 35% 38%)"/>` +
-    `<path d="M60 100 L115 52 L160 90 L160 100 Z" fill="hsl(${hue} 40% 28%)"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-};
+const photo = picture;
 
 const items: LightboxItem[] = Array.from({ length: 6 }, (_, i) => ({
   src: photo(i, 1600, 1000),

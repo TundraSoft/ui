@@ -28,6 +28,12 @@
  *
  * Events on the root: `inline-edit:open`, `inline-edit:cancel`,
  * `inline-edit:save` (`detail: { name, value, previous }`, a valid submit).
+ *
+ * @event inline-edit:open { name, value }: on the root when the field opens
+ * @event inline-edit:cancel { name, value }: on the root when it closes without
+ *   a change kept
+ * @event inline-edit:save { name, value, previous }: on the root when a value
+ *   is kept
  */
 (() => {
   const ROOT = "[data-inline-edit]";

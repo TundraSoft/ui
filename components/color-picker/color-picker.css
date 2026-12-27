@@ -3,19 +3,21 @@
  * with a saturation/brightness square, hue and alpha sliders, a text
  * field, the contrast ratio and presets. The native <input type="color">
  * is the control: a no-JS page shows it alone, an enhanced page hides it
- * and color-picker.js keeps it in step. The script writes --cp-hue,
- * --cp-color, --cp-x, --cp-y and --cp-alpha through the CSSOM.
+ * and color-picker.js keeps it in step. The script writes --color-picker-hue,
+ * --color-picker-color, --color-picker-x and --color-picker-y through the CSSOM.
  *
  * The literal colours below are colour science, not theme: the square
  * fades the hue to white and to black, the hue track runs the spectrum,
  * and the alpha track sits on a checkerboard. A theme has no say in them.
  */
 .color-picker {
-  --cp-white: #fff;
-  --cp-black: #000;
-  --cp-check-a: #ccc;
-  --cp-check-b: #fff;
-  --cp-hue-track: linear-gradient(
+  --color-picker-strip: 12px;
+  --color-picker-press: 24px;
+  --color-picker-white: #fff;
+  --color-picker-black: #000;
+  --color-picker-check-a: #ccc;
+  --color-picker-check-b: #fff;
+  --color-picker-hue-track: linear-gradient(
     to right,
     hsl(0 100% 50%),
     hsl(60 100% 50%),
@@ -25,14 +27,8 @@
     hsl(300 100% 50%),
     hsl(360 100% 50%)
   );
-  --cp-checker: repeating-conic-gradient(var(--cp-check-a) 0 25%, var(--cp-check-b) 0 50%) 0 0 / 12px 12px;
+  --color-picker-checker: repeating-conic-gradient(var(--color-picker-check-a) 0 25%, var(--color-picker-check-b) 0 50%) 0 0 / 12px 12px;
   position: relative;
-  display: inline-block;
-  vertical-align: middle;
-}
-
-.color-picker--inline {
-  display: block;
 }
 
 .color-picker__native {
@@ -54,38 +50,47 @@
   display: block;
 }
 
+/* The field's own look is the shared closed field (styles/shared.css). */
 .color-picker__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--control-height-md);
-  padding: 0 var(--space-3) 0 var(--space-1);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-base);
-  font-family: var(--font-family-mono);
+  width: 100%;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.color-picker__trigger:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  border-color: var(--color-border-strong);
+/* `compact`: the swatch and the chevron, as wide as they are; the value is
+   still in the button's name. */
+.color-picker--compact {
+  display: inline-block;
+  inline-size: fit-content;
+  vertical-align: middle;
 }
 
-.color-picker__trigger:focus-visible {
-  outline-offset: 1px;
+.color-picker--compact .color-picker__text {
+  @mixin visually-hidden;
+}
+
+/* Room for the × the hidden text cannot keep. */
+.color-picker--compact.color-picker--clearable:not(.is-empty) .color-picker__caret {
+  margin-inline-start: 24px;
 }
 
 .color-picker__trigger[aria-expanded="true"] {
   border-color: var(--color-primary);
 }
 
+:is(.color-picker__trigger, .color-picker__native)[aria-invalid="true"]:where(:not(:disabled)) {
+  border-color: var(--color-danger);
+}
+
+/* Focused too, as an Input stays red. */
+.color-picker__trigger[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-danger);
+}
+
 .color-picker__swatch {
-  display: block;
-  width: calc(var(--control-height-md) - 2 * var(--space-1) - 2 * var(--border-width));
-  height: calc(var(--control-height-md) - 2 * var(--space-1) - 2 * var(--border-width));
   border-radius: var(--radius-sm);
-  background: var(--cp-checker);
+  background: var(--color-picker-checker);
   box-shadow: inset 0 0 0 1px rgb(var(--shadow-color) / 0.15);
   position: relative;
   overflow: hidden;
@@ -95,15 +100,26 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--cp-color, transparent);
+  background: var(--color-picker-color, transparent);
+}
+
+/* `clearable`, with no colour: an empty swatch, not a transparent one. */
+.color-picker.is-empty .color-picker__swatch {
+  background: none;
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-border-control);
+}
+
+.color-picker.is-empty .color-picker__swatch::after {
+  content: none;
 }
 
 .color-picker__panel {
   position: absolute;
-  top: calc(100% + var(--space-2));
+  /* From the field, not the root: a message under the field does not move it. */
+  top: calc(var(--field-height) + var(--space-1));
   inset-inline-start: 0;
   translate: var(--float-shift-x, 0px) 0;
-  transform-origin: top left;
+  transform-origin: top var(--origin-start);
   animation: ui-float-in var(--duration-enter) var(--ease-out);
   z-index: var(--z-popover);
   display: flex;
@@ -114,30 +130,8 @@
 }
 
 /* Open (uiPicker): the root steps above a sticky bar or a later field. */
-.color-picker--open:not(.color-picker--inline) {
+.color-picker.is-open:not(.color-picker--inline) {
   z-index: var(--z-popover);
-}
-
-/* `size`: the heights and type of `Input({ size })`. */
-.color-picker--sm .color-picker__trigger {
-  height: var(--control-height-sm);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
-}
-
-.color-picker--sm .color-picker__swatch {
-  width: calc(var(--control-height-sm) - 2 * var(--space-1) - 2 * var(--border-width));
-  height: calc(var(--control-height-sm) - 2 * var(--space-1) - 2 * var(--border-width));
-}
-
-.color-picker--lg .color-picker__trigger {
-  height: var(--control-height-lg);
-  font-size: var(--font-size-lg);
-}
-
-.color-picker--lg .color-picker__swatch {
-  width: calc(var(--control-height-lg) - 2 * var(--space-1) - 2 * var(--border-width));
-  height: calc(var(--control-height-lg) - 2 * var(--space-1) - 2 * var(--border-width));
 }
 
 .color-picker__panel.is-closing {
@@ -145,7 +139,7 @@
 }
 
 .color-picker--above .color-picker__panel {
-  @mixin panel-above var(--space-2);
+  @mixin panel-above var(--space-1);
 }
 
 .color-picker--inline .color-picker__panel {
@@ -161,24 +155,20 @@
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-sm);
   background:
-    linear-gradient(to top, var(--cp-black), transparent),
-    linear-gradient(to right, var(--cp-white), hsl(var(--cp-hue, 0) 100% 50%));
+    linear-gradient(to top, var(--color-picker-black), transparent),
+    linear-gradient(to right, var(--color-picker-white), hsl(var(--color-picker-hue, 0) 100% 50%));
   cursor: crosshair;
   touch-action: none;
   user-select: none;
 }
 
-.color-picker__area:focus-visible {
-  outline-offset: 2px;
-}
-
 .color-picker__thumb {
   position: absolute;
-  left: var(--cp-x, 100%);
-  top: var(--cp-y, 0%);
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--cp-white);
+  left: var(--color-picker-x, 100%);
+  top: var(--color-picker-y, 0%);
+  width: var(--color-picker-handle, 14px);
+  height: var(--color-picker-handle, 14px);
+  border: 2px solid var(--color-picker-white);
   border-radius: var(--radius-full);
   box-shadow: 0 0 0 1px rgb(var(--shadow-color) / 0.4), 0 1px 3px rgb(var(--shadow-color) / 0.4);
   translate: -50% -50%;
@@ -188,43 +178,41 @@
 .color-picker__sliders {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  margin-block: calc((var(--color-picker-strip) - var(--color-picker-press)) / 2);
 }
 
 .color-picker__slider {
   display: block;
 }
 
+/* A thin strip that answers in a taller one: the ground is drawn in the
+   content box, the padding takes the press. */
 .color-picker__hue,
 .color-picker__alpha {
   display: block;
   width: 100%;
-  height: 12px;
+  height: var(--color-picker-press);
   margin: 0;
-  border-radius: var(--radius-full);
+  padding-block: calc((var(--color-picker-press) - var(--color-picker-strip)) / 2);
+  border-radius: calc(var(--color-picker-strip) / 2) / calc(var(--color-picker-press) / 2);
   appearance: none;
   -webkit-appearance: none;
-  background: var(--cp-hue-track);
+  background: var(--color-picker-hue-track) content-box;
   cursor: pointer;
 }
 
 .color-picker__alpha {
   background:
-    linear-gradient(to right, transparent, var(--cp-color, var(--cp-black))),
-    var(--cp-checker);
-}
-
-.color-picker__hue:focus-visible,
-.color-picker__alpha:focus-visible {
-  outline-offset: 2px;
+    linear-gradient(to right, transparent, var(--color-picker-color, var(--color-picker-black))) content-box,
+    var(--color-picker-checker) content-box;
 }
 
 .color-picker__hue::-webkit-slider-thumb,
 .color-picker__alpha::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--cp-white);
+  width: var(--color-picker-handle, 16px);
+  height: var(--color-picker-handle, 16px);
+  border: 2px solid var(--color-picker-white);
   border-radius: var(--radius-full);
   background: transparent;
   box-shadow: 0 0 0 1px rgb(var(--shadow-color) / 0.4);
@@ -232,9 +220,9 @@
 
 .color-picker__hue::-moz-range-thumb,
 .color-picker__alpha::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--cp-white);
+  width: var(--color-picker-handle, 12px);
+  height: var(--color-picker-handle, 12px);
+  border: 2px solid var(--color-picker-white);
   border-radius: var(--radius-full);
   background: transparent;
   box-shadow: 0 0 0 1px rgb(var(--shadow-color) / 0.4);
@@ -250,6 +238,23 @@
   flex: 1 1 auto;
   min-width: 0;
   font-family: var(--font-family-mono);
+}
+
+/* The message (its look: styles/shared.css) sits under the text field, and
+   under the closed field while the panel is shut. There form.js's own
+   report of the same text replaces it, and a compact picker, with no room
+   for a line, keeps it for screen readers. */
+.color-picker__ui > .color-picker__error {
+  margin-block-start: var(--space-1);
+}
+
+.color-picker__native[data-validated="invalid"] ~ .color-picker__ui > .color-picker__error,
+.color-picker--inline .color-picker__native[data-validated="invalid"] ~ .color-picker__ui .color-picker__error {
+  display: none;
+}
+
+.color-picker--compact .color-picker__ui > .color-picker__error {
+  @mixin visually-hidden;
 }
 
 .color-picker__contrast {
@@ -279,7 +284,7 @@
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
-  background: var(--cp-checker);
+  background: var(--color-picker-checker);
   box-shadow: inset 0 0 0 1px rgb(var(--shadow-color) / 0.15);
   cursor: pointer;
   position: relative;
@@ -291,7 +296,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--cp-preset, transparent);
+  background: var(--color-picker-preset, transparent);
 }
 
 /* Real pointers only: a tap leaves :hover behind on a touch screen. */
@@ -301,16 +306,39 @@
   }
 }
 
-.color-picker__preset:focus-visible {
-  outline-offset: 2px;
-}
-
 .color-picker__preset[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--color-surface), 0 0 0 2px var(--color-primary);
 }
 
-[data-color-picker-disabled] .color-picker__panel {
-  opacity: 0.6;
+/* A touch screen: 28px strips and handles, each strip answering in 44px of
+   height, and 44px presets in a panel wide enough for six to a row. */
+@media (pointer: coarse) {
+  .color-picker {
+    --color-picker-handle: calc(var(--space-5) + var(--space-1));
+    --color-picker-strip: var(--color-picker-handle);
+    --color-picker-press: var(--control-height-lg-base);
+  }
+
+  .color-picker .color-picker__panel {
+    width: min(20rem, calc(100vw - 2 * var(--space-4)));
+  }
+
+  .color-picker--inline .color-picker__panel {
+    width: min(20rem, 100%);
+  }
+
+  .color-picker__presets {
+    gap: var(--space-1);
+  }
+
+  .color-picker__preset {
+    width: var(--control-height-lg-base);
+    height: var(--control-height-lg-base);
+  }
+}
+
+.color-picker--disabled .color-picker__panel {
+  opacity: var(--disabled-opacity);
   pointer-events: none;
 }
 

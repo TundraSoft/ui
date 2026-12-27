@@ -1,8 +1,10 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 import { CsrfField } from "../form/form.ts";
 
 /** Text and control size: `sm` for a table cell, `md` for body text, `lg` reads as a title. */
@@ -51,8 +53,13 @@ export type InlineEditProps = {
   value?: string;
   /** A visible label above the value. */
   label?: string;
-  /** The field's accessible name when there is no visible `label` (a title, a table cell). Give one of the two. */
+  /** The field's accessible name when there is no visible `label` (a title, a table cell); wins over `labelledBy`. */
   ariaLabel?: string;
+  /**
+   * Id of a visible label outside the component (a FormField passes it) →
+   * `aria-labelledby` on the field, and before the value on the text button.
+   */
+  labelledBy?: string;
   /** Shown as the text while the value is empty ("Add a description"), and as the field's placeholder. */
   placeholder?: string;
   /** A textarea: Enter adds a line, Ctrl/Cmd+Enter saves. */
@@ -70,6 +77,10 @@ export type InlineEditProps = {
    * `pattern`, `minlength`, `inputmode`, `autocomplete`, `data-msg-*`.
    */
   inputAttrs?: Attrs;
+  /** The error state without a message of its own (a FormField around it shows it): renders open, in the danger frame. */
+  invalid?: boolean;
+  /** Id(s) of text that describes the field (a FormField's help or error), before its own `error`. */
+  describedBy?: string;
   /** The server's verdict on a rejected value. The component then renders open, the message under the field. */
   error?: string;
   /**
@@ -77,7 +88,7 @@ export type InlineEditProps = {
    * rejected submission. Cancel goes back to it.
    */
   savedValue?: string;
-  /** Render with the editor open. @default true with `error`, else false */
+  /** Render with the editor open. @default true with `error` or `invalid`, else false */
   editing?: boolean;
   /** What focus leaving the editor does. @default "keep" */
   blur?: InlineEditBlur;
@@ -149,20 +160,23 @@ export function InlineEdit(props: InlineEditProps): Html {
   const sizes = CONTROL_SIZE[size];
   const value = props.value ?? "";
   const ownForm = props.form !== false;
-  const editing = props.editing ?? Boolean(props.error);
+  const invalid = Boolean(props.error || props.invalid);
+  const editing = props.editing ?? invalid;
   const inputId = `${id}-input`;
   const errorId = `${inputId}-error`;
   const off = props.disabled ? "" : undefined;
+  const labelledBy = props.label || props.ariaLabel ? undefined : props.labelledBy;
   // A field is never left without a name: its `name` is the last resort.
-  const fieldName = props.label ?? props.ariaLabel ?? props.name;
-  const editLabel = labels.edit.replace("{label}", () => fieldName).trim();
+  // (An outer label is read before the button's own text, so it is not repeated there.)
+  const fieldName = props.label ?? props.ariaLabel ?? (labelledBy ? "" : props.name);
+  const editLabel = fillLabel(labels.edit, { label: fieldName }).trim();
 
   const control = classAttrs(
     props.multiline ? "input input--multiline inline-edit__input" : "input inline-edit__input",
     mergeAttrs(props.multiline ? props.inputAttrs : { type: "text", ...props.inputAttrs }, {
       id: inputId,
       name: props.name,
-      "aria-label": props.label ? undefined : fieldName,
+      ...nameAttrs({ ariaLabel: props.label ? undefined : fieldName || undefined, labelledBy }, props.inputAttrs),
       placeholder: props.placeholder,
       required: props.required ? "" : undefined,
       maxlength: props.maxLength === undefined ? undefined : String(props.maxLength),
@@ -172,11 +186,11 @@ export function InlineEdit(props: InlineEditProps): Html {
       autocomplete: props.inputAttrs?.autocomplete ?? "off",
       "data-inline-edit-input": "",
       "data-msg-required": props.requiredMessage,
-      "aria-invalid": props.error ? "true" : undefined,
-      "aria-describedby": props.error ? errorId : undefined,
+      "aria-invalid": invalid ? "true" : undefined,
+      "aria-describedby": cx(props.describedBy, props.error && errorId) || undefined,
     }),
     sizes.input,
-    props.error && "input--invalid",
+    invalid && "input--invalid",
   );
   const field = props.multiline
     ? html`<textarea ${control}>${value}</textarea>`
@@ -187,6 +201,8 @@ export function InlineEdit(props: InlineEditProps): Html {
       ${classAttrs("inline-edit__text js-only", {
         id: `${id}-text`,
         "data-inline-edit-open": "",
+        "aria-labelledby": labelledBy && `${labelledBy} ${id}-text`,
+        "aria-describedby": props.describedBy,
         disabled: off,
       })}><span class="sr-only">${editLabel}: </span><span ${classAttrs("inline-edit__value", {
         "data-inline-edit-value": "",

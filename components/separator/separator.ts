@@ -12,6 +12,7 @@ export type SeparatorProps = {
   label?: string | Html;
   /** Accessible name of the rule. @default `label` when it is a string */
   ariaLabel?: string;
+  /** `vertical` draws an upright rule, for between things in a row. @default "horizontal" */
   orientation?: SeparatorOrientation;
   /** Purely visual: `aria-hidden` instead of `role="separator"`. */
   decorative?: boolean;
@@ -23,13 +24,14 @@ export type SeparatorProps = {
    * `--separator-beam-text` (the lit label) and `--separator-beam-duration`.
    */
   beam?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
 /**
  * A rule, optionally with a label in it; vertical for toolbars. It has no
  * outer margin: the parent's gap spaces it (`.stack`, `.cluster`, a
- * Toolbar), or a margin utility in `attrs.class`.
+ * Toolbar), or a class of the page's own in `attrs.class`.
  */
 export function Separator(props: SeparatorProps): Html {
   const vertical = props.orientation === "vertical";

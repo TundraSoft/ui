@@ -53,21 +53,21 @@
   });
 
   // The phone folder picker is a native <details>; the script only closes
-  // it on a click outside or on Escape (focus back on its summary).
+  // it on a click outside or on Escape (uiLayer: focus back on its summary,
+  // and a dialog around it stays open).
   document.addEventListener("click", (event) => {
     for (const picker of document.querySelectorAll(".explorer__picker[open]")) {
       if (!picker.contains(event.target)) picker.removeAttribute("open");
     }
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    const picker = event.target.closest?.(".explorer__picker[open]");
-    if (!picker) return;
-    picker.removeAttribute("open");
-    picker.querySelector("summary")?.focus();
-    event.preventDefault();
-  });
+  document.addEventListener("toggle", (event) => {
+    const picker = event.target;
+    if (!picker.matches?.(".explorer__picker")) return;
+    const { uiLayer } = globalThis;
+    if (!picker.open) return uiLayer.closed(picker);
+    uiLayer.transient(picker, () => picker.removeAttribute("open"), { trigger: picker.querySelector("summary") });
+  }, true);
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;

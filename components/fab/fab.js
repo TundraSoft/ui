@@ -118,11 +118,12 @@
       return;
     }
     const items = itemsOf(dial);
-    const count = items.length;
-    const i = items.indexOf(item);
     // The list runs bottom to top: ↑ is the next action, ↓ the one before.
-    const next =
-      items[{ ArrowUp: (i + 1) % count, ArrowDown: (i - 1 + count) % count, Home: 0, End: count - 1 }[event.key]];
+    const { uiKeys } = globalThis;
+    const edge = uiKeys.edge(event);
+    const next = edge
+      ? items.at(edge === "first" ? 0 : -1)
+      : uiKeys.move(event, [...items].reverse(), { axis: "y", current: item });
     if (!next) return;
     event.preventDefault();
     next.focus({ preventScroll: true });

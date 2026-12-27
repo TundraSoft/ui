@@ -125,10 +125,10 @@
   color: var(--color-text);
 }
 
-/* The remove button carries its own hit area, so a removable chip pads
-   less on that side; plain and static chips are symmetric. */
+/* The round × sits against the chip's border, at its own size: no air on
+   that side. Plain and static chips are symmetric. */
 .chip--removable {
-  padding-inline-end: var(--space-1);
+  padding-inline-end: 0;
 }
 
 .chip__remove {
@@ -151,7 +151,7 @@
   }
 
   &:focus-visible {
-    outline-offset: 1px;
+    outline-offset: var(--ring-offset-tight);
   }
   transition: scale var(--duration-fast) var(--ease-out);
 

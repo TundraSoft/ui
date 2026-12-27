@@ -3,28 +3,31 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import type { Tone } from "../../shared/vocabulary.ts";
 
 /**
  * The kit's tone vocabulary on a badge: `neutral` (the default, a quiet
  * pill), `accent` (filled with the accent), and the four status tones as
  * soft pills.
  */
-export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+export type BadgeTone = Tone;
 
 /** A badge's size: `sm` for a dense row, `md` the default, `lg` beside a heading. */
 export type BadgeSize = "sm" | "md" | "lg";
 
 export type BadgeProps = {
+  /** The text inside the pill. */
   label: string | Html;
-  /** @default "neutral" */
+  /** The pill's colour; see {@link BadgeTone}. @default "neutral" */
   tone?: BadgeTone;
-  /** @default "md" */
+  /** The pill's size; see {@link BadgeSize}. @default "md" */
   size?: BadgeSize;
   /** Monospace and squared off: a version, an id, a code. */
   mono?: boolean;
   /** Leading status dot — reads as "live state", not just a label. */
   dot?: boolean;
+  /** Extra attributes on the badge's `<span>`; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -42,6 +45,16 @@ export function Badge(props: BadgeProps): Html {
   }${props.label}</span>`;
 }
 
+/**
+ * An item's `badge` slot (`Menu`, `Navbar`, `ListGroup`, `Tabs`): a string
+ * or number as a `Badge` in `tone`, `Html` as it is, nothing when it is
+ * unset or empty. `0` is a badge.
+ */
+export function badgeOf(badge: string | number | Html | undefined, tone?: BadgeTone): Html | "" {
+  if (badge === undefined || badge === "") return "";
+  return typeof badge === "string" || typeof badge === "number" ? Badge({ label: String(badge), tone }) : badge;
+}
+
 export type CountProps = {
   /**
    * The figure: a number (grouped, "1,204"), or text / markup already
@@ -50,7 +63,7 @@ export type CountProps = {
   value: number | string | Html;
   /** The exact figure behind a compact one ("1,204" behind "1.2K"), as a tooltip. */
   title?: string;
-  /** @default "neutral" */
+  /** The pill's colour; `alert` overrides it. @default "neutral" */
   tone?: BadgeTone;
   /**
    * Needs attention: the danger fill, strong, whatever the tone — an
@@ -89,6 +102,7 @@ export type ChipLabels = {
 export const CHIP_LABELS: ChipLabels = { remove: "Remove {name}" };
 
 export type ChipProps = {
+  /** What the chip says. */
   label: string | Html;
   /**
    * What the chip is called in its remove button's name when `label` is
@@ -96,9 +110,11 @@ export type ChipProps = {
    * @default the label, when it is text
    */
   ariaLabel?: string;
+  /** Adds a remove button; a click on it takes the chip off the page. */
   removable?: boolean;
   /** Built-in text, any subset replaced (see {@link ChipLabels}). */
   labels?: Partial<ChipLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -117,7 +133,7 @@ export function Chip(props: ChipProps): Html {
   return html`<span${classAttrs("chip", attrs, props.removable && "chip--removable")}>${props.label}${
     props.removable &&
     html`<button type="button" class="chip__remove" data-dismiss${
-      renderAttrs({ "aria-label": l.remove.replace("{name}", () => name).trim() })
+      renderAttrs({ "aria-label": fillLabel(l.remove, { name }).trim() })
     }>${Icon("x", { size: 12 })}</button>`
   }</span>`;
 }

@@ -27,7 +27,7 @@ modules from its cache — use `copyUiAssets()` there).
 ### `copyUiAssets`
 
 ```ts
-copyUiAssets(toDir: string): Promise
+copyUiAssets(toDir: string): Promise<string[]>
 ```
 
 Copies `ui.css` and `ui.js` into `toDir` (created if missing) and

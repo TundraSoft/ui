@@ -5,17 +5,18 @@
  * lists stack and the buttons turn sideways into a row.
  */
 .transfer {
-  --transfer-height: 16rem;
+  --transfer-height: 15rem;
   display: block;
   width: 100%;
 }
 
-.transfer--sm {
-  --transfer-height: 12rem;
+/* `maxHeight`: the kit's 15 / 24 / 36rem scale. */
+.transfer--md {
+  --transfer-height: 24rem;
 }
 
 .transfer--lg {
-  --transfer-height: 24rem;
+  --transfer-height: 36rem;
 }
 
 .transfer__native {
@@ -100,7 +101,7 @@
 }
 
 .transfer__items:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
   border-radius: var(--radius-sm);
 }
 
@@ -110,6 +111,7 @@
   gap: var(--space-2);
   min-height: var(--control-height-sm);
   padding: var(--space-1) var(--space-2);
+  @mixin density-row sm, var(--space-1);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
   color: var(--color-text);
@@ -119,11 +121,11 @@
 }
 
 .transfer__item:hover {
-  background: var(--color-surface-sunken);
+  @mixin hover-ground;
 }
 
 .transfer__item:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
 .transfer__check {
@@ -196,27 +198,35 @@
   gap: var(--space-2);
 }
 
-.transfer__move:disabled {
-  opacity: 0.5;
-}
-
-[data-transfer-disabled] .transfer__list {
+.transfer--disabled .transfer__list {
   pointer-events: none;
 }
 
-[data-transfer-disabled] .transfer__item,
-[data-transfer-disabled] .transfer__search {
+.transfer--disabled .transfer__item,
+.transfer--disabled .transfer__search {
   color: var(--color-text-muted);
   cursor: not-allowed;
 }
 
-/* A proxied required select reports on the chosen listbox (form.js). */
-.transfer__items[aria-invalid="true"] {
-  outline: var(--ring-width) solid var(--color-danger);
-  outline-offset: -2px;
+/* Invalid, from the server (`invalid`) or the validator (a proxied select
+   reports on the chosen listbox): both lists take the danger frame, as an
+   Input does, focused or not. Without :has() the chosen list is outlined. */
+.transfer__native[aria-invalid="true"] {
+  border-color: var(--color-danger);
 }
 
-@media (max-width: 767.98px) {
+.transfer:has(.transfer__items[aria-invalid="true"]) .transfer__list {
+  border-color: var(--color-danger);
+}
+
+@supports not selector(:has(*)) {
+  .transfer__items[aria-invalid="true"] {
+    outline: var(--ring-width) solid var(--color-danger);
+    outline-offset: var(--ring-offset-inset);
+  }
+}
+
+@media screen and (max-width: 767.98px) {
   .transfer__ui {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -240,5 +250,17 @@
   .transfer__check,
   .transfer__check > svg {
     transition: none;
+  }
+}
+
+/* A touch screen: a row to pick is 44px high. */
+@media (pointer: coarse) {
+  .transfer__item {
+    min-height: var(--control-height-lg-base);
+  }
+
+  /* Four of them show before the list scrolls. */
+  .transfer__items {
+    min-height: calc(4 * var(--control-height-lg-base) + 2 * var(--space-1));
   }
 }

@@ -16,6 +16,8 @@
  */
 (() => {
   const THRESHOLD = 4;
+  const paints = new WeakMap(); // root → draws the divider where the range stands
+  globalThis.uiReset("[data-before-after]", (root) => paints.get(root)?.());
 
   function setup(root) {
     const range = root.querySelector(".before-after__range");
@@ -29,11 +31,11 @@
       root.style.setProperty("--before-after-pos", `${at}%`);
       range.setAttribute(
         "aria-valuetext",
-        template.replace("{after}", String(100 - at)).replace("{before}", String(at)),
+        globalThis.uiFormat.fill(template, { after: 100 - at, before: at }),
       );
     };
     const set = (value, type) => {
-      const next = String(Math.max(0, Math.min(100, Math.round(value))));
+      const next = String(globalThis.uiFormat.clamp(Math.round(value), 0, 100));
       if (next === range.value && type === "input") return;
       range.value = next;
       paint();
@@ -41,7 +43,7 @@
     };
 
     range.addEventListener("input", paint);
-    range.form?.addEventListener("reset", () => setTimeout(paint, 0));
+    paints.set(root, paint);
     paint();
 
     if (vertical) {
@@ -101,8 +103,11 @@
     });
     root.addEventListener("pointerup", (event) => finish(event, true));
     root.addEventListener("pointercancel", (event) => finish(event, false));
+    // Only the root's own capture: a finger starts captured by the range it
+    // landed on, and that one's loss (as the drag takes the capture over)
+    // bubbles up here.
     root.addEventListener("lostpointercapture", (event) => {
-      if (drag?.active && event.pointerId === drag.id) finish(event, false);
+      if (event.target === root && drag?.active && event.pointerId === drag.id) finish(event, false);
     });
   }
 

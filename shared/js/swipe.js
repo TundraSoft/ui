@@ -28,6 +28,9 @@
  * submit button then submits its form (the server's reply replaces the
  * hidden row), otherwise the row is removed. Focus inside it moves to the
  * next row (or the previous one).
+ *
+ * @event swipe:dismiss: on an element that was swiped away, before its dismiss
+ *   button is clicked
  */
 (() => {
   const SELECTOR =

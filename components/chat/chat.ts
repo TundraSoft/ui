@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Button } from "../button/button.ts";
 import { CsrfField } from "../form/form.ts";
 
@@ -50,6 +50,8 @@ export type ChatLabels = {
   keys: string;
   /** Shown when a send fails. @default "Your message was not sent. Try again." */
   error: string;
+  /** Shown when Send is pressed on an empty field. @default "Write a message first." */
+  empty: string;
 };
 
 /** English defaults of {@link ChatLabels}. */
@@ -67,6 +69,7 @@ export const CHAT_LABELS: ChatLabels = {
   send: "Send",
   keys: "Enter to send, Shift+Enter for a new line",
   error: "Your message was not sent. Try again.",
+  empty: "Write a message first.",
 };
 
 const STATUS_ICON: Record<ChatStatus, IconName> = {
@@ -78,8 +81,9 @@ const STATUS_ICON: Record<ChatStatus, IconName> = {
 };
 
 export type ChatMessageProps = {
+  /** The message's id. */
   id?: string;
-  /** @default "in" */
+  /** `out` is the reader's own message, set on the other side from `in`. @default "in" */
   direction?: ChatDirection;
   /** The sender's name, over the first message of a run. An outgoing message without one reads as `labels.you`. */
   author?: string;
@@ -110,6 +114,7 @@ export type ChatMessageProps = {
   continued?: boolean;
   /** Built-in text (the author of an outgoing message, the status words), any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -167,6 +172,7 @@ export type ChatDayProps = {
   label: string;
   /** The machine-readable date (`<time datetime>`) — "2026-11-30". */
   datetime?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -182,6 +188,7 @@ export function ChatDay(props: ChatDayProps): Html {
 export type ChatNoteProps = {
   /** What happened — "Ana joined the conversation". */
   content: string | Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -214,6 +221,7 @@ export type ChatListProps = {
   content?: Html;
   /** Built-in text for the list and every message in it, any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -258,6 +266,7 @@ export function ChatList(props: ChatListProps): Html {
 }
 
 export type ChatTypingProps = {
+  /** The indicator's id. */
   id?: string;
   /**
    * Who is typing — "Ana is typing…". Read by a screen reader, and shown
@@ -268,6 +277,7 @@ export type ChatTypingProps = {
   avatar?: Html;
   /** Built-in text (`typing`); see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -294,7 +304,11 @@ export type ChatComposerProps = {
   id: string;
   /** Where the form posts. */
   action?: string;
-  /** @default "post" */
+  /**
+   * The form's `method`, for the browser and for rAPId's runtime alike. With
+   * `"get"` the fields travel in the address, so only for a question that
+   * changes nothing. @default "post"
+   */
   method?: "post" | "get";
   /**
    * The `ChatList`'s log, as a selector (`"#support-log"`). With an
@@ -307,7 +321,7 @@ export type ChatComposerProps = {
   name?: string;
   /** The field's text — what a failed post sends back to be tried again. */
   value?: string;
-  /** @default "form" */
+  /** How a message is sent: see {@link ChatComposerMode}. @default "form" */
   mode?: ChatComposerMode;
   /**
    * `mode: "event"` only. The sender's own message as the server renders
@@ -319,11 +333,14 @@ export type ChatComposerProps = {
   echo?: Html;
   /** Controls before the field: an attach button, an emoji picker's trigger. */
   actions?: Html;
+  /** The most characters the field takes. */
   maxLength?: number;
+  /** Disables the field and the Send button. */
   disabled?: boolean;
   /**
    * The line under the field. A string always shows; by default it is
-   * the keys reminder (`labels.keys`), shown only when the script runs;
+   * the keys reminder (`labels.keys`), shown only when the script runs and
+   * never on a touch screen, where Enter breaks the line;
    * `false` leaves it out.
    */
   hint?: string | false;
@@ -335,6 +352,7 @@ export type ChatComposerProps = {
   csrfField?: string;
   /** Built-in text (the field's label and placeholder, Send, the keys line, the error), any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -342,8 +360,9 @@ export type ChatComposerProps = {
  * Where a message is written: a form with a field that grows with its
  * text (`field-sizing: content`, and a script fallback), a send button
  * and a slot for other controls. With chat.js Enter sends and Shift+Enter
- * breaks a line (never during an IME composition), an empty message is
- * not sent, the field is emptied once the send is on its way and its text
+ * breaks a line (never during an IME composition); after a tap in the
+ * composer Enter breaks the line and the Send button sends. An empty message is
+ * not sent (Send says so under the field), the field is emptied once the send is on its way and its text
  * is put back, with an error line, if the send fails. Without script it
  * is a form with a textarea and a submit button.
  *
@@ -363,12 +382,17 @@ export function ChatComposer(props: ChatComposerProps): Html {
     "data-chat-mode": event ? "event" : undefined,
     "data-chat-target": props.target,
     "data-action": swap ? props.action : undefined,
+    // The runtime reads this, not `method`: a form without it is posted.
+    "data-method": swap && props.method === "get" ? "get" : undefined,
     "data-target": swap ? props.target : undefined,
     "data-swap": swap ? "append" : undefined,
+    ...labelAttrs({ error: labels.error, empty: labels.empty }),
   });
   const fieldAttrs = renderAttrs({
     maxlength: props.maxLength === undefined ? undefined : String(props.maxLength),
     disabled: props.disabled ? "" : undefined,
+    "aria-invalid": props.error === undefined ? undefined : "true",
+    "aria-describedby": props.error === undefined ? undefined : `${props.id}-error`,
   });
   const send = Button({
     type: "submit",
@@ -382,7 +406,7 @@ export function ChatComposer(props: ChatComposerProps): Html {
     ? ""
     : props.hint !== undefined
     ? html`<p class="chat__hint">${props.hint}</p>`
-    : html`<p class="chat__hint js-only">${labels.keys}</p>`;
+    : html`<p class="chat__hint chat__hint--keys js-only">${labels.keys}</p>`;
   return html`
     <form${classAttrs("chat__composer", attrs)}>${CsrfField({
       token: props.csrfToken,
@@ -415,6 +439,7 @@ export type ChatProps = {
    * frame's own `--chat-height`.
    */
   fill?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

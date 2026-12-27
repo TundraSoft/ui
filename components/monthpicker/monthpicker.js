@@ -19,7 +19,8 @@
  *   page; never onto a cell outside min–max. One cell is the tab stop.
  * - A pick writes the field (ISO YYYY-MM, or YYYY), relabels the
  *   trigger, and fires `change` on the field and `monthpicker:change`
- *   (`detail: { value, end }`) on the root. A range's first pick is its
+ *   (`detail: { value, valueEnd }`, the end only for a range) on the
+ *   root, once per change, never for a reset or a refresh. A range's first pick is its
  *   start, the next one on or after it the end. The twelve cells are
  *   repainted in place, never replaced, so focus is never left on a node
  *   that is gone; after a pick it is on the trigger (a floating panel
@@ -41,12 +42,18 @@
  *   (data-validate-proxy).
  * - `monthpicker:refresh` on the root repaints after a wrapper changed
  *   the bounds or (with `detail: { value }`) the value.
+ *
+ * @event monthpicker:change { value, valueEnd }: on the root when a month or
+ *   year is picked; `valueEnd` is there for a range only
+ * @listens monthpicker:refresh { value }: takes `detail.value` in when given,
+ *   then draws the panel again
  */
 (() => {
   const ROOT = "[data-monthpicker]";
   const PAGE = 12;
   const COLUMNS = 3;
-  const pad = (n, length = 2) => String(n).padStart(length, "0");
+  const { uiPicker } = globalThis;
+  const { fill, pad } = globalThis.uiFormat;
 
   const unitOf = (root) => (root.getAttribute("data-monthpicker") === "year" ? "year" : "month");
 
@@ -90,7 +97,7 @@
         (unit === "year" ? now.getFullYear() : now.getFullYear() * 12 + now.getMonth()),
       start: toN(unit, p.start?.value),
       end: toN(unit, p.end?.value),
-      off: !!p.trigger?.disabled,
+      off: uiPicker.blocked(root, p.trigger),
     };
   }
 
@@ -100,7 +107,6 @@
   /* ------------------------------------------------------------ names */
   // What the server rendered, kept from before the first repaint.
   const rendered = new WeakMap();
-  const { fill } = globalThis.uiFormat;
   /** How a month is written with its year: the template's order, else the English one. */
   const orderOf = (root) => root.getAttribute("data-label-month") || "{month} {year}";
   function remember(root) {
@@ -186,8 +192,8 @@
     }
     text = text || root.getAttribute("data-label-placeholder") || (s.unit === "year" ? "Pick a year" : "Pick a month");
     s.p.label.textContent = text;
-    const clearButton = root.querySelector("[data-monthpicker-clear]");
-    if (clearButton) clearButton.hidden = s.start === null || s.off;
+    s.p.label.classList.toggle("datepicker__text--placeholder", s.start === null);
+    showClear(root, s.start !== null);
   }
 
   /**
@@ -252,22 +258,21 @@
   function setOpen(root, on, restoreFocus) {
     const { panel, trigger } = parts(root);
     if (!panel) return;
-    const picker = globalThis.uiPicker;
     if (floating(root)) {
       const o = {
         panel,
         trigger,
-        openClass: "datepicker--open",
+        openClass: "is-open",
         aboveClass: "datepicker--above",
         align: root.classList.contains("datepicker--end") ? "end" : "start",
         close: (why) => setOpen(root, false, why === "escape"),
       };
-      if (on) picker.open(root, o);
-      else if (picker.isOpen(root) || !panel.hidden) picker.close(root, { ...o, refocus: restoreFocus });
+      if (on) uiPicker.open(root, o);
+      else if (uiPicker.isOpen(root) || !panel.hidden) uiPicker.close(root, { ...o, refocus: restoreFocus });
       return;
     }
     panel.hidden = !on;
-    root.classList.toggle("datepicker--open", !!on);
+    root.classList.toggle("is-open", !!on);
     if (trigger) {
       trigger.setAttribute("aria-expanded", on ? "true" : "false");
       if (!on && restoreFocus) trigger.focus({ preventScroll: true });
@@ -295,14 +300,15 @@
   /** Write the field (and a range's end; null empties), repaint `page` and say so. */
   function commit(root, s, start, end, page, stopAt) {
     const { p } = s;
+    const was = `${p.start.value} ${p.end?.value}`;
     p.start.value = start === null ? "" : fromN(s.unit, start);
     if (p.end) p.end.value = end === null ? "" : fromN(s.unit, end);
     completeness(root);
     relabel(root, paint(root, page, stopAt));
     p.start.dispatchEvent(new Event("change", { bubbles: true }));
-    root.dispatchEvent(
-      new CustomEvent("monthpicker:change", { bubbles: true, detail: { value: p.start.value, end: p.end?.value } }),
-    );
+    if (was === `${p.start.value} ${p.end?.value}`) return;
+    const detail = p.end ? { value: p.start.value, valueEnd: p.end.value } : { value: p.start.value };
+    root.dispatchEvent(new CustomEvent("monthpicker:change", { bubbles: true, detail }));
   }
 
   function pick(root, n) {
@@ -320,13 +326,16 @@
   }
 
   /** `clearable`: empty the field (and a range's end), say so, and go back to the trigger. */
-  function clear(root) {
-    const s = state(root);
-    if (s.off || !s.p.start) return;
-    commit(root, s, null, null, viewOf(root, s));
-    setOpen(root, false);
-    s.p.trigger?.focus({ preventScroll: true });
-  }
+  const showClear = uiPicker.clearable(ROOT, {
+    button: "[data-monthpicker-clear]",
+    off: (root) => state(root).off,
+    clear: (root) => {
+      const s = state(root);
+      commit(root, s, null, null, viewOf(root, s));
+      setOpen(root, false);
+    },
+    focus: (root) => parts(root).trigger,
+  });
 
   function turn(root, nav) {
     if (nav.disabled || nav.getAttribute("aria-disabled") === "true") return;
@@ -343,8 +352,7 @@
     if (root) {
       const cell = event.target.closest("[role=gridcell]");
       const nav = event.target.closest("[data-monthpicker-nav]");
-      if (event.target.closest("[data-monthpicker-clear]")) clear(root);
-      else if (event.target.closest("[data-monthpicker-trigger]")) {
+      if (event.target.closest("[data-monthpicker-trigger]")) {
         if (isOpen(root)) setOpen(root, false, true);
         else open(root);
       } else if (cell && !cell.disabled) pick(root, toN(unitOf(root), cell.getAttribute("data-value")));
@@ -381,7 +389,7 @@
     const n = toN(s.unit, cell.getAttribute("data-value"));
     if (n === null) return;
     const column = n % COLUMNS; // a page is four whole rows, so the column is the same on every page
-    const forward = getComputedStyle(root).direction === "rtl" ? -1 : 1;
+    const forward = globalThis.uiKeys.rtl(root) ? -1 : 1;
     // With Ctrl, Home and End go to the page's ends rather than the row's.
     const [first, width] = event.ctrlKey ? [pageOf(n) * PAGE, PAGE] : [n - column, COLUMNS];
     let to = {
@@ -402,12 +410,8 @@
     s.p.cells.find((other) => other.tabIndex === 0)?.focus({ preventScroll: true });
   });
 
-  // Tabbing (or clicking into another field) out of a floating picker
-  // closes it; a click on nothing focusable is the click handler's.
-  document.addEventListener("focusout", (event) => {
-    const root = event.target?.closest?.(`${ROOT}:not([data-monthpicker-inline])`);
-    const to = event.relatedTarget;
-    if (!root || !to || root.contains(to) || to.contains(root)) return;
+  // Tabbing (or clicking into another field) out of a floating picker closes it.
+  uiPicker.movedOn(`${ROOT}:not([data-monthpicker-inline])`, (root) => {
     if (isOpen(root)) setOpen(root, false);
   });
 
@@ -440,16 +444,7 @@
     remember(root);
     const p = parts(root);
     [p.start, p.end].forEach((input) => {
-      // What a form reset goes back to.
-      if (input && !input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
-      // From here on the panel sets the value, so the native field becomes
-      // a hidden input — a hidden month field with min/max could block a
-      // submit with nothing to show. A required picker's reporting field
-      // stays as it is, for the browser to check.
-      if (!input || input.type === "hidden" || input.hasAttribute("data-validate-proxy")) return;
-      const value = input.value;
-      input.type = "hidden";
-      input.value = value;
+      if (input) uiPicker.keep(input);
     });
     completeness(root);
     const s = state(root);

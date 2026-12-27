@@ -68,12 +68,12 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       caseOf(
         "shape heart · read-only 3.5; liquid read-only shows fractions (4.3, 2.6)",
         caseRow(
-          Rating({ id: "cat-rating-ro-heart", ariaLabel: "Loved", value: 3.5, readOnly: true, shape: "heart" }),
+          Rating({ id: "cat-rating-ro-heart", ariaLabel: "Loved", value: 3.5, readonly: true, shape: "heart" }),
           Rating({
             id: "cat-rating-ro-liquid",
             ariaLabel: "Average rating",
             value: 4.3,
-            readOnly: true,
+            readonly: true,
             effect: "liquid",
             size: "lg",
           }),
@@ -81,7 +81,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             id: "cat-rating-ro-liquid-heart",
             ariaLabel: "Loved",
             value: 2.6,
-            readOnly: true,
+            readonly: true,
             effect: "liquid",
             shape: "heart",
           }),
@@ -91,9 +91,9 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       caseOf(
         "read-only · 4.5, 2, 0 of 5 (shape star)",
         caseRow(
-          Rating({ id: "cat-rating-ro-45", ariaLabel: "Average rating", value: 4.5, readOnly: true, shape: "star" }),
-          Rating({ id: "cat-rating-ro-2", ariaLabel: "Average rating", value: 2, readOnly: true, size: "sm" }),
-          Rating({ id: "cat-rating-ro-0", ariaLabel: "Average rating", value: 0, readOnly: true, size: "lg" }),
+          Rating({ id: "cat-rating-ro-45", ariaLabel: "Average rating", value: 4.5, readonly: true, shape: "star" }),
+          Rating({ id: "cat-rating-ro-2", ariaLabel: "Average rating", value: 2, readonly: true, size: "sm" }),
+          Rating({ id: "cat-rating-ro-0", ariaLabel: "Average rating", value: 0, readonly: true, size: "lg" }),
         ),
       ),
     ],

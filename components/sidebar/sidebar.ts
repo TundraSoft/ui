@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
-import { Menu, type MenuItem, type MenuSize } from "../menu/menu.ts";
+import { Menu, type MenuItem, type MenuLabels, type MenuSize } from "../menu/menu.ts";
 import { shortcutAttrs } from "../shortcuts/shortcuts.ts";
 
 /** The text `Sidebar` prints of its own. */
@@ -20,6 +20,8 @@ export type SidebarLabels = {
   collapseText: string;
   /** Accessible name of the resize handle (`resizable`). Default "Resize sidebar". */
   resize: string;
+  /** Accessible name of the open drawer (below 992px, where the sidebar is a dialog). Default "Navigation". */
+  drawer: string;
 };
 
 /** English defaults of `SidebarLabels`. */
@@ -30,12 +32,14 @@ export const SIDEBAR_LABELS: SidebarLabels = {
   expand: "Expand sidebar",
   collapseText: "Collapse",
   resize: "Resize sidebar",
+  drawer: "Navigation",
 };
 
 /** A labelled, non-collapsing group of links (`Sidebar({ sections })`). */
 export type SidebarSection = {
   /** The group's heading; on the collapsed rail it gives way to a rule. */
   label?: string | Html;
+  /** The group's links. */
   items: MenuItem[];
 };
 
@@ -43,7 +47,17 @@ export type SidebarSection = {
 export type SidebarTogglePosition = "foot" | "edge";
 
 export type SidebarProps = {
+  /**
+   * The `<aside>`'s id, which the menus' ids derive from. Without it there is no collapse toggle, resize handle or
+   * close button.
+   */
   id?: string;
+  /** The nav landmark's accessible name. @default `labels.nav` ("Main") */
+  ariaLabel?: string;
+  /**
+   * At the top: a logo and the product's name. Wrap the name in `<span class="sidebar__brand-label">` to hide it on the
+   * collapsed rail.
+   */
   brand?: string | Html;
   /**
    * Below the brand: an action button, an organisation switcher. Wrap a
@@ -95,11 +109,17 @@ export type SidebarProps = {
    * Home and End; a double-click goes back to the theme's width). The
    * width is `--layout-sidebar-width` on the sidebar, kept in localStorage
    * per sidebar id; `sidebar:resize` (`detail.width`, px) fires on a
-   * change. Not while collapsed. Needs `id`. A pointer can only drag it
+   * change. Enter resets it like the double-click. Not while collapsed. Needs `id`. A pointer can only drag it
    * (the keys and collapsing to the rail are the single-press ways), so
    * keep it an enhancement over a width that already works.
    */
   resizable?: boolean;
+  /** `view.csrfToken`, for the items that `post`. A token is per request: render the sidebar in the request. */
+  csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
+  /** Built-in text of the links' `Menu`s; see `MenuLabels`. */
+  menuLabels?: Partial<MenuLabels>;
   /** Row height of the links (`Menu`'s size; `data-density` retunes it). @default "md" */
   size?: MenuSize;
   /**
@@ -111,11 +131,19 @@ export type SidebarProps = {
   closeButton?: boolean;
   /** Built-in text; see `SidebarLabels`. */
   labels?: Partial<SidebarLabels>;
+  /** Extra attributes on the `<aside>`; a `class` merges. */
   attrs?: Attrs;
 };
 
+/**
+ * Side navigation: a brand, a head slot, links (`items`) and labelled
+ * groups of them (`sections`) in one `<nav>`, a foot. From 992px a column
+ * that can collapse to an icon rail (each parent's children in a flyout
+ * beside it) and be resized; below that, with the script, an off-canvas
+ * drawer that a `SidebarToggle` opens. Without it a plain column.
+ */
 export function Sidebar(props: SidebarProps): Html {
-  const l = resolveLabels(SIDEBAR_LABELS, props.labels);
+  const l = resolveLabels(SIDEBAR_LABELS, props.labels, { nav: props.ariaLabel });
   const options = typeof props.collapsible === "object" ? props.collapsible : {};
   const position: SidebarTogglePosition = options.position ?? "foot";
   const collapsed = props.collapsible && props.id ? props.collapsed : undefined;
@@ -138,6 +166,12 @@ export function Sidebar(props: SidebarProps): Html {
       })}</span><span class="sidebar__collapse-label"
         >${l.collapseText}</span></button>
     `;
+  const menu = {
+    size: props.size,
+    csrfToken: props.csrfToken,
+    csrfField: props.csrfField,
+    labels: props.menuLabels,
+  };
   const edge = position === "edge" && !!collapseToggle;
   const resize = props.resizable && props.id &&
     html`
@@ -174,7 +208,7 @@ export function Sidebar(props: SidebarProps): Html {
       Menu({
         items: section.items,
         id: props.id ? `${props.id}-menu-${index + 1}` : `menu-${index + 1}`,
-        size: props.size,
+        ...menu,
       })}</div>`;
   });
 
@@ -184,6 +218,7 @@ export function Sidebar(props: SidebarProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-sidebar-collapsed": collapsed === undefined ? undefined : String(collapsed),
+        ...(props.id ? labelAttrs({ drawer: l.drawer }) : {}),
       }),
       collapsed && "sidebar--collapsed",
       edge && "sidebar--toggle-edge",
@@ -193,30 +228,43 @@ export function Sidebar(props: SidebarProps): Html {
   }>${props.brand && html`<div class="sidebar__brand">${props.brand}</div>`}${close}${edge && collapseToggle}${
     props.head && html`<div class="sidebar__head" data-dropdown-clip>${props.head}</div>`
   }<nav class="sidebar__nav" aria-label="${l.nav}">${
-    props.items && Menu({ items: props.items, id: props.id ? `${props.id}-menu` : undefined, size: props.size })
+    props.items && Menu({ items: props.items, id: props.id ? `${props.id}-menu` : undefined, ...menu })
   }${sections}</nav>${props.foot && html`<div class="sidebar__foot" data-dropdown-clip>${props.foot}</div>`}${
     !edge && collapseToggle
-  }${resize}</aside>`;
+  }${resize}${
+    collapseToggle &&
+    html`
+      <template data-sidebar-flyout-title>
+        <li class="menu__flyout-title"></li>
+      </template>
+    `
+  }</aside>`;
 }
 
 /** The text `SidebarToggle` prints of its own. */
 export type SidebarToggleLabels = {
   /** The button's accessible name when `ariaLabel` is not given. Default "Open navigation". */
   name: string;
+  /** Its name while the drawer is open. Default "Close navigation". */
+  close: string;
 };
 
 /** English defaults of `SidebarToggleLabels`. */
-export const SIDEBAR_TOGGLE_LABELS: SidebarToggleLabels = { name: "Open navigation" };
+export const SIDEBAR_TOGGLE_LABELS: SidebarToggleLabels = { name: "Open navigation", close: "Close navigation" };
 
 export type SidebarToggleProps = {
   /** The `id` of the `Sidebar` it opens. */
   targetId: string;
   /** What the button shows. @default the `menu` icon, turning into `x` while the drawer is open */
   label?: string | Html;
-  /** The button's accessible name. @default `labels.name` ("Open navigation") */
+  /**
+   * The button's accessible name, open or closed (`aria-expanded` tells the
+   * two apart). @default `labels.name`, and `labels.close` while it is open
+   */
   ariaLabel?: string;
   /** Built-in text; see `SidebarToggleLabels`. */
   labels?: Partial<SidebarToggleLabels>;
+  /** Extra attributes on the button; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -231,12 +279,14 @@ export function SidebarToggle(props: SidebarToggleProps): Html {
   const l = resolveLabels(SIDEBAR_TOGGLE_LABELS, props.labels, {
     name: props.ariaLabel ?? props.attrs?.["aria-label"],
   });
+  const fixed = props.ariaLabel !== undefined || props.attrs?.["aria-label"] !== undefined;
   const attrs: Attrs = mergeAttrs(props.attrs, {
     "data-toggle": `#${props.targetId}`,
     "data-toggle-class": "",
     "aria-expanded": "false",
     "aria-controls": props.targetId,
     "aria-label": l.name,
+    ...(fixed ? {} : labelAttrs({ open: l.name, close: l.close })),
   });
   return html`
     <button type="button" ${classAttrs("navbar__toggle navbar__toggle--sidebar js-only", attrs)}>${props.label ??

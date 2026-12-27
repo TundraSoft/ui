@@ -23,10 +23,13 @@ this `Cookie` header — render nothing when it was.
 Alert(props: AlertProps): Html
 ```
 
+A message in the page: what happened, or what needs attention, in one of six
+tones, with an icon, actions and an optional dismiss button.
+
 ### `FormErrorAlert`
 
 ```ts
-FormErrorAlert(error: { message: string; fields: Readonly }, options = …: FormErrorAlertOptions): Html
+FormErrorAlert(error: { message: string; fields: Readonly<Record<string, string>> }, options?: FormErrorAlertOptions): Html
 ```
 
 Builds an error summary straight from rAPId's `RapidFormError` shape
@@ -37,55 +40,53 @@ reply, so a screen reader starts at the list of problems.
 
 ## Types
 
-### `AlertVariant`
+### `AlertTone`
 
-- `"neutral"`
-- `"success"`
-- `"warning"`
-- `"danger"`
-- `"info"`
+```ts
+type AlertTone = Tone
+```
 
 ### `AlertLabels`
 
 The words an `Alert` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `dismiss` | `string` | yes | Accessible name of the dismiss button. @default "Dismiss" |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `dismiss` | `string` | yes | `"Dismiss"` | Accessible name of the dismiss button. |
 
 ### `AlertProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `variant` | `AlertVariant` |  |  |
-| `title` | `string | Html` |  |  |
-| `body` | `string | Html` |  |  |
-| `items` | `string[]` |  | Plain list-style messages. |
-| `fields` | `Readonly` |  | Per-field messages, e.g. `RapidFormError.fields` — rendered name + message. |
-| `icon` | `Html | "false"` |  | Leading icon (an `Icon(...)` or other markup); status variants get one by default. Pass `false` to suppress. |
-| `role` | `"alert" | "status" | "note" | "none"` |  | How a screen reader announces it. `"alert"` interrupts (an error, a warning); `"status"` waits its turn (a confirmation, a note); `"none"` renders no live role (a static notice that was on the page from the start); `"note"` marks a static aside (a callout, a tip) that is not announced. Defaults by variant: `alert` for warning and danger, `status` for neutral, success and info. |
-| `actions` | `Html` |  | Buttons or links under the text — what to do about it. |
-| `aside` | `Html` |  | Beside the body, at the alert's end: a badge ("3 days left"), a link ("Write to support"), a control. Sits before the dismiss button. |
-| `bodyAttrs` | `Attrs` |  | Attributes on the `.alert__body` element (a class merges) — a layout hook for rich bodies. |
-| `textTag` | `"div" | "p"` |  | The element `body` renders in: `"p"` for prose. @default "div" |
-| `dismissible` | `boolean` |  | A × that removes it. @default false |
-| `storageKey` | `string` |  | With `dismissible`: remember the dismissal in this browser under this key, so it stays gone on later visits — localStorage `ui-alert:<key>`, plus a cookie `ui-alert-<key>=1` a server can read to leave it out of the page altogether ({@link alertDismissed}), which also spares the jump when shared/js/dismiss.js removes it after load. Change the key to show a new notice to people who dismissed the last one. |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link AlertLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` |  |  | The alert's id. |
+| `tone` | `AlertTone` |  | `"neutral"` | The status it speaks in: colour, default icon and default `role`. `accent` is the theme's hue, for news that is no status. |
+| `title` | `string \| Html` |  |  | The first line, in bold. |
+| `body` | `string \| Html` |  |  | The message. |
+| `items` | `string[]` |  |  | Plain list-style messages. |
+| `fields` | `Readonly<Record<string, string>>` |  |  | Per-field messages, e.g. `RapidFormError.fields` — rendered name + message. |
+| `icon` | `IconSlot \| false` |  |  | Leading icon: an icon name or markup; status tones get one by default. Pass `false` to suppress. |
+| `role` | `"alert" \| "status" \| "note" \| "none"` |  |  | How a screen reader announces it. `"alert"` interrupts (an error, a warning); `"status"` waits its turn (a confirmation, a note); `"none"` renders no live role (a static notice that was on the page from the start); `"note"` marks a static aside (a callout, a tip) that is not announced. Defaults by tone: `alert` for warning and danger, `status` for neutral, success and info. |
+| `actions` | `Html` |  |  | Buttons or links under the text — what to do about it. |
+| `aside` | `Html` |  |  | Beside the body, at the alert's end: a badge ("3 days left"), a link ("Write to support"), a control. Sits before the dismiss button. |
+| `bodyAttrs` | `Attrs` |  |  | Attributes on the `.alert__body` element (a class merges) — a layout hook for rich bodies. |
+| `textTag` | `"div" \| "p"` |  | `"div"` | The element `body` renders in: `"p"` for prose. |
+| `dismissible` | `boolean` |  | `false` | A × that removes it. |
+| `storageKey` | `string` |  |  | With `dismissible`: remember the dismissal in this browser under this key, so it stays gone on later visits — localStorage `ui-alert:<key>`, plus a cookie `ui-alert-<key>=1` a server can read to leave it out of the page altogether ([`alertDismissed`](#alertdismissed)), which also spares the jump when shared/js/dismiss.js removes it after load. Change the key to show a new notice to people who dismissed the last one. |
+| `labels` | `Partial<AlertLabels>` |  |  | Built-in text, any subset replaced (see [`AlertLabels`](#alertlabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ### `FormErrorAlertOptions`
 
 How `FormErrorAlert` names and links each field.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `labels` | `Readonly` |  | The label a person sees for each field name (`{ email: "Email" }`). A field left out takes the label of its control in the form once the script runs (form.js); without either, only the message shows. |
-| `ids` | `Readonly` |  | The id of each field's control, where it is not the field name itself. @default the name |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `fieldLabels` | `Readonly<Record<string, string>>` |  |  | The label a person sees for each field name (`{ email: "Email" }`). A field left out takes the label of its control in the form once the script runs (form.js); without either, only the message shows. |
+| `ids` | `Readonly<Record<string, string>>` |  | the name | The id of each field's control, where it is not the field name itself. |
 
 ## Constants
 
-- `ALERT_LABELS`: `AlertLabels` — English defaults of {@link AlertLabels}.
+- `ALERT_LABELS`: `AlertLabels` — English defaults of [`AlertLabels`](#alertlabels).
 
 ## Usage
 
@@ -94,13 +95,13 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 ### A status message
 
 ```ts
-Alert({ variant: "success", title: "Invoice sent", body: "Contoso Ltd will get it within a minute." })
+Alert({ tone: "success", title: "Invoice sent", body: "Contoso Ltd will get it within a minute." })
 ```
 
 ```html
 <div class="alert alert--success" role="status">
   <span class="alert__icon">
-    <svg width="17" height="17" width="2" …>…</svg>
+    <svg width="17" height="17" …>…</svg>
   </span>
   <div class="alert__body">
     <div class="alert__title">Invoice sent</div>
@@ -123,7 +124,7 @@ FormErrorAlert({
 ```html
 <div class="alert alert--danger" tabindex="-1" data-form-errors="" role="alert">
   <span class="alert__icon">
-    <svg width="17" height="17" width="2" …>…</svg>
+    <svg width="17" height="17" …>…</svg>
   </span>
   <div class="alert__body">
     <div class="alert__title">Check the highlighted fields.</div>
@@ -151,4 +152,4 @@ FormErrorAlert({
 
 Classes defined by `components/alert/alert.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.alert`, `.alert--danger`, `.alert--info`, `.alert--success`, `.alert--warning`, `.alert__actions`, `.alert__aside`, `.alert__body`, `.alert__close`, `.alert__field`, `.alert__field-name`, `.alert__icon`, `.alert__list`, `.alert__text`, `.alert__title`, `.form-errors__link`, `.form-errors__list`, `.form-errors__name`
+`.alert`, `.alert--accent`, `.alert--danger`, `.alert--info`, `.alert--success`, `.alert--warning`, `.alert__actions`, `.alert__aside`, `.alert__body`, `.alert__close`, `.alert__field`, `.alert__field-name`, `.alert__icon`, `.alert__list`, `.alert__text`, `.alert__title`, `.form-errors__link`, `.form-errors__list`, `.form-errors__name`

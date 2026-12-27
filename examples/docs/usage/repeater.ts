@@ -72,7 +72,7 @@ export const usage: Record<string, UsageExample[]> = {
               name: `phones-${index}`,
               type: "tel",
               value: phone?.value,
-              attrs: { "aria-label": "Phone number" },
+              ariaLabel: "Phone number",
             }),
         }),
     },

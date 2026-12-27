@@ -67,57 +67,22 @@ html:not(.js) .select__ui {
   cursor: not-allowed;
 }
 
-.select__text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.select__text--placeholder {
-  color: var(--color-text-subtle);
-}
-
-/* Sizes match `.input--sm` / `.input--lg`, so a Select lines up with an
-   Input of the same size. Inside an InputGroup the group sets the height. */
-.select--sm .select__native,
-.select--sm .combobox__field {
-  height: var(--control-height-sm);
-  border-radius: var(--radius-sm);
-}
-
+/* The native control a page without the script shows, at the sizes of
+   `Input({ size })`; the closed field's own are in styles/shared.css. */
 .select--sm .select__native {
+  height: var(--control-height-sm);
   padding-inline-start: var(--space-2);
-}
-
-.select--sm .combobox__field {
-  padding-inline: var(--space-1) var(--space-2);
-}
-
-.select--sm .select__native,
-.select--sm .combobox__input {
+  border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
 }
 
-.select--lg .select__native,
-.select--lg .combobox__field {
-  height: var(--control-height-lg);
-}
-
 .select--lg .select__native {
+  height: var(--control-height-lg);
   padding-inline-start: var(--space-4);
-}
-
-.select--lg .combobox__field {
-  padding-inline: var(--space-3) var(--space-4);
-}
-
-.select--lg .select__native,
-.select--lg .combobox__input {
   font-size: var(--font-size-lg);
 }
 
-.select--invalid .select__native,
-.select--invalid .combobox__field {
+.select--invalid:where(:not(.select--disabled)) :is(.select__native, .combobox__field) {
   border-color: var(--color-danger);
 }
 
@@ -127,39 +92,22 @@ html:not(.js) .select__ui {
 }
 
 /* The picked option's `lead` beside the value in the closed field
-   (select.js clones it from the list on every change). */
-.select__lead {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  margin-inline-end: var(--space-2);
+   (select.js clones it from the list on every change). A picture is
+   held to the lead's size; a chip keeps its width. */
+.select__lead > :is(svg, img, .avatar) {
+  max-inline-size: var(--field-lead-size);
+  max-block-size: var(--field-lead-size);
+}
+
+.select__lead > .avatar {
+  font-size: var(--font-size-2xs);
 }
 
 .select__lead:empty {
   display: none;
 }
 
-/* SelectOption.tone: the pick's dot beside the closed value. */
-.select__tone {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  margin-inline-end: var(--space-1);
-}
-
 /* clearable: a × before the caret while the field holds a value. */
 .select__clear {
-  flex: 0 0 auto;
-  min-width: 24px;
-  min-height: 24px;
   margin-block: calc(var(--space-1) * -1);
-  @mixin press 0.9;
-
-  &:focus-visible {
-    outline-offset: 0;
-  }
-}
-
-html:not(.js) .select__clear {
-  display: none;
 }

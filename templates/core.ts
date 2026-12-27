@@ -61,6 +61,7 @@ export type DocumentAttrs = Attrs | ((data: RapidCoreData, view: RapidView) => A
 export type DocumentSlot = Html | ((data: RapidCoreData, view: RapidView) => Html | undefined);
 
 export type CoreOptions = {
+  /** Where `ui.css` and `ui.js` load from: the jsDelivr CDN, or a URL prefix the app serves them at (see {@link CoreAssets}). @default "cdn" */
   assets?: CoreAssets;
   /** `<html lang>`. @default "en" */
   lang?: string;

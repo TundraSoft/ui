@@ -42,7 +42,8 @@
   width: auto;
 }
 
-.toolbar .datepicker__trigger {
+.toolbar .datepicker__trigger,
+.toolbar .datepicker__field {
   width: auto;
   min-width: 15rem;
 }
@@ -62,6 +63,7 @@
   .toolbar__end > .input-clear,
   .toolbar__end > .input-group,
   .toolbar .datepicker__trigger,
+  .toolbar .datepicker__field,
   .toolbar .select {
     flex-basis: 100%;
     max-width: none;

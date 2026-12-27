@@ -6,7 +6,7 @@
  * re-formats with the same Intl options (`data-format`, `data-locale`, else `<html lang>`),
  * keeps the columns of unchanged positions and rolls the changed ones;
  * the whole number pops once. New values come from `data-value` changing,
- * `uiRolling.set(el, n)`, a `rapid:push` on `data-live-channel` (the field
+ * `uiRollingNumber.set(el, n)`, a `rapid:push` on `data-live-channel` (the field
  * `data-live-key`), or a swap that brings in a RollingNumber with the same
  * id — it starts from the value the old one showed.
  *
@@ -25,11 +25,14 @@
   function formatter(el) {
     let f = formats.get(el);
     if (!f) {
-      let options = { maximumFractionDigits: 0 };
+      const plain = { maximumFractionDigits: 0 };
+      const locale = el.dataset.locale || document.documentElement.lang || undefined;
       try {
-        if (el.dataset.format) options = JSON.parse(el.dataset.format);
-      } catch { /* the default */ }
-      f = new Intl.NumberFormat(el.dataset.locale || document.documentElement.lang || undefined, options);
+        f = new Intl.NumberFormat(locale, el.dataset.format ? JSON.parse(el.dataset.format) : plain);
+      } catch (error) { // options or a locale this browser does not know: a plain number
+        console.warn(`rolling number: ${error.message}`);
+        f = new Intl.NumberFormat("en", plain);
+      }
       formats.set(el, f);
     }
     return f;
@@ -96,6 +99,8 @@
     [...row.children].forEach((col, i) => {
       const char = chars[i];
       const digit = /\d/.test(char);
+      // A new digit column still stands at 0: it rolls on the next frame (below).
+      if (roll && digit && i < missing) return;
       const wasDigit = col.dataset.digit !== undefined;
       if (digit !== wasDigit || (!digit && col.textContent !== char)) {
         const fresh = column(char, el);
@@ -112,6 +117,7 @@
     // A column added at "0" rolls to its digit on the next frame.
     if (roll && missing > 0) {
       requestAnimationFrame(() => {
+        if (reading.textContent !== text) return; // set again since
         [...row.children].slice(0, missing).forEach((col, i) => {
           const strip = col.firstElementChild;
           if (strip && /\d/.test(chars[i])) {
@@ -219,5 +225,5 @@
     });
   });
 
-  globalThis.uiRolling = { set };
+  globalThis.uiRollingNumber = { set };
 })();

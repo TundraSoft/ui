@@ -15,27 +15,41 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           items: [
             {
               label: "File",
-              items: [
+              children: [
                 { label: "New", href: "#" },
                 { label: "Open…", href: "#" },
                 { label: "Save", href: "#" },
-                { label: "Export", children: [{ label: "PDF", href: "#" }, { label: "Markdown", href: "#" }] },
+                {
+                  label: "Export",
+                  children: [{ label: "PDF", href: "#" }, { label: "Markdown", href: "#" }],
+                },
               ],
             },
             {
               label: "Edit",
-              items: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }, { label: "Find…", href: "#" }],
+              children: [{ label: "Undo", href: "#" }, { label: "Redo", href: "#" }, { label: "Find…", href: "#" }],
             },
             {
               label: "View",
-              items: [{ label: "Zoom in", href: "#" }, { label: "Zoom out", href: "#" }, {
+              children: [{ label: "Zoom in", href: "#" }, { label: "Zoom out", href: "#" }, {
                 label: "Full screen",
                 href: "#",
               }],
             },
-            { label: "Window", disabled: true, items: [{ label: "Minimise", href: "#" }] },
-            { label: "Help", items: [{ label: "Documentation", href: "#" }, { label: "About", href: "#" }] },
+            { label: "Window", disabled: true, children: [{ label: "Minimise", href: "#" }] },
+            { label: "Help", children: [{ label: "Documentation", href: "#" }, { label: "About", href: "#" }] },
           ],
+        }),
+      ),
+      caseOf(
+        "a parent with a page of its own — the submenu's first item is its link (#cat-menubar-page)",
+        Menubar({
+          id: "cat-menubar-page",
+          ariaLabel: "Reports",
+          items: [{
+            label: "Reports",
+            children: [{ label: "Sales", href: "#sales", children: [{ label: "By region", href: "#region" }] }],
+          }],
         }),
       ),
       caseOf(
@@ -45,7 +59,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ariaLabel: "Workspace",
           items: ["File", "Edit", "Selection", "View", "Go", "Run", "Terminal", "Window", "Help"].map((label) => ({
             label,
-            items: [{ label: `${label} action one`, href: "#" }, { label: `${label} action two`, href: "#" }],
+            children: [{ label: `${label} action one`, href: "#" }, { label: `${label} action two`, href: "#" }],
           })),
         }),
       ),

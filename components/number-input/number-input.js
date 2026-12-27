@@ -12,7 +12,8 @@
  * lifts or leaves; a stepper at its bound is aria-disabled. With `data-number-group` the field shows
  * thousands separators while it is not focused: the native number field
  * cannot hold a formatted string, so it is switched to text for display
- * and back to number on focus — what submits is always the raw value.
+ * and back to number on focus — what submits is always the raw value. A
+ * form reset puts back the value the field was rendered with, formatted.
  * With `data-number-decimals` every step, and a typed value once the field
  * is left, shows exactly that many places (19.5 → 19.50).
  * With `data-number-scrub` a horizontal drag on the field's label or unit
@@ -179,7 +180,8 @@
     if (!root) return;
     event.preventDefault();
     step(root, button.getAttribute("data-number-step"));
-    fieldOf(root)?.focus({ preventScroll: true });
+    // Focus in the field would open a phone's keyboard over the page on every tap.
+    if (!globalThis.uiPointer.touch(event)) fieldOf(root)?.focus({ preventScroll: true });
   });
 
   document.addEventListener("input", (event) => {
@@ -279,6 +281,23 @@
   document.addEventListener("pointerup", endScrub);
   document.addEventListener("pointercancel", endScrub);
 
+  /** Show the thousands separators, unless the person is in the field. */
+  const settle = (root, field) => {
+    bounds(root);
+    if (field && grouped(root) && document.activeElement !== field) format(field);
+  };
+
+  // The browser put the rendered value back into whatever type the field
+  // had: a number again, without the raw value it held for its display.
+  globalThis.uiReset("[data-number-input]", (root) => {
+    const field = fieldOf(root);
+    if (!field) return;
+    delete field.dataset.numberRaw;
+    field.type = "number";
+    field.value = field.defaultValue;
+    settle(root, field);
+  });
+
   globalThis.uiInit("[data-number-input]", (root) => {
     const field = fieldOf(root);
     // The step is the increment, not a grid: any value may be typed.
@@ -289,7 +308,6 @@
     if (scrubbable(root) && field?.id) {
       for (const h of handles(root)) h.dataset.numberScrubHandle = field.id;
     }
-    bounds(root);
-    if (field && grouped(root) && document.activeElement !== field) format(field);
+    settle(root, field);
   });
 })();

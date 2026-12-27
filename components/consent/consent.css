@@ -29,7 +29,7 @@
   color: var(--color-text);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-inset-top), var(--shadow-lg);
   pointer-events: auto;
 }
 

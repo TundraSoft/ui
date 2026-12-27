@@ -1,6 +1,6 @@
 /*
  * Following a form reset, for a control that keeps its state outside a
- * native field (a picker's hidden value input, its segments, its label).
+ * native field (a picker's hidden value input, its parts, its label).
  *
  *   uiReset(selector, restore)
  *     Once a form has been reset (and the reset was not cancelled),

@@ -103,7 +103,10 @@
     });
   }
   // After a reset, once the browser has put the values back.
-  document.addEventListener("reset", () => setTimeout(() => applyAll(), 0));
+  document.addEventListener("reset", (event) =>
+    setTimeout(() => {
+      if (!event.defaultPrevented) applyAll();
+    }, 0));
 
   let pending = false;
   globalThis.uiInit(PANEL, () => {

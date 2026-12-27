@@ -1,7 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { type IconName, iconOf } from "../../shared/icons.ts";
+import { iconOf } from "../../shared/icons.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
+import { badgeOf, type BadgeTone } from "../badge/badge.ts";
 import { type SwipeLabels, SwipeRow } from "../effects/effects.ts";
 
 /** `flush` drops the outer border and radius — for a list inside a card. */
@@ -9,6 +11,7 @@ export type ListGroupVariant = "default" | "flush";
 export type ListGroupSize = "sm" | "md" | "lg";
 
 export type ListGroupItem = {
+  /** The row's main text. */
   label: string | Html;
   /** A second, muted line under the label. */
   text?: string | Html;
@@ -26,9 +29,11 @@ export type ListGroupItem = {
   /** Muted and inert (`aria-disabled`; a link loses its href). */
   disabled?: boolean;
   /** Leading icon: markup, or an icon by name (built in or registered, drawn at 16px). */
-  icon?: Html | IconName;
-  /** Trailing badge (a `Badge`, a count). */
-  badge?: Html;
+  icon?: IconSlot;
+  /** At the row's end: a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. */
+  badge?: string | number | Html;
+  /** The tone of a text or number `badge`; an `Html` one keeps its own. @default "neutral" */
+  badgeTone?: BadgeTone;
   /** Small muted text at the end of the row — a time, a size. */
   meta?: string | Html;
   /**
@@ -54,11 +59,15 @@ export type ListGroupItem = {
 };
 
 export type ListGroupProps = {
+  /** The list's `id`, on its root. */
   id?: string;
+  /** The rows, in order. */
   items: ListGroupItem[];
+  /** `flush` drops the outer border and radius, for a list inside a card. @default "default" */
   variant?: ListGroupVariant;
   /** Renders an `<ol>` with a counter in front of each row. */
   numbered?: boolean;
+  /** The rows' size: `sm` has smaller text and padding, `lg` the height of a large control. @default "md" */
   size?: ListGroupSize;
   /**
    * Every row can be dismissed (shared/js/swipe.js, see `SwipeRow`): drag
@@ -71,10 +80,18 @@ export type ListGroupProps = {
   dismissible?: boolean;
   /** The CSRF token for the rows' `dismissAction` forms. */
   csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
   /** Built-in text of dismissible rows (see `SwipeLabels`). */
   labels?: Partial<SwipeLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
+
+function trailingBadge(item: ListGroupItem): Html | "" {
+  const badge = badgeOf(item.badge, item.badgeTone);
+  return badge && html`<span class="list-group__badge">${badge}</span>`;
+}
 
 /** A link or button row with `actions`: the label is the control, stretched over the row (CSS). */
 function stretched(item: ListGroupItem, cls: string, state: Attrs): Html {
@@ -97,9 +114,9 @@ function stretched(item: ListGroupItem, cls: string, state: Attrs): Html {
         ? html`<span class="list-group__icon" aria-hidden="true">${iconOf(item.icon, 16)}</span>`
         : ""}<span class="list-group__body"><span class="list-group__label">${label}</span>${item.text
         ? html`<span class="list-group__text">${item.text}</span>`
-        : ""}</span>${item.meta ? html`<span class="list-group__meta">${item.meta}</span>` : ""}${item.badge
-        ? html`<span class="list-group__badge">${item.badge}</span>`
-        : ""}<span class="list-group__actions">${item.actions}</span></div>
+        : ""}</span>${item.meta ? html`<span class="list-group__meta">${item.meta}</span>` : ""}${trailingBadge(
+          item,
+        )}<span class="list-group__actions">${item.actions}</span></div>
   `;
 }
 
@@ -108,8 +125,7 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
     ${item.icon && html`<span class="list-group__icon" aria-hidden="true">${iconOf(item.icon, 16)}</span>`}<span
       class="list-group__body"><span class="list-group__label">${item.label}</span>${item.text &&
         html`<span class="list-group__text">${item.text}</span>`}</span>${item.meta &&
-        html`<span class="list-group__meta">${item.meta}</span>`}${item.badge &&
-        html`<span class="list-group__badge">${item.badge}</span>`}
+        html`<span class="list-group__meta">${item.meta}</span>`}${trailingBadge(item)}
   `;
   const cls = cx(
     "list-group__item",
@@ -145,6 +161,7 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
       focusable: !item.href && !item.action,
       action: item.dismissAction,
       csrfToken: list.csrfToken,
+      csrfField: list.csrfField,
       labels: list.labels,
     });
   }

@@ -18,7 +18,7 @@ A result drawn in strokes: a tick in a ring for done, a cross for a
 failure, an exclamation mark for a warning. With the script it draws
 itself when it first comes into view — and so whenever a swap brings
 one in (the reply to a payment, an import, a check) — ring first, then
-the glyph, then a small settle; `uiMarks.draw(el)` replays it. Without
+the glyph, then a small settle; `uiStatusMark.draw(el)` replays it. Without
 the script, under reduced motion and in print it is simply drawn.
 The tone is in the glyph's shape as well as its colour, so forced
 colours (one colour) still tell them apart.
@@ -27,7 +27,9 @@ colours (one colour) still tell them apart.
 
 ### `StatusMarkTone`
 
-What the mark says: done, failed or a warning (a tick, a cross, an exclamation mark).
+What the mark says: done, failed or a warning (a tick, a cross, an
+exclamation mark). A result is one of these three, so the kit's other
+tones have no glyph here.
 
 - `"success"`
 - `"danger"`
@@ -45,27 +47,27 @@ How big the mark is drawn: 1.5rem, 3rem or 4.5rem across.
 
 The words a `StatusMark` says of its own: its accessible name per tone.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `success` | `string` | yes | Default: "Done". |
-| `danger` | `string` | yes | Default: "Failed". |
-| `warning` | `string` | yes | Default: "Warning". |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `success` | `string` | yes | `"Done"` | The mark's accessible name when `tone` is `success`. |
+| `danger` | `string` | yes | `"Failed"` | The mark's accessible name when `tone` is `danger`. |
+| `warning` | `string` | yes | `"Warning"` | The mark's accessible name when `tone` is `warning`. |
 
 ### `StatusMarkProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `tone` | `StatusMarkTone` | yes |  |
-| `size` | `StatusMarkSize` |  | Default: "md". |
-| `caption` | `string | Html` |  | A line under the mark ("Payment sent"). |
-| `draw` | `boolean` |  | Draw the mark when it comes into view (the ring, then the glyph, then a small settle). `false`: it is simply there. @default true |
-| `ariaLabel` | `string` |  | The mark's accessible name. @default `labels[tone]` |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link StatusMarkLabels}). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `tone` | `StatusMarkTone` | yes |  | The result it shows, which picks the glyph and its colour (see [`StatusMarkTone`](#statusmarktone)). |
+| `size` | `StatusMarkSize` |  | `"md"` | How big the mark is, see [`StatusMarkSize`](#statusmarksize). |
+| `caption` | `string \| Html` |  |  | A line under the mark ("Payment sent"). |
+| `draw` | `boolean` |  | `true` | Draw the mark when it comes into view (the ring, then the glyph, then a small settle). `false`: it is simply there. |
+| `ariaLabel` | `string` |  | `labels[tone]` | The mark's accessible name. |
+| `labels` | `Partial<StatusMarkLabels>` |  |  | Built-in text, any subset replaced (see [`StatusMarkLabels`](#statusmarklabels)). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `STATUS_MARK_LABELS`: `StatusMarkLabels` — English defaults of {@link StatusMarkLabels}.
+- `STATUS_MARK_LABELS`: `StatusMarkLabels` — English defaults of [`StatusMarkLabels`](#statusmarklabels).
 
 ## Usage
 
@@ -117,6 +119,6 @@ Classes defined by `components/status-mark/status-mark.css` — structural, toke
 
 ## Behaviour
 
-`components/status-mark/status-mark.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/status-mark/status-mark.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-status-mark`.

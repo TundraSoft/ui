@@ -57,6 +57,35 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ${ColorPicker({ id: "cat-cp-disabled", name: "frozen", value: "#ef4444", disabled: true })}
         `,
       ),
+      caseOf(
+        "clearable — a colour that may be left out: empty, and holding one with its × (#cat-cp-clear-empty, #cat-cp-clear)",
+        caseRow(
+          FormField({
+            id: "cat-cp-clear-empty",
+            label: "Label colour",
+            control: (a) => ColorPicker({ ...a, name: "label_colour", clearable: true, presets }),
+          }),
+          FormField({
+            id: "cat-cp-clear",
+            label: "Cover colour",
+            control: (a) => ColorPicker({ ...a, name: "cover_colour", value: "#10b981", clearable: true, presets }),
+          }),
+        ),
+      ),
+      caseOf(
+        "compact — the swatch and the chevron alone, for a toolbar; also clearable (#cat-cp-compact, #cat-cp-compact-clear)",
+        caseRow(
+          ColorPicker({ id: "cat-cp-compact", name: "ink", value: "#8b5cf6", compact: true, ariaLabel: "Text colour" }),
+          ColorPicker({
+            id: "cat-cp-compact-clear",
+            name: "highlight",
+            value: "#f59e0b",
+            compact: true,
+            clearable: true,
+            ariaLabel: "Highlight",
+          }),
+        ),
+      ),
     ],
   };
 }

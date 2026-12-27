@@ -22,11 +22,11 @@ between them.
 
 ### `ToolbarProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `start` | `Html` |  | Controls at the start (search, filters). |
-| `end` | `Html` |  | Controls pushed to the end (a primary action, a date range). |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `start` | `Html` |  |  | Controls at the start (search, filters). |
+| `end` | `Html` |  |  | Controls pushed to the end (a primary action, a date range). |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -55,8 +55,8 @@ Toolbar({
 <div class="toolbar">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input input--sm" data-table-search="" placeholder="Search invoices">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
-      <svg width="14" height="14" width="2" …>…</svg>
+    <button type="button" class="input-clear__button js-only" aria-label="Clear" data-input-clear-button="" hidden="">
+      <svg width="14" height="14" …>…</svg>
     </button>
   </span>
   <div class="select" data-select data-validate-group>
@@ -73,12 +73,12 @@ Toolbar({
             <span class="select__text select__text--placeholder" data-select-text>All statuses</span>
           </button>
           <span class="combobox__caret">
-            <svg width="15" height="15" width="2" …>…</svg>
+            <svg width="15" height="15" …>…</svg>
           </span>
         </div>
         <div class="combobox__list combobox__list--popup" id="select-list" hidden>
           <div class="combobox__search">
-            <svg width="14" height="14" width="2" …>…</svg>
+            <svg width="14" height="14" …>…</svg>
             <input type="search" class="combobox__search-input" id="select-search" form="select-search-scope" placeholder="Search…" aria-label="Search options" aria-controls="select-listbox" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip>
           </div>
           <div class="combobox__options" id="select-listbox" role="listbox">
@@ -116,4 +116,4 @@ Toolbar({
 
 Classes defined by `components/toolbar/toolbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table__toolbar`, `.datepicker`, `.datepicker__trigger`, `.input`, `.input-clear`, `.input-group`, `.input-icon`, `.select`, `.toolbar`, `.toolbar__end`
+`.data-table__toolbar`, `.datepicker`, `.datepicker__field`, `.datepicker__trigger`, `.input`, `.input-clear`, `.input-group`, `.input-icon`, `.select`, `.toolbar`, `.toolbar__end`

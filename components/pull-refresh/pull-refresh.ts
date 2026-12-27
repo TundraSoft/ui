@@ -15,7 +15,7 @@ export type PullRefreshLabels = {
   refreshing: string;
   /** Shown and announced when the fresh content has landed. @default "Updated" */
   updated: string;
-  /** Shown and announced when the request failed or timed out. @default "Couldn't refresh" */
+  /** Shown and announced when the request failed or timed out. @default "Could not refresh. Try again." */
   failed: string;
   /** The Refresh button's text. @default "Refresh" */
   button: string;
@@ -29,7 +29,7 @@ export const PULL_REFRESH_LABELS: PullRefreshLabels = {
   release: "Release to refresh",
   refreshing: "Refreshing…",
   updated: "Updated",
-  failed: "Couldn't refresh",
+  failed: "Could not refresh. Try again.",
   button: "Refresh",
   region: "Refreshable content",
 };
@@ -69,9 +69,13 @@ export type PullRefreshProps = {
   action?: string;
   /** How the reply replaces the target (rAPId's `data-swap`). @default replaces its content */
   swap?: "outer";
-  /** @default "self" */
+  /** What scrolls; see {@link PullRefreshScroll}. @default "self" */
   scroll?: PullRefreshScroll;
-  /** @default "md" */
+  /**
+   * The most the scroll box grows before it scrolls (`scroll: "self"` only):
+   * `sm` 16rem, `md` 24rem, `lg` 36rem.
+   * @default "md"
+   */
   size?: PullRefreshSize;
   /** A heading beside the Refresh button. */
   title?: string | Html;
@@ -88,6 +92,7 @@ export type PullRefreshProps = {
   ariaLabel?: string;
   /** Built-in text; see `PullRefreshLabels`. */
   labels?: Partial<PullRefreshLabels>;
+  /** Extra attributes on the root; a `class` merges, and the component's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -119,12 +124,13 @@ function refreshControl(
  * past the line refreshes: with rAPId's runtime through `rapid.swap` /
  * `rapid.refresh` on the target, holding a spinner until the reply lands
  * (`rapid:swapped` / `rapid:error`, or a 15 s timeout), then the content
- * settles back. Without the runtime a cancelable `pullrefresh:refresh`
+ * settles back. Without the runtime a cancelable `pull-refresh:refresh`
  * event (`detail: { target, done(ok?) }`) asks the page to do it.
  *
  * The gesture is a shortcut: the Refresh button does the same for the
  * keyboard and screen readers, and "Refreshing…" / "Updated" are
- * announced politely. Without JS the button is a link to `action` and the
+ * announced politely (a failure at once, and its words stay for two
+ * seconds); the button shows it is busy meanwhile. Without JS the button is a link to `action` and the
  * browser's own refresh does the rest. pull-refresh.js documents the
  * gesture rules.
  */
@@ -176,7 +182,7 @@ export function PullRefresh(props: PullRefreshProps): Html {
         size: 18,
       })}</span><span class="pull-refresh__spinner spinner"></span><span class="pull-refresh__text" data-pull-refresh-text>${l
         .pull}</span></div><div ${classAttrs("pull-refresh__content", { id: contentId })}>${props
-        .content}</div></div><span class="sr-only" role="status" data-pull-refresh-status></span></div>
+        .content}</div></div></div>
   `;
 }
 
@@ -185,12 +191,13 @@ export type PullRefreshButtonProps = {
   for: string;
   /** A link for the no-JS page (usually the same `action`). Without it the button shows only with JS. */
   href?: string;
-  /** @default "ghost" */
+  /** The button's look. @default "ghost" */
   variant?: ButtonVariant;
-  /** @default "sm" */
+  /** The button's size. @default "sm" */
   size?: ButtonSize;
   /** Built-in text; only `button` is used here. */
   labels?: Partial<PullRefreshLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

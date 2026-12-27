@@ -4,6 +4,7 @@ import { Figure } from "../../../components/figure/figure.ts";
 import { Ratio, type RatioValue } from "../../../components/ratio/ratio.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+import { picture } from "../pictures.ts";
 
 const ratios: RatioValue[] = ["16x9", "4x3", "1x1", "21x9", "3x4", "9x16"];
 
@@ -35,7 +36,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             ratio: "4x3",
             content: html`
               <img
-                src="https://picsum.photos/seed/ratio/800/600"
+                src="${picture("ratio", 800, 600)}"
                 width="800"
                 height="600"
                 alt="A placeholder photograph"

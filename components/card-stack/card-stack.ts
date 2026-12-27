@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Button } from "../button/button.ts";
 import { CsrfField } from "../form/form.ts";
 
@@ -10,9 +10,9 @@ export type CardStackLabels = {
   keep: string;
   /** The skip button and the stamp shown while it is dragged left. @default "Skip" */
   skip: string;
-  /** Announced after a keep; `{label}` is the card's label. @default "Kept {label}" */
+  /** Announced after a keep; `{label}` is the card's label. @default "Kept {label}." */
   kept: string;
-  /** Announced after a skip. @default "Skipped {label}" */
+  /** Announced after a skip. @default "Skipped {label}." */
   skipped: string;
   /** The deck's place; `{n}` and `{total}` are numbers. @default "Card {n} of {total}" */
   position: string;
@@ -26,8 +26,8 @@ export type CardStackLabels = {
 export const CARD_STACK_LABELS: CardStackLabels = {
   keep: "Keep",
   skip: "Skip",
-  kept: "Kept {label}",
-  skipped: "Skipped {label}",
+  kept: "Kept {label}.",
+  skipped: "Skipped {label}.",
   position: "Card {n} of {total}",
   done: "All done",
   hint: "Right arrow keeps, left arrow skips.",
@@ -39,15 +39,18 @@ export type CardStackChoice = "keep" | "skip";
 export type CardStackCard = {
   /** Posted as `card` with the choice; also the card's id suffix (`<stack id>-card-<id>`). */
   id: string;
+  /** The card's body. */
   content: Html;
   /** Plain text the announcements name the card by. @default the card's first heading, else "Card n" */
   label?: string;
 };
 
 export type CardStackProps = {
+  /** The root's id, and the base of the deck's inner ids (`<id>-label`, `<id>-result`, `<id>-card-<card id>`). */
   id: string;
   /** Visible name of the deck: "Review expiring links". */
   label: string;
+  /** The cards in deck order, the first on top; without any the deck shows as done. */
   cards: CardStackCard[];
   /**
    * Where each card's choice posts: every card holds a small POST form with
@@ -56,7 +59,7 @@ export type CardStackProps = {
    * `data-action`, so with the runtime a swipe or a button posts in place;
    * without it the page posts and the server answers with the deck minus
    * that card (PRG). Without an action the buttons are plain buttons and
-   * the page answers the `cardstack:choose` event.
+   * the page answers the `card-stack:choose` event.
    */
   action?: string;
   /**
@@ -66,13 +69,18 @@ export type CardStackProps = {
   target?: string;
   /** How the reply replaces the target (`data-swap`). */
   swap?: "outer" | "append" | "prepend";
+  /**
+   * With `action`: the CSRF token each card's form posts as a hidden field, for
+   * a post without the runtime's header.
+   */
   csrfToken?: string;
-  /** @default "_csrf" */
+  /** The name of the hidden field that carries `csrfToken`. @default "_csrf" */
   csrfField?: string;
   /** Shown with "All done" once every card is decided: a "Start over" link, a summary. */
   reset?: Html;
   /** Built-in text; see `CardStackLabels`. */
   labels?: Partial<CardStackLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -87,7 +95,7 @@ export type CardStackProps = {
  * own small POST form (never a form inside a form — so a `CardStack`
  * must not sit inside another form). With JS a swipe clicks the matching
  * submit button, so the post is the same whichever way the choice was
- * made; a cancelable `cardstack:choose` event (`detail: { card, choice,
+ * made; a cancelable `card-stack:choose` event (`detail: { card, choice,
  * element }`) comes first, and cancelling it keeps the card.
  */
 export function CardStack(props: CardStackProps): Html {
@@ -149,7 +157,7 @@ export function CardStack(props: CardStackProps): Html {
           .skip}</span><div class="card-stack__body">${card.content}</div>${choices(card)}</li>
     `
   );
-  const position = total ? l.position.replace("{n}", "1").replace("{total}", String(total)) : l.done;
+  const position = total ? fillLabel(l.position, { n: 1, total }) : l.done;
   return html`
     <section
       ${classAttrs(
@@ -162,7 +170,7 @@ export function CardStack(props: CardStackProps): Html {
           { hidden: total ? "" : undefined, "data-card-stack-done": "" },
         )}><p class="card-stack__done-text">${l.done}</p>${props.reset ??
         ""}</div></div><p class="sr-only" id="${id}-hint">${l
-        .hint}</p><p class="sr-only" role="status" data-card-stack-status></p>${props.action &&
+        .hint}</p>${props.action &&
           props.target === undefined
         ? html`<div class="card-stack__result" id="${id}-result" aria-live="polite"></div>`
         : ""}</section>

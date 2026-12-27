@@ -328,7 +328,9 @@
   object-fit: cover;
 }
 
-@media (min-width: 768px) {
+/* Not on paper: the stage shows one picture, so there each step keeps
+   its own. */
+@media screen and (min-width: 768px) {
   .scroll-steps {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-10);

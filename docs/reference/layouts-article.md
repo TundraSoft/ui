@@ -20,18 +20,18 @@ A reading column with an optional aside.
 
 ### `ArticleLayoutProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `header` | `Html` |  |  |
-| `subheader` | `Html` |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
-| `content` | `Html` | yes |  |
-| `aside` | `Html` |  | Table of contents, related posts, author card… |
-| `asideSide` | `"start" | "end"` |  |  |
-| `footer` | `Html` |  |  |
-| `measure` | `"reading" | "wide"` |  | `reading` (default) caps at --layout-measure; `wide` at --layout-max-width. |
-| `stickyHeader` | `boolean` |  |  |
-| `contentId` | `string` |  |  |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `header` | `Html` |  |  | The header across the top of the frame; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. |
+| `subheader` | `Html` |  |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
+| `content` | `Html` | yes |  | The page itself, inside an `<article>` in the reading column. |
+| `aside` | `Html` |  |  | Table of contents, related posts, author card… |
+| `asideSide` | `"start" \| "end"` |  | `"end"` | Which side of the column the aside sits on from 992px (`"end"` is the right, or the left in a right-to-left page); below that it is under the content. |
+| `footer` | `Html` |  |  | Under the content, in the frame's `<footer>`. Without it there is no footer. |
+| `measure` | `"reading" \| "wide"` |  |  | `reading` (default) caps at --layout-measure; `wide` at --layout-max-width. |
+| `stickyHeader` | `boolean` |  | `true` | `false` lets the header scroll away with the page. |
+| `contentId` | `string` |  | `"main-content"` | The id of the `<main>` content region, for skip links and swaps. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -55,12 +55,12 @@ ArticleLayout({
 ```html
 <div class="layout layout--article layout--has-aside">
   <header class="layout__header">
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Site">
       <div class="navbar__brand">Acme</div>
-      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">
+      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu">
         <span class="navbar__toggle-icon" aria-hidden="true">
-          <svg width="20" height="20" width="2" …>…</svg>
-          <svg width="20" height="20" width="2" …>…</svg>
+          <svg width="20" height="20" …>…</svg>
+          <svg width="20" height="20" …>…</svg>
         </span>
       </button>
       <div class="navbar__nav" id="navbar-nav">

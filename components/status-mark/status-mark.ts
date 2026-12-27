@@ -4,7 +4,11 @@ import { cx } from "../../shared/classnames.ts";
 import { inline } from "../../shared/inline.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
-/** What the mark says: done, failed or a warning (a tick, a cross, an exclamation mark). */
+/**
+ * What the mark says: done, failed or a warning (a tick, a cross, an
+ * exclamation mark). A result is one of these three, so the kit's other
+ * tones have no glyph here.
+ */
 export type StatusMarkTone = "success" | "danger" | "warning";
 
 /** How big the mark is drawn: 1.5rem, 3rem or 4.5rem across. */
@@ -12,11 +16,11 @@ export type StatusMarkSize = "sm" | "md" | "lg";
 
 /** The words a `StatusMark` says of its own: its accessible name per tone. */
 export type StatusMarkLabels = {
-  /** @default "Done" */
+  /** The mark's accessible name when `tone` is `success`. @default "Done" */
   success: string;
-  /** @default "Failed" */
+  /** The mark's accessible name when `tone` is `danger`. @default "Failed" */
   danger: string;
-  /** @default "Warning" */
+  /** The mark's accessible name when `tone` is `warning`. @default "Warning" */
   warning: string;
 };
 
@@ -28,8 +32,9 @@ export const STATUS_MARK_LABELS: StatusMarkLabels = {
 };
 
 export type StatusMarkProps = {
+  /** The result it shows, which picks the glyph and its colour (see {@link StatusMarkTone}). */
   tone: StatusMarkTone;
-  /** @default "md" */
+  /** How big the mark is, see {@link StatusMarkSize}. @default "md" */
   size?: StatusMarkSize;
   /** A line under the mark ("Payment sent"). */
   caption?: string | Html;
@@ -42,6 +47,7 @@ export type StatusMarkProps = {
   ariaLabel?: string;
   /** Built-in text, any subset replaced (see {@link StatusMarkLabels}). */
   labels?: Partial<StatusMarkLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -57,7 +63,7 @@ const GLYPHS: Record<StatusMarkTone, string[]> = {
  * failure, an exclamation mark for a warning. With the script it draws
  * itself when it first comes into view — and so whenever a swap brings
  * one in (the reply to a payment, an import, a check) — ring first, then
- * the glyph, then a small settle; `uiMarks.draw(el)` replays it. Without
+ * the glyph, then a small settle; `uiStatusMark.draw(el)` replays it. Without
  * the script, under reduced motion and in print it is simply drawn.
  * The tone is in the glyph's shape as well as its colour, so forced
  * colours (one colour) still tell them apart.

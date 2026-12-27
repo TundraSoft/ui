@@ -1,19 +1,21 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import { Menu, type MenuItem } from "../menu/menu.ts";
+import { Menu, type MenuItem, type MenuLabels } from "../menu/menu.ts";
 
 /** One top-level menu of the bar: a button and the panel it opens. */
 export type MenubarItem = {
+  /** The text of the menu's button. */
   label: string | Html;
   /**
    * The panel's entries, in the kit's shared item model (links, buttons
    * with `attrs`, POSTs, `danger`, `disabled`, choices, separators,
    * `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`.
    */
-  items: MenuItem[];
+  children: MenuItem[];
+  /** Marks the button `aria-disabled`: its panel does not open and the arrow keys pass it over. */
   disabled?: boolean;
-  /** Attributes on the button. */
+  /** Attributes on the button; its own win, `class` merges. An `id` here replaces `<id>-button-<index>`. */
   attrs?: Attrs;
 };
 
@@ -31,13 +33,17 @@ export type MenubarProps = {
   id: string;
   /** Accessible name of the bar. @default `labels.name` ("Application") */
   ariaLabel?: string;
+  /** The bar's menus, in order. */
   items: MenubarItem[];
   /** `view.csrfToken`, for items that `post`. */
   csrfToken?: string;
   /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
   csrfField?: string;
+  /** Built-in text of the panels' `Menu`s; see `MenuLabels`. */
+  menuLabels?: Partial<MenuLabels>;
   /** Built-in text; see `MenubarLabels`. */
   labels?: Partial<MenubarLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -59,28 +65,31 @@ export function Menubar(props: MenubarProps): Html {
   }>${
     props.items.map((item, i) => {
       const panelId = `${props.id}-menu-${i}`;
+      const buttonId = String(item.attrs?.id ?? `${props.id}-button-${i}`);
       return html`
         <div
           class="menubar__item"><button type="button"${classAttrs(
             "menubar__button",
-            item.attrs,
+            mergeAttrs(item.attrs, {
+              id: buttonId,
+              role: "menuitem",
+              "aria-haspopup": "menu",
+              "aria-expanded": "false",
+              "aria-controls": panelId,
+              "aria-disabled": item.disabled ? "true" : undefined,
+              tabindex: i === 0 ? "0" : "-1",
+              "data-menubar-button": "",
+            }),
             item.disabled && "menubar__button--disabled",
-          )}${renderAttrs({
-            role: "menuitem",
-            "aria-haspopup": "menu",
-            "aria-expanded": "false",
-            "aria-controls": panelId,
-            "aria-disabled": item.disabled ? "true" : undefined,
-            tabindex: i === 0 ? "0" : "-1",
-            "data-menubar-button": "",
-          })}>${item
-            .label}</button><div class="menubar__panel" id="${panelId}" role="menu" data-menubar-panel data-noscript-open hidden>${Menu(
+          )}>${item
+            .label}</button><div class="menubar__panel" id="${panelId}" role="menu" aria-labelledby="${buttonId}" data-menubar-panel data-noscript-open hidden>${Menu(
               {
-                items: item.items,
+                items: item.children,
                 id: `${panelId}-list`,
                 menu: true,
                 csrfToken: props.csrfToken,
                 csrfField: props.csrfField,
+                labels: props.menuLabels,
               },
             )}</div></div>
       `;

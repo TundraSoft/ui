@@ -23,7 +23,8 @@ focus on the first / last item; in the panel ↑ ↓ walk the items, Home /
 End jump, a letter jumps to the next item starting with it (or goes to
 the search box), → / ← open and close a submenu, Escape closes with
 focus back on the trigger, and the panel closes once focus moves out of
-the dropdown.
+the dropdown. `dropdown:open` and `dropdown:close` (`detail.trigger`)
+bubble from its root.
 
 ## Types
 
@@ -31,36 +32,36 @@ the dropdown.
 
 The words a `Dropdown` prints of its own.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `search` | `string` | yes | Accessible name of the search box. @default "Search items" |
-| `searchPlaceholder` | `string` | yes | Placeholder of the search box. @default "Search…" |
-| `empty` | `string` | yes | Shown when nothing matches the search. @default "No matches." |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `search` | `string` | yes | `"Search items"` | Accessible name of the search box. |
+| `searchPlaceholder` | `string` | yes | `"Search…"` | Placeholder of the search box. |
+| `empty` | `string` | yes | `"No matches."` | Shown when nothing matches the search. |
 
 ### `DropdownProps`
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `trigger` | `string | Html` | yes |  |
-| `content` | `Html` |  | The panel's content: any markup. Give `items` instead for a menu of actions. |
-| `items` | `MenuItem[]` |  | The panel as a menu (`role="menu"`) of the kit's shared item model — links, buttons with `attrs`, POSTs (`post`, with `csrfToken`), `danger` and `disabled` items, choices (`type: "checkbox" \| "radio"`), separators and `shortcut` hints (see `MenuItem`). Wins over `content`. |
-| `menuLabel` | `string` |  | Accessible name of the `items` menu. @default the trigger's text, when it is a string |
-| `csrfToken` | `string` |  | `view.csrfToken`, for `items` that `post`. |
-| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
-| `size` | `ButtonSize` |  | Size of a plain-text trigger (`btn--sm` / `btn--lg`). @default "md" |
-| `align` | `"start" | "end"` |  |  |
-| `triggerClass` | `string` |  | Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to make it the caret half of a split button inside a `ButtonGroup`. |
-| `searchable` | `boolean` |  | A search box above the content that filters its items as you type — the `<li>`s of a `Menu` (a parent stays while any child matches) or any `[data-dropdown-item]`. dropdown.js hides the box when the panel holds nothing to filter (a notifications panel, a form). It belongs to no form and is unnamed, so it never submits. @default true |
-| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link DropdownLabels}). |
-| `triggerAttrs` | `Attrs` |  | Extra attributes on the trigger button (an `aria-label` for an icon trigger, a `data-*` hook). The trigger's own `data-toggle`, `aria-expanded` and `aria-controls` cannot be replaced; `class` merges. |
-| `panelAttrs` | `Attrs` |  | Extra attributes on the panel (a `role` and `aria-label`, a `data-*` hook); `class` merges. |
-| `focusFirst` | `boolean` |  | Opened from the keyboard (Enter or Space), move focus to the panel's first item even when a search box could take it. ↓ / ↑ on the trigger always open the panel with focus on the first / last item. @default false |
-| `attrs` | `Attrs` |  |  |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes |  | The root's id; the panel, menu and search box take theirs from it (`<id>-panel`, `<id>-menu`, `<id>-search`). |
+| `trigger` | `string \| Html` | yes |  | What the trigger button holds: a string becomes an outline button with a chevron, `Html` is used as it is (style it with `triggerClass`). |
+| `content` | `Html` |  |  | The panel's content: any markup. Give `items` instead for a menu of actions. |
+| `items` | `MenuItem[]` |  |  | The panel as a menu (`role="menu"`) of the kit's shared item model — links, buttons with `attrs`, POSTs (`post`, with `csrfToken`), `danger` and `disabled` items, choices (`type: "checkbox" \| "radio"`), separators and `shortcut` hints (see `MenuItem`). Wins over `content`. |
+| `ariaLabel` | `string` |  | the trigger's text, when it is a string | Accessible name of the `items` menu. |
+| `csrfToken` | `string` |  |  | `view.csrfToken`, for `items` that `post`. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `size` | `ButtonSize` |  | `"md"` | Size of a plain-text trigger (`btn--sm` / `btn--lg`). |
+| `align` | `"start" \| "end"` |  | `"start"` | Which edge of the trigger the panel lines up with; `"end"` is the right, or the left in a right-to-left page. |
+| `triggerClass` | `string` |  |  | Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to make it the caret half of a split button inside a `ButtonGroup`. |
+| `searchable` | `boolean` |  | `true` | A search box above the content that filters its items as you type — the `<li>`s of a `Menu` (a parent stays while any child matches) or any `[data-dropdown-item]`. dropdown.js hides the box when the panel holds nothing to filter (a notifications panel, a form). It belongs to no form and is unnamed, so it never submits. |
+| `labels` | `Partial<DropdownLabels>` |  |  | Built-in text, any subset replaced (see [`DropdownLabels`](#dropdownlabels)). |
+| `triggerAttrs` | `Attrs` |  |  | Extra attributes on the trigger button (an `aria-label` for an icon trigger, a `data-*` hook). The trigger's own `data-toggle`, `aria-expanded` and `aria-controls` cannot be replaced; `class` merges. |
+| `panelAttrs` | `Attrs` |  |  | Extra attributes on the panel (a `role` and `aria-label`, a `data-*` hook); `class` merges. |
+| `focusFirst` | `boolean` |  | `true` for `items` with `searchable: false`, else false | Opened from the keyboard (Enter or Space), move focus to the panel's first item. A search box that is shown takes the focus instead. ↓ / ↑ on the trigger always open the panel with focus on the first / last item. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
 
-- `DROPDOWN_LABELS`: `DropdownLabels` — English defaults of {@link DropdownLabels}.
+- `DROPDOWN_LABELS`: `DropdownLabels` — English defaults of [`DropdownLabels`](#dropdownlabels).
 
 ## Usage
 
@@ -88,11 +89,11 @@ Dropdown({
 <div class="dropdown" id="jump">
   <button type="button" class="dropdown__trigger btn btn--outline" data-toggle="#jump-panel" aria-expanded="false" aria-controls="jump-panel">
     Jump to project
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </button>
   <div class="dropdown__panel" id="jump-panel" data-toggle-panel hidden>
     <div class="dropdown__search">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
       <input type="search" class="dropdown__search-input" id="jump-search" form="jump-search-scope" placeholder="Filter projects…" aria-label="Search items" aria-controls="jump-panel" autocomplete="off" spellcheck="false" data-dropdown-search data-validate-skip>
     </div>
     <div class="dropdown__body">
@@ -154,11 +155,11 @@ Dropdown({
 <div class="dropdown" id="user-menu">
   <button type="button" class="dropdown__trigger btn btn--outline" data-toggle="#user-menu-panel" aria-expanded="false" aria-controls="user-menu-panel">
     Ada
-    <svg width="14" height="14" width="2" …>…</svg>
+    <svg width="14" height="14" …>…</svg>
   </button>
   <div class="dropdown__panel dropdown__panel--end" id="user-menu-panel" data-toggle-panel hidden>
     <div class="dropdown__search">
-      <svg width="14" height="14" width="2" …>…</svg>
+      <svg width="14" height="14" …>…</svg>
       <input type="search" class="dropdown__search-input" id="user-menu-search" form="user-menu-search-scope" placeholder="Search…" aria-label="Search items" aria-controls="user-menu-panel" autocomplete="off" spellcheck="false" data-dropdown-search data-validate-skip>
     </div>
     <div class="dropdown__body">
@@ -193,8 +194,13 @@ Classes defined by `components/dropdown/dropdown.css` — structural, token-driv
 
 ## Behaviour
 
-`components/dropdown/dropdown.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+`components/dropdown/dropdown.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-action`, `data-dropdown-clip`, `data-dropdown-empty`, `data-dropdown-focus-first`, `data-dropdown-item`, `data-dropdown-opened`, `data-dropdown-search`, `data-table`, `data-toggle`.
 
-Events: `html:focus-within`.
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `dropdown:close` |  | `trigger` | on the root when its panel closes, as its exit animation starts |
+| `dropdown:open` |  | `trigger` | on the root when its panel opens |

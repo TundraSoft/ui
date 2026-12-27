@@ -46,14 +46,26 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         )
       ),
       caseOf(
+        "badge — text or a number is drawn as a Badge, markup goes in as it is (#cat-lg-badge)",
+        ListGroup({
+          id: "cat-lg-badge",
+          items: [
+            { label: "Exports", href: "#", badge: "New", badgeTone: "success" },
+            { label: "Alerts", href: "#", badge: 0 },
+            { label: "Reviews", href: "#", badge: Badge({ label: "Due", tone: "warning" }) },
+          ],
+        }),
+      ),
+      caseOf(
         "dismissible — drag or flick a row sideways (the layer behind it fills in, red with “Release to dismiss” past a third), hover it for a ×, or press Delete on it; it flies off and folds away. The last row posts its dismissal (dismissAction) (#cat-lg-dismiss)",
         html`<div data-demo-runtime>${
           ListGroup({
             id: "cat-lg-dismiss",
+            csrfToken: routes.csrfToken,
             dismissible: true,
             items: [
               { label: "Ava commented", text: "“Can we shorten this one?”", icon: Icon("mail", { size: 16 }) },
-              { label: "Build passed", text: "brevily-web · main", href: "#", icon: Icon("check", { size: 16 }) },
+              { label: "Build passed", text: "acme-web · main", href: "#", icon: Icon("check", { size: 16 }) },
               { label: "New sign-in", text: "Chrome on macOS · Pune", icon: Icon("shield", { size: 16 }) },
               {
                 label: "Invoice paid",
@@ -84,7 +96,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           id: "cat-lg-actions",
           items: [
             {
-              label: "brv.ly/spring",
+              label: "lnk.test/spring",
               text: "example.com/campaigns/spring-launch",
               href: "#link-spring",
               icon: "link",
@@ -94,7 +106,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
               }${Button({ label: "Edit", size: "sm", variant: "ghost", iconOnly: true, iconStart: "edit" })}`,
             },
             {
-              label: "brv.ly/docs",
+              label: "lnk.test/docs",
               href: "#link-docs",
               active: true,
               actions: Button({ label: "Copy", size: "sm", variant: "outline" }),

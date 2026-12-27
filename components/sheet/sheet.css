@@ -234,3 +234,20 @@
     border: var(--border-width) solid CanvasText;
   }
 }
+
+/* On a phone the actions wrap to rows of their own, and a label wider than
+   the dialog wraps inside its button instead of being cut off. */
+@media screen and (max-width: 575.98px) {
+  .sheet__footer {
+    flex-wrap: wrap;
+  }
+
+  .sheet__footer .btn:not(.btn--icon) {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--control-height-md);
+    padding-block: var(--space-1);
+    line-height: var(--line-height-tight);
+    white-space: normal;
+  }
+}

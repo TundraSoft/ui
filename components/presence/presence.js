@@ -1,7 +1,7 @@
 /*
  * Presence: `[data-presence]` keeps a stack of avatars current from
  * rAPId's live bridge. The bridge dispatches `rapid:push` on document with
- * `detail: { channel, data }`; a stack whose `data-presence-channel`
+ * `detail: { channel, data }`; a stack whose `data-live-channel`
  * matches reads `data` as one of
  *   { presence: [{ id, name, avatar?, initials? }, …] }   the whole list
  *   { join: { id, name, avatar?, initials? } }            one arrives / is updated
@@ -18,6 +18,8 @@
  * announced politely (`data-label-joined` / `data-label-left`) unless the
  * root carries `data-presence-quiet`. `presence:change`
  * (`detail: { count }`) bubbles from the root after every change.
+ *
+ * @event presence:change { count }: on the group when someone joins or leaves
  */
 (() => {
   const ROOT = "[data-presence]";
@@ -47,12 +49,9 @@
     left: ["data-label-left", "{name} left"],
   };
 
-  /** A label with `{n}` / `{name}` filled in (never as a replacement pattern). */
-  function label(root, name, values) {
-    let text = root.getAttribute(LABELS[name][0]) || LABELS[name][1];
-    for (const key in values) text = text.replace("{" + key + "}", () => String(values[key]));
-    return text;
-  }
+  /** A label with `{n}` / `{name}` filled in. */
+  const label = (root, name, values) =>
+    globalThis.uiFormat.fill(root.getAttribute(LABELS[name][0]) || LABELS[name][1], values);
 
   function maxOf(root) {
     const n = Number(root.getAttribute("data-presence-max"));
@@ -98,13 +97,14 @@
       img.setAttribute("src", user.avatar);
       img.setAttribute("alt", user.name);
       img.hidden = false;
-      letters?.remove();
-      name?.remove();
     } else {
       img?.remove();
-      if (letters) letters.textContent = user.initials;
-      if (name) name.textContent = user.name;
     }
+    // Shown without a picture, and by avatar.js when the picture does not load.
+    const fallback = node.querySelector("[data-avatar-fallback]");
+    if (fallback) fallback.hidden = Boolean(user.avatar);
+    if (letters) letters.textContent = user.initials;
+    if (name) name.textContent = user.name;
     return node;
   }
 
@@ -233,12 +233,12 @@
     const data = detail.data;
     if (!data || typeof data !== "object") return;
     document.querySelectorAll(ROOT).forEach((root) => {
-      if (root.getAttribute("data-presence-channel") === detail.channel) apply(root, data);
+      if (root.getAttribute("data-live-channel") === detail.channel) apply(root, data);
     });
   });
 
   globalThis.uiInit(ROOT, (root) => {
-    globalThis.uiLive.connect(root.getAttribute("data-presence-channel"));
+    globalThis.uiLive.connect(root.getAttribute("data-live-channel"));
     globalThis.uiLive.announcer();
     layout(root);
   });

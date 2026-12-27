@@ -9,7 +9,7 @@ export const usage: Record<string, UsageExample[]> = {
       note: "`storageKey` remembers the dismissal in the browser; change the key for the next announcement.",
       render: () =>
         Banner({
-          variant: "accent",
+          tone: "accent",
           body: "Workspaces are here: one account, every team.",
           action: { label: "See what changed", href: "/changelog/workspaces" },
           dismissible: true,
@@ -20,7 +20,7 @@ export const usage: Record<string, UsageExample[]> = {
       title: "A maintenance notice that stays in view",
       render: () =>
         Banner({
-          variant: "warning",
+          tone: "warning",
           sticky: true,
           body: "Read-only until 03:00 UTC while we move the database.",
           action: { label: "Status page", href: "https://status.acme.com" },

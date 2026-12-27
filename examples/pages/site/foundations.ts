@@ -136,7 +136,7 @@ export function tokensPage(page: SitePage, tokens: Token[]): Html {
   return html`
     ${PageHeader({ title: page.label, subtitle: page.blurb })}
         ${Alert({
-          variant: "info",
+          tone: "info",
           title: "Values are live",
           body:
             "Each value is read from the page as it is painted, so switching the theme, dark mode or density in the header updates it. A theme is nothing more than new values for these properties.",
@@ -266,7 +266,7 @@ export async function typographyPage(page: SitePage, tokens: Token[]): Promise<H
               <li>Nested <em>inline</em> styles stay readable.</li>
             </ul>
             <blockquote>A quote sits on the accent rule.</blockquote>
-            <p>Press ${ShortcutKeys({ keys: "⌘+K" })} to open a palette.</p>
+            <p>Press ${ShortcutKeys({ keys: "mod+K" })} to open a palette.</p>
           `,
         }),
       }),
@@ -452,7 +452,7 @@ export function motionPage(page: SitePage, tokens: Token[], keyframes: string[])
   return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
     ${
     Alert({
-      variant: "neutral",
+      tone: "neutral",
       title: "Reduced motion",
       body:
         "With prefers-reduced-motion: reduce every animation here is off, panels appear at once and scroll effects stay still — spinners keep turning, slowly, because a frozen ring is not a loading state.",
@@ -509,12 +509,12 @@ export function themingPage(page: SitePage): Html {
     html`
       <div class="site-density" data-density="${d}">
         <p class="site-density__label">${label}</p>
-        ${Input({ id: `density-${d}`, placeholder: "Search…", attrs: { "aria-label": `${label} input` } })}
+        ${Input({ id: `density-${d}`, placeholder: "Search…", ariaLabel: `${label} input` })}
         ${Select({
           id: `density-${d}-select`,
           searchable: false,
           options: [{ value: "a", label: "Option A" }, { value: "b", label: "Option B" }],
-          attrs: { "aria-label": `${label} select` },
+          ariaLabel: `${label} select`,
         })}
         <div class="cluster">${Button({ label: "Save" })}${Button({ label: "Cancel", variant: "outline" })}</div>
       </div>

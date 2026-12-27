@@ -74,8 +74,29 @@ for (const p of pages) {
 }
 
 const guides = pages.filter((p) => p.name.startsWith("UI-")).sort((a, b) => a.name.localeCompare(b.name));
-const order = ["UI-Getting-Started", "UI-Components", "UI-Layouts", "UI-Rapid", "UI-Theming", "UI-Charts"];
+const order = [
+  "UI-Getting-Started",
+  "UI-Components",
+  // The components guide's own pages, one per group, listed under it.
+  "UI-Components-Forms",
+  "UI-Components-Data",
+  "UI-Components-Structure",
+  "UI-Components-Navigation",
+  "UI-Components-Actions",
+  "UI-Components-Feedback",
+  "UI-Components-Marketing",
+  "UI-Layouts",
+  "UI-Rapid",
+  "UI-Theming",
+  "UI-Charts",
+  "UI-Recipes",
+  "UI-Upgrading",
+];
 guides.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+for (const p of guides) {
+  if (!order.includes(p.name)) errors.push(`${p.source}: give the guide a place in this script's order`);
+}
+const guideLines = guides.map((p) => `${p.name.startsWith("UI-Components-") ? "  " : ""}- [${p.title}](${p.name})`);
 const refs = pages.filter((p) => p.source.startsWith("docs/reference/")).sort((a, b) => a.name.localeCompare(b.name));
 
 const home = [
@@ -85,7 +106,7 @@ const home = [
   "",
   "## Guides",
   "",
-  ...guides.map((p) => `- [${p.title}](${p.name})`),
+  ...guideLines,
   "",
   "## Reference",
   "",
@@ -101,7 +122,7 @@ await writeTextFile(`${out}/Home.md`, home.join("\n"));
 const sidebar = [
   "**Guides**",
   "",
-  ...guides.map((p) => `- [${p.title}](${p.name})`),
+  ...guideLines,
   "",
   "**Reference**",
   "",

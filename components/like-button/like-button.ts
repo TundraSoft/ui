@@ -31,16 +31,17 @@ export const LIKE_BUTTON_LABELS: LikeButtonLabels = { like: "Like" };
 export type LikeButtonProps = {
   /** Needed for the liquid's clip path to be unique, and for the count to roll across a swap. */
   id: string;
+  /** Whether it starts pressed (`aria-pressed`); with `name` it also sets the value the next post asks for. */
   pressed?: boolean;
   /** A count beside the shape; it rolls up or down with a press. */
   count?: number;
   /** Show `labels.like` as visible text too (otherwise it is the hidden name). */
   showLabel?: boolean;
-  /** @default "liquid" */
+  /** How a press shows (see {@link LikeButtonEffect}). @default "liquid" */
   effect?: LikeButtonEffect;
-  /** @default "heart" */
+  /** The shape the button draws. @default "heart" */
   shape?: LikeButtonShape;
-  /** @default "md" */
+  /** The button's height and the shape's size. @default "md" */
   size?: LikeButtonSize;
   /** Off: dimmed, no hover, a press does nothing (it is a disabled `<button>`). */
   disabled?: boolean;
@@ -53,13 +54,14 @@ export type LikeButtonProps = {
   name?: string;
   /** Built-in text; see `LikeButtonLabels`. */
   labels?: Partial<LikeButtonLabels>;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
 /**
  * A toggle button for "like", "favourite" or "save" (`aria-pressed`).
  * A press flips it at once, plays its effect, nudges the count and fires
- * `like:change` (`detail: { pressed }`). Without the script it is a plain
+ * `like-button:change` (`detail: { pressed }`). Without the script it is a plain
  * button — give it a `name` inside a form and it still works, by a post.
  */
 export function LikeButton(props: LikeButtonProps): Html {

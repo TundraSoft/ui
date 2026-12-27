@@ -13,13 +13,6 @@
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-/* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
-   on a button inside draws none. A browser without :has() keeps :focus-within. */
-.number-input:has(:focus-visible) {
-  @mixin focus-ring 1px;
-  border-color: var(--color-primary);
-}
-
 .number-input--sm {
   height: var(--control-height-sm);
   border-radius: var(--radius-sm);
@@ -36,7 +29,7 @@
   border-color: var(--color-danger);
 }
 
-.number-input:has(> .number-input__field[aria-invalid="true"]) {
+.number-input:has(> .number-input__field[aria-invalid="true"]:where(:not(:disabled))) {
   border-color: var(--color-danger);
 }
 
@@ -138,13 +131,13 @@
 }
 
 .number-input__step:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--ring-offset-inset);
 }
 
 .number-input__step:disabled,
 .number-input__step[aria-disabled="true"] {
   color: var(--color-disabled-text);
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 

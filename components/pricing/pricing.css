@@ -67,6 +67,10 @@
   white-space: nowrap;
 }
 
+[dir="rtl"] .pricing__badge {
+  translate: 50% -50%;
+}
+
 .pricing__head {
   display: flex;
   flex-direction: column;
@@ -346,12 +350,20 @@
    a subgrid over six shared rows (head, price, the yearly line, seats,
    features, action), so the prices start level however the descriptions
    wrap. Rows a plan does not use are empty, and the space between parts is
-   a margin on the part, so an empty row takes none. A browser without
+   a margin on the part, so an empty row takes none. That holds only while
+   the grid the rows belong to has no row gap either, so where the plans
+   wrap, a margin under each plan stands in for it. A browser without
    subgrid keeps the column above (`--pricing-head-min-height` evens the
    heads there). */
 @supports (grid-template-rows: subgrid) {
   @media screen and (min-width: 768px) {
+    .pricing__plans {
+      row-gap: 0;
+      margin-block-end: calc(-1 * var(--space-4));
+    }
+
     .pricing__plan {
+      margin-block-end: var(--space-4);
       display: grid;
       grid-template-rows: subgrid;
       grid-row: span 6;

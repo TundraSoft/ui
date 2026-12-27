@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Button } from "../button/button.ts";
 
 /**
@@ -20,13 +20,13 @@ export type RepeaterLabels = {
   up: string;
   /** A row's move-down button (its accessible name). @default "Move row {n} down" */
   down: string;
-  /** Announced after a removal (repeater.js). @default "Row {n} removed" */
+  /** Announced after a removal (repeater.js). @default "Row {n} removed." */
   removed: string;
-  /** Announced after a move (repeater.js). @default "Row {n} moved to position {to}" */
+  /** Announced after a move (repeater.js). @default "Row {n} moved to position {to}." */
   moved: string;
-  /** Why Remove is unavailable at `min`. @default "No fewer than {min}." */
+  /** Why Remove is unavailable at `min`. @default "Rows needed: {min}." */
   min: string;
-  /** Why Add is unavailable at `max`; shown beside it. @default "No more than {max}." */
+  /** Why Add is unavailable at `max`; shown beside it. @default "Row limit reached: {max}." */
   max: string;
 };
 
@@ -37,14 +37,11 @@ export const REPEATER_LABELS: RepeaterLabels = {
   remove: "Remove row {n}",
   up: "Move row {n} up",
   down: "Move row {n} down",
-  removed: "Row {n} removed",
-  moved: "Row {n} moved to position {to}",
-  min: "No fewer than {min}.",
-  max: "No more than {max}.",
+  removed: "Row {n} removed.",
+  moved: "Row {n} moved to position {to}.",
+  min: "Rows needed: {min}.",
+  max: "Row limit reached: {max}.",
 };
-
-const fill = (pattern: string, values: Record<string, string | number>): string =>
-  pattern.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 
 export type RepeaterProps<T = Record<string, string>> = {
   /** The root's id; the bound notes are `<id>-min` and `<id>-max`. */
@@ -125,12 +122,12 @@ export function RepeaterNumber(index: number | string): Html {
  * Add), removals and moves are announced, and `repeater:change` fires.
  * At `min` and `max` the buttons are `aria-disabled` and described by the
  * reason; they stay focusable so the reason can be reached. `<name>-count`
- * posts the number of rows.
+ * posts the number of rows. A form reset (and a save bar's Discard) puts
+ * back the rows as they were rendered.
  *
- * A cloned row is not initialised by other components' scripts: fields
- * that work by delegation (a plain Input, Textarea, Select, Checkbox,
- * Switch) are fine in a row; one that sets itself up on load (DatePicker
- * and so `Input({ type: "date" })`, TimePicker, Slider) is not.
+ * Any field works in a cloned row, pickers and sliders included: the kit's
+ * scripts set up what arrives in the page. Write every id and name with
+ * the index, as `row` says.
  */
 export function Repeater<T = Record<string, string>>(props: RepeaterProps<T>): Html {
   const labels = resolveLabels(REPEATER_LABELS, props.labels);
@@ -155,7 +152,7 @@ export function Repeater<T = Record<string, string>>(props: RepeaterProps<T>): H
         name: opName,
         value: `${kind}:${index}`,
         formnovalidate: "",
-        "aria-label": fill(labels[kind], { n: typeof index === "number" ? index + 1 : "{n}" }),
+        "aria-label": fillLabel(labels[kind], { n: typeof index === "number" ? index + 1 : "{n}" }),
         "aria-disabled": off ? "true" : undefined,
         "aria-describedby": off ? note : undefined,
         [`data-repeater-${kind}`]: "",
@@ -172,7 +169,7 @@ export function Repeater<T = Record<string, string>>(props: RepeaterProps<T>): H
     const remove = op("remove", "trash", index, real && atMin, `${props.id}-min`);
     return html`
       <div class="repeater__row" role="group" data-repeater-row${renderAttrs({
-        "aria-label": fill(labels.row, { n: real ? index + 1 : "{n}" }),
+        "aria-label": fillLabel(labels.row, { n: real ? index + 1 : "{n}" }),
         "data-repeater-index": String(index),
       })}>
         <div class="repeater__fields" data-repeater-fields>${props.row(index, value)}</div>
@@ -221,10 +218,10 @@ export function Repeater<T = Record<string, string>>(props: RepeaterProps<T>): H
   const maxNote = max === undefined ? "" : html`
     <span class="repeater__note" id="${props.id}-max" data-repeater-note="max" ${renderAttrs({
       hidden: atMax ? undefined : "",
-    })}>${fill(labels.max, { max })}</span>
+    })}>${fillLabel(labels.max, { max })}</span>
   `;
   const minNote = min > 0
-    ? html`<span id="${props.id}-min" data-repeater-note="min" hidden>${fill(labels.min, { min })}</span>`
+    ? html`<span id="${props.id}-min" data-repeater-note="min" hidden>${fillLabel(labels.min, { min })}</span>`
     : "";
 
   return html`<div${
@@ -235,5 +232,5 @@ export function Repeater<T = Record<string, string>>(props: RepeaterProps<T>): H
     Array.from({ length: count }, (_, index) => frame(index, values[index]))
   }</div><template data-repeater-template>${
     frame(placeholder)
-  }</template><div class="repeater__foot">${add}${maxNote}</div>${minNote}<div class="sr-only" role="status" data-repeater-status></div></div>`;
+  }</template><div class="repeater__foot">${add}${maxNote}</div>${minNote}</div>`;
 }

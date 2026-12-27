@@ -11,18 +11,19 @@ import { inline } from "../../shared/inline.ts";
 export type RollingNumberEffect = "roll" | "odometer";
 
 export type RollingNumberProps = {
+  /** The element's id: a swap that brings in a number with the same id rolls from the value shown before. */
   id?: string;
   /** The number. What the markup prints is this, formatted. */
   value: number;
   /**
    * How it is printed, as `Intl.NumberFormat` options (the script formats
-   * new values with the same options, in `<html lang>`). @default grouping, no fraction digits
+   * new values with the same options and locale). @default grouping, no fraction digits
    */
   format?: Intl.NumberFormatOptions;
   /**
-   * The locale it is formatted in, on the server and (as `data-locale`) by
-   * the script. Without it the script follows `<html lang>`, else the
-   * browser's own locale. @default "en"
+   * The locale it is formatted in, on the server and (as `data-locale`,
+   * always written) by the script, so a new value reads like the one it
+   * replaces. @default "en"
    */
   locale?: string;
   /**
@@ -32,8 +33,9 @@ export type RollingNumberProps = {
   channel?: string;
   /** With `channel`: the field of the push's data that holds the number. @default "value" */
   key?: string;
-  /** @default "roll" */
+  /** How a changed number moves; see {@link RollingNumberEffect}. @default "roll" */
   effect?: RollingNumberEffect;
+  /** Extra attributes on the number's `<span>`; a `class` merges, and the component's own attributes win. */
   attrs?: Attrs;
 };
 
@@ -41,7 +43,7 @@ export type RollingNumberProps = {
  * A number whose digits roll to a new value instead of snapping: each
  * changed digit turns over in its own column, up when the number grows,
  * down when it shrinks. It changes when its `data-value` attribute does,
- * when `uiRolling.set(el, n)` is called, when a push arrives on its
+ * when `uiRollingNumber.set(el, n)` is called, when a push arrives on its
  * `channel`, or when a swap replaces it with one of the same `id` (it rolls
  * from the value the old one showed). Screen readers read the plain
  * number; the columns are decoration. Without the script, or under
@@ -51,7 +53,8 @@ export type RollingNumberProps = {
  * tens five steps, the hundreds one).
  */
 export function RollingNumber(props: RollingNumberProps): Html {
-  const text = new Intl.NumberFormat(props.locale ?? "en", props.format ?? { maximumFractionDigits: 0 })
+  const locale = props.locale ?? "en";
+  const text = new Intl.NumberFormat(locale, props.format ?? { maximumFractionDigits: 0 })
     .format(props.value);
   return inline(html`
     <span ${classAttrs(
@@ -61,7 +64,7 @@ export function RollingNumber(props: RollingNumberProps): Html {
         "data-rolling-number": "",
         "data-value": String(props.value),
         "data-format": props.format ? JSON.stringify(props.format) : undefined,
-        "data-locale": props.locale,
+        "data-locale": locale,
         "data-live-channel": props.channel,
         "data-live-key": props.channel ? props.key ?? "value" : undefined,
         "data-rolling-effect": props.effect === "odometer" ? "odometer" : undefined,

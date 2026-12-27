@@ -27,12 +27,15 @@ export type UnlockDemoFormOptions = {
   error?: string;
   /** The submit's words. @default "Unlock" */
   submit?: string;
+  /** `view.csrfToken`, in the app. */
+  csrfToken?: string;
 };
 
 /** The bare form: a LockScreen's content, and the 422 reply of every demo route. */
 export function unlockDemoForm(options: UnlockDemoFormOptions): Html {
   const id = options.id;
   return Form({
+    csrfToken: options.csrfToken,
     attrs: { id, ...unlockFormAttrs({ action: options.action, target: `#${id}`, swap: "outer" }) },
     content: html`${
       FormField({
@@ -68,6 +71,8 @@ export type UnlockDemoFrame = {
   state?: "locked" | "error";
   mark?: Html | false;
   brand?: Html;
+  /** `view.csrfToken`, in the app. */
+  csrfToken?: string;
 };
 
 /** The action of a demo frame's form, carrying the frame so a route can re-render it. */
@@ -89,6 +94,7 @@ export function unlockDemoFrame(frame: UnlockDemoFrame): Html {
     content: unlockDemoCard({
       id: `${frame.id}-form`,
       action,
+      csrfToken: frame.csrfToken,
       error: frame.state === "error" ? UNLOCK_REFUSAL : undefined,
     }),
   });
@@ -107,7 +113,12 @@ export function unlockDemoTemplates(frame: UnlockDemoFrame): Html {
     <template data-demo-fragment="${action}" data-demo-delay="300" data-demo-match="password=offline"
       data-demo-status="503"></template>
     <template data-demo-fragment="${action}" data-demo-delay="300"
-      data-demo-status="422">${unlockDemoForm({ id: `${frame.id}-form`, action, error: UNLOCK_REFUSAL })}</template>
+      data-demo-status="422">${unlockDemoForm({
+        id: `${frame.id}-form`,
+        action,
+        error: UNLOCK_REFUSAL,
+        csrfToken: frame.csrfToken,
+      })}</template>
     <template data-demo-fragment="${action}&reset" data-demo-delay="100">${unlockDemoFrame({
       ...frame,
       state: "locked",

@@ -26,7 +26,7 @@ const MARK = html`
 export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   /** A frame, its "Start again" button and the static page's stand-in replies. */
   const demo = (frame: Omit<UnlockDemoFrame, "action">, extra = html``) => {
-    const f = { ...frame, action: routes.unlock };
+    const f = { ...frame, action: routes.unlock, csrfToken: routes.csrfToken };
     return html`
       <div class="cat-unlock"
         data-demo-runtime>${unlockDemoFrame(f)}<div class="cat-row cat-unlock__tools">${Button({

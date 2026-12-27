@@ -24,7 +24,15 @@ export const DROPDOWN_LABELS: DropdownLabels = {
 };
 
 export type DropdownProps = {
+  /**
+   * The root's id; the panel, menu and search box take theirs from it
+   * (`<id>-panel`, `<id>-menu`, `<id>-search`).
+   */
   id: string;
+  /**
+   * What the trigger button holds: a string becomes an outline button with a
+   * chevron, `Html` is used as it is (style it with `triggerClass`).
+   */
   trigger: string | Html;
   /** The panel's content: any markup. Give `items` instead for a menu of actions. */
   content?: Html;
@@ -36,13 +44,17 @@ export type DropdownProps = {
    */
   items?: MenuItem[];
   /** Accessible name of the `items` menu. @default the trigger's text, when it is a string */
-  menuLabel?: string;
+  ariaLabel?: string;
   /** `view.csrfToken`, for `items` that `post`. */
   csrfToken?: string;
   /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
   csrfField?: string;
   /** Size of a plain-text trigger (`btn--sm` / `btn--lg`). @default "md" */
   size?: ButtonSize;
+  /**
+   * Which edge of the trigger the panel lines up with; `"end"` is the right, or
+   * the left in a right-to-left page. @default "start"
+   */
   align?: "start" | "end";
   /** Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to
    * make it the caret half of a split button inside a `ButtonGroup`. */
@@ -67,10 +79,12 @@ export type DropdownProps = {
   panelAttrs?: Attrs;
   /**
    * Opened from the keyboard (Enter or Space), move focus to the panel's
-   * first item even when a search box could take it. ↓ / ↑ on the trigger
-   * always open the panel with focus on the first / last item. @default false
+   * first item. A search box that is shown takes the focus instead. ↓ / ↑
+   * on the trigger always open the panel with focus on the first / last
+   * item. @default true for `items` with `searchable: false`, else false
    */
   focusFirst?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -84,7 +98,8 @@ export type DropdownProps = {
  * End jump, a letter jumps to the next item starting with it (or goes to
  * the search box), → / ← open and close a submenu, Escape closes with
  * focus back on the trigger, and the panel closes once focus moves out of
- * the dropdown.
+ * the dropdown. `dropdown:open` and `dropdown:close` (`detail.trigger`)
+ * bubble from its root.
  */
 export function Dropdown(props: DropdownProps): Html {
   const l = resolveLabels(DROPDOWN_LABELS, props.labels);
@@ -113,6 +128,7 @@ export function Dropdown(props: DropdownProps): Html {
     "data-toggle": `#${panelId}`,
     "aria-expanded": "false",
     "aria-controls": panelId,
+    "aria-haspopup": props.items ? "menu" : undefined,
     ...extra(props.triggerAttrs, ["type", "data-toggle", "aria-expanded", "aria-controls"]),
   });
   const panelAttrs = renderAttrs({
@@ -120,12 +136,14 @@ export function Dropdown(props: DropdownProps): Html {
     id: panelId,
     ...extra(props.panelAttrs, ["id", "data-toggle-panel", "hidden"]),
   });
-  const focusFirst = props.focusFirst ? raw(" data-dropdown-focus-first") : "";
+  const focusFirst = props.focusFirst ?? (!!props.items && props.searchable === false)
+    ? raw(" data-dropdown-focus-first")
+    : "";
   const button = html`<button${buttonAttrs}>${trigger}</button>`;
   const empty = props.searchable === false
     ? ""
     : html`<p class="dropdown__empty" data-dropdown-empty hidden>${l.empty}</p>`;
-  const menuName = props.menuLabel ?? (typeof props.trigger === "string" ? props.trigger : undefined);
+  const menuName = props.ariaLabel ?? (typeof props.trigger === "string" ? props.trigger : undefined);
   const content = props.items
     ? html`
       <div class="dropdown__body" ${renderAttrs({ role: "menu", "aria-label": menuName })}>${Menu({

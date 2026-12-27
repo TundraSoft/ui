@@ -10,12 +10,7 @@
 }
 
 .rolling-number__text {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  @mixin visually-hidden;
 }
 
 .rolling-number__digits {
@@ -88,6 +83,7 @@
     position: static;
     width: auto;
     height: auto;
-    clip-path: none;
+    margin: 0;
+    clip: auto;
   }
 }

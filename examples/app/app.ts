@@ -16,6 +16,7 @@
  * Run: `deno task app` (Node: `npm run app`, Bun: `bun run bun:app`).
  */
 import { Application } from "@tundralibs/rapid";
+import { csrf } from "@tundralibs/rapid/middlewares";
 import { type Html, html, type RapidFormError, raw, template } from "@tundralibs/rapid/ui";
 import { type CoreAssets, createCoreTemplate } from "../../templates/core.ts";
 import { asRapidLayout, PageCrumbs } from "../../templates/layout.ts";
@@ -110,7 +111,20 @@ export type AppOptions = {
   assets?: CoreAssets;
   /** Silence the application log (tests). */
   quiet?: boolean;
+  /**
+   * rAPId's `secret`: the key that signs the CSRF token, at least 32
+   * characters. `serve.ts` passes `APP_SECRET` from the environment.
+   * @default a random key made at boot, for development only
+   */
+  secret?: string;
 };
+
+/**
+ * DEVELOPMENT ONLY: a key for this process, never written down. Every
+ * restart makes a new one, so a page left open across a restart has its
+ * next post refused once. A deployed app sets `APP_SECRET`.
+ */
+const developmentSecret = (): string => `${crypto.randomUUID()}${crypto.randomUUID()}`;
 
 const dir = (v: string | null): Dir => v === "desc" ? "desc" : "asc";
 const int = (v: string | null, fallback: number): number => {
@@ -186,7 +200,11 @@ const Home = template<{ assets: CoreAssets }>((data) =>
           label: "Show toast",
           attrs: { "data-action": "/fragments/toast", "data-target": "#toast-region", "data-swap": "append" },
         },
-      )}</p></section></div>
+      )} ${Button({
+        label: "Save with a notice",
+        variant: "outline",
+        attrs: { "data-action": "/fragments/notice", "data-target": "#home-notice" },
+      })} <span id="home-notice"></span></p></section></div>
   `, "Home");
 
 const Static = (name: string, body: Html) => template<Record<never, never>>(() => body, name);
@@ -232,9 +250,11 @@ const ordersQuery = (state: OrdersState, sort?: { key: string; dir: Dir }): stri
 };
 /** Where the catalogue's server Kanban board posts its moves. */
 const KANBAN_MOVE = "/fragments/kanban/move";
-const appRoutes = (period: PeriodState): DemoRoutes => {
+/** The catalogue's routes for one request: `csrfToken` is that request's `view.csrfToken`. */
+const appRoutes = (period: PeriodState, csrfToken?: string): DemoRoutes => {
   const range = `&start=${period.start ?? ""}&end=${period.end ?? ""}`;
   return {
+    csrfToken,
     toast: "/fragments/toast",
     reviewers: "/fragments/reviewers",
     commands: "/fragments/commands",
@@ -278,8 +298,8 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     inboxReadAll: (inbox) => `/fragments/inbox/read-all?inbox=${encodeURIComponent(inbox)}`,
   };
 };
-const GroupPage = template<GroupData>((data) => {
-  const routes = appRoutes(data.period);
+const GroupPage = template<GroupData>((data, view) => {
+  const routes = appRoutes(data.period, view.csrfToken);
   if (data.fragment === "projects") return projectsTable(routes, data.projects);
   if (data.fragment === "invoices") return invoicesTable(routes, data.invoices, data.invoiceEdits);
   if (data.fragment === "orders") return ordersTable(routes, data.orders);
@@ -383,12 +403,13 @@ function groupData(group: CatalogueGroup, url: string, isSwap: boolean, invoiceE
 
 /* Forms — the union rAPId's formState() produces, rendered straight. */
 type SignupState = RapidFormError | { state: "clean" } | { state: "added"; values: Record<string, string> };
-const signupForm = (state: SignupState) => {
+const signupForm = (state: SignupState, csrfToken?: string) => {
   const values = state.state === "error" ? state.values : {};
   const fields = state.state === "error" ? state.fields : {};
   return Form({
     id: "signup",
     action: "/forms/signup",
+    csrfToken,
     error: state.state === "error" ? state : undefined,
     attrs: { "data-action": "/forms/signup", "data-target": "#signup", "data-swap": "outer" },
     content: html`${
@@ -468,11 +489,11 @@ const signupForm = (state: SignupState) => {
   });
 };
 const SignupView = template<SignupState>(
-  (state) =>
+  (state, view) =>
     state.state === "added"
       ? html`<div id="signup" class="stack">${
         Alert({
-          variant: "success",
+          tone: "success",
           title: `Welcome, ${state.values.name}!`,
           body: `We sent a confirmation to ${state.values.email}.`,
         })
@@ -480,10 +501,11 @@ const SignupView = template<SignupState>(
         Timeline({
           items: [{ title: "Account created", status: "done" }, { title: "Confirm your email", status: "current" }, {
             title: "Invite your team",
+            status: "pending",
           }],
         })
       }<p>${Button({ label: "Start over", variant: "outline", href: "/forms" })}</p></div>`
-      : signupForm(state),
+      : signupForm(state, view.csrfToken),
   "SignupView",
 );
 const FormsPage = template<SignupState>(
@@ -582,7 +604,7 @@ let toasts = 0;
 const ToastFragment = template<{ n: number }>(
   (d) =>
     Toast({
-      variant: "success",
+      tone: "success",
       body: `Toast #${d.n} from the server`,
       meta: new Date().toLocaleTimeString("en-GB"),
       autoDismissMs: 4000,
@@ -759,8 +781,8 @@ const locks = { count: 0 };
  */
 /* The card that edits in place: the card, its form, or the form again with the name refused. */
 type CardEditData = { mode: "view" | "edit"; name: string; domain: string; error?: string };
-const CardEditFragment = template<CardEditData>((d) => {
-  const routes = appRoutes({});
+const CardEditFragment = template<CardEditData>((d, view) => {
+  const routes = appRoutes({}, view.csrfToken);
   return d.mode === "view"
     ? acmeCard(routes, d.name, d.domain)
     : acmeForm(routes, { name: d.name, domain: d.domain }, d.error);
@@ -773,23 +795,24 @@ type UnlockReply =
   | { kind: "refused"; form: string; action: string }
   | { kind: "frame"; id: string; effect: UnlockEffect; action: string };
 const UnlockFragment = template<UnlockReply>(
-  (d) =>
+  (d, view) =>
     d.kind === "open"
       ? UnlockOpen({ next: d.next })
       : d.kind === "refused"
-      ? unlockDemoForm({ id: d.form, action: d.action, error: UNLOCK_REFUSAL })
-      : unlockDemoFrame({ id: d.id, effect: d.effect, action: "/fragments/unlock" }),
+      ? unlockDemoForm({ id: d.form, action: d.action, error: UNLOCK_REFUSAL, csrfToken: view.csrfToken })
+      : unlockDemoFrame({ id: d.id, effect: d.effect, action: "/fragments/unlock", csrfToken: view.csrfToken }),
   "UnlockFragment",
 );
 const unlockEffects: UnlockEffect[] = ["doors", "vanish", "disintegrate", "fold"];
 
 /** A whole sign-in page in AuthLayout({ sequence }): `/auth/unlock` (test-app.ts drives it). */
 const AuthUnlockPage = template<{ error?: boolean; effect: UnlockEffect; swap?: "open" | "refused" }>(
-  (d) =>
+  (d, view) =>
     d.swap === "open" ? UnlockOpen({ next: "/auth/welcome" }) : d.swap === "refused"
       ? unlockDemoForm({
         id: "auth-unlock-form",
         action: `/auth/unlock?effect=${d.effect}`,
+        csrfToken: view.csrfToken,
         error: UNLOCK_REFUSAL,
         submit: "Sign in",
       })
@@ -799,6 +822,7 @@ const AuthUnlockPage = template<{ error?: boolean; effect: UnlockEffect; swap?: 
         content: unlockDemoCard({
           id: "auth-unlock-form",
           action: `/auth/unlock?effect=${d.effect}`,
+          csrfToken: view.csrfToken,
           error: d.error ? UNLOCK_REFUSAL : undefined,
           submit: "Sign in",
         }),
@@ -864,6 +888,7 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
 
   const app = await Application.initialize({
     name: "ui-example",
+    secret: options.secret ?? developmentSecret(),
     // rAPId refuses every upload until extensions are declared (fail-safe).
     uploads: { allowedExtensions: [".txt", ".png", ".jpg", ".pdf"] },
     server: {
@@ -907,6 +932,14 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     ...(options.quiet ? { logger: { handlers: [] } } : {}),
   });
 
+  // Every POST must carry the token rAPId issued: the runtime echoes its
+  // cookie in a header, and a form carries `view.csrfToken` as a hidden
+  // field for the post without a script. An app that signs people in adds
+  // its session inside: `app.use(csrf(), session())`.
+  // `secure: false` only because this example is served over plain http on
+  // your own machine, where Safari drops a Secure cookie: over https, leave it out.
+  app.use(csrf({ secure: false }));
+
   // The channels the catalogue's LiveFeed and Presence cases subscribe to. Pushes are
   // one-way: `app.publish(channel, data)` (the suite does exactly that) reaches every
   // page that asked for the channel through `rapid.live.connect`.
@@ -941,10 +974,9 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     template: { render: Static("LayoutIndex", layoutIndex(layoutHrefs)), title: "Layouts" },
     layout: false,
   }, () => ({ content: {} }));
-  const samples = layoutSamples(layoutHrefs);
   for (const name of layoutNames) {
     app.get(`/layouts/${name}`, {
-      template: { render: Static(`Layout:${name}`, samples[name]), title: `Layout: ${name}` },
+      template: { render: LayoutSample(name), title: `Layout: ${name}` },
       layout: false,
     }, () => ({ content: {} }));
   }
@@ -1056,6 +1088,11 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   });
   app.get("/fragments/stats", { template: StatsFragment }, () => ({ content: {} }));
   app.get("/fragments/toast", { template: ToastFragment }, () => ({ content: { n: ++toasts } }));
+  // The reply's `notice` shows as a toast (toast.js, `rapid:notice`): no toast markup here.
+  app.get("/fragments/notice", { template: Static("NoticeFragment", html`Saved.`) }, () => ({
+    content: {},
+    notice: { text: "Settings saved", kind: "success" },
+  }));
   app.get("/fragments/profile", { template: ProfileFragment }, () => ({ content: {} }));
   // LoadMore: a swap gets the page's items followed by the next LoadMore (rAPId's
   // outer swap takes the whole fragment); a plain visit — no script — gets the
@@ -1323,6 +1360,8 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   return app;
 }
 
+const LayoutSample = (name: LayoutName) =>
+  template<Record<never, never>>((_d, view) => layoutSamples(layoutHrefs, view.csrfToken)[name], `Layout:${name}`);
 const layoutHrefs = { index: "/layouts", page: (name: LayoutName) => `/layouts/${name}` };
 
 const formatSize = (bytes: number): string =>
@@ -1348,24 +1387,27 @@ const InboxReadFragment = template<{ inbox: string; id: string }>(
   "InboxReadFragment",
 );
 const InboxReadAllFragment = template<{ inbox: string }>((d) => inboxReadRows(d.inbox), "InboxReadAllFragment");
-const gridRoutes = appRoutes({ start: "2026-09-14", end: "2026-09-22" });
+const gridRoutes = (csrfToken?: string) => appRoutes({ start: "2026-09-14", end: "2026-09-22" }, csrfToken);
 const KanbanFragment = template<{ columns: KanbanColumnData[] }>(
-  (d) => Kanban(serverBoard({ kanbanMove: KANBAN_MOVE }, d.columns)),
+  (d, view) => Kanban(serverBoard({ kanbanMove: KANBAN_MOVE, csrfToken: view.csrfToken }, d.columns)),
   "KanbanFragment",
 );
-const GridCellFragment = template<{ id: string; names: Record<string, string>; error?: string }>((d) => {
-  const props = gridEditProps(gridRoutes, d.names);
+const GridCellFragment = template<{ id: string; names: Record<string, string>; error?: string }>((d, view) => {
+  const props = gridEditProps(gridRoutes(view.csrfToken), d.names);
   const row = props.rows.find((r) => r.id === d.id) ?? gridLinks.find((r) => r.id === d.id)!;
   return DataTableCellEditor(props, "name", row, d.error ? { error: d.error, value: "" } : {});
 }, "GridCellFragment");
 const GridRowFragment = template<{ key: string; bump: number; log: boolean }>(
-  (d) => (d.log ? gridLogFragment(gridRoutes, d.key) : gridRowFragment(gridRoutes, d.key, d.bump)),
+  (d, view) => {
+    const routes = gridRoutes(view.csrfToken);
+    return d.log ? gridLogFragment(routes, d.key) : gridRowFragment(routes, d.key, d.bump);
+  },
   "GridRowFragment",
 );
 
 const CheckHandleFragment = template<{ message: string }>((d) => html`${d.message}`, "CheckHandleFragment");
 const InviteFragment = template<{ email: string; phone: string; website: string }>(
-  (d) => inviteForm(appRoutes({ start: "2026-09-14", end: "2026-09-22" }), d),
+  (d, view) => inviteForm(appRoutes({ start: "2026-09-14", end: "2026-09-22" }, view.csrfToken), d),
   "InviteFragment",
 );
 

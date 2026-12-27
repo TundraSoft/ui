@@ -10,11 +10,11 @@ Import: `import { … } from "@tundralibs/ui/version"`
 
 One distributable file and where to load it from.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `file` | `string` | yes | File name under dist/. |
-| `url` | `string` | yes | Pinned jsDelivr URL for this exact version. |
-| `integrity` | `string` | yes | Subresource-integrity hash of the file (sha384). |
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` | yes |  | File name under dist/. |
+| `url` | `string` | yes |  | Pinned jsDelivr URL for this exact version. |
+| `integrity` | `string` | yes |  | Subresource-integrity hash of the file (sha384). |
 
 ## Constants
 
@@ -23,4 +23,4 @@ One distributable file and where to load it from.
 - `UI_CSS`: `UiAsset`
 - `UI_JS`: `UiAsset`
 - `UI_ICONS`: `UiAsset` — The icon set as an SVG sprite (`<use href="…/icons.svg#icon-<name>">`, same-origin only).
-- `UI_ASSETS`: `typeOperator` — Every distributable, in load order.
+- `UI_ASSETS`: `readonly UiAsset[]` — Every distributable, in load order.

@@ -1,41 +1,52 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
-import { DatePicker, type DatePickerLabels, type DatePickerWeekStart } from "../datepicker/datepicker.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { pad } from "../../shared/pad.ts";
+import {
+  DatePicker,
+  type DatePickerFormat,
+  type DatePickerLabels,
+  type DatePickerWeekStart,
+} from "../datepicker/datepicker.ts";
 import type { InputSize } from "../input/input.ts";
 import { TimePicker, type TimePickerLabels, type TimePickerMessages } from "../timepicker/timepicker.ts";
 
 /** A one-click value: `value` is an ISO instant (`2026-10-01T09:00:00Z`). See `dateTimePresets()`. */
-export type DateTimePreset = { label: string; value: string };
+export type DateTimePreset = {
+  /** The text of the preset's button. */
+  label: string;
+  /** The instant the button sets (ISO, read as UTC without a zone designator); one that does not parse leaves the preset out. */
+  value: string;
+};
 
 export type DateTimePickerMessages = TimePickerMessages;
 
 /** The words a `DateTimePicker` prints of its own (its date and time halves have theirs). */
 export type DateTimePickerLabels = {
-  /** The Clear button's text (`clearable`). @default "Clear" */
+  /** Accessible name of the × that empties both halves (`clearable`). @default "Clear date and time" */
   clear: string;
   /** Accessible name of the group of preset buttons. @default "Presets" */
   presets: string;
   /** The zone chip while the parts are UTC and `zone` names nothing else. @default "UTC" */
   utc: string;
-  /** Reported for a time without a date, or `required` and no date. @default "Pick a date." */
+  /** Reported for a time without a date, or `required` and no date, unless `requiredMessage` words it. @default "Enter a date." */
   dateRequired: string;
-  /** Reported for a date without a time, when the time picker has no `messages.required` of its own. @default "Enter a time." */
+  /** Reported for a date without a time, unless `timeLabels.required` words it. @default "Enter a time." */
   timeRequired: string;
 };
 
 /** English defaults of {@link DateTimePickerLabels}. */
 export const DATE_TIME_PICKER_LABELS: DateTimePickerLabels = {
-  clear: "Clear",
+  clear: "Clear date and time",
   presets: "Presets",
   utc: "UTC",
-  dateRequired: "Pick a date.",
+  dateRequired: "Enter a date.",
   timeRequired: "Enter a time.",
 };
 
 export type DateTimePickerProps = {
-  /** Required: the date part is `<id>-date`, the time part `<id>-time` (its hours segment — point a label there). */
+  /** Required: the date part is `<id>-date`, the time part `<id>-time` (its hours part — point a label there). */
   id: string;
   /**
    * The hidden input that posts the value as one ISO UTC instant
@@ -64,44 +75,53 @@ export type DateTimePickerProps = {
   presets?: DateTimePreset[];
   /** Today's date for the calendar (ISO `yyyy-mm-dd`); defaults to the clock. */
   today?: string;
+  /** Both the date and the time must be entered. */
   required?: boolean;
+  /**
+   * This field's wording while it is empty, shown for a missing date. A
+   * date without a time keeps its own words, `labels.timeRequired`.
+   * @default `labels.dateRequired`
+   */
+  requiredMessage?: string;
+  /** Disables both halves and the preset buttons; nothing is posted. */
   disabled?: boolean;
+  /** The value shows and posts but cannot be changed; no presets, no clear button. */
+  readonly?: boolean;
   /** Paint the error state (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
   /** Id(s) of the text that describes the field (a `FormField`'s help or error): both halves take it as `aria-describedby`. */
   describedBy?: string;
-  /**
-   * Id of the visible label that names the field (FormField passes it as
-   * `labelId`): the no-script date and time fields take it as
-   * `aria-labelledby`.
-   */
-  labelId?: string;
+  /** Id of the visible label that names the field (a FormField passes it): both halves are named by it. */
+  labelledBy?: string;
+  /** Accessible name for both halves when nothing visible names the field; wins over `labelledBy`. */
+  ariaLabel?: string;
   /** Which edge the floating panels align to. */
   align?: "start" | "end";
   /** Both halves' height and type, as `Input({ size })`. @default "md" */
   size?: InputSize;
   /** A 12-hour clock in the time half (see `TimePicker({ hour12 })`); the value stays ISO. @default false */
   hour12?: boolean;
+  /** How the typed date is written (see `DatePicker({ format })`). @default `dateLabels.format`, "dd/mm/yyyy" */
+  format?: DatePickerFormat;
   /** The first day of the calendar's week (see `DatePicker({ weekStart })`). @default "monday" */
   weekStart?: DatePickerWeekStart;
   /**
-   * A Clear button beside the fields that empties both halves (an
-   * optional moment: an expiry, a schedule). Shown only with JS, and only
-   * while there is something to clear.
+   * A × in the date half that empties both halves (an optional moment: an
+   * expiry, a schedule). Shown only with JS, and only while there is
+   * something to clear. @default false
    */
   clearable?: boolean;
   /** Built-in text, any subset replaced (see {@link DateTimePickerLabels}). */
   labels?: Partial<DateTimePickerLabels>;
-  /** The date part's own text (its trigger, the calendar's buttons, month and weekday names): see `DatePickerLabels`. */
+  /** The date part's own text (its parts, what it reports, the calendar's buttons, month and weekday names): see `DatePickerLabels`. */
   dateLabels?: Partial<DatePickerLabels>;
-  /** The time part's own text (segment names, the slot list, its validation wording): see `TimePickerLabels`. */
+  /** The time part's own text (the names of its parts, the slot list, its validation wording): see `TimePickerLabels`. */
   timeLabels?: Partial<TimePickerLabels>;
+  /** Messages for the other rules (`incomplete`, `min`, `max`). */
   messages?: DateTimePickerMessages;
   /** Extra attributes for the root (a caller's `class` is merged). */
   attrs?: Attrs;
 };
-
-const pad = (n: number) => String(n).padStart(2, "0");
 
 /** An ISO string as a Date; a value with no zone designator is UTC. */
 function instant(value?: string): Date | undefined {
@@ -170,7 +190,7 @@ export function dateTimePresets(now: Date, options: DateTimePresetOptions = {}):
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59));
   const l = resolveLabels(DATE_TIME_PRESET_LABELS, options.labels);
   return [
-    { label: l.tomorrow.replace("{time}", () => time), value: toUtcIso(tomorrow) },
+    { label: fillLabel(l.tomorrow, { time }), value: toUtcIso(tomorrow) },
     { label: l.week, value: toUtcIso(week) },
     { label: l.monthEnd, value: toUtcIso(monthEnd) },
   ];
@@ -181,8 +201,9 @@ export function dateTimePresets(now: Date, options: DateTimePresetOptions = {}):
  * `DatePicker` (client mode) beside a `TimePicker`, a zone chip, and
  * optional one-click presets. datetimepicker.js joins the parts into the
  * `name` input on every change, moves the time bounds when the date is
- * the first or last allowed day, reports a missing half through the time
- * picker's validity, and — with `local` — shows and edits the value in
+ * the first or last allowed day, reports a missing date on the date and a
+ * missing time on the time, fires `datetimepicker:change`
+ * (`detail.value`) for a change a person made, and — with `local` — shows and edits the value in
  * the viewer's zone. The server must check the bounds too.
  */
 export function DateTimePicker(props: DateTimePickerProps): Html {
@@ -190,9 +211,8 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
   const lo = utcParts(props.min);
   const hi = utcParts(props.max);
   const date = parts?.date;
-  const msg = props.messages ?? {};
   const l = resolveLabels(DATE_TIME_PICKER_LABELS, props.labels);
-  const presets = (props.presets ?? []).flatMap((p) => {
+  const presets = (props.readonly ? [] : props.presets ?? []).flatMap((p) => {
     const value = normal(p.value);
     return value ? [{ label: p.label, value }] : [];
   });
@@ -206,7 +226,10 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
     "data-datetimepicker-min": normal(props.min),
     "data-datetimepicker-max": normal(props.max),
     "data-datetimepicker-required": props.required ? "" : undefined,
-    ...labelAttrs({ dateRequired: l.dateRequired, timeRequired: l.timeRequired }),
+    "data-msg-required": props.requiredMessage,
+    ...labelAttrs({ dateRequired: l.dateRequired }),
+    // Leaving the control, not one of its halves, is its blur.
+    "data-validate-group": "",
   });
 
   return html`
@@ -222,17 +245,23 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
       )}><div class="datetimepicker__fields">${DatePicker({
         id: `${props.id}-date`,
         name: `${props.name}-date`,
-        start: date,
+        value: date,
         min: lo?.date,
         max: hi?.date,
         today: props.today,
         align: props.align,
         disabled: props.disabled,
+        invalid: props.invalid,
         size: props.size,
+        format: props.format,
         weekStart: props.weekStart,
+        required: props.required,
         describedBy: props.describedBy,
-        labelId: props.labelId,
-        labels: props.dateLabels,
+        labelledBy: props.labelledBy,
+        ariaLabel: props.ariaLabel,
+        readonly: props.readonly,
+        clearable: props.clearable,
+        labels: { clear: l.clear, ...props.dateLabels },
       })}${TimePicker({
         id: `${props.id}-time`,
         name: `${props.name}-time`,
@@ -244,29 +273,23 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         disabled: props.disabled,
         invalid: props.invalid,
         describedBy: props.describedBy,
-        labelId: props.labelId,
+        labelledBy: props.labelledBy,
+        ariaLabel: props.ariaLabel,
+        readonly: props.readonly,
         zone: props.zone ?? l.utc,
         align: props.align,
         size: props.size,
         hour12: props.hour12,
-        messages: msg,
+        messages: props.messages,
         // One wording for "no time": this picker's, unless the time part is given its own.
         labels: { required: l.timeRequired, ...props.timeLabels },
-      })}${props.clearable
-        ? html`
-          <button type="button" class="btn btn--ghost btn--sm datetimepicker__clear js-only" data-datetime-clear
-            ${renderAttrs({
-              hidden: parts || props.disabled ? undefined : "",
-              disabled: props.disabled ? "" : undefined,
-            })}>${l.clear}</button>
-        `
-        : ""}</div><input type="hidden" name="${props.name}" value="${normal(
-          props.value,
-        ) ?? ""}" data-datetime-value disabled>${presets.length
+      })}</div><input type="hidden" name="${props.name}" value="${normal(
+        props.value,
+      ) ?? ""}" data-datetime-value disabled>${presets.length
         ? html`<div class="datetimepicker__presets js-only" role="group" aria-label="${l.presets}">${
           presets.map((p) =>
             html`
-              <button type="button" class="datetimepicker__preset" ${renderAttrs({
+              <button type="button" class="datepicker__preset datetimepicker__preset" ${renderAttrs({
                 "data-datetime-preset": p.value,
                 disabled: props.disabled ? "" : undefined,
               })}>${p.label}</button>

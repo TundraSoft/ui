@@ -15,6 +15,9 @@
  *     are filled in, sizes worded by `el` as above. The validator (and a
  *     plain form's own check) then reports it and the submit waits; the
  *     server checks again.
+ *   uiFiles.drop(input, index)
+ *     Takes one picked file out of the input and says so with the events a
+ *     pick fires (`input`, `change`).
  */
 (() => {
   const fill = (text, values) => globalThis.uiFormat.fill(text, values);
@@ -56,13 +59,21 @@
       });
     }
     if (maxFiles > 0 && files.length > maxFiles) {
-      return say("data-msg-max-files", "Choose at most {max} files.", { max: String(maxFiles) });
+      return say("data-msg-max-files", "Too many files. The limit is {max}.", { max: String(maxFiles) });
     }
     return "";
   }
 
+  function drop(input, index) {
+    const kept = new DataTransfer();
+    Array.from(input.files).forEach((file, i) => i !== index && kept.items.add(file));
+    input.files = kept.files;
+    for (const type of ["input", "change"]) input.dispatchEvent(new Event(type, { bubbles: true }));
+  }
+
   globalThis.uiFiles = {
     size,
+    drop,
     check: (input, el, trim) => input.setCustomValidity(problem(input, el, trim)),
   };
 })();

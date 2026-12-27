@@ -1,25 +1,26 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
-import { Badge, type BadgeTone } from "../badge/badge.ts";
+import { Icon, iconOf } from "../../shared/icons.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { IconSlot } from "../../shared/vocabulary.ts";
+import { badgeOf, type BadgeTone } from "../badge/badge.ts";
 
 /** One column of a mega panel: an optional heading over a list of links. */
 export type NavbarMegaColumn = {
   /** The heading above the column's links. */
   title?: string;
-  /** The column's links. `description` and `icon` apply; a link's own `items` / `mega` do not (one level). */
+  /** The column's links. `description` and `icon` apply; a link's own `children` / `mega` do not (one level). */
   items: NavbarLink[];
 };
 
 /**
  * A link of the bar. Plain (`href` + `label`), or a parent that opens a
- * panel: `items` for a dropdown of links, `mega` for a wide panel.
+ * panel: `children` for a dropdown of links, `mega` for a wide panel.
  */
 export type NavbarLink = {
   /**
-   * Where the link goes. Optional only on a parent (`items` / `mega`):
+   * Where the link goes. Optional only on a parent (`children` / `mega`):
    * without it the parent is a button that opens the panel; with it the
    * parent stays a link (to the section's index page) and a small
    * disclosure button beside it opens the panel.
@@ -34,8 +35,8 @@ export type NavbarLink = {
   active?: boolean;
   /** Inside a panel: a line of text under the label. */
   description?: string;
-  /** An icon before the label — on a top-level link as well as inside a panel. */
-  icon?: Html;
+  /** An icon before the label, by name or as markup — on a top-level link as well as inside a panel. */
+  icon?: IconSlot;
   /**
    * A top-level link's count or short status after the label ("Inbox 3"):
    * a string or number is drawn as a `Badge` in `badgeTone`; `Html`
@@ -45,10 +46,10 @@ export type NavbarLink = {
   /** Variant of a string/number `badge`. @default "neutral" */
   badgeTone?: BadgeTone;
   /** A dropdown of links under this one (each takes `description` and `icon`). */
-  items?: NavbarLink[];
+  children?: NavbarLink[];
   /**
    * A wide panel spanning the navbar instead of a dropdown: titled columns
-   * of links, or markup of your own. Wins over `items`. With
+   * of links, or markup of your own. Wins over `children`. With
    * `overflow: "more"`, markup of your own cannot be copied into the More
    * panel: such a link folds there as one link to its `href`, and one
    * without an `href` never folds.
@@ -65,8 +66,16 @@ export type NavbarLink = {
 
 /** The built-in text of a `Navbar`. */
 export type NavbarLabels = {
-  /** Accessible name of the phone-menu toggle. */
+  /** The `<nav>`'s accessible name when `ariaLabel` gives none; distinct from a Sidebar's "Main". @default "Site" */
+  nav: string;
+  /**
+   * Accessible name of the phone-menu toggle. Not "Open navigation": that
+   * is the sidebar drawer's button, and a page can show both.
+   * @default "Open menu"
+   */
   toggle: string;
+  /** Its name while the menu is open. @default "Close menu" */
+  close: string;
   /** Accessible name of the disclosure button beside a parent that is also a link; `{label}` is the link's label. */
   submenu: string;
   /**
@@ -81,7 +90,9 @@ export type NavbarLabels = {
 
 /** English defaults of {@link NavbarLabels}. */
 export const NAVBAR_LABELS: NavbarLabels = {
-  toggle: "Toggle navigation",
+  nav: "Site",
+  toggle: "Open menu",
+  close: "Close menu",
   submenu: "{label} submenu",
   current: "current section",
   more: "More",
@@ -110,6 +121,8 @@ export type NavbarProps = {
    * @default "navbar" (for the derived ids only)
    */
   id?: string;
+  /** The `<nav>`'s accessible name. @default `labels.nav` ("Site") */
+  ariaLabel?: string;
   /** The site's name or logo, at the start of the bar. */
   brand?: string | Html;
   /** The bar's links; below 768px they fold into the menu behind the toggle. */
@@ -125,7 +138,7 @@ export type NavbarProps = {
    */
   menuActions?: Html;
   /**
-   * Panels (`items` / `mega`) also open when a mouse rests on their link
+   * Panels (`children` / `mega`) also open when a mouse rests on their link
    * and close shortly after it leaves. Never the only way: a click, a tap
    * and the keyboard work the same with or without it.
    */
@@ -169,16 +182,11 @@ const megaColumns = (link: NavbarLink): NavbarMegaColumn[] => Array.isArray(link
 
 /** A top-level link's face: the label, with its icon and badge when it has them. */
 function face(link: NavbarLink): Html | string {
-  if (!link.icon && (link.badge === undefined || link.badge === "")) return link.label;
-  const badge = link.badge === undefined || link.badge === ""
-    ? ""
-    : html`<span class="navbar__link-badge">${
-      typeof link.badge === "string" || typeof link.badge === "number"
-        ? Badge({ label: String(link.badge), tone: link.badgeTone ?? "neutral" })
-        : link.badge
-    }</span>`;
+  const content = badgeOf(link.badge, link.badgeTone);
+  if (!link.icon && !content) return link.label;
+  const badge = content && html`<span class="navbar__link-badge">${content}</span>`;
   return html`
-    ${link.icon && html`<span class="navbar__link-icon" aria-hidden="true">${link.icon}</span>`}<span
+    ${link.icon && html`<span class="navbar__link-icon" aria-hidden="true">${iconOf(link.icon, 16)}</span>`}<span
       class="navbar__link-text">${link.label}</span>${badge}
   `;
 }
@@ -187,15 +195,15 @@ function face(link: NavbarLink): Html | string {
 const opaqueMega = (link: NavbarLink): boolean =>
   link.mega !== undefined && !Array.isArray(link.mega) && panelKind(link) === "mega";
 
-/** Which panel a link opens, if any. An empty `mega` / `items` opens none. */
+/** Which panel a link opens, if any. An empty `mega` / `children` opens none. */
 function panelKind(link: NavbarLink): "mega" | "dropdown" | undefined {
   if (link.mega !== undefined && (!Array.isArray(link.mega) || link.mega.length > 0)) return "mega";
-  return link.items && link.items.length > 0 ? "dropdown" : undefined;
+  return link.children && link.children.length > 0 ? "dropdown" : undefined;
 }
 
 /** A link is the current section when it, or any link in its panel, is `active`. */
 const isCurrent = (link: NavbarLink): boolean =>
-  Boolean(link.active) || Boolean(link.items?.some((item) => item.active)) ||
+  Boolean(link.active) || Boolean(link.children?.some((item) => item.active)) ||
   megaColumns(link).some((column) => column.items.some((item) => item.active));
 
 /** One link inside a panel. */
@@ -206,7 +214,7 @@ function subLink(link: NavbarLink, itemAttrs?: Attrs): Html {
         "navbar__sublink",
         mergeAttrs(link.attrs, { href: link.href, "aria-current": link.active ? "page" : undefined }),
         link.active && "navbar__sublink--active",
-      )}>${link.icon && html`<span class="navbar__sublink-icon">${link.icon}</span>`}<span
+      )}>${link.icon && html`<span class="navbar__sublink-icon">${iconOf(link.icon, 16)}</span>`}<span
         class="navbar__sublink-text"><span class="navbar__sublink-label">${link.label}</span>${link.description &&
           html`<span class="navbar__sublink-description">${link.description}</span>`}</span></a></li>
   `;
@@ -278,7 +286,7 @@ function parentItem(
         active,
       )
     }>${face(link)}</a><button type="button" class="navbar__disclosure js-only"${
-      renderAttrs({ ...disclosure, "aria-label": labels.submenu.replace("{label}", () => link.label) })
+      renderAttrs({ ...disclosure, "aria-label": fillLabel(labels.submenu, { label: link.label }) })
     }>${chevron}</button>`;
   return html`
     <div class="${cx("navbar__item", kind === "mega" && "navbar__item--mega")}"
@@ -289,13 +297,13 @@ function parentItem(
         kind === "mega" && "navbar__panel--mega",
       )}" id="${panelId}" data-navbar-panel data-noscript-open hidden>${kind === "mega"
         ? megaBody(link, panelId)
-        : subList(link.items ?? [])}</div></div>
+        : subList(link.children ?? [])}</div></div>
   `;
 }
 
 /**
  * The top bar: brand, links, actions, and a menu the links collapse into
- * below 768px. A link with `items` opens a dropdown of links, one with
+ * below 768px. A link with `children` opens a dropdown of links, one with
  * `mega` a panel as wide as the bar (navbar.js: click, Escape, focus and
  * outside-press handling, optional `hover`); in the phone menu both are
  * collapsible sections in flow. A link `active` inside a panel marks its
@@ -349,6 +357,8 @@ export function Navbar(props: NavbarProps): Html {
       "navbar",
       mergeAttrs(props.attrs, {
         id: props.id,
+        "aria-label": props.ariaLabel ??
+          (props.attrs?.["aria-label"] || props.attrs?.["aria-labelledby"] ? undefined : labels.nav),
         "data-navbar": hasPanels ? "" : undefined,
         "data-navbar-hover": hasPanels && props.hover ? "" : undefined,
         "data-navbar-scroll": props.scroll,
@@ -362,7 +372,9 @@ export function Navbar(props: NavbarProps): Html {
     )}>${props.brand &&
       html`<div class="navbar__brand">${props.brand}</div>`}${hasMenu && (props.toggle === false ? bareNav : html`
         <button type="button" class="navbar__toggle js-only" data-toggle="#${navId}" data-toggle-class
-          aria-expanded="false" aria-controls="${navId}" aria-label="${labels.toggle}">${toggleGlyph()}</button><div
+          aria-expanded="false" aria-controls="${navId}" aria-label="${labels.toggle}" ${renderAttrs(
+            labelAttrs({ open: labels.toggle, close: labels.close }),
+          )}>${toggleGlyph()}</button><div
           class="navbar__nav" id="${navId}">${navInner}</div>
       `)}<div class="navbar__spacer"></div>${props.actions &&
       html`<div class="navbar__actions">${props.actions}</div>`}</nav>
@@ -395,7 +407,7 @@ function moreItem(links: NavbarLink[], panelId: string, labels: NavbarLabels): H
       return link.href === undefined ? "" : subLink({ href: link.href, label: link.label, active: link.active }, own);
     }
     const titleId = `${panelId}-group-${index}`;
-    const children = kind === "mega" ? megaColumns(link).flatMap((column) => column.items) : link.items ?? [];
+    const children = kind === "mega" ? megaColumns(link).flatMap((column) => column.items) : link.children ?? [];
     const list = link.href === undefined
       ? children
       : [{ href: link.href, label: link.label, active: link.active }, ...children];

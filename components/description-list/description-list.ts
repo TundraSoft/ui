@@ -22,10 +22,11 @@ export type DescriptionItem = {
 };
 
 export type DescriptionListProps = {
+  /** The term and description pairs, in order. */
   items: DescriptionItem[];
-  /** @default "stacked" */
+  /** How each term sits with its value; see {@link DescriptionListLayout}. @default "stacked" */
   layout?: DescriptionListLayout;
-  /** @default "md" */
+  /** The size of the values and the space between pairs. @default "md" */
   size?: DescriptionListSize;
   /** A rule between pairs. */
   divided?: boolean;

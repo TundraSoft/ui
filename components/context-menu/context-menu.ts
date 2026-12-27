@@ -19,6 +19,7 @@ export type ContextMenuProps = {
   csrfField?: string;
   /** Accessible name of the menu. */
   ariaLabel?: string;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -29,7 +30,9 @@ export type ContextMenuProps = {
  * the pointer, flips to stay on screen, walks its items with the arrow
  * keys, Home / End and type-ahead (→ / ← for a submenu), and closes on a pick, Escape, an outside click, a scroll or a
  * resize — focus returns to the element it opened on. Rendered hidden;
- * without the script the browser's own context menu stays.
+ * without the script the browser's own context menu stays. `context-menu:open`
+ * and `context-menu:close` (`detail.trigger`: the element it opened on) bubble
+ * from it.
  */
 export function ContextMenu(props: ContextMenuProps): Html {
   return html`<div${

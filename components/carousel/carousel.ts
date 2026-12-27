@@ -2,7 +2,8 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { PauseButton } from "../../shared/pause.ts";
 
 /** Slides per view from 768px up (always one on a phone); `auto` keeps each slide's own width. */
 export type CarouselPerView = "1" | "2" | "3" | "auto";
@@ -35,6 +36,8 @@ export type CarouselLabels = {
   carousel: string;
   /** What each slide is called (`aria-roledescription`). @default "slide" */
   slide: string;
+  /** Accessible name of the row that scrolls, inside the region. @default "Slides" */
+  track: string;
   /** Accessible name of the previous button. @default "Previous slide" */
   prev: string;
   /** Accessible name of the next button. @default "Next slide" */
@@ -43,22 +46,20 @@ export type CarouselLabels = {
   goTo: string;
   /** Accessible name of a slide, and what is announced when the slide changes: `{n}` its number, `{total}` how many there are. @default "{n} of {total}" */
   position: string;
-  /** Accessible name of the autoplay control while the slides rotate. @default "Stop the slides" */
-  stop: string;
-  /** Accessible name of the autoplay control once stopped. @default "Start the slides" */
-  start: string;
+  /** Accessible name of the autoplay's pause button; `aria-pressed` says whether it is paused. @default "Pause the slides" */
+  pause: string;
 };
 
 /** English defaults of {@link CarouselLabels}. */
 export const CAROUSEL_LABELS: CarouselLabels = {
   carousel: "carousel",
   slide: "slide",
+  track: "Slides",
   prev: "Previous slide",
   next: "Next slide",
   goTo: "Go to slide {n}",
   position: "{n} of {total}",
-  stop: "Stop the slides",
-  start: "Start the slides",
+  pause: "Pause the slides",
 };
 
 export type CarouselProps = {
@@ -68,18 +69,24 @@ export type CarouselProps = {
   ariaLabel: string;
   /** Built-in text, any subset replaced (see {@link CarouselLabels}). */
   labels?: Partial<CarouselLabels>;
+  /** The slides, one per entry, each named by its position for screen readers. */
   items: Html[];
-  /** @default "1" */
+  /**
+   * How many slides show at once from 768px (one on a phone); `"auto"` keeps
+   * each slide's own width. The `depth` and `coverflow` effects size the
+   * slides themselves and ignore it.
+   * @default "1"
+   */
   perView?: CarouselPerView;
-  /** @default "md" */
+  /** The space between slides. @default "md" */
   gap?: CarouselGap;
   /** Next from the last slide goes back to the first. */
   loop?: boolean;
   /**
    * Advance every this many ms; pauses while hovered, focused or off
-   * screen. A stop / start button leads the bar (WCAG 2.2.2): once
-   * pressed the slides stay put until it is pressed again, whatever the
-   * pointer does. Never under reduced motion.
+   * screen. A pause button leads the bar (WCAG 2.2.2), the same one a
+   * LogoCloud marquee has: once pressed the slides stay put until it is
+   * pressed again, whatever the pointer does. Never under reduced motion.
    */
   autoplay?: number;
   /**
@@ -138,6 +145,7 @@ export type CarouselProps = {
    * band's ends. @default 0.8
    */
   hold?: number;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
@@ -145,8 +153,9 @@ export type CarouselProps = {
  * A row of slides that snaps as it scrolls — cards, screenshots, quotes.
  * The track is a plain scroll container (`scroll-snap-type: x
  * mandatory`), so it scrolls by hand with no script and on any touch
- * screen; carousel.js adds the buttons, the dots, the keys and the
- * autoplay. Buttons and dots are hidden without it.
+ * screen; carousel.js adds the buttons, the dots, the keys (Left/Right,
+ * Home/End) and the autoplay, and announces each change. Buttons and dots
+ * are hidden without it, and while every slide fits.
  */
 export function Carousel(props: CarouselProps): Html {
   const l = resolveLabels(CAROUSEL_LABELS, props.labels);
@@ -160,7 +169,7 @@ export function Carousel(props: CarouselProps): Html {
     "data-carousel-hold": props.scroll === "page" && props.hold !== undefined ? String(props.hold) : undefined,
     "aria-roledescription": l.carousel,
     "aria-label": props.ariaLabel,
-    ...labelAttrs({ position: l.position, stop: l.stop, start: l.start }),
+    ...labelAttrs({ position: l.position }),
   });
   const cls = cx(
     "carousel",
@@ -193,39 +202,26 @@ export function Carousel(props: CarouselProps): Html {
     html`
       <div class="carousel__dots" data-carousel-dots>${props.items.map((_, i) =>
         html`
-          <button type="button" class="carousel__dot" data-carousel-to="${String(i)}" aria-label="${l.goTo.replace(
-            "{n}",
-            String(i + 1),
-          )}"
+          <button type="button" class="carousel__dot" data-carousel-to="${String(i)}" aria-label="${fillLabel(l.goTo, {
+            n: i + 1,
+          })}"
             ${renderAttrs({ "aria-current": i === 0 ? "true" : undefined })}></button>
         `
       )}</div>
     `;
-  // The stop / start control of an autoplaying carousel; carousel.js
-  // swaps its name and icon.
-  const rotate = props.autoplay
-    ? html`
-      <button type="button" class="btn btn--ghost btn--icon btn--sm carousel__rotate" data-carousel-rotate
-        aria-label="${l
-          .stop}"><span class="carousel__rotate-icon carousel__rotate-icon--stop" aria-hidden="true">${Icon("pause", {
-            size: 16,
-          })}</span><span class="carousel__rotate-icon carousel__rotate-icon--start" aria-hidden="true">${Icon("play", {
-            size: 16,
-          })}</span></button>
-    `
-    : "";
-  // Where a slide change is announced (politely, never while the slides
-  // rotate by themselves): the track scrolls, which no live region hears.
-  const status = html`<div class="sr-only" data-carousel-status aria-live="polite" aria-atomic="true"></div>`;
-  const track = html`<div class="carousel__track" data-carousel-track tabindex="0">${
-    props.items.map((item, i) =>
-      html`
-        <div class="carousel__slide" role="group" aria-roledescription="${l.slide}" aria-label="${l.position
-          .replace("{n}", String(i + 1)).replace("{total}", String(props.items.length))}"
-          data-carousel-slide>${item}</div>
-      `
-    )
-  }</div>`;
+  const rotate = props.autoplay ? PauseButton({ label: l.pause, class: "carousel__rotate" }) : "";
+  const track =
+    html`<div class="carousel__track" data-carousel-track role="group" aria-label="${l.track}" tabindex="0">${
+      props.items.map((item, i) =>
+        html`
+          <div class="carousel__slide" role="group" aria-roledescription="${l.slide}" aria-label="${fillLabel(
+            l.position,
+            { n: i + 1, total: props.items.length },
+          )}"
+            data-carousel-slide>${item}</div>
+        `
+      )
+    }</div>`;
   // Side buttons sit in a frame around the track, so they centre on the
   // slides, not on slides + bar; a pinned carousel's frame and bar share
   // the sticky `.carousel__pin`.
@@ -236,8 +232,8 @@ export function Carousel(props: CarouselProps): Html {
   return props.scroll === "page"
     ? html`
       <section${classAttrs(cls, attrs)}>
-        <div class="carousel__pin" data-carousel-pin>${frame}${bar}</div>${status}
+        <div class="carousel__pin" data-carousel-pin>${frame}${bar}</div>
         </section>
     `
-    : html`<section${classAttrs(cls, attrs)}>${frame}${bar}${status}</section>`;
+    : html`<section${classAttrs(cls, attrs)}>${frame}${bar}</section>`;
 }

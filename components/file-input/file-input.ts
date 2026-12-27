@@ -1,7 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
-import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { nameAttrs } from "../form-field/form-field.ts";
 
 export type FileInputSize = "sm" | "md" | "lg";
 
@@ -66,12 +67,15 @@ export type FileInputProps = {
   multiple?: boolean;
   /** Open the camera on a phone: `"user"` (front) or `"environment"` (back). */
   capture?: "user" | "environment";
+  /** Disables the input, the clear button and the remove box; nothing is posted. */
   disabled?: boolean;
   /** A file must be chosen, unless `value` says the server already holds one. */
   required?: boolean;
+  /** Shown when `required` fails. @default `labels.required`, else the browser's text */
+  requiredMessage?: string;
   /** Reported invalid by the server: a danger frame and `aria-invalid`. */
   invalid?: boolean;
-  /** @default "md" */
+  /** The field's height, `--control-height-<size>`. @default "md" */
   size?: FileInputSize;
   /**
    * Show the picked image. The picture is an object URL (revoked when it
@@ -90,8 +94,10 @@ export type FileInputProps = {
   value?: { name: string; url?: string };
   /** The largest file accepted, in bytes. Checked in the page after a pick; the server checks again. */
   maxSize?: number;
-  /** The accessible name when no `<label for>` names the field. */
+  /** The accessible name when nothing visible names the field; wins over `labelledBy`. */
   ariaLabel?: string;
+  /** Id of the visible label that names the field (a FormField passes it) → `aria-labelledby`. */
+  labelledBy?: string;
   /** Ids for the input's `aria-describedby` (a FormField's hint or error). */
   describedBy?: string;
   /** Built-in text, the validation messages included; any subset replaced (see {@link FileInputLabels}). */
@@ -126,11 +132,11 @@ export function FileInput(props: FileInputProps): Html {
     // A stored file already answers "required"; the script asks again once it is removed.
     required: props.required && !stored ? "" : undefined,
     "data-file-required": props.required && stored ? "" : undefined,
-    "aria-label": props.ariaLabel,
+    ...nameAttrs(props),
     "aria-describedby": props.describedBy,
     "aria-invalid": props.invalid ? "true" : undefined,
     "data-max-size": props.maxSize === undefined ? undefined : String(props.maxSize),
-    "data-msg-required": labels.required || undefined,
+    "data-msg-required": props.requiredMessage ?? (labels.required || undefined),
     "data-msg-max-size": labels.tooLarge,
     "data-msg-accept": labels.wrongType,
   };
@@ -171,7 +177,7 @@ export function FileInput(props: FileInputProps): Html {
         ${state}>${Icon("x", { size: 15 })}</button>
     `;
   const off = renderAttrs({ disabled: props.disabled ? "" : undefined });
-  const flagText = stored ? labels.removeCurrent.replace("{name}", () => stored.name) : "";
+  const flagText = stored ? fillLabel(labels.removeCurrent, { name: stored.name }) : "";
   const flag = stored
     ? html`<label class="file-input__flag"><input type="checkbox" name="${props.name}-remove" value="1"
       data-file-remove data-validate-skip${off}><span>${flagText}</span></label>`

@@ -6,6 +6,7 @@ export type ToolbarProps = {
   start?: Html;
   /** Controls pushed to the end (a primary action, a date range). */
   end?: Html;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 

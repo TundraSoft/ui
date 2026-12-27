@@ -154,6 +154,17 @@ async function waitForSwaps(page: Page, n: number, label: string) {
     `home: expected 2 server toasts, got ${JSON.stringify(toasts)}`,
   );
   ok(await stillSamePage(page), "home: toast click caused a full navigation");
+  // A reply's `notice` (rapid:notice) shows as a toast the page's region draws.
+  await click(page, '[data-action="/fragments/notice"]');
+  await waitForSwaps(page, before + 3, "home notice");
+  const noticed = await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("#toast-region > .toast--success")].some((t) =>
+        t.textContent?.includes("Settings saved")
+      ) && document.querySelector("#home-notice")?.textContent?.trim() === "Saved.",
+    { timeout: 3000 },
+  ).then(() => true, () => false);
+  ok(noticed, "home: a reply's notice did not show as a success toast");
   await page.screenshot({ path: `${outDir}/home.png`, fullPage: true });
   await page.close();
 }
@@ -256,7 +267,7 @@ for (const name of layoutNames) {
 
   // Back button re-fetches the previous region state (no DOM cache).
   await page.goBack({ waitUntil: "networkidle0" }).catch(() => {});
-  await pause(400);
+  await waitForSwaps(page, 3, "data projects back");
   const back = await page.evaluate(() =>
     document.querySelector("#projects .pagination [aria-current=page]")?.textContent?.trim()
   );
@@ -336,6 +347,9 @@ for (const name of layoutNames) {
   // scroll-into-view can leave it above the viewport; a DOM click on the
   // submit button still submits the form with it as the submitter.
   await page.$eval('#invoices [data-bulk-bar] button[value="delete"]', (b) => (b as HTMLButtonElement).click());
+  // A destructive bulk button asks first.
+  await page.waitForSelector("dialog[data-confirm-dialog][open]");
+  await page.$eval("[data-confirm-ok]", (b) => (b as HTMLButtonElement).click());
   await waitForSwaps(page, 3, "data invoices bulk delete");
   const rowsLeft = await page.$$eval("#invoices tbody tr", (rows) => rows.map((r) => r.getAttribute("data-row-key")));
   ok(rowsLeft.length === 6 && !rowsLeft.includes("INV-2046"), `data: bulk delete did not remove the row (${rowsLeft})`);
@@ -344,10 +358,12 @@ for (const name of layoutNames) {
 
   // Without the runtime the same post is Post/Redirect/Get back to the page.
   const prg = await page.evaluate(async () => {
+    // The table's own hidden field, as a form post without a script sends it.
+    const token = document.querySelector<HTMLInputElement>('#invoices-bulk input[name="_csrf"]')?.value ?? "";
     const res = await fetch("/components/data/invoices?sort=client&dir=asc", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "selected=INV-2044&op=delete",
+      body: new URLSearchParams({ _csrf: token, selected: "INV-2044", op: "delete" }),
       redirect: "manual",
     });
     return { type: res.type, status: res.status };
@@ -376,9 +392,18 @@ for (const name of layoutNames) {
     const el = document.querySelector("#inv-row-INV-2048-strip") as HTMLElement;
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { open: !el.hidden, visible: !!hit && el.contains(hit), items: el.querySelectorAll("a").length };
+    // Three links and the delete, which posts (a form of its own) and asks first.
+    return {
+      open: !el.hidden,
+      visible: !!hit && el.contains(hit),
+      items: el.querySelectorAll("a").length,
+      posts: el.querySelectorAll("form[method=post] button[data-confirm]").length,
+    };
   });
-  ok(kebab.open && kebab.visible && kebab.items === 4, `data: invoices row action strip (${JSON.stringify(kebab)})`);
+  ok(
+    kebab.open && kebab.visible && kebab.items === 3 && kebab.posts === 1,
+    `data: invoices row action strip (${JSON.stringify(kebab)})`,
+  );
   await page.close();
 }
 
@@ -584,7 +609,7 @@ for (const name of layoutNames) {
   await link.body?.cancel();
   const opened = (await (await fetch(`${base}/components/data?oopen=SO-1042`)).text()).replace(/\s+/g, " ");
   ok(
-    /<tr class="data-table__detail" id="orders-detail-SO-1042"[^>]*data-open/.test(opened) &&
+    /<tr class="data-table__detail is-open" id="orders-detail-SO-1042"/.test(opened) &&
       opened.includes('data-order-detail="SO-1042"') && !opened.includes('data-order-detail="SO-1041"'),
     "orders: the page a no-script detail link lands on does not show that detail",
   );
@@ -902,7 +927,11 @@ for (const name of layoutNames) {
   await retype(page, "#palette input", "csv");
   await waitForSwaps(page, 1, "navigation page command");
   await pause(200);
-  const cmds = await page.$$eval("#palette-list [role=option]", (els) => els.map((e) => e.textContent?.trim() ?? ""));
+  // The "No matches." note is an option too (a listbox may hold nothing else); it is rendered hidden while rows match.
+  const cmds = await page.$$eval(
+    "#palette-list [role=option]:not([hidden])",
+    (els) => els.map((e) => e.textContent?.trim() ?? ""),
+  );
   ok(
     cmds.length === 1 && cmds[0].includes("CSV"),
     `navigation page: command list not server-filtered for "csv": ${JSON.stringify(cmds)}`,
@@ -976,7 +1005,10 @@ for (
   });
   await page.$eval("[data-consent-open]", (el) => (el as HTMLElement).click());
   await page.$eval("#cat-consent-banner [data-consent-reject]", (el) => (el as HTMLElement).click());
-  const left = await page.evaluate(() => document.cookie.split("; ").sort().join(" "));
+  // The app's own csrf cookie is not a tracker's: it stays, and is left out here.
+  const left = await page.evaluate(() =>
+    document.cookie.split("; ").filter((c) => !c.startsWith("csrf=")).sort().join(" ")
+  );
   ok(left === "keep=5", `consent: Reject left these cookies: ${left}`);
   await page.$eval("[data-consent-open]", (el) => (el as HTMLElement).click());
   await page.$eval("#cat-consent-banner [data-consent-accept]", (el) => (el as HTMLElement).click());
@@ -1053,8 +1085,12 @@ for (
     }));
   let l = await locked();
   ok(l.modal && l.focus === "cat-lockidle-form-password", `lock screen: Lock now did not lock (${JSON.stringify(l)})`);
-  await pause(300);
-  const told = Number(await (await fetch(`${base}/fragments/lock`)).text());
+  const locks = async () => Number(await (await fetch(`${base}/fragments/lock`)).text());
+  let told = await locks();
+  for (let i = 0; i < 50 && told === before; i++) {
+    await pause(100);
+    told = await locks();
+  }
   ok(told === before + 1, `lock screen: the server was not told about the lock (${before} → ${told})`);
   const n = await swaps(lp);
   await lp.type("#cat-lockidle-form-password", "wrong");
@@ -1736,7 +1772,11 @@ for (
     const refused = await page.evaluate(async () => {
       const res = await fetch("/fragments/grid-cell?id=spring", {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", "rapid-swap": "1" },
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "rapid-swap": "1",
+          "x-csrf-token": document.cookie.match(/(?:^|; )csrf=([^;]*)/)?.[1] ?? "",
+        },
         body: "name=",
       });
       return await res.text();
@@ -1849,6 +1889,155 @@ for (
     `combobox create: the route's ComboboxCreated becomes a token with its lead chip (${JSON.stringify(made)})`,
   );
   await page.close();
+}
+
+/* ---------------------------------- CSRF: every post carries rAPId's token */
+{
+  /** What a visitor's browser holds: the csrf cookie, and a page's text. */
+  const visit = async (path: string) => {
+    const res = await fetch(`${base}${path}`);
+    const cookie = res.headers.getSetCookie().find((c) => c.startsWith("csrf="))?.split(";")[0] ?? "";
+    return { cookie, text: await res.text() };
+  };
+  const post = (path: string, headers: Record<string, string>, fields: Record<string, string>) =>
+    fetch(`${base}${path}`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "text/html", ...headers },
+      body: new URLSearchParams(fields),
+    });
+  const field = (text: string) => text.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? "";
+  const ada = await visit("/forms");
+  const eve = await visit("/forms");
+  const bare = ada.cookie.slice("csrf=".length);
+  const swap = { "rapid-swap": "1" };
+  const good = { name: "Ada Lovelace", email: "ada@example.com" };
+  ok(ada.cookie && field(ada.text), "csrf: the forms page set no csrf cookie or its form holds no token");
+  ok(field(ada.text) !== bare, "csrf: the form holds the bare cookie value instead of view.csrfToken's masked one");
+
+  const refusals: [string, Record<string, string>, Record<string, string>][] = [
+    ["a form post with no cookie and no token", {}, good],
+    ["a form post with the cookie and no token", { cookie: ada.cookie }, good],
+    ["a form post with another visitor's token", { cookie: ada.cookie }, { ...good, _csrf: field(eve.text) }],
+    ["a swap with the cookie and no header", { ...swap, cookie: ada.cookie }, good],
+  ];
+  for (const [what, headers, fields] of refusals) {
+    const res = await post("/forms/signup", headers, fields);
+    const text = await res.text();
+    ok(
+      res.status === 403 && !text.includes("Welcome, Ada"),
+      `csrf: ${what} was not refused with a 403 (${res.status})`,
+    );
+  }
+  const plain = await post("/forms/signup", { cookie: ada.cookie }, { ...good, _csrf: field(ada.text) });
+  ok(
+    plain.status >= 300 && plain.status < 400 && plain.headers.get("location")?.startsWith("/forms?welcome=Ada"),
+    `csrf: a no-script post with the form's token should redirect (${plain.status})`,
+  );
+  const swapped = await post("/forms/signup", { ...swap, cookie: ada.cookie, "x-csrf-token": bare }, good);
+  ok(
+    swapped.status === 200 && (await swapped.text()).includes("Welcome, Ada Lovelace"),
+    `csrf: a swap with the token in its header should pass (${swapped.status})`,
+  );
+
+  // In the page: a refused save replaces nothing and keeps what was typed.
+  const page = await open("/forms", 1280, [403]);
+  await page.evaluate(() => {
+    document.cookie = "csrf=; path=/; max-age=0";
+    document.addEventListener("rapid:error", (e) => {
+      document.documentElement.dataset.refused = String((e as CustomEvent).detail.status);
+    });
+  });
+  await page.type("#name", "Ada Lovelace");
+  await page.type("#email", "ada@example.com");
+  await click(page, '#signup button[type="submit"]');
+  await page.waitForFunction(() => document.documentElement.dataset.refused !== undefined, { timeout: 5000 })
+    .catch(() => fail("csrf: a refused swap fired no rapid:error"));
+  const kept = await page.evaluate(() => ({
+    status: document.documentElement.dataset.refused,
+    name: document.querySelector<HTMLInputElement>("#signup #name")?.value,
+    busy: document.querySelectorAll("[data-busy]").length,
+  }));
+  ok(
+    kept.status === "403" && kept.name === "Ada Lovelace" && kept.busy === 0 && await stillSamePage(page),
+    `csrf: a refused swap should leave the form as it was (${JSON.stringify(kept)})`,
+  );
+  // The refusal issued a fresh cookie, so the same press now goes through.
+  if (await page.$('#signup button[type="submit"]')) {
+    await click(page, '#signup button[type="submit"]');
+    await waitForSwaps(page, 1, "csrf: the retry after a refusal");
+  }
+  ok(await page.$("#signup .alert--success"), "csrf: the retry after a refusal did not save");
+  await page.close();
+
+  // Every form the app renders that posts to a route of its own is accepted
+  // as a browser without a script would post it. Last, for it changes the data.
+  const paths = [
+    "/forms",
+    "/auth/unlock",
+    ...["forms", "data", "cards", "navigation", "actions", "feedback"].map((g) => `/components/${g}`),
+  ];
+  let posted = 0;
+  for (const path of paths) {
+    const { cookie, text } = await visit(path);
+    const seen = new Set<string>();
+    for (const m of text.matchAll(/<form\b([^>]*\smethod="post"[^>]*)>([\s\S]*?)<\/form>/g)) {
+      const action = m[1]!.match(/\saction="(\/[^"]*)"/)?.[1]?.replaceAll("&amp;", "&");
+      const route = action?.split("?")[0];
+      // `/missing` is the demo's request that fails on purpose.
+      if (!action || !route || route.endsWith("/missing") || seen.has(route)) continue;
+      seen.add(route);
+      posted++;
+      const hidden = [...m[2]!.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g)];
+      const res = await post(action, { cookie }, Object.fromEntries(hidden.map((h) => [h[1]!, h[2]!])));
+      await res.body?.cancel();
+      ok(
+        res.status < 500 && res.status !== 403 && res.status !== 404,
+        `csrf: ${path}: the form posting to ${action} got ${res.status}`,
+      );
+    }
+  }
+  ok(posted >= 12, `csrf: only ${posted} posting routes were found on the app's pages`);
+}
+
+/* ---------------- the guide's Notices example: a notice across a redirect */
+{
+  const { Application } = await import("@tundralibs/rapid");
+  const { html, template } = await import("@tundralibs/rapid/ui");
+  const { noticeLayout } = await import("../docs/notices.ts");
+  const members = template<Record<never, never>>(() => html`<h1>Members</h1>`, "Members");
+  const small = await Application.initialize({
+    name: "ui-notices",
+    server: { port: 0, hostname: "127.0.0.1" },
+    secret: `${crypto.randomUUID()}${crypto.randomUUID()}`,
+    ui: { layout: noticeLayout, prefer: "html" },
+    logger: { handlers: [] },
+  });
+  small.get("/members", { template: members }, () => ({ content: {} }));
+  small.post("/members/invite", { template: members }, () => ({
+    content: {},
+    redirect: "/members",
+    notice: { text: "Invitation sent", kind: "success" },
+  }));
+  await small.start();
+  const at = `http://127.0.0.1:${small.port}`;
+  const sent = await fetch(`${at}/members/invite`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { accept: "text/html" },
+  });
+  await sent.body?.cancel();
+  const flash = sent.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const next = await (await fetch(`${at}/members`, { headers: { accept: "text/html", cookie: flash } })).text();
+  const later = await (await fetch(`${at}/members`, { headers: { accept: "text/html" } })).text();
+  ok(
+    sent.status >= 300 && sent.status < 400 && next.includes("alert--success") && next.includes("Invitation sent"),
+    `notices: the page after a redirect did not show the notice (${sent.status}, ${
+      flash ? "cookie set" : "no cookie"
+    })`,
+  );
+  ok(!later.includes("alert"), "notices: a page without a notice drew one");
+  await Promise.race([small.stop(), pause(5000)]);
 }
 
 // With `ui.live` on, the catalogue's LiveFeed / Presence cases hold a websocket

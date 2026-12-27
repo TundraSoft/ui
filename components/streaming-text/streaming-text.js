@@ -1,10 +1,12 @@
 /*
- * StreamingText ([data-streaming-text]): uiStream.append(el, text) adds a
+ * StreamingText ([data-streaming-text]): uiStreamingText.append(el, text) adds a
  * run of words, each in its own span that sharpens into place (CSS);
- * uiStream.done(el) stops the caret and clears aria-busy, which is when a
+ * uiStreamingText.done(el) stops the caret and clears aria-busy, which is when a
  * screen reader reads the reply. A `rapid:push` on `data-live-channel`
  * with `{ text }` appends, `{ replace }` sets the whole text, and
  * `{ done: true }` ends it. Text only: pushed data never becomes markup.
+ *
+ * @event streaming-text:done: on the root when the last words are in
  */
 (() => {
   const bodyOf = (el) => el.querySelector(":scope > .streaming-text__body") ?? el;
@@ -39,7 +41,7 @@
       const text = body.textContent;
       body.textContent = text;
     }
-    el.dispatchEvent(new CustomEvent("stream:done", { bubbles: true }));
+    el.dispatchEvent(new CustomEvent("streaming-text:done", { bubbles: true }));
   }
 
   globalThis.uiInit("[data-streaming-text]", (el) => {
@@ -57,5 +59,5 @@
     });
   });
 
-  globalThis.uiStream = { append, replace, done };
+  globalThis.uiStreamingText = { append, replace, done };
 })();

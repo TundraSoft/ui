@@ -19,13 +19,15 @@
  *   fades out, the slot is emptied, focus returns to where it was.
  * - `data-lock-sync`: a BroadcastChannel ("ui-lock-screen") carries lock,
  *   unlock and input between this site's tabs.
- * - `lock:locked` / `lock:unlocked` bubble from the dialog
+ * - `lock-screen:lock` / `lock-screen:unlock` bubble from the dialog
  *   (detail: { reason: "idle" | "demand" | "server" | "tab" }).
  * `uiLockScreen.lock(dialog?)` / `.unlock(dialog?)` for other scripts.
+ *
+ * @event lock-screen:lock { reason }: on the dialog when the screen locks
+ * @event lock-screen:unlock { reason }: on the dialog when it opens again
  */
 (() => {
   const SEL = "dialog[data-lock-screen]";
-  const FIELDS = "input:not([type=hidden]):not([disabled]), textarea:not([disabled]), button:not([disabled])";
   let last = Date.now();
   let timer = 0;
   let channel = null;
@@ -63,8 +65,14 @@
     if (dialog.open && !dialog.matches(":modal")) dialog.close();
     globalThis.uiDialog.open(dialog);
     if (reason !== "server") globalThis.uiUnlock?.arrive(frame);
-    (slot?.querySelector("[autofocus]") ?? slot?.querySelector(FIELDS))?.focus({ preventScroll: true });
-    dialog.dispatchEvent(new CustomEvent("lock:locked", { bubbles: true, detail: { reason } }));
+    const { uiFocus } = globalThis;
+    const controls = uiFocus.list(slot);
+    uiFocus.to(
+      slot?.querySelector("[autofocus]"),
+      controls.find((el) => el.matches("input, textarea, button")),
+      controls[0],
+    );
+    dialog.dispatchEvent(new CustomEvent("lock-screen:lock", { bubbles: true, detail: { reason } }));
     if (reason === "idle" || reason === "demand") {
       tellServer(dialog);
       share("lock");
@@ -80,7 +88,7 @@
       dialog.querySelector("[data-lock-slot]")?.replaceChildren();
       globalThis.uiUnlock?.reset(frameOf(dialog));
     }, { once: true });
-    dialog.dispatchEvent(new CustomEvent("lock:unlocked", { bubbles: true, detail: { reason } }));
+    dialog.dispatchEvent(new CustomEvent("lock-screen:unlock", { bubbles: true, detail: { reason } }));
     if (reason !== "tab") share("unlock");
     schedule();
   }
@@ -142,7 +150,7 @@
     const dialog = event.target;
     if (!(dialog instanceof HTMLDialogElement) || !dialog.matches(SEL) || !isLocked(dialog)) return;
     queueMicrotask(() => {
-      if (isLocked(dialog) && !dialog.open) dialog.showModal();
+      if (isLocked(dialog) && !dialog.open) globalThis.uiDialog.open(dialog);
     });
   }, true);
 
