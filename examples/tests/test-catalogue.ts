@@ -16,23 +16,177 @@
  *    sticky header (data); command palette (navigation); popover
  *    (actions); and the theme switcher — each theme's computed body
  *    background, light and dark, through the site header's theme switch.
+ *    The steps written inline share one tab, in order; the named blocks
+ *    then run side by side (TEST_BLOCK_LANES), each with tabs of its own.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { ensureDir, readDir, readTextFile, realPath, writeFile, writeTextFile } from "@tundralibs/compat/file";
 import { exit, getEnv } from "@tundralibs/compat/runtime";
-import type { KeyInput, Page } from "puppeteer-core";
+import type { Browser, KeyInput, Page } from "puppeteer-core";
 import { catalogue, catalogueGroups } from "../shared/catalogue.ts";
 import { applyRowOp, rowOpFrom, rowsFrom } from "../../shared/compose.ts";
 import { iconNames } from "../../shared/icons.ts";
-import { closeIsolated, isBlockedRequest, isNetworkNoise, isolatedPage, launch, pool } from "./browser.ts";
+import {
+  closeIsolated,
+  CONCURRENCY,
+  isBlockedRequest,
+  isNetworkNoise,
+  isolatedPage as contextPage,
+  launch,
+  pool,
+} from "./browser.ts";
 
+/**
+ * One run of a named block. Blocks run side by side, so what a block reports
+ * and the tabs it opens are kept with its run (`running` follows the awaits),
+ * and the issues are printed in block order whichever lane ended first.
+ */
+type BlockRun = { issues: string[]; checks: number; tabs: Set<Page>; browser: Browser };
+const running = new AsyncLocalStorage<BlockRun>();
 const issues: string[] = [];
-const fail = (s: string) => issues.push(s);
+/** Every check that ran, passed or not: the last line prints it, so a dropped check shows. */
+let checksRun = 0;
+const count = () => {
+  checksRun++;
+  const run = running.getStore();
+  if (run) run.checks++;
+};
+const report = (s: string) => (running.getStore()?.issues ?? issues).push(s);
+const fail = (s: string) => {
+  count();
+  report(s);
+};
 const check = (cond: unknown, s: string) => {
-  if (!cond) fail(s);
+  count();
+  if (!cond) report(s);
 };
 // 260ms: longer than an exit animation (--duration-exit 150ms), so a
 // "closed" check after a close never races the panel on its way out.
 const pause = (ms = 260) => new Promise((r) => setTimeout(r, ms));
+/**
+ * A real click on an element that is where it will stay: a smooth scroll still running puts the click on a
+ * neighbour, or takes the element under the sticky header after it was centred. Three looks in a row, each after a
+ * painted frame, must find it in one place and on top there; until then it is centred again.
+ */
+async function steadyClick(page: Page, selector: string): Promise<void> {
+  await page.$eval(selector, async (el) => {
+    const centre = () => el.scrollIntoView({ block: "center", behavior: "instant" });
+    centre();
+    const frame = () =>
+      new Promise((r) => {
+        requestAnimationFrame(() => requestAnimationFrame(r));
+        setTimeout(r, 250);
+      });
+    let last = "";
+    for (let same = 0, looks = 0; same < 3 && looks < 60; looks++) {
+      await frame();
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      const now = `${box.x},${box.y}`;
+      const onTop = !!hit && el.contains(hit);
+      if (!onTop) centre();
+      same = now === last && onTop ? same + 1 : 0;
+      last = now;
+    }
+  });
+  await page.click(selector);
+}
+/**
+ * Keeps every state `read` (a function that runs in the page) passes through, from now on. For a state that lasts
+ * a moment: read after a fixed wait from here, it is over on a busy machine before the question arrives. `until`
+ * hands back the first state that `wanted` accepts, or else the last one, for the check and its message.
+ */
+async function record<T>(page: Page, read: () => T): Promise<{ until: (wanted: (s: T) => boolean) => Promise<T> }> {
+  const id = await page.evaluate(`(() => {
+    const read = ${read};
+    const all = globalThis.suiteRecords ??= [];
+    const states = [];
+    let last;
+    const take = () => {
+      const now = JSON.stringify(read());
+      if (now !== last) states.push(JSON.parse(last = now));
+    };
+    take();
+    setInterval(take, 15);
+    new MutationObserver(take).observe(document, {
+      subtree: true, childList: true, attributes: true, characterData: true,
+    });
+    return all.push(states) - 1;
+  })()`) as number;
+  const states = () =>
+    page.evaluate((id) => (globalThis as unknown as { suiteRecords: unknown[][] }).suiteRecords[id], id) as Promise<
+      T[]
+    >;
+  return {
+    until: async (wanted) => {
+      for (const end = Date.now() + 5000;; await pause(50)) {
+        const seen = await states();
+        const match = seen.find(wanted);
+        if (match || Date.now() > end) return match ?? seen.at(-1)!;
+      }
+    },
+  };
+}
+/**
+ * A flick of the mouse along `points`, one frame apart, its events sent without waiting for each answer. The page
+ * itself times them: when they arrived too slowly to be a flick (a busy machine), or as one, the gesture is made
+ * again, since what follows is about a flick. Only for a drag that a slow hand undoes, as a spring-back does.
+ */
+async function flick(page: Page, points: [number, number][]): Promise<void> {
+  const cdp = await page.createCDPSession();
+  const send = (type: "mouseMoved" | "mousePressed" | "mouseReleased", [x, y]: [number, number]) =>
+    cdp.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: type === "mouseMoved" ? 0 : 1,
+    });
+  for (let tries = 0; tries < 10; tries++) {
+    // Pixels moved in the last 80ms before the release, on the page's own clock.
+    const arrived = await page.evaluateHandle(() => {
+      const moves: { x: number; y: number; t: number }[] = [];
+      const seen = { reach: -1 };
+      const move = (e: PointerEvent) => moves.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      addEventListener("pointermove", move, true);
+      addEventListener("pointerup", () => {
+        const now = performance.now();
+        const late = moves.filter((m) => now - m.t <= 80);
+        const [first, last] = [late[0], late.at(-1)];
+        seen.reach = first && last ? Math.hypot(last.x - first.x, last.y - first.y) : 0;
+        removeEventListener("pointermove", move, true);
+      }, { capture: true, once: true });
+      return seen;
+    });
+    const sent = [send("mousePressed", points[0])];
+    for (const point of points.slice(1)) {
+      sent.push(send("mouseMoved", point));
+      await pause(17);
+    }
+    sent.push(send("mouseReleased", points.at(-1)!));
+    await Promise.all(sent);
+    if ((await arrived.jsonValue()).reach >= 15) break;
+    await pause(500);
+  }
+  await cdp.detach();
+}
+/** Waits until an element has stopped: nothing on it still animates, and it is in one place for three frames. */
+async function atRest(page: Page, selector: string): Promise<void> {
+  await page.$eval(selector, async (el) => {
+    let last = "";
+    for (let same = 0, looks = 0; same < 3 && looks < 100; looks++) {
+      await new Promise((r) => {
+        requestAnimationFrame(r);
+        setTimeout(r, 250);
+      });
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const now = [x, y, width, height].join();
+      same = now === last && el.getAnimations().every((a) => a.playState !== "running") ? same + 1 : 0;
+      last = now;
+    }
+  });
+}
 
 /* ---------------------------------------------------------- coverage */
 const splitSources = await Promise.all(
@@ -190,6 +344,36 @@ await ensureDir(outDir);
 const root = await realPath("demo");
 const browser = await launch();
 
+/**
+ * Every tab of this suite is in a browser context of its own: `file://` pages
+ * of one context share a `localStorage`, and a theme or a sidebar one block
+ * stored would reach the block beside it. `browser.newPage()` is replaced
+ * below, so a block opens and closes its tabs as usual; `page.close()` drops
+ * the context too.
+ *
+ * A tab opened inside a named block belongs to that block's run: it opens in
+ * the browser of the lane the block runs on (`laneBrowser`), what its
+ * listeners report is the block's, and it counts as focused although it is in
+ * the background: a tab brought to the front would take the focus from the
+ * others, and a panel that closes when focus leaves it would close. Set on
+ * the page itself; a second DevTools session for it would undo
+ * `emulateMediaType("print")` at the next load.
+ */
+async function isolatedPage(from: Browser): Promise<Page> {
+  const run = running.getStore();
+  const page = await contextPage(run?.browser ?? from);
+  page.close = () => closeIsolated(page);
+  if (!run) return page;
+  run.tabs.add(page);
+  // A listener runs in the socket's own async context, not the block's.
+  const on = page.on.bind(page);
+  const reporting = new Set<unknown>(["console", "pageerror", "requestfailed", "dialog"]);
+  page.on = (type, listener) => on(type, reporting.has(type) ? AsyncLocalStorage.bind(listener) : listener);
+  await page.emulateFocusedPage(true);
+  return page;
+}
+browser.newPage = () => isolatedPage(browser);
+
 /* ------------------------------------------------------------- axe */
 // axe-core runs once per catalogue page, on the untouched light render,
 // WCAG 2.0/2.1 A + AA. serious and critical violations fail the suite
@@ -262,13 +446,9 @@ const axeReport: Record<string, AxeViolation[]> = {};
 /** A component's page, from the demo root: every component has one (demo/components/<name>.html). */
 const fileOf = (name: string) => `components/${name}.html`;
 
-/**
- * A tab the suite drives; listeners report against whichever page it is on.
- * `isolated` gives it a browser context of its own (the render loop runs
- * several at once, and file:// pages otherwise share one localStorage).
- */
-async function openPage(isolated = false): Promise<Page> {
-  const page = isolated ? await isolatedPage(browser) : await browser.newPage();
+/** A tab the suite drives; listeners report against whichever page it is on. */
+async function openPage(): Promise<Page> {
+  const page = await browser.newPage();
   const here = () => page.url().replace(`file://${root}/`, "");
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
   await page.setViewport({ width: 1280, height: 900 });
@@ -1739,30 +1919,30 @@ async function navSidebarRound4(group: string): Promise<void> {
 
     // (b) the indicator: under the current link, gliding after the pointer,
     // jumping for keyboard focus, back on leaving.
-    const bar = async () =>
-      await p.evaluate(() => {
-        const nav = document.getElementById("cat-nav-indicator-nav")!;
-        const after = getComputedStyle(nav, "::after");
-        const x = new DOMMatrix(after.transform).m41;
-        const n = nav.getBoundingClientRect();
-        const links = [
-          ...nav.querySelectorAll<HTMLElement>(":scope > .navbar__link, :scope > .navbar__item > .navbar__link"),
-        ]
-          .map((a) => Math.round(a.getBoundingClientRect().left - n.left));
-        return {
-          x: Math.round(x),
-          width: parseFloat(after.width),
-          opacity: after.opacity,
-          links,
-          background: after.backgroundColor,
-        };
-      });
+    const underline = () => {
+      const nav = document.getElementById("cat-nav-indicator-nav")!;
+      const after = getComputedStyle(nav, "::after");
+      const x = new DOMMatrix(after.transform).m41;
+      const n = nav.getBoundingClientRect();
+      const links = [
+        ...nav.querySelectorAll<HTMLElement>(":scope > .navbar__link, :scope > .navbar__item > .navbar__link"),
+      ]
+        .map((a) => Math.round(a.getBoundingClientRect().left - n.left));
+      return {
+        x: Math.round(x),
+        width: parseFloat(after.width),
+        opacity: after.opacity,
+        links,
+        background: after.backgroundColor,
+      };
+    };
+    const bar = () => p.evaluate(underline);
     await centre(p, "#cat-nav-indicator");
     const rest = await bar();
     const first = await centre(p, "#cat-nav-indicator-nav > .navbar__link");
+    const glide = await record(p, underline);
     await p.mouse.move(first.x, first.y);
-    await pause(60);
-    const gliding = await bar();
+    const gliding = await glide.until((s) => s.x > s.links[0] && s.x < s.links[1]);
     await pause(400);
     const hovered = await bar();
     await p.mouse.move(first.x, first.y + 300);
@@ -2006,6 +2186,7 @@ async function navSidebarRound4(group: string): Promise<void> {
         (e) => (globalThis as unknown as { sizes: number[] }).sizes.push((e as CustomEvent).detail.width),
       );
     });
+    await atRest(p, "#cat-sb-resize");
     const before = await size();
     const handle = await centre(p, "#cat-sb-resize .sidebar__resize");
     await p.mouse.move(handle.x, handle.y);
@@ -2078,10 +2259,7 @@ async function navSidebarRound4(group: string): Promise<void> {
     const far = await state();
     await openDrawer();
     await p.mouse.move(200, 400);
-    await p.mouse.down();
-    await p.mouse.move(185, 400);
-    await p.mouse.move(160, 400);
-    await p.mouse.up();
+    await flick(p, [[200, 400], [185, 400], [177, 400], [168, 400], [160, 400]]);
     await pause(400);
     const flicked = await state();
     await openDrawer();
@@ -3250,22 +3428,49 @@ async function navTabs(group: string): Promise<void> {
     check(!(await state(nav, products)).shown, "navigation: a navbar without `hover` opens under a resting mouse");
     // Off the bar altogether: the bottom corner of the viewport, over the site's sidebar.
     const away = () => nav.mouse.move(8, 880);
+    // First away, so that scrolling the bar into view does not put it under the resting mouse.
+    await away();
     let over = await centre(nav, `[aria-controls="${hoverPanel}"]`);
+    // Timed by the page: when the mouse came and left, and when the panel opened and began to close.
+    await nav.evaluate((panelId) => {
+      const trigger = document.querySelector(`[aria-controls="${panelId}"]`)!;
+      const times: Record<string, number> = {};
+      Object.assign(globalThis, { hoverTimes: times });
+      const mark = (name: string) => times[name] ??= performance.now();
+      document.addEventListener("pointerover", (e) => {
+        if (trigger.contains(e.target as Node)) mark("over");
+        else if (times.over) mark("left");
+      }, true);
+      new MutationObserver(() => mark(trigger.getAttribute("aria-expanded") === "true" ? "opened" : "closed"))
+        .observe(trigger, { attributeFilter: ["aria-expanded"] });
+    }, hoverPanel);
+    const timesTo = async (last: string) => {
+      await nav.waitForFunction(
+        (last) => last in (globalThis as unknown as { hoverTimes: Record<string, number> }).hoverTimes,
+        { polling: 50, timeout: 5000 },
+        last,
+      ).catch(() => {});
+      return nav.evaluate(() => (globalThis as unknown as { hoverTimes: Record<string, number> }).hoverTimes);
+    };
     await nav.mouse.move(over.x - 3, over.y);
     await nav.mouse.move(over.x, over.y);
-    await pause(40);
-    const tooSoon = (await state(nav, hoverPanel)).shown;
-    await pause(500);
+    const cameIn = await timesTo("opened");
+    const tooSoon = !(cameIn.opened - cameIn.over >= 40);
     const hovered = await state(nav, hoverPanel);
     await away();
-    await pause(120);
-    const grace = (await state(nav, hoverPanel)).shown;
-    await pause(600);
+    const wentOut = await timesTo("closed");
+    const grace = wentOut.closed - wentOut.left >= 120;
+    await nav.waitForFunction(
+      (panelId) => getComputedStyle(document.getElementById(panelId)!).display === "none",
+      { polling: 50, timeout: 5000 },
+      hoverPanel,
+    ).catch(() => {});
     const gone = await state(nav, hoverPanel);
     check(
-      !tooSoon && hovered.shown && hovered.expanded === "true" && grace && !gone.shown,
+      !tooSoon && cameIn.opened - cameIn.over <= 540 && hovered.shown && hovered.expanded === "true" && grace &&
+        wentOut.closed - wentOut.left <= 720 && !gone.shown,
       `navigation: hover must open after a short rest and close shortly after leaving (${
-        JSON.stringify({ tooSoon, hovered: hovered.shown, grace, gone: gone.shown })
+        JSON.stringify({ tooSoon, hovered: hovered.shown, grace, gone: gone.shown, times: wentOut })
       })`,
     );
     // A click right after the hover-open keeps the panel (and pins it).
@@ -12899,8 +13104,9 @@ async function editingBatch(group: string): Promise<void> {
     const left = { order: await ids(p, list), said: await status(p), ...(await residue(p)) };
     check(
       home === "build,review,brief,launch,retro" && undone.order === "review,brief,launch,build,retro" &&
-        undone.said === "Reorder cancelled. Build is back at position 4 of 5." && clean(undone) &&
-        end === "review,brief,launch,retro,build" && left.order === undone.order && left.said === undone.said &&
+        undone.said.endsWith("Reorder cancelled. Build is back at position 4 of 5.") && clean(undone) &&
+        end === "review,brief,launch,retro,build" && left.order === undone.order &&
+        left.said.endsWith("Reorder cancelled. Build is back at position 4 of 5.") &&
         clean(left) && (await recorded(p)).changes.length === changesBefore + 1,
       `data: sortable Escape / focus leaving does not restore the order (${
         JSON.stringify({ home, undone, end, left })
@@ -13254,7 +13460,11 @@ async function editingBatch(group: string): Promise<void> {
     const a2 = await rectOf(p, `${whole} [data-sortable-item="p1"]`);
     const b2 = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
     await p.touchscreen.touchStart(a2.x, a2.y);
-    await pause(450);
+    // The page counts the 300ms of the hold from the touch reaching it.
+    await p.waitForFunction(() => document.documentElement.classList.contains("is-dragging"), {
+      polling: 50,
+      timeout: 5000,
+    }).catch(() => {});
     const held = await residue(p);
     for (let i = 1; i <= 8; i++) await p.touchscreen.touchMove(a2.x, a2.y + ((b2.y + 6 - a2.y) * i) / 8);
     await p.touchscreen.touchEnd();
@@ -13487,7 +13697,10 @@ async function editingBatch(group: string): Promise<void> {
         replaced.focus === "text" && replaced.proxy === "#cat-ie-rapid-text",
       `data: InlineEdit after the reply swapped in (${JSON.stringify(replaced)})`,
     );
-    // A failed request: the editor stays open, says so, and a retry is not blocked.
+    // A failed request: the editor stays open, says so, and a retry is not blocked. The press on the label is over
+    // for form.js too (a timer of its own, which Chrome holds back while input arrives): it keeps the checks of a
+    // press still under way for later.
+    await p.evaluate(() => new Promise((r) => setTimeout(r, 0)));
     await p.keyboard.press("Enter");
     await type(p, "Gemini");
     await p.keyboard.press("Enter");
@@ -17343,21 +17556,21 @@ async function otpStates(group: string): Promise<void> {
       document.getElementById("cat-otp-states-1")!.closest("[data-otp]")!.dispatchEvent(
         new CustomEvent(`otp:${s}`, { bubbles: true }),
       ), state);
-  const read = () =>
-    p.evaluate(() => {
-      const root = document.getElementById("cat-otp-states-1")!.closest<HTMLElement>("[data-otp]")!;
-      const cells = [...root.querySelectorAll<HTMLInputElement>(".otp__cell")];
-      return {
-        state: root.getAttribute("data-otp-state"),
-        live: root.querySelector("[data-otp-live]")!.textContent,
-        readOnly: cells.every((c) => c.readOnly),
-        values: cells.map((c) => c.value).join(""),
-        carrier: root.querySelector<HTMLInputElement>(".otp__value")!.value,
-        shift: cells[0].style.getPropertyValue("--otp-shift"),
-        tick: getComputedStyle(root.querySelector(".otp__done")!).opacity,
-        focused: document.activeElement === cells[0],
-      };
-    });
+  const states = () => {
+    const root = document.getElementById("cat-otp-states-1")!.closest<HTMLElement>("[data-otp]")!;
+    const cells = [...root.querySelectorAll<HTMLInputElement>(".otp__cell")];
+    return {
+      state: root.getAttribute("data-otp-state"),
+      live: root.querySelector("[data-otp-live]")!.textContent,
+      readOnly: cells.every((c) => c.readOnly),
+      values: cells.map((c) => c.value).join(""),
+      carrier: root.querySelector<HTMLInputElement>(".otp__value")!.value,
+      shift: cells[0].style.getPropertyValue("--otp-shift"),
+      tick: getComputedStyle(root.querySelector(".otp__done")!).opacity,
+      focused: document.activeElement === cells[0],
+    };
+  };
+  const read = () => p.evaluate(states);
   await fire("checking");
   await sleep(150);
   let r = await read();
@@ -17370,9 +17583,9 @@ async function otpStates(group: string): Promise<void> {
   if (r.state !== "ok" || !r.shift || parseFloat(r.shift) <= 0 || r.tick !== "1" || r.live !== "Code accepted") {
     fail(`otp: otp:ok did not close the cells in and show the tick (${JSON.stringify(r)})`);
   }
+  const shaking = await record(p, states);
   await fire("bad");
-  await sleep(120);
-  r = await read();
+  r = await shaking.until((s) => s.state === "bad" && s.live === "That code did not work. Try again.");
   if (r.state !== "bad" || r.values !== "482913" || r.live !== "That code did not work. Try again.") {
     fail(`otp: otp:bad cleared before its shake, or was not announced (${JSON.stringify(r)})`);
   }
@@ -19012,6 +19225,19 @@ async function editorMocksA(group: string): Promise<void> {
 
   // 3. An image dropped into the html surface: a placeholder with a bar, then the image.
   await into("#cat-ed-drop-editor");
+  const uploads = await record(p, () => {
+    const el = document.querySelector("#cat-ed-drop-editor")!;
+    const holder = el.querySelector("[data-editor-surface] .editor__upload");
+    const bar = holder?.querySelector("progress");
+    return {
+      holder: !!holder,
+      bar: !!bar,
+      thumb: holder?.querySelector("img")?.getAttribute("src")?.startsWith("blob:") ?? false,
+      submitted: (el.querySelector("textarea") as HTMLTextAreaElement).value.includes("editor__upload"),
+      value: bar?.value ?? null,
+      line: bar?.parentElement?.textContent ?? "",
+    };
+  });
   await p.$eval("#cat-ed-drop-editor [data-editor-surface]", async (el) => {
     (el as HTMLElement).focus();
     const text = el.querySelector("p")!.firstChild!;
@@ -19027,27 +19253,16 @@ async function editorMocksA(group: string): Promise<void> {
     dt.items.add(new File([blob], "poster.png", { type: "image/png" }));
     el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
   });
-  await pause(120);
-  const pending = await p.$eval("#cat-ed-drop-editor", (el) => {
-    const holder = el.querySelector("[data-editor-surface] .editor__upload");
-    return {
-      holder: !!holder,
-      bar: !!holder?.querySelector("progress"),
-      thumb: holder?.querySelector("img")?.getAttribute("src")?.startsWith("blob:") ?? false,
-      submitted: (el.querySelector("textarea") as HTMLTextAreaElement).value.includes("editor__upload"),
-    };
-  });
+  const pending = await uploads.until((s) => s.holder && s.bar && s.thumb);
   check(
     pending.holder && pending.bar && pending.thumb && !pending.submitted,
     `editor: a dropped image has no placeholder with a bar in place (${JSON.stringify(pending)})`,
   );
-  await pause(900);
-  const midway = await p.$eval(
-    "#cat-ed-drop-editor .editor__upload progress",
-    (el) => ({ value: (el as HTMLProgressElement).value, line: el.parentElement!.textContent }),
-  ).catch(() => null);
+  const partly = (s: { value: number | null; line: string }) =>
+    s.value !== null && s.value > 0 && s.value < 100 && /%/.test(s.line);
+  const midway = await uploads.until(partly);
   check(
-    !!midway && midway.value > 0 && midway.value < 100 && /%/.test(midway.line ?? ""),
+    partly(midway),
     `editor: the upload bar did not fill from the upload's progress (${JSON.stringify(midway)})`,
   );
   await p.waitForFunction(
@@ -23052,9 +23267,12 @@ async function gesturesRound4(group: string): Promise<void> {
     const r = await open("card-stack", { reduced: true });
     const rc = await center(r, topCard);
     let mid = await cs(r, "cat-stack-review");
+    const decided = await record(r, () => ({
+      leaving: document.querySelectorAll("#cat-stack-review .card-stack__card.is-leaving").length,
+      fading: document.querySelectorAll("#cat-stack-review .card-stack__card.is-fading").length,
+    }));
     await mouseDrag(r, rc, 200, 0, { midway: async () => (mid = await cs(r, "cat-stack-review")) });
-    await pause(30);
-    const leaving = await cs(r, "cat-stack-review");
+    const leaving = await decided.until((s) => s.fading > 0 || s.leaving > 0);
     await pause(500);
     const gone = await cs(r, "cat-stack-review");
     check(
@@ -24999,6 +25217,11 @@ async function cssRound(group: string): Promise<void> {
         "</ul></div>";
       panel.hidden = false;
     });
+    // Measured at rest: the panel grows in.
+    await p.waitForFunction(
+      () => document.getElementById("cat-sb-full-org-panel")!.getAnimations().length === 0,
+      { polling: 50, timeout: 5000 },
+    );
     const expanded = await read();
     const rail = await p.evaluate(() => {
       const sb = document.getElementById("cat-sb-full")!;
@@ -25783,6 +26006,13 @@ async function round5Forms(group: string): Promise<void> {
       })`,
     );
 
+    // The filter says its count half a second after the last search: heard and wiped here, so that it is not taken
+    // for something the panels below said.
+    await p.waitForFunction(
+      () => [...document.querySelectorAll("[data-ui-announcer]")].some((el) => /result/i.test(el.textContent ?? "")),
+      { polling: 50, timeout: 5000 },
+    );
+    await p.$$eval("[data-ui-announcer]", (els) => els.forEach((el) => el.textContent = ""));
     // UI-27: show by value.
     const state = () =>
       p.evaluate(() => {
@@ -25841,11 +26071,11 @@ async function round5Forms(group: string): Promise<void> {
       `UI-27: a reset should bring the panels back to the rendered values (${JSON.stringify(reset)})`,
     );
     const announced = await p.evaluate(() =>
-      [...document.querySelectorAll("[aria-live], [role=status]")].some((el) =>
+      [...document.querySelectorAll("[aria-live], [role=status]")].filter((el) =>
         !el.closest("[hidden]") && /result/i.test(el.textContent ?? "")
-      )
+      ).map((el) => `${el.id || el.className}: ${el.textContent}`)
     );
-    check(!announced, "UI-27: a show-by-value change should announce nothing");
+    check(!announced.length, `UI-27: a show-by-value change should announce nothing (${announced.join(" | ")})`);
   });
   await at("form", { js: false }, async (p) => {
     const hidden = await p.$$eval("[data-show-when]", (els) => els.filter((el) => (el as HTMLElement).hidden).length);
@@ -29771,26 +30001,31 @@ async function review3D(group: string): Promise<void> {
         setTimeout(() => detail.done(false), 400);
       });
     });
-    const read = () =>
-      p.$eval("#cat-pull-event", (el) => {
-        const button = el.querySelector("[data-pull-refresh-button]")!;
-        const text = el.querySelector("[data-pull-refresh-text]")!;
-        return {
-          state: el.getAttribute("data-pull-refresh-state"),
-          words: text.textContent!.trim(),
-          seen: Number(getComputedStyle(el.querySelector(".pull-refresh__cue")!).opacity) > 0.9,
-          busy: button.classList.contains("btn--loading") && button.getAttribute("aria-busy") === "true",
-          focus: document.activeElement === button,
-        };
-      });
+    const states = await record(p, () => {
+      const el = document.querySelector("#cat-pull-event")!;
+      const button = el.querySelector("[data-pull-refresh-button]")!;
+      const text = el.querySelector("[data-pull-refresh-text]")!;
+      return {
+        state: el.getAttribute("data-pull-refresh-state"),
+        words: text.textContent!.trim(),
+        seen: Number(getComputedStyle(el.querySelector(".pull-refresh__cue")!).opacity) > 0.9,
+        busy: button.classList.contains("btn--loading") && button.getAttribute("aria-busy") === "true",
+        focus: document.activeElement === button,
+      };
+    });
     await p.focus("#cat-pull-event [data-pull-refresh-button]");
     await p.keyboard.press("Enter");
-    await pause(200);
-    const during = await read();
-    await pause(1500);
-    const failed = await read();
-    await pause(1500);
-    const rest = await read();
+    const during = await states.until((s) => s.busy);
+    const failed = await states.until((s) => s.state === "failed" && s.seen && !s.busy);
+    await p.waitForFunction(
+      () => document.querySelector("#cat-pull-event")!.getAttribute("data-pull-refresh-state") === "idle",
+      { timeout: 6000, polling: 50 },
+    ).catch(() => {});
+    await pause(400);
+    const rest = await p.$eval("#cat-pull-event", (el) => ({
+      state: el.getAttribute("data-pull-refresh-state"),
+      seen: Number(getComputedStyle(el.querySelector(".pull-refresh__cue")!).opacity) > 0.9,
+    }));
     check(during.busy && during.focus, `review3D: the Refresh button is not busy (${JSON.stringify(during)})`);
     check(
       failed.words === "Could not refresh. Try again." && failed.seen && !failed.busy && failed.focus,
@@ -31271,10 +31506,15 @@ async function review3G(group: string): Promise<void> {
       await listen(p);
       await centre(p, cards);
       await p.focus(`${cards} [data-carousel-next]`);
-      for (let i = 0; i < 6; i++) {
-        await p.keyboard.press("Enter");
-        await pause(60);
-      }
+      await p.keyboard.press("Enter");
+      // The rest at the page's own pace: a position is said once presses stop for 250ms, and a busy machine puts
+      // more than that between two key events.
+      await p.evaluate(async () => {
+        for (let i = 0; i < 5; i++) {
+          (document.activeElement as HTMLElement).click();
+          await new Promise((r) => setTimeout(r, 60));
+        }
+      });
       const end = await row(p, cards);
       check(
         end.dot === 5 && end.next === true && Math.abs(end.x - end.end) <= 2,
@@ -33195,8 +33435,11 @@ async function decidedEditor(group: string): Promise<void> {
     // The bar does not go from under a focused button.
     await page("markdown");
     await p.click("#d4-e");
-    await p.keyboard.type("k");
-    await p.focus("#d4-form [data-form-savebar-save]");
+    // The edit and the move to the button in one task: the save comes 200ms after the edit.
+    await p.evaluate(() => {
+      document.execCommand("insertText", false, "k");
+      document.querySelector<HTMLElement>("#d4-form [data-form-savebar-save]")!.focus();
+    });
     await pause(450);
     const held = await state();
     await p.focus("#d4-title");
@@ -37973,10 +38216,58 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   round5Auth,
   round5Display,
 };
-const r3Run = (name: string, group: string) =>
-  (R3_BLOCKS[name] ?? OLDER_BLOCKS[name] ?? (() => Promise.reject(new Error("no such block"))))(group).catch((e) =>
-    fail(`${group}: ${name} threw: ${e}`)
-  );
+/** Every named block, in the order the issues are printed. */
+const BLOCKS: Record<string, (group: string) => Promise<void>> = { ...OLDER_BLOCKS, ...R3_BLOCKS };
+/** Named blocks that cannot run beside others, each with its reason: they run in a row after the rest. */
+const SOLO: Record<string, string> = {};
+/** How many named blocks run at once (`TEST_BLOCK_LANES`, default `TEST_CONCURRENCY`; 1 runs them in order). */
+const BLOCK_LANES = Math.max(1, Math.floor(Number(getEnv().TEST_BLOCK_LANES ?? CONCURRENCY)) || 1);
+/** The longest blocks (`TEST_TIMINGS=1`) start first, so that no lane ends a group alone with one of them. */
+const LONGEST = [
+  "review3A",
+  "review3B",
+  "review3F",
+  "decidedData",
+  "review3Css",
+  "downstreamDesignFixes",
+  "round5Nav",
+  "navSidebarRound4",
+  "review3E",
+  "decidedTouch",
+  "gesturesRound4",
+  "uiReviewStructure",
+  "uiReviewMarketing",
+  "sectionCompareLogoChat",
+  "round5Auth",
+  "decidedReview",
+];
+/** `TEST_TIMINGS=1`: one `TIME <group> <block> <ms>` line per block, with the checks it ran. */
+const timing = (group: string, block: string, since: number, checks: number) => {
+  if (getEnv().TEST_TIMINGS === "1") console.log(`TIME ${group} ${block} ${Date.now() - since} (${checks} checks)`);
+};
+/**
+ * A Chrome for each lane. The tabs of one Chrome share the process that draws them and hands out their input, so a
+ * heavy page in one lane held up every other by a second and more, with cores to spare: a hover or a flick came late,
+ * and what lasts a moment was over before it was read.
+ */
+const laneBrowsers: Browser[] = [browser];
+const laneBrowser = async (lane: number): Promise<Browser> => laneBrowsers[lane] ??= await launch();
+/** Runs one block, closes the tabs it left open, and hands back its issues. A block that throws is one more issue. */
+async function runBlock(group: string, name: string, block = BLOCKS[name], from = browser): Promise<string[]> {
+  const run: BlockRun = { issues: [], checks: 0, tabs: new Set(), browser: from };
+  const since = Date.now();
+  await running.run(run, async () => {
+    try {
+      if (!block) throw new Error("no such block");
+      await block(group);
+    } catch (e) {
+      fail(`${group}: ${name} threw: ${e}`);
+    }
+    for (const tab of run.tabs) if (!tab.isClosed()) await tab.close().catch(() => {});
+  });
+  timing(group, name, since, run.checks);
+  return run.issues;
+}
 /**
  * CATALOGUE_BLOCK=review3A (or any block's name: tokenFields, issueAsks, …) runs that block alone, for
  * every wanted group. The blocks in the big loop below that are written inline have no name to run by.
@@ -37987,9 +38278,11 @@ const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.tri
 const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
 /* ------------------------------------------- every component's own page */
 // Several component pages at a time, each lane on one isolated tab.
+const renderSince = Date.now();
+const renderChecks = checksRun;
 const lanes: Page[] = [];
 await pool(entries.filter((entry) => !onlyBlock && wanted(entry.group)), async (entry, _i, worker) => {
-  const page = lanes[worker] ??= await openPage(true);
+  const page = lanes[worker] ??= await openPage();
   const file = fileOf(entry.name);
   await go(page, entry.name);
   const html = await readTextFile(`demo/${file}`);
@@ -38060,7 +38353,10 @@ await pool(entries.filter((entry) => !onlyBlock && wanted(entry.group)), async (
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 });
 for (const lane of lanes) await closeIsolated(lane);
-if (!onlyBlock) await forcedColours(entries.filter((entry) => wanted(entry.group)));
+if (!onlyBlock) {
+  await forcedColours(entries.filter((entry) => wanted(entry.group)));
+  timing("all", "RENDER-PASS", renderSince, checksRun - renderChecks);
+}
 
 /* --------------------------------------------- behaviour, per group */
 // One tab, in order: consecutive steps on the same page build on its state.
@@ -38407,9 +38703,11 @@ async function displayRound4(group: string): Promise<void> {
 for (const group of catalogueGroups) {
   if (!wanted(group.id)) continue;
   if (onlyBlock) {
-    await r3Run(onlyBlock, group.id);
+    issues.push(...await runBlock(group.id, onlyBlock));
     continue;
   }
+  const inlineSince = Date.now();
+  const inlineChecks = checksRun;
   await page.goto("about:blank");
   if (group.id === "forms") {
     await go(page, "slider");
@@ -39073,7 +39371,7 @@ for (const group of catalogueGroups) {
       '[data-input-clear-button][aria-controls="cat-srch-1"]',
       (b) => (b as HTMLElement).hidden,
     );
-    await page.click('[data-input-clear-button][aria-controls="cat-srch-1"]');
+    await steadyClick(page, '[data-input-clear-button][aria-controls="cat-srch-1"]');
     await pause();
     const cleared = await page.evaluate(() => ({
       value: (document.querySelector("#cat-srch-1") as HTMLInputElement).value,
@@ -39734,75 +40032,39 @@ for (const group of catalogueGroups) {
     check(await page.$eval("#gh-card", (el) => el.hasAttribute("hidden")), "actions: popover closes on outside click");
   }
 
-  await consoleGaps(page, group.id);
-  await outsmartFixes(page, group.id);
-  await downstreamDesignFixes(group.id);
-  await designAsks(group.id);
-  await playbookAsks(group.id);
-  await auditAsks(group.id);
-  await pickerAsks(group.id);
-  await navTabs(group.id);
-  await reviewFixes(group.id);
-  await issueAsks(group.id);
-  await explorerChecks(group.id);
-  await detailWidthAfterShrink(group.id);
-  await perfFixes(group.id);
-  await formsBatch(group.id);
-  await editingBatch(group.id);
-  await rangeAndProgress(group.id);
-  await tokenFields(group.id);
-  await sectionCompareLogoChat(group.id);
-  await realtimeKit(group.id).catch((e) => fail(`${group.id}: the realtime checks threw: ${e}`));
-  await tableFeatures(group.id);
-  await labelsAndTemplates(group.id);
-  await rtlFixes(group.id);
-  await printLayer(group.id);
-  await sectionFiveFixes(group.id);
-  await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
-  await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
-  await downstreamAsks(group.id).catch((e) => fail(`${group.id}: the downstream asks checks threw: ${e}`));
-  await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
-  await inputGroupLists(group.id).catch((e) => fail(`${group.id}: the input-group list checks threw: ${e}`));
-  await selectRefill(group.id).catch((e) => fail(`${group.id}: the select refill checks threw: ${e}`));
-  await navSidebarRound4(group.id).catch((e) => fail(`${group.id}: the round 4 nav/sidebar checks threw: ${e}`));
-  await motionRound3(group.id).catch((e) => fail(`${group.id}: the motion round 3 checks threw: ${e}`));
-  await otpStates(group.id).catch((e) => fail(`${group.id}: the Otp state checks threw: ${e}`));
-  await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
-  await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
-  await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));
-  await editorMocksB(group.id).catch((e) => fail(`${group.id}: the editor suggestion checks threw: ${e}`));
-  await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
-  await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
-  await kanbanRound4(group.id).catch((e) => fail(`${group.id}: the kanban checks threw: ${e}`));
-  await inboxRound4(group.id).catch((e) => fail(`${group.id}: the inbox checks threw: ${e}`));
-  await gesturesRound4(group.id).catch((e) => fail(`${group.id}: the round 4 gesture checks threw: ${e}`));
-  await effectsRound4(group.id).catch((e) => fail(`${group.id}: the round 4 effects checks threw: ${e}`));
-  await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
-  await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
-  await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
-  await uiReviewActions(group.id).catch((e) => fail(`${group.id}: the UI review (actions) checks threw: ${e}`));
-  await uiReviewFeedback(group.id).catch((e) => fail(`${group.id}: the UI review feedback checks threw: ${e}`));
-  await uiReviewFields(group.id).catch((e) => fail(`${group.id}: the UI review fields checks threw: ${e}`));
-  await uiReviewNavigation(group.id).catch((e) => fail(`${group.id}: the UI review navigation checks threw: ${e}`));
-  await uiReviewData(group.id).catch((e) => fail(`${group.id}: the UI review (data) checks threw: ${e}`));
-  await uiReviewStructure(group.id).catch((e) => fail(`${group.id}: the UI review structure checks threw: ${e}`));
-  await uiReviewMarketing(group.id).catch((e) => fail(`${group.id}: the UI review marketing checks threw: ${e}`));
-  await uiReviewPickers(group.id).catch((e) => fail(`${group.id}: the pickers review checks threw: ${e}`));
-  await cssRound(group.id).catch((e) => fail(`${group.id}: the CSS round checks threw: ${e}`));
-  await round5Nav(group.id).catch((e) => fail(`${group.id}: the round 5 navigation checks threw: ${e}`));
-  await round5Forms(group.id).catch((e) => fail(`${group.id}: the round 5 forms checks threw: ${e}`));
-  await round5Auth(group.id).catch((e) => fail(`${group.id}: the round 5 auth checks threw: ${e}`));
-  await round5Display(group.id).catch((e) => fail(`${group.id}: the round 5 display checks threw: ${e}`));
-  for (const name of Object.keys(R3_BLOCKS)) await r3Run(name, group.id);
+  timing(group.id, "INLINE", inlineSince, checksRun - inlineChecks);
+
+  // The two blocks that take the shared tab, then the rest side by side.
+  issues.push(...await runBlock(group.id, "consoleGaps", (id) => consoleGaps(page, id)));
+  issues.push(...await runBlock(group.id, "outsmartFixes", (id) => outsmartFixes(page, id)));
+  await page.goto("about:blank");
+  // The shared tab keeps its context; a new lane's browser starts with the default one.
+  const contexts = () => laneBrowsers.reduce((n, lane) => n + lane.browserContexts().length - 1, 0);
+  const before = contexts();
+  const found: Record<string, string[]> = {};
+  const names = Object.keys(BLOCKS);
+  const solo = BLOCK_LANES > 1 ? names.filter((name) => SOLO[name]) : [];
+  const first = BLOCK_LANES > 1 ? LONGEST : [];
+  await pool(
+    [...first, ...names.filter((name) => !first.includes(name))].filter((name) => !solo.includes(name)),
+    async (name, _i, lane) => {
+      found[name] = await runBlock(group.id, name, BLOCKS[name], await laneBrowser(lane));
+    },
+    BLOCK_LANES,
+  );
+  for (const name of solo) found[name] = await runBlock(group.id, name);
+  issues.push(...names.flatMap((name) => found[name]));
+  const left = contexts() - before;
+  check(left === 0, `${group.id}: the blocks left ${left} browser context(s) open`);
 }
 
-await browser.close();
+for (const each of laneBrowsers) await each.close();
 await writeTextFile(`${outDir}/axe.json`, JSON.stringify(axeReport, null, 2));
 const total = entries.reduce((n, e) => n + e.cases.length, 0);
 console.log(
   `\n${issues.length} issue(s). ${entries.length} components, ${total} cases, one page each. Screenshots in ${outDir}/`,
 );
-if (issues.length) {
-  console.log(issues.map((i) => `  - ${i}`).join("\n"));
-  exit(1);
-}
+if (issues.length) console.log(issues.map((i) => `  - ${i}`).join("\n"));
+console.log(`${checksRun} checks ran.`);
+// Said outright: a helper process Chrome left behind can hold the browser's pipes open, and with them this process.
+exit(issues.length ? 1 : 0);

@@ -495,8 +495,9 @@ new), under the kind of name it is.
 
 - `test:engines` needs `engines:install` once. On macOS run `ENGINES=webkit`; Firefox is CI's.
 - `CATALOGUE_BLOCK=<name>` runs one block, `CATALOGUE_GROUPS=forms,data` some groups, `VISUAL_PAGES=…` some pages,
-  `TEST_CONCURRENCY=1` one page at a time. `HERMETIC=1` blocks other hosts, as CI does; `CHROME_PATH` names the browser.
-  `deno task perf` measures sizes and load times.
+  `TEST_CONCURRENCY=1` one page at a time. The catalogue's named blocks run side by side: `TEST_BLOCK_LANES=1` runs them
+  in order, `TEST_TIMINGS=1` prints each one's time, and the last line counts the checks that ran. `HERMETIC=1` blocks
+  other hosts, as CI does; `CHROME_PATH` names the browser. `deno task perf` measures sizes and load times.
 - Every behaviour you add or fix gets a check that fails without it: run it against the old code. A check that passes
   when nothing happened is not a check, so assert the precondition too.
 - Assert what the browser computed (a style, a position, a count), not only that a class or attribute changed.
@@ -515,6 +516,11 @@ new), under the kind of name it is.
 
 Harness facts:
 
+- A state that lasts a moment (a shake, an upload bar, a busy button) is read with `record()`, never after a fixed wait:
+  on a busy machine it is over before the question arrives. `steadyClick`, `atRest` and `flick` are there for the same
+  reason.
+- Each lane has a Chrome of its own, and each tab a context of its own. Focus emulation goes through
+  `page.emulateFocusedPage(true)`: a second CDP session for it loses `emulateMediaType("print")` at the next load.
 - A click during a View Transition is swallowed: await `document.activeViewTransition?.finished` after a swap.
 - Smooth scrolling runs while something has focus: scroll with `behavior: "instant"` before a click at coordinates.
 - `file://` pages share one `localStorage`: use `isolatedPage()`. A parallel tab is in the background: `:focus-visible`
