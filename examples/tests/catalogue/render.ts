@@ -131,9 +131,10 @@ async function forcedColours(list: typeof entries): Promise<void> {
         const sec = document.querySelector("section[data-catalogue]");
         const states: string[][] = [], paints: string[][] = [], focus: string[][] = [];
         if (!sec) return { states, paints, focus };
+        // checkVisibility: what a closed <details> holds has a box, yet it is not drawn and takes no focus.
         const shown = (el: Element, w = 4, h = 4) => {
           const r = el.getBoundingClientRect();
-          return r.width >= w && r.height >= h && getComputedStyle(el).visibility !== "hidden";
+          return r.width >= w && r.height >= h && el.checkVisibility({ visibilityProperty: true });
         };
         const name = (el: Element) => (el.getAttribute("class") || el.tagName).split(" ").slice(0, 2).join(".");
         const seen = new Map<string, number>();
