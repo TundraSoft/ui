@@ -4,7 +4,7 @@
  */
 import type { KeyInput, Page } from "puppeteer-core";
 import { isNetworkNoise } from "../browser.ts";
-import { browser, check, fail, fileOf, pause, r3At, r3Page, root } from "./harness.ts";
+import { browser, check, fail, fileOf, pause, r3At, r3Page, record, root } from "./harness.ts";
 
 /**
  * Sortable and InlineEdit (2026-12-02). Sortable: a real mouse drag that
@@ -1534,22 +1534,32 @@ export async function cardMocks(group: string): Promise<void> {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, w: r.width, h: r.height };
     });
-    // Stay inside: a point on the right edge is outside the card and ends the hover.
-    for (let i = 1; i <= 7; i++) await p.mouse.move(box.x + (box.w * i) / 8, box.y + box.h / 2, { steps: 1 });
-    await sleep(60);
-    const t = await p.$eval("#cat-card-tilt", (el) => {
+    // The tilt follows the pointer's speed and fades at rest, while the lift takes its own time: read as they pass.
+    const states = await record(p, () => {
+      const el = document.querySelector("#cat-card-tilt")!;
       const cs = getComputedStyle(el);
       return {
         transform: cs.transform,
         translate: cs.translate,
         shine: el.classList.contains("is-tilting"),
-        // The lift is for a fine pointer that hovers; CI's headless Linux Chrome reports neither.
+        // The lift is for a fine pointer that hovers.
         fine: matchMedia("(hover: hover) and (pointer: fine)").matches,
       };
     });
+    // Stay inside: a point on the right edge is outside the card and ends the hover.
+    for (let i = 1; i <= 7; i++) await p.mouse.move(box.x + (box.w * i) / 8, box.y + box.h / 2, { steps: 1 });
+    type Tilt = { transform: string; translate: string; shine: boolean; fine: boolean };
+    const both = (s: Tilt) =>
+      s.transform.startsWith("matrix3d") && s.shine &&
+      (s.fine ? /^0px -[\d.]+px$/.test(s.translate) : s.translate === "none");
+    const lifted = (s: Tilt) => s.translate === (s.fine ? "0px -2px" : "none");
+    const t = await states.until(both);
+    const end = await states.until(lifted);
     check(
-      t.transform.startsWith("matrix3d") && t.translate === (t.fine ? "0px -2px" : "none") && t.shine,
-      `card tilt: the card tilts (transform) while lifted (translate) under the pointer (${JSON.stringify(t)})`,
+      both(t) && lifted(end),
+      `card tilt: the card tilts (transform) while lifted (translate) under the pointer (${
+        JSON.stringify({ t, end })
+      })`,
     );
     await p.close();
   }
