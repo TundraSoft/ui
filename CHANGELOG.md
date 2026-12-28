@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.41.0](https://github.com/TundraSoft/ui/compare/v0.40.0...v0.41.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** a rAPId app needs @tundralibs/rapid ^0.21.0. A component rendered inside a 0.20 `html` template prints [object Object].
+* typeable dates, one field contract, one vocabulary, touch sizes and shared script helpers ([#178](https://github.com/TundraSoft/ui/issues/178))
+* one definition per look, utilities cut to ten, LockScreen and UnlockSequence ([#176](https://github.com/TundraSoft/ui/issues/176))
+
+### Features
+
+* **deps:** require rAPId ^0.21.0 ([#183](https://github.com/TundraSoft/ui/issues/183)) ([470ad8e](https://github.com/TundraSoft/ui/commit/470ad8e82ecc6334b2ec4f7dc40b996a36548e92))
+* one definition per look, utilities cut to ten, LockScreen and UnlockSequence ([#176](https://github.com/TundraSoft/ui/issues/176)) ([ec6e170](https://github.com/TundraSoft/ui/commit/ec6e170761f39d04fa4dcc002852e017e05f4acd))
+* typeable dates, one field contract, one vocabulary, touch sizes and shared script helpers ([#178](https://github.com/TundraSoft/ui/issues/178)) ([16bf0b1](https://github.com/TundraSoft/ui/commit/16bf0b14b72971a3f0f9b9dc188309d28574cbe9))
+
+
+### Bug Fixes
+
+* **inline-edit:** a failed save always shows its message ([#182](https://github.com/TundraSoft/ui/issues/182)) ([eb95d7b](https://github.com/TundraSoft/ui/commit/eb95d7bf558e2cdde2a01b6c14b09db07968402c))
+
+
+### Performance
+
+* **js:** rewrite every behaviour script smaller (−2.8% gzip), with shared helpers ([#177](https://github.com/TundraSoft/ui/issues/177)) ([3635f8b](https://github.com/TundraSoft/ui/commit/3635f8bfb513e657e4fb1325e253f5a81354e913))
+
 ## [0.40.0](https://github.com/TundraSoft/ui/compare/v0.39.0...v0.40.0) (2026-12-18)
 
 
