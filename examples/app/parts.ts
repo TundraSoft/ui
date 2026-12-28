@@ -6,12 +6,9 @@
  * it in one follow-up request; `broken` fails, and its slot is the app's
  * error template, drawn compactly inside the part.
  *
- * Module routes are decorated methods; the app mounts the module with
- * `app.modules({ modules: [{ Parts }] })`.
+ * `compose` names the parts by route path; the app calls `parts(app)`.
  */
-import { GET } from "@tundralibs/rapid/decorators";
-import { RapidModule } from "@tundralibs/rapid/modules";
-import type { RapidComposeSlot } from "@tundralibs/rapid";
+import type { Application, RapidComposeSlot } from "@tundralibs/rapid";
 import { html, template } from "@tundralibs/rapid/ui";
 import { Card } from "../../components/card/card.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
@@ -60,18 +57,11 @@ const ComposedPageView = template<ComposedPage>((d) =>
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export class Parts extends RapidModule {
-  readonly name = "Parts";
-  readonly namespace = "demo";
-  protected readonly events = {};
+/** Registers the composed page and its three parts on the app. */
+export function parts(app: Application): void {
+  app.get("/parts/stats", { template: StatsPart }, () => ({ content: { links: 128, clicks: 48213 } }));
 
-  @GET("/parts/stats", { template: StatsPart })
-  stats() {
-    return { content: { links: 128, clicks: 48213 } };
-  }
-
-  @GET("/parts/activity", { template: ActivityPart })
-  async activity() {
+  app.get("/parts/activity", { template: ActivityPart }, async () => {
     // Slow on purpose: the placeholder is on screen long enough to see.
     await wait(600);
     return {
@@ -79,22 +69,18 @@ export class Parts extends RapidModule {
         items: [{ title: "Link created", meta: "2 min ago" }, { title: "Domain verified", meta: "1 h ago" }],
       },
     };
-  }
+  });
 
-  @GET("/parts/broken", { template: BrokenPart })
-  broken(): never {
+  app.get("/parts/broken", { template: BrokenPart }, () => {
     throw new Error("this part fails on purpose");
-  }
+  });
 
-  @GET("/composed", {
+  app.get("/composed", {
     template: { render: ComposedPageView, prefer: "html", title: "Composed page" },
     compose: {
-      stats: "demo:Parts:stats",
-      activity: { action: "demo:Parts:activity", defer: true },
-      broken: "demo:Parts:broken",
+      stats: "/parts/stats",
+      activity: { route: "/parts/activity", defer: true },
+      broken: "/parts/broken",
     },
-  })
-  page() {
-    return { content: { title: "Composed page" } };
-  }
+  }, () => ({ content: { title: "Composed page" } }));
 }

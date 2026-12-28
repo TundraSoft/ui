@@ -22,6 +22,9 @@ name stops working in the release that renames it.
 
 Nothing reports these, and each changes what a working app does:
 
+- A rAPId app needs `@tundralibs/rapid` 0.21 (`^0.21.0`). Two versions side by side do not mix: a component rendered
+  inside an app's 0.20 `html` template prints `[object Object]`. rAPId 0.21 has breaking changes of its own; see its
+  [migration guide](https://github.com/TundraSoft/TundraLibs/blob/main/packages/rapid/docs/Rapid-Migration.md).
 - `Switch({ labels })` no longer shows the words by itself: add `showState: true`.
 - `sortable:change` and `kanban:move` carry new `detail` fields. `from` and `to` of `sortable:change` still exist and
   now mean the list's id.
