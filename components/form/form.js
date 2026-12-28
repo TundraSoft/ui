@@ -28,6 +28,8 @@
  * box), and focus moving inside a [data-validate-group] is not a blur.
  * A control whose script knows when it was left fires `validate:check` on
  * itself: that is its blur, with no edit announced.
+ * With `detail.message` it shows that text instead (a save that failed):
+ * the field stays valid, and its next check clears the message.
  * One error slot has one owner (`data-for`, the id the error is reported
  * on): the parts of a composite field (an email local part and its
  * domain Select) never clear each other's message, and the help text
@@ -380,7 +382,9 @@
     const control = event.target;
     if (!control?.matches?.(CONTROLS) || !formOf(control)) return;
     control.dataset.touched = "";
-    settled(() => check(control));
+    const text = event.detail?.message;
+    // Reset or put back meanwhile: the message is about a value that is gone.
+    settled(() => (text ? control.dataset.touched !== undefined && render(control, text) : check(control)));
   });
 
   // A plain form: the browser's own check reaches a hidden control it cannot

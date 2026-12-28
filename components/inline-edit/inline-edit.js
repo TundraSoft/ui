@@ -34,6 +34,8 @@
  *   a change kept
  * @event inline-edit:save { name, value, previous }: on the root when a value
  *   is kept
+ * @event validate:check { message }: on the field when a save failed; form.js
+ *   shows the message
  */
 (() => {
   const ROOT = "[data-inline-edit]";
@@ -269,12 +271,9 @@
       // The English is only for hand-written markup that left the label out.
       const text = root.getAttribute("data-label-failed") || "Could not save. Try again.";
       if (!root.isConnected || !input) continue;
-      // Through form.js's own report (it re-checks a touched field on
-      // `change`); the validity is cleared at once so a retry is not blocked.
-      input.dataset.touched = "";
-      input.setCustomValidity(text);
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-      input.setCustomValidity("");
+      // form.js shows it as the field's error, with no validity set: a retry
+      // is not blocked, and the next edit takes the message away.
+      input.dispatchEvent(new CustomEvent("validate:check", { bubbles: true, detail: { message: text } }));
       input.focus();
     }
   });

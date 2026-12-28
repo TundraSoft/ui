@@ -277,3 +277,4 @@ Events it fires (all bubble; `preventDefault()` on one that can be cancelled sto
 | `inline-edit:cancel` |  | `name`, `value` | on the root when it closes without a change kept |
 | `inline-edit:open` |  | `name`, `value` | on the root when the field opens |
 | `inline-edit:save` |  | `name`, `value`, `previous` | on the root when a value is kept |
+| `validate:check` |  | `message` | on the field when a save failed; form.js shows the message |

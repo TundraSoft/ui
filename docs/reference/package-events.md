@@ -90,6 +90,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `undo:restore` |  |  | on the form when Undo brings the row back | `components/toast/toast.js` |
 | `unlock:open` | yes | `next` | on the frame when the opening has played, before `next` is loaded | `components/unlock/unlock.js` |
 | `unlock:state` |  | `state` | on the frame at each state it enters | `components/unlock/unlock.js` |
+| `validate:check` |  | `message` | on the field when a save failed; form.js shows the message | `components/inline-edit/inline-edit.js` |
 
 ## Events a page sends
 
