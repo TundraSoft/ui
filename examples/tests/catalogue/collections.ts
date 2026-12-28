@@ -1036,6 +1036,51 @@ export async function editingBatch(group: string): Promise<void> {
         after.error === "",
       `data: InlineEdit after rapid:error (${JSON.stringify({ failed, retried, edited, after })})`,
     );
+    // A save that fails in the same task as the click on Save, so before form.js counts that press as over: the message
+    // waits for the press, and shows.
+    const failNow = () =>
+      p.evaluate(() =>
+        addEventListener("submit", () =>
+          document.querySelector("#cat-ie-rapid")!.dispatchEvent(
+            new CustomEvent("rapid:error", { bubbles: true, detail: { status: 0, body: "" } }),
+          ), { once: true })
+      );
+    const slotText = "#cat-ie-rapid .form-field__error";
+    await p.click("#cat-ie-rapid-text");
+    await type(p, "Gemini");
+    await failNow();
+    await p.click("#cat-ie-rapid [data-inline-edit-save]");
+    await p.waitForSelector(slotText, { timeout: 2000 }).catch(() => {});
+    const instant = await state(p, "cat-ie-rapid");
+    check(
+      instant.editing && !instant.saving && instant.error === "The name was not saved." && instant.invalid === "true" &&
+        instant.focus === "input" && instant.value === "Gemini",
+      `data: InlineEdit says nothing when a save fails at once (${JSON.stringify(instant)})`,
+    );
+    // The failure comes while something else is being pressed: the message shows once that press is over. An editor
+    // left meanwhile (Escape) keeps no message.
+    const failPressed = async (escape: boolean) => {
+      await p.keyboard.press("Enter");
+      await p.mouse.move(2, 2);
+      await p.mouse.down();
+      await p.$eval(
+        "#cat-ie-rapid",
+        (root) =>
+          root.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 0, body: "" } })),
+      );
+      if (escape) await p.keyboard.press("Escape");
+      await p.mouse.up();
+      if (!escape) await p.waitForSelector(slotText, { timeout: 2000 }).catch(() => {});
+      await p.evaluate(() => new Promise((r) => setTimeout(r, 50)));
+      return state(p, "cat-ie-rapid");
+    };
+    const held = await failPressed(false);
+    const left = await failPressed(true);
+    check(
+      held.editing && held.error === "The name was not saved." && held.invalid === "true" && !left.editing &&
+        left.error === "" && left.value === "Artemis",
+      `data: InlineEdit when a save fails during a press (${JSON.stringify({ held, left })})`,
+    );
     await p.evaluate(() => ((globalThis as unknown as Probe).fakeRuntime = false));
 
     // Native constraints, reported by form.js in the field's own slot.

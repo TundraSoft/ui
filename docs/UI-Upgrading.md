@@ -35,6 +35,9 @@ Nothing reports these, and each changes what a working app does:
 - Open and dragging states are `.is-open` and `.is-dragging`.
 - Styles for `.hero__text`, `.command__item-badge`, `.timepicker__segment` or `.tree__item--selected` stop matching.
   They are `.hero__lead`, `.command__item-mark`, `.timepicker__part` and `.tree__item[aria-selected="true"]`.
+- The names in an `Explorer` list are row headings, `<th>` in place of `<td>`. Your own rules for `.data-table th` now
+  style them as column headings, and rules or scripts that look for `td` miss them. Write
+  `.data-table th:not(.data-table__row-header)` for the headings.
 - A script or hand-written `TimePicker` using `data-segment` needs `data-timepicker-part`.
 - A listener on `modal:open`, `sheet:open` or `lightbox:open` reads `detail.trigger`, no longer `detail.opener`.
 

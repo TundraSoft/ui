@@ -158,7 +158,7 @@ The table is in `docs/UI-Theming.md`, "Names you can rely on", and `test-templat
 - One composite field reports from one part: the others carry `data-validate-skip`, and the root is a
   `[data-validate-group]`, so moving between parts is not a blur. The part a label should focus is
   `[data-field-control]`. A control whose script knows it was left fires `validate:check`, never `change`: nothing was
-  edited.
+  edited. With `detail.message` it shows that text (a failed save) and leaves the field valid.
 - A search box inside a control gets `form="<id>-search-scope"` (no such form), so it neither submits nor stops Enter
   elsewhere from submitting.
 - Every stateful control follows a form `reset` through `uiReset`, restoring what it rendered with. Add it to
