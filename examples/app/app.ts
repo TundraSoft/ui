@@ -20,7 +20,7 @@ import { csrf } from "@tundralibs/rapid/middlewares";
 import { type Html, html, type RapidFormError, raw, template } from "@tundralibs/rapid/ui";
 import { type CoreAssets, createCoreTemplate } from "../../templates/core.ts";
 import { asRapidLayout, PageCrumbs } from "../../templates/layout.ts";
-import { Parts } from "./parts.ts";
+import { parts } from "./parts.ts";
 import { errorTemplates } from "../../templates/errors.ts";
 import { uiAssetsDir } from "../../assets.ts";
 import { VERSION } from "../../version.ts";
@@ -1354,8 +1354,8 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     return { content: { key, bump, log: q.has("log") } };
   });
 
-  // A composed page (rAPId compose): its parts are routes of a mounted module.
-  await app.modules({ modules: [{ Parts }] });
+  // A composed page (rAPId compose): each part is a GET route of its own.
+  parts(app);
 
   return app;
 }

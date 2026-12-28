@@ -15,23 +15,23 @@
     "jsr:@std/xml@0.2": "0.2.0",
     "jsr:@std/yaml@^1.3.0": "1.3.0",
     "jsr:@tundralibs/ambient@~0.2.9": "0.2.9",
-    "jsr:@tundralibs/compat@^2.7.2": "2.8.5",
-    "jsr:@tundralibs/compat@^2.8.5": "2.8.5",
-    "jsr:@tundralibs/cronus@^1.2.2": "1.2.2",
+    "jsr:@tundralibs/compat@^2.7.2": "2.9.0",
+    "jsr:@tundralibs/compat@^2.8.5": "2.9.0",
+    "jsr:@tundralibs/compat@^2.9.0": "2.9.0",
     "jsr:@tundralibs/crypt@^1.7.0": "1.7.0",
     "jsr:@tundralibs/doctor@^1.5.5": "1.5.5",
-    "jsr:@tundralibs/guardian@^1.5.0": "1.6.0",
+    "jsr:@tundralibs/guardian@^1.5.0": "1.6.1",
     "jsr:@tundralibs/id@^1.1.6": "1.1.6",
     "jsr:@tundralibs/metro-man@^1.0.10": "1.0.10",
     "jsr:@tundralibs/radrouter@^1.3.4": "1.3.4",
-    "jsr:@tundralibs/rapid@0.20": "0.20.0",
+    "jsr:@tundralibs/rapid@0.21": "0.21.0",
     "jsr:@tundralibs/restler@^1.4.2": "1.4.2",
-    "jsr:@tundralibs/rpc@^1.3.2": "1.3.2",
+    "jsr:@tundralibs/rpc@^1.4.0": "1.4.0",
     "jsr:@tundralibs/slogger@^1.2.6": "1.2.6",
     "jsr:@tundralibs/tracer@~0.6.6": "0.6.6",
     "jsr:@tundralibs/utils@^1.8.3": "1.8.3",
-    "npm:@jsr/tundralibs__compat@^2.7.2": "2.8.5",
-    "npm:@jsr/tundralibs__rapid@0.20": "0.20.0",
+    "npm:@jsr/tundralibs__compat@^2.7.2": "2.9.0",
+    "npm:@jsr/tundralibs__rapid@0.21": "0.21.0",
     "npm:@types/node@*": "26.6.5",
     "npm:axe-core@4.10.2": "4.10.2",
     "npm:esbuild@0.25.12": "0.25.12",
@@ -105,16 +105,15 @@
     "@tundralibs/compat@2.8.5": {
       "integrity": "de8e0ab198b7017a2a956f9746229f9cc1846d19d9789d81d87439ba2272bc4a",
       "dependencies": [
+        "jsr:@std/path"
+      ]
+    },
+    "@tundralibs/compat@2.9.0": {
+      "integrity": "72d32756be43cafcdfae76f39c24088a4d45ea2f64e3300a68dceeec85fa843d",
+      "dependencies": [
         "jsr:@std/media-types",
         "jsr:@std/path",
         "npm:ws"
-      ]
-    },
-    "@tundralibs/cronus@1.2.2": {
-      "integrity": "64f1e143002756e87ab5d67606510abd0272b034687e61b68562ad986032f49f",
-      "dependencies": [
-        "jsr:@tundralibs/compat@^2.8.5",
-        "jsr:@tundralibs/utils"
       ]
     },
     "@tundralibs/crypt@1.7.0": {
@@ -131,8 +130,8 @@
         "jsr:@tundralibs/utils"
       ]
     },
-    "@tundralibs/guardian@1.6.0": {
-      "integrity": "f76e98d33d0337ca144626610e00e85767564fd1578f7ff58a564c875794f2d6",
+    "@tundralibs/guardian@1.6.1": {
+      "integrity": "9b0e02ad836194eb816f502b6017595238086084f13b34787dcafaaf46257ce4",
       "dependencies": [
         "jsr:@std/datetime",
         "jsr:@tundralibs/utils"
@@ -158,12 +157,11 @@
         "jsr:@tundralibs/utils"
       ]
     },
-    "@tundralibs/rapid@0.20.0": {
-      "integrity": "71555455128daf42ad6046cc5c711a50a1faeee030505efef85e27595f94c956",
+    "@tundralibs/rapid@0.21.0": {
+      "integrity": "81c2846a4499b84b551277b7288d382887a621ca1a468ef4530e1ce928739d76",
       "dependencies": [
         "jsr:@tundralibs/ambient",
-        "jsr:@tundralibs/compat@^2.8.5",
-        "jsr:@tundralibs/cronus",
+        "jsr:@tundralibs/compat@^2.9.0",
         "jsr:@tundralibs/crypt",
         "jsr:@tundralibs/doctor",
         "jsr:@tundralibs/id",
@@ -184,10 +182,10 @@
         "jsr:@tundralibs/utils"
       ]
     },
-    "@tundralibs/rpc@1.3.2": {
-      "integrity": "cbc0e654ab5dd2ca45a8ed22a91e9c1ade54507d36647bc5b3a261e0a8aeb510",
+    "@tundralibs/rpc@1.4.0": {
+      "integrity": "4c96f0ba0de99f618fae287b75dbc3be312e0569fc04eda1cb993b35c838cfbb",
       "dependencies": [
-        "jsr:@tundralibs/compat@^2.8.5",
+        "jsr:@tundralibs/compat@^2.9.0",
         "jsr:@tundralibs/utils"
       ]
     },
@@ -625,23 +623,15 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__cacher/1.5.2.tgz"
     },
-    "@jsr/tundralibs__compat@2.8.5": {
-      "integrity": "sha512-uXjaSaU6tjPFWWBNsZa/UzWvqZDQv3mK5duSfDyl4E/Fow9Be+Z4BXrVfw7ryTCmFVdnbvcgg0wqB3y8ToW7Gw==",
+    "@jsr/tundralibs__compat@2.9.0": {
+      "integrity": "sha512-X3ILXXL2wjqDkZs4FkS71spIPI5lcwl6rwARacU3eP3JH6kI1ISs1tTC/MWB6fwOfzSxz2R1+jP8JoxxCjidyg==",
       "dependencies": [
         "@jsr/std__media-types",
         "@jsr/std__path",
         "@jsr/std__testing",
         "ws"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__compat/2.8.5.tgz"
-    },
-    "@jsr/tundralibs__cronus@1.2.2": {
-      "integrity": "sha512-MlRq2gAtngT1CcDpodhOdkHDPl4haG8Gk7YNPECa3fTizhODXSSIV/+Uu33XEQJoZYe06Z1YW/YbDt0EjjJUow==",
-      "dependencies": [
-        "@jsr/tundralibs__compat",
-        "@jsr/tundralibs__utils"
-      ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__cronus/1.2.2.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__compat/2.9.0.tgz"
     },
     "@jsr/tundralibs__crypt@1.7.0": {
       "integrity": "sha512-42X5Wkhz21yIOW3HWzkP5diwCJbPjscVPWRGv3anuKo9gG+BUTZQm0E69aMzmZ8HT+QRI2aYUXeVsWjIMKFSkg==",
@@ -659,8 +649,8 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__doctor/1.5.5.tgz"
     },
-    "@jsr/tundralibs__drivers@1.12.0": {
-      "integrity": "sha512-lu7ecXI1wKmwwau5N0K0/OxCvjSRubhc8JSx3M1p7O98jAOIAeWJnjqeH37uOTldfwHCL+B8wimLZfT3vYw43w==",
+    "@jsr/tundralibs__drivers@1.13.0": {
+      "integrity": "sha512-nRgHfpr2RifZ+Zg0Dm7qkhmTkekq+FFCiUvQj5cgEmPuveVj5cPhww0x0EqckMSeoJ72l/i72WCQ2U6+Ba6FWA==",
       "dependencies": [
         "@jsr/tundralibs__compat",
         "@jsr/tundralibs__id",
@@ -670,15 +660,15 @@
         "mariadb",
         "mongodb"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__drivers/1.12.0.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__drivers/1.13.0.tgz"
     },
-    "@jsr/tundralibs__guardian@1.6.0": {
-      "integrity": "sha512-DMJdhKaLnF6m5+kgiW/bqD7UDBNmwzYrzHC8dHkmRBWCMIbdqMWPC52ChPHUw+nZUv87abzFIWrDEuQ33D7cxQ==",
+    "@jsr/tundralibs__guardian@1.6.1": {
+      "integrity": "sha512-Qyb/rE2IIMLwhFhhKlZ7JRWWIFHG0E2I0n/qu9wnEawviD7adLKxpxgHZe6itI9VWEnRDBznkNTB/5Gtmfue1Q==",
       "dependencies": [
         "@jsr/std__datetime",
         "@jsr/tundralibs__utils"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__guardian/1.6.0.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__guardian/1.6.1.tgz"
     },
     "@jsr/tundralibs__id@1.1.6": {
       "integrity": "sha512-Tq0Ip9VY1r8t3kTkSm2R4QVvLdNaTVff7SeFCArvnfWQW8JXoMouFcQXOjL9DlnXgo+SE7ngYmHvYdLrfUuK2A==",
@@ -695,8 +685,8 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__metro-man/1.0.10.tgz"
     },
-    "@jsr/tundralibs__norm@1.18.0": {
-      "integrity": "sha512-ISPPkJAeM0X+dL/Ng9A81qs5tweyhX1ANIaKwofn02iYCchRAeIa4fQIFQDqiOtqogvDLFsvUPHDEonUewWvEg==",
+    "@jsr/tundralibs__norm@1.19.0": {
+      "integrity": "sha512-NDk3zQzE/RXMSAKfheuzUUGyF9pO5pQvAFy3MJq6YDni289nXAkWny5dgyP1FwIgLOLl3vIors6Jot3bzGd7jw==",
       "dependencies": [
         "@jsr/tundralibs__cacher",
         "@jsr/tundralibs__compat",
@@ -707,17 +697,17 @@
         "@jsr/tundralibs__oql",
         "@jsr/tundralibs__utils"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__norm/1.18.0.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__norm/1.19.0.tgz"
     },
-    "@jsr/tundralibs__oql@1.8.0": {
-      "integrity": "sha512-jmgzIr1stLt8tT3cUs7fRPG2xfmo+Es7ADccFMEaPzh1Pw/ToVj/tVp53JWNt8pKKwJK2LTSndSBJRjQul7buQ==",
+    "@jsr/tundralibs__oql@1.9.0": {
+      "integrity": "sha512-zbHA9XsM8SrjopxSfkd5X2XJSizBMYBRICAhfxPY9p0A7RMc46L/UC024v+wpOe/XqHJdFpNeNX4FQ/8ZsrJPQ==",
       "dependencies": [
         "@jsr/tundralibs__utils"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__oql/1.8.0.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__oql/1.9.0.tgz"
     },
-    "@jsr/tundralibs__pact@0.16.0": {
-      "integrity": "sha512-IaOaEDTEW09dRk4wWxmW+WlmRQyI6zYhERzRZEwa+Ewb/PvxGHInu2e38kFibEjrcMtoMMqINwlzuiXhdU2fPQ==",
+    "@jsr/tundralibs__pact@0.17.0": {
+      "integrity": "sha512-J52UQ3p+k/eH2/ZNs/61sXS/2iny9Vc9Y0I0Ao7Bphlc/HqbOgOTAnNJuhrhtKQLhg7BQogsd170e91oxaQ9Xg==",
       "dependencies": [
         "@jsr/std__encoding",
         "@jsr/tundralibs__cacher",
@@ -726,7 +716,7 @@
         "@jsr/tundralibs__restler",
         "@jsr/tundralibs__utils"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__pact/0.16.0.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__pact/0.17.0.tgz"
     },
     "@jsr/tundralibs__radrouter@1.3.4": {
       "integrity": "sha512-5WNasLIVMY6utZXl4f/u/MqflomTvDYJzKcJPc5fkKS91qadVWabrksAxh+R8hk+NLDYGLPkuSYFR/3qolTiXA==",
@@ -736,12 +726,11 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__radrouter/1.3.4.tgz"
     },
-    "@jsr/tundralibs__rapid@0.20.0": {
-      "integrity": "sha512-fS8tj8DcPU8hW4mpAhMOAHcUli5r1ZuoTYLSBCmyi/Xj8irMAbD5ek9ua2BHTEVcu1ZHvuKQRnAA0j3P93Uf6w==",
+    "@jsr/tundralibs__rapid@0.21.0": {
+      "integrity": "sha512-VOHvQFB/sF7JqD3dvr9tEn1km3a9ont+Qr97TE3VSOUIuZw24/gS3CsN8bOvP7hWhrZYMKjPGGVvYkgNT/CqEw==",
       "dependencies": [
         "@jsr/tundralibs__ambient",
         "@jsr/tundralibs__compat",
-        "@jsr/tundralibs__cronus",
         "@jsr/tundralibs__crypt",
         "@jsr/tundralibs__doctor",
         "@jsr/tundralibs__id",
@@ -754,7 +743,7 @@
         "@jsr/tundralibs__tracer",
         "@jsr/tundralibs__utils"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__rapid/0.20.0.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__rapid/0.21.0.tgz"
     },
     "@jsr/tundralibs__restler@1.4.2": {
       "integrity": "sha512-vBzXXA/2KwiFPtrbV9mab+DA7EY+AmEkkkPJqMNyJDGsjgeQFG83hkiZLgaXwgVWVEYlXDunsrXaq3o7TC9UOw==",
@@ -766,14 +755,14 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__restler/1.4.2.tgz"
     },
-    "@jsr/tundralibs__rpc@1.3.2": {
-      "integrity": "sha512-yhMqGSXSAdPjJ4TrnEM77arnHvtkLb7hGJXqOeZUYLuRxA/cjC3plQnAsYtFfB/ugDtP7wqhsyPWayqfpqS6ig==",
+    "@jsr/tundralibs__rpc@1.4.0": {
+      "integrity": "sha512-l1OqstQSi2pkj250oFoxxrrkFDweiI1jrZe6HpVBKInOd5jKwbkma+dYjAmh06T93hzNMAETgjgFyMLRbWFeiA==",
       "dependencies": [
         "@jsr/std__assert",
         "@jsr/tundralibs__compat",
         "@jsr/tundralibs__utils"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__rpc/1.3.2.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__rpc/1.4.0.tgz"
     },
     "@jsr/tundralibs__slogger@1.2.6": {
       "integrity": "sha512-+/J3qLG6BCM+OJRlfsZYzreGtt7DMhvBVo2/vDMs8ZWfMTlkgWYeMIJTOz/Af0E2vNBmNgktIQojcn9iH1iE6w==",
@@ -806,8 +795,8 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__utils/1.8.3.tgz"
     },
-    "@mongodb-js/saslprep@1.6.5": {
-      "integrity": "sha512-MTNAZgvIvwTvtlrO2kvvdbI2NsGwBsEvBgTOSu8QelLlqbILl5xu7HyketKDgbvfsKFVkCTbAbZrWZKEuJlJsw==",
+    "@mongodb-js/saslprep@1.6.7": {
+      "integrity": "sha512-yImKTTk4NWb4y8fUMg7tIQ6IZ3my4IFv3WatQzvW6wniBrMcD5kyfPzM8xo00aZsFYLFPTb3vLrTVKJEGf9B3w==",
       "dependencies": [
         "sparse-bitfield"
       ]
@@ -847,8 +836,8 @@
     "axe-core@4.10.2": {
       "integrity": "sha512-RE3mdQ7P3FRSe7eqCWoeQ/Z9QXrtniSjp1wUjt5nRC3WIpz5rSCve6o3fsZ2aCpJtrZjSZgjwXAoTO5k4tEI0w=="
     },
-    "bson@7.3.4": {
-      "integrity": "sha512-eb33j2Ha6xgygjJ8bhI3sYaI9cLAbSaopZLRJQ5/rxk32XyBSoVVcbeHIzVGJx1SyQpyyoElkoEZgQrg+RVVoA=="
+    "bson@7.4.0": {
+      "integrity": "sha512-zFNJ0eg6BmjzPzZRrwJzh67B9BIRQglcfD9TLJen6hazs2OCBo8xzpRXhcAVhJF/L+7zUlyTgceVBszLqwiHOg=="
     },
     "camelcase-css@2.0.1": {
       "integrity": "sha512-QOSvevhslijgYwRx6Rv7zKdMF8lbRmx+uQGx2+vDc+KI/eBnsy9kit5aj23AgGu3pa4t9AgwbnXWqS+iOY+2aA=="
@@ -1072,11 +1061,11 @@
         "lightningcss-win32-x64-msvc"
       ]
     },
-    "lru-cache@11.6.0": {
-      "integrity": "sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ=="
+    "lru-cache@11.6.8": {
+      "integrity": "sha512-i5hM0ZXY5JtjWdztpdosleuUR+K6aeGoSVFH/Z7lDjIqUnnBtE/2HtDUvlunLvWM1o/iGRUmjzV6mN1iDgtCyA=="
     },
-    "mariadb@3.5.5": {
-      "integrity": "sha512-xvR622+h/ANbFvbi5SCkGnJWAFG2pGCUdSyISXXU3ObJ+P2X8KqdF8goCXquCD/lKnmqDeWfgTt1YY7dDI5i2Q==",
+    "mariadb@3.5.6": {
+      "integrity": "sha512-6jRhemv/p+BmNrkxQ6cAuu0rQS50ZXI31SsZi0iWx1AtMrmjFvErcejkhIk5Gn84ss8aHGmk6bfwZswdT6pdHg==",
       "dependencies": [
         "@types/geojson",
         "@types/node",
@@ -1101,8 +1090,8 @@
         "whatwg-url"
       ]
     },
-    "mongodb@7.10.0": {
-      "integrity": "sha512-BQuCo2KC+3iqWKYDJNMX3m/v5brHryW8HFzNLhZ0JVhfAxmAYd9n7bnFrbUj01vhQB6jc3EibillgxioT9ruxw==",
+    "mongodb@7.10.1": {
+      "integrity": "sha512-U6YbQgk4cW3Rj0JfCK/aIqIYeJiQufvj4IsLPrNY4jNyBCbxkSkkiv+Jy5sEY6lx1iWSgKAbr2yS2EL1gTWOPg==",
       "dependencies": [
         "@mongodb-js/saslprep",
         "bson",
@@ -1334,7 +1323,7 @@
   "workspace": {
     "dependencies": [
       "jsr:@tundralibs/compat@^2.7.2",
-      "jsr:@tundralibs/rapid@0.20",
+      "jsr:@tundralibs/rapid@0.21",
       "npm:axe-core@4.10.2",
       "npm:esbuild@0.25.12",
       "npm:playwright-core@1.65.2",
@@ -1347,7 +1336,7 @@
     "packageJson": {
       "dependencies": [
         "npm:@jsr/tundralibs__compat@^2.7.2",
-        "npm:@jsr/tundralibs__rapid@0.20",
+        "npm:@jsr/tundralibs__rapid@0.21",
         "npm:axe-core@4.10.2",
         "npm:esbuild@0.25.12",
         "npm:playwright-core@1.65.2",

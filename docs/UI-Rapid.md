@@ -91,8 +91,8 @@ app.get("/blog/:slug:", {
 `asRapidLayout((body, data, view) => SomeLayout({ …, content: body }))` turns any of the eight
 [layouts](./UI-Layouts.md) into the `RapidTemplate<RapidLayoutData>` rAPId expects. A route's `layoutData` (on the
 object form of `template`, beside `title`; rAPId ≥ 0.9) reaches the frame as `data.page`, and `PageCrumbs(data.page)`
-draws its `crumbs`; `createLayoutTemplate()` does that for you. Set it app-wide, per module or per route
-(`layout: false` opts out — the example app does that for pages that are complete frames themselves).
+draws its `crumbs`; `createLayoutTemplate()` does that for you. Set it app-wide, per group or per route (`layout: false`
+opts out — the example app does that for pages that are complete frames themselves).
 
 **Composed pages** (rAPId ≥ 0.9 `compose`): a page declares its tiles as parts, each a route with its own template, and
 places `d.parts?.<name>?.html` wherever the tile goes (`parts` is absent when the handler narrows the set to none with
@@ -106,7 +106,7 @@ places `d.parts?.<name>?.html` wherever the tile goes (`parts` is absent when th
   a compact notice (no page padding, no page-sized heading, no "go back"). When rAPId names the part in the error data
   (`part`), `ErrorTemplate` renders a compact inline `Empty` instead of a page.
 
-`examples/app/parts.ts` is a working module (one immediate, one deferred and one failing part), and `test-app.ts` drives
+`examples/app/parts.ts` is a working page (one immediate, one deferred and one failing part), and `test-app.ts` drives
 it.
 
 **Error pages**: `errorTemplates` (`default`, `4xx`, `5xx`) render rAPId's error payload (`status`, `code`, `message`,
