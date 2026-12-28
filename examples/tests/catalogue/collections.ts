@@ -4,7 +4,7 @@
  */
 import type { KeyInput, Page } from "puppeteer-core";
 import { isNetworkNoise } from "../browser.ts";
-import { atRest, browser, check, fail, fileOf, pause, r3At, r3Page, record, root } from "./harness.ts";
+import { browser, check, fail, fileOf, pause, r3At, r3Page, record, root } from "./harness.ts";
 
 /**
  * Sortable and InlineEdit (2026-12-02). Sortable: a real mouse drag that
@@ -761,27 +761,29 @@ export async function editingBatch(group: string): Promise<void> {
     await p.touchscreen.touchEnd();
     await pause(200);
     const swiped = await ids(p, whole);
-    // A hold, then the move. The swipe leaves the page gliding: a finger put down before it stops lands beside the item.
-    await show(p, whole);
-    await atRest(p, `${whole} [data-sortable-item="p1"]`);
-    const a2 = await rectOf(p, `${whole} [data-sortable-item="p1"]`);
-    const b2 = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
-    await p.touchscreen.touchStart(a2.x, a2.y);
+    await p.close();
+    // A hold, then the move, on a page of its own: the swipe's momentum can go on after a pause that looks like rest,
+    // and carries the item away from the point the finger is put down on.
+    const h = await open("sortable", { width: 375, height: 800, touch: true });
+    await show(h, whole);
+    const a2 = await rectOf(h, `${whole} [data-sortable-item="p1"]`);
+    const b2 = await rectOf(h, `${whole} [data-sortable-item="p3"]`);
+    await h.touchscreen.touchStart(a2.x, a2.y);
     // The page counts the 300ms of the hold from the touch reaching it.
-    await p.waitForFunction(() => document.documentElement.classList.contains("is-dragging"), {
+    await h.waitForFunction(() => document.documentElement.classList.contains("is-dragging"), {
       polling: 50,
       timeout: 5000,
     }).catch(() => {});
-    const held = await residue(p);
-    for (let i = 1; i <= 8; i++) await p.touchscreen.touchMove(a2.x, a2.y + ((b2.y + 6 - a2.y) * i) / 8);
-    await p.touchscreen.touchEnd();
+    const held = await residue(h);
+    for (let i = 1; i <= 8; i++) await h.touchscreen.touchMove(a2.x, a2.y + ((b2.y + 6 - a2.y) * i) / 8);
+    await h.touchscreen.touchEnd();
     await pause(400);
-    const holdDrag = { order: await ids(p, whole), ...(await residue(p)) };
+    const holdDrag = { order: await ids(h, whole), ...(await residue(h)) };
     check(
       !swipe.sorting && swiped === "p1,p2,p3,p4" && held.sorting && holdDrag.order === "p2,p3,p1,p4" && clean(holdDrag),
       `data: sortable handle-less touch (swipe vs hold) (${JSON.stringify({ swipe, swiped, held, holdDrag })})`,
     );
-    await p.close();
+    await h.close();
   });
 
   // Without the script: no handles, Move up / Move down submit buttons, and
