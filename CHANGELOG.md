@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.42.0](https://github.com/TundraSoft/ui/compare/v0.41.0...v0.42.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** a rAPId app needs @tundralibs/rapid ^0.22.0, updated together with the kit. A component rendered inside a 0.21 `html` template prints [object Object].
+
+### Features
+
+* **deps:** require rAPId ^0.22.0 ([#188](https://github.com/TundraSoft/ui/issues/188)) ([817aff1](https://github.com/TundraSoft/ui/commit/817aff1f2effacc90bcaebde095fc3ac991f472d))
+* twenty options for layouts, forms, tables and consent, and a row that grows into its page ([#187](https://github.com/TundraSoft/ui/issues/187)) ([a15e61c](https://github.com/TundraSoft/ui/commit/a15e61cdc879f906ecc8a53b81a59f4d915dd48a))
+
+
+### Bug Fixes
+
+* sixteen defects a downstream app measured on 0.41.0 ([#185](https://github.com/TundraSoft/ui/issues/185)) ([43c4115](https://github.com/TundraSoft/ui/commit/43c4115044a8b7c64ba20716db114778a3f0839a))
+
 ## [0.41.0](https://github.com/TundraSoft/ui/compare/v0.40.0...v0.41.0) (2026-12-28)
 
 
