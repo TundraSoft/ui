@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.0](https://github.com/TundraSoft/ui/compare/v0.42.0...v0.43.0) (2026-12-29)
+
+
+### Features
+
+* a meter in a Stat tile, and icon tiles that show on a dark ground ([#189](https://github.com/TundraSoft/ui/issues/189)) ([59dbc80](https://github.com/TundraSoft/ui/commit/59dbc802b3fc9dceb3fc4c2380766bde06f62899))
+
 ## [0.42.0](https://github.com/TundraSoft/ui/compare/v0.41.0...v0.42.0) (2026-12-29)
 
 
