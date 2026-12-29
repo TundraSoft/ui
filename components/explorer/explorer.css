@@ -174,7 +174,7 @@
   overflow: hidden;
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
-  background: var(--color-surface-sunken);
+  background: var(--color-icon-tile, var(--color-surface-sunken));
 }
 
 .explorer__icon > img {

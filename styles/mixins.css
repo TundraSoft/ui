@@ -436,6 +436,8 @@
   @supports (color: color-mix(in oklab, red, blue)) {
     --color-surface-alt: color-mix(in oklab, var(--inverse-ink) 5%, var(--inverse-ground));
     --color-surface-sunken: color-mix(in oklab, var(--inverse-ink) 5%, var(--inverse-ground));
+    /* An icon's tile: at 5% it would be no tile at all on a dark band. */
+    --color-icon-tile: color-mix(in oklab, var(--inverse-ink) 16%, var(--inverse-ground));
     --color-text-muted: color-mix(in oklab, var(--inverse-ink) 74%, var(--inverse-ground));
     --color-text-subtle: color-mix(in oklab, var(--inverse-ink) 68%, var(--inverse-ground));
     --color-border-subtle: color-mix(in oklab, var(--inverse-ink) 10%, var(--inverse-ground));
@@ -461,7 +463,8 @@
  * every token `inverse-remap` changes under a second name on `:root`,
  * where it still has the page's (or the theme's) value, and `page-palette`
  * reads them back. A token added to the re-map is added to both. With
- * them goes `--color-hover`, unset by default: read back it is unset too.
+ * them go `--color-hover` and `--color-icon-tile`, unset by default: read
+ * back they are unset too.
  */
 @define-mixin page-palette-keep {
   --page-canvas: var(--color-canvas);
@@ -497,6 +500,7 @@
   --page-danger-contrast: var(--color-danger-contrast);
   --page-info-contrast: var(--color-info-contrast);
   --page-hover: var(--color-hover);
+  --page-icon-tile: var(--color-icon-tile);
   --page-ring: var(--ring-color);
 }
 
@@ -534,6 +538,7 @@
   --color-danger-contrast: var(--page-danger-contrast);
   --color-info-contrast: var(--page-info-contrast);
   --color-hover: var(--page-hover);
+  --color-icon-tile: var(--page-icon-tile);
   --ring-color: var(--page-ring);
   --focus-ring-color: var(--page-ring);
   color: var(--color-text);

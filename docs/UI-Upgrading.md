@@ -16,7 +16,16 @@ name stops working in the release that renames it.
 
 ---
 
-## 0.41 to the next release
+## 0.42 to the next release
+
+Nothing is renamed. One thing looks different without a change of yours:
+
+- **Icon tiles on a dark ground**: in `Stat`, `FeatureGrid`, `Explorer` and an inline `Empty` inside
+  `[data-ground="inverse"]`, the tile behind a neutral or accent icon is easier to see. `--color-icon-tile` sets it.
+
+---
+
+## 0.41 to 0.42
 
 A rAPId app needs `@tundralibs/rapid` 0.22 (`^0.22.0`), updated together with the kit: a component rendered inside an
 app's 0.21 `html` template prints `[object Object]`. From 0.22 on, two copies side by side mix.

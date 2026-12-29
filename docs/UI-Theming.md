@@ -58,8 +58,8 @@ Copying only the light `:root` is the classic mistake: the toggle then flips the
 
 ## Tokens
 
-All in `tokens/default.css`, on `:root` (but `--color-hover`, unset by default), dark variants in the two blocks
-described above.
+All in `tokens/default.css`, on `:root` (but `--color-hover` and `--color-icon-tile`, unset by default), dark variants
+in the two blocks described above.
 
 **Colour**
 
@@ -76,6 +76,9 @@ described above.
   a region to change the hover ground there. A ghost button on a hovered table or list row takes `--color-border`
   instead, because the row is in the hover ground already. Filled controls (a primary, accent, danger or subtle button)
   keep hover colours of their own.
+- Icon tiles: `--color-icon-tile`, the ground of the tile behind an icon in `Stat`, `FeatureGrid`, `Explorer` and an
+  inline `Empty`. It is unset by default: a tile takes the sunken surface, and inside `[data-ground="inverse"]` a 16%
+  tint of the text colour. Tiles in a status tone keep that tone's soft colour.
 - The small discs that must show whatever the theme does have knobs of their own, `--compare-table-mark-ground` and
   `--timeline-marker-ground` (default: an 8% tint of the text colour).
 - Text: `--color-text`, `--color-text-muted`, `--color-text-subtle` (the lightest legal text, ≥ 4.5:1),

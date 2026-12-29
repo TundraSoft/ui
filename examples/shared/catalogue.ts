@@ -47,7 +47,7 @@ import { Otp } from "../../components/otp/otp.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
 import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
-import { Progress } from "../../components/progress/progress.ts";
+import { Meter, Progress } from "../../components/progress/progress.ts";
 import { Section } from "../../components/section/section.ts";
 import { Segmented } from "../../components/segmented/segmented.ts";
 import { Select } from "../../components/select/select.ts";
@@ -6364,6 +6364,76 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               }),
             ],
           }),
+        ),
+        c(
+          "meter — a gauge under the note, across the tile (#cat-stat-meter)",
+          Grid({
+            phoneColumns: "2",
+            items: [
+              GridCol({
+                span: 4,
+                content: Card({
+                  body: Stat({
+                    label: "Storage",
+                    value: "62 GB",
+                    icon: "folder",
+                    note: "of 100 GB",
+                    meter: Meter({ value: 62, size: "sm", ariaLabel: "Storage used" }),
+                    attrs: { id: "cat-stat-meter" },
+                  }),
+                }),
+              }),
+              GridCol({
+                span: 4,
+                content: Card({
+                  body: Stat({
+                    label: "Links",
+                    value: "9,412",
+                    tone: "warning",
+                    icon: "link",
+                    note: "of 10,000",
+                    href: "#cat-stat-meter-link",
+                    meter: Progress({ value: 94, tone: "warning", size: "sm", ariaLabel: "Links used" }),
+                  }),
+                }),
+              }),
+              GridCol({
+                span: 4,
+                content: Card({
+                  body: Stat({
+                    label: "Seats",
+                    value: "18",
+                    meter: Meter({ value: 18, max: 25, size: "sm", ariaLabel: "Seats taken" }),
+                    sparkline: [9, 10, 12, 12, 15, 18],
+                  }),
+                }),
+              }),
+            ],
+          }),
+        ),
+        c(
+          "on a dark ground — the icon's tile stays visible in every tone (#cat-stat-inverse)",
+          html`<div id="cat-stat-inverse">${
+            Card({
+              attrs: { "data-ground": "inverse" },
+              body: Grid({
+                phoneColumns: "2",
+                items: statTones.map((tone) =>
+                  GridCol({
+                    span: 4,
+                    content: Stat({
+                      label: tone,
+                      value: "1,234",
+                      tone,
+                      icon: "coin",
+                      note: "of 2,000",
+                      meter: Meter({ value: 1234, max: 2000, size: "sm", ariaLabel: `${tone} used` }),
+                    }),
+                  })
+                ),
+              }),
+            })
+          }</div>`,
         ),
         c(
           "sparkline — an inline SVG drawn on the server, no chart engine (#cat-stat-spark)",
