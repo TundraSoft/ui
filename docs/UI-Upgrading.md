@@ -18,6 +18,9 @@ name stops working in the release that renames it.
 
 ## 0.41 to the next release
 
+A rAPId app needs `@tundralibs/rapid` 0.22 (`^0.22.0`), updated together with the kit: a component rendered inside an
+app's 0.21 `html` template prints `[object Object]`. From 0.22 on, two copies side by side mix.
+
 Nothing is renamed. These look or behave differently without a change of yours:
 
 - **Panels on a dark ground**: a dropdown, list, dialog or toast opened from inside `[data-ground="inverse"]` (a dark
