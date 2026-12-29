@@ -2024,6 +2024,8 @@ for (
 {
   type Seen = { on: boolean; parts: string[]; from: number[]; to: number[] };
   const watch = () => {
+    // A page kept for Back keeps this global: forget it, so that nobody reads the last visit's answer.
+    addEventListener("pagehide", () => (globalThis as unknown as { __grow?: unknown }).__grow = undefined);
     addEventListener("pagereveal", async (event) => {
       const g = globalThis as unknown as { __grow: Seen | false };
       const transition = (event as Event & { viewTransition: ViewTransition | null }).viewTransition;
