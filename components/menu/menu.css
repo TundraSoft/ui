@@ -85,10 +85,6 @@
   font-weight: var(--font-weight-medium);
 }
 
-.menu__link--danger {
-  color: var(--color-danger);
-}
-
 .menu__link--disabled,
 .menu__link[aria-disabled="true"] {
   color: var(--color-disabled-text);

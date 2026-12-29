@@ -16,6 +16,13 @@ export type ButtonVariant =
   | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
+/** The variants quiet enough to carry a {@link ButtonTone}. */
+export type ButtonQuietVariant = "ghost" | "outline" | "subtle";
+
+/** What a quiet button means, drawn as its colour. */
+export type ButtonTone = "danger";
+
+/** A `tone` needs a quiet `variant`; the others colour themselves. */
 export type ButtonProps = {
   /**
    * The id of the button, or of the link with `href`; with `hold` it also names
@@ -44,6 +51,13 @@ export type ButtonProps = {
   ariaLabel?: string;
   /** The button's look, its colour and weight. @default "primary" */
   variant?: ButtonVariant;
+  /**
+   * `"danger"` on a `ghost`, `outline` or `subtle` button: danger text, and
+   * the soft danger ground under the pointer. For a destructive action that
+   * is one of several (Remove beside Edit, a row's icon button). The one a
+   * dialog or a danger zone is about is `variant: "danger"`, a filled button.
+   */
+  tone?: ButtonTone;
   /** The height, padding and type size, and the size of an icon named by string. @default "md" */
   size?: ButtonSize;
   /**
@@ -95,7 +109,7 @@ export type ButtonProps = {
   labels?: Partial<ButtonLabels>;
   /** Extra attributes on the `<button>` or `<a>`; a `class` merges, and the button's own attributes win. */
   attrs?: Attrs;
-};
+} & ({ variant?: ButtonVariant; tone?: undefined } | { variant: ButtonQuietVariant; tone?: ButtonTone });
 
 /** The text a `Button` prints of its own. */
 export type ButtonLabels = {
@@ -158,6 +172,7 @@ export function Button(props: ButtonProps): Html {
   const className = cx(
     "btn",
     VARIANT_CLASS[props.variant ?? "primary"],
+    props.tone && `btn--tone-${props.tone}`,
     SIZE_CLASS[props.size ?? "md"],
     props.iconOnly && "btn--icon",
     props.block && "btn--block",

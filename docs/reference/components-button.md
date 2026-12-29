@@ -62,7 +62,27 @@ inert button — pair it with the visible text it copies.
 - `"md"`
 - `"lg"`
 
+### `ButtonQuietVariant`
+
+The variants quiet enough to carry a [`ButtonTone`](#buttontone).
+
+- `"ghost"`
+- `"outline"`
+- `"subtle"`
+
+### `ButtonTone`
+
+What a quiet button means, drawn as its colour.
+
+```ts
+type ButtonTone = "danger"
+```
+
 ### `ButtonProps`
+
+A `tone` needs a quiet `variant`; the others colour themselves.
+
+Extends `({ variant?: ButtonVariant; tone?: undefined } | { variant: ButtonQuietVariant; tone?: ButtonTone })`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -73,6 +93,7 @@ inert button — pair it with the visible text it copies.
 | `iconOnly` | `boolean` |  |  | A square icon button: the icon is `iconStart` (or `iconEnd`), and `label` is kept for screen readers only (visually hidden) — it is the button's name unless `ariaLabel` is given. |
 | `ariaLabel` | `string` |  |  | The accessible name, when the visible label is not enough or there is none (an icon-only button). Wins over `attrs["aria-label"]`. |
 | `variant` | `ButtonVariant` |  | `"primary"` | The button's look, its colour and weight. |
+| `tone` | `ButtonTone` |  |  | `"danger"` on a `ghost`, `outline` or `subtle` button: danger text, and the soft danger ground under the pointer. For a destructive action that is one of several (Remove beside Edit, a row's icon button). The one a dialog or a danger zone is about is `variant: "danger"`, a filled button. |
 | `size` | `ButtonSize` |  | `"md"` | The height, padding and type size, and the size of an icon named by string. |
 | `type` | `"button" \| "submit" \| "reset"` |  | `"button"` | The `<button>`'s `type`; `attrs.type` applies when this is unset. A link (`href`) has none. |
 | `href` | `string` |  |  | Renders a link to this URL instead of a `<button>`, so `type`, `hold` and `progress` do nothing. A `disabled` one renders as a disabled `<button>`. |
@@ -318,7 +339,7 @@ ButtonGroup({
 
 Classes defined by `components/button/button.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--hold`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--progress`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn-group`, `.btn-group--lg`, `.btn-group--sm`, `.btn__copy-cross`, `.btn__copy-done`, `.btn__copy-failed`, `.btn__copy-glyph`, `.btn__copy-icon`, `.btn__copy-label`, `.btn__copy-text`, `.btn__face`, `.btn__hold`, `.btn__outcome`, `.btn__outcome--done`, `.btn__outcome--failed`, `.btn__progress`, `.btn__tick`, `.dropdown`
+`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--hold`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--progress`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn--tone-danger`, `.btn-group`, `.btn-group--lg`, `.btn-group--sm`, `.btn__copy-cross`, `.btn__copy-done`, `.btn__copy-failed`, `.btn__copy-glyph`, `.btn__copy-icon`, `.btn__copy-label`, `.btn__copy-text`, `.btn__face`, `.btn__hold`, `.btn__outcome`, `.btn__outcome--done`, `.btn__outcome--failed`, `.btn__progress`, `.btn__tick`, `.dropdown`
 
 ## Behaviour
 

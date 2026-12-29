@@ -23,6 +23,11 @@
   --status-mark-stroke: 4.5;
 }
 
+.status-mark--sm-md {
+  --status-mark-size: 2rem;
+  --status-mark-stroke: 4;
+}
+
 .status-mark--lg {
   --status-mark-size: 4.5rem;
   --status-mark-stroke: 3;

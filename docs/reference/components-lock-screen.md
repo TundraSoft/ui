@@ -38,6 +38,17 @@ The text a `LockScreen` prints of its own. The pill's words are `unlockLabels`.
 | `text` | `string` | yes | `"Unlock to carry on. Nothing on the page is lost."` | Under the name. |
 | `signOut` | `string` | yes | `"Sign out"` | The sign-out button. |
 
+### `LockScreenReason`
+
+Why the screen is locked: nobody used the page (`idle`), somebody asked
+(`demand`: a `[data-lock-now]` click, `uiLockScreen.lock()`), the server
+rendered it locked (`server`), another tab locked it (`tab`, with `sync`).
+
+- `"idle"`
+- `"demand"`
+- `"server"`
+- `"tab"`
+
 ### `LockScreenUser`
 
 Who is signed in, shown on the lock screen.
@@ -62,6 +73,7 @@ Who is signed in, shown on the lock screen.
 | `idle` | `number` |  |  | Lock after this many minutes without input (pointer, keys, wheel, scroll, touch; fractions allowed). The clock is wall time and keeps running in a hidden tab, which locks when it is shown again if the time is up. Omit to lock only on demand (`[data-lock-now]`, `locked`). |
 | `lockAction` | `string` |  |  | A route lock-screen.js POSTs to (empty body, CSRF header) when the browser locks — idle or on demand — so the server knows the session is locked and renders `locked: true` on the next page. |
 | `sync` | `boolean` |  |  | Share locking across this site's tabs (BroadcastChannel): a lock or an unlock in one tab does the same in the others, and input in any tab keeps every tab's idle clock awake. |
+| `reasonText` | `Partial<Record<LockScreenReason, string>>` |  |  | The line under the name, by why the screen locked: `{ idle: "Locked after 15 quiet minutes." }`. It describes the dialog, so a screen reader hears it as the screen locks. A reason without its own text shows `labels.text`. |
 | `labels` | `Partial<LockScreenLabels>` |  |  | Built-in text, any subset replaced (see [`LockScreenLabels`](#lockscreenlabels)). |
 | `unlockLabels` | `Partial<UnlockLabels>` |  |  | The unlock sequence's words (the pill), see `UnlockLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -203,7 +215,7 @@ Classes defined by `components/lock-screen/lock-screen.css` — structural, toke
 
 `components/lock-screen/lock-screen.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-lock-action`, `data-lock-form`, `data-lock-idle`, `data-lock-locked`, `data-lock-now`, `data-lock-open`, `data-lock-screen`, `data-lock-slot`, `data-lock-sync`, `data-unlock`.
+Attributes it reads or writes: `data-label-reason`, `data-label-text`, `data-lock-action`, `data-lock-form`, `data-lock-idle`, `data-lock-locked`, `data-lock-now`, `data-lock-open`, `data-lock-screen`, `data-lock-slot`, `data-lock-sync`, `data-unlock`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

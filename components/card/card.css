@@ -277,6 +277,11 @@
   border-color: var(--color-danger-soft-text);
 }
 
+/* That red is dark; an inverse ground has a tone of its own. */
+:where([data-ground="inverse"]) .card--danger {
+  border-color: var(--color-danger);
+}
+
 /* ---------------------------------------------------- Card({ status }) */
 /* The state's colour on the start edge (logical: the right in RTL). The
    words travel beside it (a badge, or screen-reader text), so colour is

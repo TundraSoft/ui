@@ -23,6 +23,14 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         )
       ),
       caseOf(
+        "on an inverse ground — a soft tone is a quiet tint of itself in the band, not a pale strip (#cat-banner-inverse)",
+        html`<div class="stack stack--sm" id="cat-banner-inverse" data-ground="inverse">${
+          tones.map((tone) =>
+            Banner({ tone, body: `A ${tone} notice in a dark band.`, action: { label: "Learn more", href: "#" } })
+          )
+        }</div>`,
+      ),
+      caseOf(
         "dismissible — the close button removes the strip (#cat-banner-dismiss)",
         Banner({
           id: "cat-banner-dismiss",

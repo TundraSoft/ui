@@ -36,39 +36,52 @@
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
   const { uiDialog, uiFind, uiInit, uiKeys, uiLayer, uiMotion, uiScroll } = globalThis;
-  const opened = new WeakMap(); // sheet → { strip, more }
+  const opened = new WeakMap(); // sheet → { items, more }
 
   const itemsOf = (strip) => [...strip.querySelectorAll("[data-action-strip-item]")];
 
-  function fill(sheet, strip) {
+  /** One row per item: a strip's own, or a row menu's (`iconOf` finds what those do not draw). */
+  function fill(sheet, name, items, iconOf) {
     const list = sheet.querySelector("[data-action-sheet-list]");
     const template = sheet.querySelector("template[data-action-sheet-item]");
     const sep = sheet.querySelector("template[data-action-sheet-sep]"); // the rule before the danger items
     if (!list || !template) return false;
     list.replaceChildren();
     let ruled = false;
-    itemsOf(strip).forEach((item, index) => {
-      const danger = item.classList.contains("action-strip__item--danger");
+    items.forEach((item, index) => {
+      const danger = item.matches(".action-strip__item--danger, .data-table__row-menu-item--danger");
       if (danger && !ruled && index > 0 && sep) list.append(sep.content.firstElementChild.cloneNode(true));
       ruled ||= danger;
       const row = template.content.firstElementChild.cloneNode(true);
       const button = row.querySelector(".action-sheet__item");
       button.setAttribute("data-action-sheet-index", String(index));
       button.classList.toggle("action-sheet__item--danger", danger);
-      const icon = item.querySelector("svg");
+      const icon = iconOf(item);
       if (icon) row.querySelector(".action-sheet__icon")?.append(icon.cloneNode(true));
-      const label = item.querySelector("[data-action-strip-label]")?.textContent ?? item.textContent;
-      row.querySelector(".action-sheet__label").textContent = label.trim();
+      row.querySelector(".action-sheet__label").textContent = labelOf(item);
       if (item.matches(":disabled, [aria-disabled='true']")) button.disabled = true;
       list.append(row);
     });
     const title = sheet.querySelector(".sheet__title");
     if (title) {
-      title.textContent = strip.getAttribute("aria-label") || sheet.getAttribute("data-label-title") ||
-        title.textContent;
+      title.textContent = name || sheet.getAttribute("data-label-title") || title.textContent;
     }
     return true;
   }
+
+  const labelOf = (item) => (item.querySelector("[data-action-strip-label]") ?? item).textContent.trim();
+
+  /** Opens the sheet `selector` names with these items; false when the page has none. */
+  function openSheet(selector, { name, items, more, iconOf = (item) => item.querySelector("svg") }) {
+    const sheet = uiFind(selector || "#action-sheet");
+    if (!(sheet instanceof HTMLDialogElement) || !fill(sheet, name, items, iconOf)) return false;
+    opened.set(sheet, { items, more });
+    uiDialog.open(sheet, more);
+    sheet.querySelector(".action-sheet__item:not(:disabled)")?.focus();
+    return true;
+  }
+  // explorer.js: a row's ⋮ menu as the same sheet.
+  globalThis.uiActionSheet = { open: openSheet };
 
   /* ------------------------------------------------ collapse: the fold */
   const NARROW = matchMedia("(max-width: 767.98px)");
@@ -287,12 +300,9 @@
     if (more) {
       const strip = more.closest("[data-action-strip]");
       if (foldable(strip) && folds()) return; // the fold's own handler above
-      const sheet = uiFind(strip?.getAttribute("data-action-strip") || "#action-sheet");
-      if (strip && sheet instanceof HTMLDialogElement && fill(sheet, strip)) {
-        opened.set(sheet, { strip, more });
-        uiDialog.open(sheet, more);
-        sheet.querySelector(".action-sheet__item:not(:disabled)")?.focus();
-      } else if (strip) {
+      if (!strip) return;
+      const from = { name: strip.getAttribute("aria-label"), items: itemsOf(strip), more };
+      if (!openSheet(strip.getAttribute("data-action-strip"), from)) {
         if (strip.classList.toggle("action-strip--expanded")) {
           uiLayer.transient(strip, () => strip.classList.remove("action-strip--expanded"), { trigger: more });
         } else uiLayer.closed(strip);
@@ -310,7 +320,7 @@
     const sheet = row.closest("dialog[data-action-sheet]");
     const from = sheet && opened.get(sheet);
     if (!from) return;
-    const item = itemsOf(from.strip)[Number(row.getAttribute("data-action-sheet-index"))];
+    const item = from.items[Number(row.getAttribute("data-action-sheet-index"))];
     if (!item) return;
     // The sheet plays its exit while the item runs: a confirmation the
     // item opens stacks above it, and the sheet's own focus return to the

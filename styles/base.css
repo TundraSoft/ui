@@ -2,10 +2,18 @@
   @mixin visually-hidden;
 }
 
+/* The page's palette, kept where a region cannot change it, and the page's
+   inverse surface as the ground of a region with no band of its own. */
+:root {
+  @mixin page-palette-keep;
+  --inverse-ground: var(--color-surface-inverse);
+  @mixin inverse-inputs;
+}
+
 /* An inverse ground's container: the one place the token re-map expands
-   (styles/mixins.css). The band around it keeps the page's values under
-   private names (`inverse-band`); Section, Hero, SiteFooter and the
-   AuthLayout's narrative render the attribute. */
+   (styles/mixins.css). A band around it (Section, Hero, SiteFooter, the
+   AuthLayout's narrative) sets the ground it paints; a Navbar or a layout
+   header carries the attribute itself. */
 [data-ground="inverse"] {
   @mixin inverse-remap;
 }
@@ -31,6 +39,13 @@
 
 .skip-link:focus {
   top: 0;
+}
+
+/* Over a dark header the ink link would vanish into it. */
+:root:has(> body > .navbar[data-ground="inverse"], > body > .layout > .layout__header[data-ground="inverse"]) .skip-link {
+  background: var(--color-surface);
+  color: var(--color-text);
+  outline-color: var(--color-accent-inverse);
 }
 
 /* The default keyboard focus ring, for whatever a component does not draw

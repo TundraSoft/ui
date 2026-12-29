@@ -270,6 +270,18 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           body: "Open it to grow into its page.",
         }),
       ),
+      caseOf(
+        'grow — the parts of a page that a list\'s row grows into: "record" on the card, "title" on its heading, "status" on its status (DataTable rowGrow is the list\'s side; #cat-fx-grow)',
+        Card({
+          attrs: { id: "cat-fx-grow", ...effectAttrs({ grow: "record" }) },
+          body: html`
+            <div class="cluster">
+              <h3 ${renderAttrs(effectAttrs({ grow: "title" }))}>INV-2048</h3>
+              ${Badge({ label: "Paid", tone: "success", attrs: effectAttrs({ grow: "status" }) })}
+            </div>
+          `,
+        }),
+      ),
     ],
   };
 }

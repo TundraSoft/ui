@@ -1,11 +1,20 @@
 /** Catalogue cases for components/theme-toggle — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
-import { ThemeToggle, type ThemeTransition } from "../../../components/theme-toggle/theme-toggle.ts";
+import {
+  ThemeChoice,
+  type ThemeChoiceValue,
+  ThemeToggle,
+  type ThemeTransition,
+} from "../../../components/theme-toggle/theme-toggle.ts";
+import { Dropdown } from "../../../components/dropdown/dropdown.ts";
+import { FormField } from "../../../components/form-field/form-field.ts";
 import type { ButtonSize } from "../../../components/button/button.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
 const transitions: ThemeTransition[] = ["fade", "wipe"];
+const choices: ThemeChoiceValue[] = ["system", "light", "dark"];
+const words: Record<ThemeChoiceValue, string> = { system: "System", light: "Light", dark: "Dark" };
 const sizes: ButtonSize[] = ["sm", "md", "lg"];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
@@ -36,6 +45,52 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "a hand-written toggle using the same hooks (data-theme-when)",
         html`<button type="button" class="btn btn--outline" data-theme-toggle="next" id="cat-theme-toggle-own"><span
             data-theme-when="light">Go dark</span><span data-theme-when="dark">Go light</span></button>`,
+      ),
+      caseOf(
+        "ThemeChoice — System, Light, Dark; System hands the choice back to the device (#cat-theme-choice)",
+        FormField({
+          id: "cat-theme-choice",
+          label: "Theme",
+          help: "Kept in this browser.",
+          control: ({ id, labelledBy, describedBy }) => ThemeChoice({ id, labelledBy, describedBy }),
+        }),
+      ),
+      caseOf(
+        "ThemeChoice iconOnly, size, transition wipe (#cat-theme-choice-icons)",
+        caseRow(
+          ...sizes.map((size) =>
+            ThemeChoice({
+              id: size === "md" ? "cat-theme-choice-icons" : `cat-theme-choice-${size}`,
+              iconOnly: true,
+              size,
+              transition: "wipe",
+              ariaLabel: `Theme, ${size}`,
+            })
+          ),
+        ),
+      ),
+      caseOf(
+        "data-theme-set on plain buttons and on a menu's radio items (#cat-theme-set, #cat-theme-menu)",
+        caseRow(
+          html`<span class="toggle-group" role="group" aria-label="Theme buttons" id="cat-theme-set">${
+            choices.map((choice) =>
+              html`<button type="button" class="toggle toggle--outline" data-theme-set="${choice}">${
+                words[choice]
+              }</button>`
+            )
+          }</span>`,
+          Dropdown({
+            id: "cat-theme-menu",
+            trigger: "Theme",
+            items: choices.map((choice) => ({
+              label: words[choice],
+              checked: choice === "system",
+              type: "radio" as const,
+              name: "cat-theme",
+              attrs: { "data-theme-set": choice },
+            })),
+          }),
+        ),
       ),
     ],
   };

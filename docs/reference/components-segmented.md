@@ -153,6 +153,18 @@ Classes defined by `components/segmented/segmented.css` — structural, token-dr
 
 ## Behaviour
 
-`components/segmented/segmented.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
+`components/segmented/segmented.js` and `shared/js/theme-toggle.js` ship in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-segmented`, `data-segmented-clip`, `data-segmented-ready`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `segmented:refresh` |  |  | on a `ThemeChoice`'s radio the script checked, for segmented.js to move its thumb |
+
+Events a page can send it:
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `segmented:refresh` |  |  | on a radio or the root, measures again after a script checked another option itself (no `change`: nobody picked it) |

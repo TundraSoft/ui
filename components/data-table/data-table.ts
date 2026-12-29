@@ -337,6 +337,15 @@ export type DataTableColumn<T> = {
    * phone layouts (sideways scroll, `cards`) are unchanged.
    */
   fill?: boolean;
+  /**
+   * The column's text wraps in its cells instead of widening the table: a
+   * note that must be read whole. Its lines are no longer than
+   * `--data-table-wrap-max-width` (28rem), and the column no narrower than
+   * `--data-table-wrap-min-width` (14rem). With `fill` too the lines take
+   * all of the row's spare width, and nothing is cut short. In the phone's
+   * cards every column wraps already. @default false
+   */
+  wrap?: boolean;
   /** The cell's content for a row. Without it the cell shows `row[key]` as text (an object as JSON). */
   render?: (row: T) => Html | string;
   /**
@@ -364,6 +373,14 @@ export type DataTableColumn<T> = {
   hidden?: boolean;
   /** A filter control under this column's heading — see {@link DataTableFilter}. */
   filter?: DataTableFilter;
+  /**
+   * Its cells carry `data-col="<key>"`, so a control of your own outside
+   * the header (a `Segmented` in a `Toolbar` above) can filter by this
+   * column: `data-filter-col="<key>"` with `data-table-filter` or
+   * `data-table-search`, inside the same `data-filter-scope`. A table with
+   * a `filter` or `columnToggle` names every cell already. @default false
+   */
+  filterable?: boolean;
   /** Draw the column's number as a tiny chart in every row — see {@link DataTableChart}. Replaces `render`. */
   chart?: DataTableChart<T>;
   /** Edit the column's cells in place — see {@link DataTableCellEdit}. Replaces `render` in rows it can edit. */
@@ -517,6 +534,14 @@ export type DataTableProps<T> = {
    * cannot nest); a column with `edit` or `chart` is not wrapped.
    */
   rowHref?: (row: T) => string | undefined;
+  /**
+   * With `rowHref`: the row grows into the page it opens, its link's text
+   * into that page's heading, and shrinks back into the row on Back. The
+   * record's page marks its parts with `effectAttrs({ grow })`, which also
+   * says the one line of CSS both pages need. Without that line nothing
+   * changes. @default false
+   */
+  rowGrow?: boolean;
   /**
    * Group heading rows: when this returns a label different from the
    * previous row's, a full-width heading row (`.data-table__group`, a
@@ -790,7 +815,7 @@ export type RowAction = {
   confirmType?: string;
   /** With `confirm`: OK must be held — `true` for 1.2 s, or the time in ms. */
   confirmHold?: boolean | number;
-  /** The destructive one — rendered last, after a separator, in the danger colour. */
+  /** The destructive one — rendered last, after a separator when another action comes before it, in the danger colour. */
   danger?: boolean;
   /** `display: "icons"`: the icon button's glyph. Without one the item shows its label. */
   icon?: IconSlot;
@@ -928,15 +953,15 @@ export function RowActions(props: RowActionsProps): Html {
       )} hidden><div
         class="data-table__row-actions-view"><div class="data-table__row-actions-items">${plain.map(
           item,
-        )}${danger.length
-          ? html`<span class="data-table__row-actions-sep"></span>${danger.map(item)}`
-          : ""}</div><span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">${Icon(
-            "chevronLeft",
-            { size: 14 },
-          )}</span><span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">${Icon(
-            "chevronRight",
-            { size: 14 },
-          )}</span></div><span class="data-table__row-actions-sep"></span><button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="${l
+        )}${plain.length && danger.length ? html`<span class="data-table__row-actions-sep"></span>` : ""}${danger.map(
+          item,
+        )}</div><span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">${Icon(
+          "chevronLeft",
+          { size: 14 },
+        )}</span><span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">${Icon(
+          "chevronRight",
+          { size: 14 },
+        )}</span></div><span class="data-table__row-actions-sep"></span><button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="${l
           .close}">${Icon(
             "x",
             { size: 14 },
@@ -973,8 +998,8 @@ function rowMenu(props: RowActionsProps, name: string): Html {
     labels: props.dropdownLabels,
     attrs: { ...props.attrs, class: cx("data-table__row-menu-root", props.attrs?.class) },
     content: html`<ul class="data-table__row-menu-list">${plain.map(li)}${
-      danger.length ? html`<li class="data-table__row-menu-sep" aria-hidden="true"></li>${danger.map(li)}` : ""
-    }</ul>`,
+      plain.length && danger.length ? html`<li class="data-table__row-menu-sep" aria-hidden="true"></li>` : ""
+    }${danger.map(li)}</ul>`,
   });
 }
 
@@ -1001,10 +1026,10 @@ function cellOf<T extends Record<string, unknown>>(
   const own = typeof col.cellAttrs === "function" ? col.cellAttrs(row) : col.cellAttrs ?? {};
   const { class: extraClass, ...extra } = own;
   const value = row[col.key];
-  const title =
-    col.fill && !col.render && content === undefined && (typeof value === "string" || typeof value === "number")
-      ? String(value)
-      : undefined;
+  const title = col.fill && !col.wrap && !col.render && content === undefined &&
+      (typeof value === "string" || typeof value === "number")
+    ? String(value)
+    : undefined;
   // Everything a cell carries is the same whichever element it is.
   const attrs = html`class="${
     cx(
@@ -1013,6 +1038,7 @@ function cellOf<T extends Record<string, unknown>>(
       col.mono && "data-table__mono",
       col.numeric && "data-table__num",
       col.fill && "data-table__cell--fill",
+      col.wrap && "data-table__cell--wrap",
       ownClass,
       extraClass,
     )
@@ -1021,7 +1047,9 @@ function cellOf<T extends Record<string, unknown>>(
       mergeAttrs({ "data-label": labelled ? col.label : undefined, title, ...extra }, colAttrs),
     )
   }`;
-  const inner = content ?? (col.render ? col.render(row) : cell(row[col.key]));
+  const drawn = content ?? (col.render ? col.render(row) : cell(row[col.key]));
+  // A cell's own width follows the table's spare room; the lines in it stop at theirs.
+  const inner = col.wrap ? html`<div class="data-table__wrap">${drawn}</div>` : drawn;
   const [open, tag] = col.rowHeader ? [html`th scope="row"`, html`th`] : [html`td`, html`td`];
   // The whitespace is part of what a table has always rendered.
   // deno-fmt-ignore
@@ -1372,7 +1400,7 @@ function renderTable<T extends Record<string, unknown>>(
   // Cells name their column only when something reads the name.
   const keyed = Boolean(toggle) || hasFilters;
   const colAttrs = props.columns.map((col, i): Attrs => ({
-    "data-col": keyed ? col.key : undefined,
+    "data-col": keyed || col.filterable ? col.key : undefined,
     hidden: isHidden(col, i) ? "" : undefined,
   }));
   const shown = colAttrs.filter((attrs) => attrs.hidden === undefined).length;
@@ -1833,6 +1861,7 @@ function renderTable<T extends Record<string, unknown>>(
     mergeAttrs(props.attrs, {
       id: props.id,
       "data-filter-scope": clientFilters ? "" : undefined,
+      "data-row-grow": props.rowGrow ? "" : undefined,
       ...liveAttrs,
       ...resultAttrs,
     }),

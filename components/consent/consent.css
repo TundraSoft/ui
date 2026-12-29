@@ -60,6 +60,42 @@
   gap: var(--space-2);
 }
 
+/* With purposes: the card is as tall as the window allows and the switches
+   scroll in it, under the text and above the buttons. */
+.consent--purposes .consent__card {
+  max-height: calc(100vh - var(--layout-tabbar-height, 0px) - 2 * var(--space-4));
+  overflow-y: auto;
+
+  @supports (height: 100svh) {
+    max-height: calc(100svh - var(--layout-tabbar-height, 0px) - 2 * var(--space-4));
+  }
+}
+
+.is-choosing > .consent__card {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.consent__choices {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 3rem;
+  /* Room for the switches' focus ring, which the scroll box would cut. */
+  margin: calc(var(--space-1) * -1);
+  padding: var(--space-1);
+  overflow-y: auto;
+}
+
+.is-choosing > .consent__card > .consent__text {
+  flex: none;
+}
+
+.is-choosing .consent__actions {
+  justify-content: flex-end;
+}
+
 /* Phone: text above, the two buttons sharing the row half and half. */
 @media screen and (max-width: 575.98px) {
   .consent {
@@ -75,5 +111,20 @@
 
   .consent__actions > * {
     flex: 1 1 0;
+  }
+
+  /* "Choose" on a line of its own, under the two that answer for all. */
+  .consent--purposes .consent__card {
+    row-gap: var(--space-3);
+  }
+
+  .consent--purposes .consent__actions {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .consent__choose {
+    flex: 1 0 100%;
+    margin-bottom: calc(var(--space-2) * -1);
   }
 }

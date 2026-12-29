@@ -1,0 +1,273 @@
+/*
+ * The phone tab bar (< 768px) of RailLayout, whose rail becomes one, and of
+ * SidebarLayout({ tabBar }), which draws one beside its sidebar. The rail's
+ * classes are `layout__rail-*`, the sidebar's `layout__tabbar-*`; what sits
+ * on an icon (a badge, a dot) and the "More" sheet's slots are
+ * `layout__tabbar-*` in both. Imported after rail.css.
+ */
+.layout__tabbar {
+  display: none;
+}
+
+/* What sits at the icon's corner: a count (`.count`), else a dot. */
+.layout__tabbar-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.layout__tabbar-badge,
+.layout__tabbar-alert {
+  position: absolute;
+  inset-block-start: calc(var(--space-1) * -1.5);
+  inset-inline-start: calc(100% - var(--space-2));
+  outline: var(--border-width-thick) solid var(--color-surface);
+  pointer-events: none;
+}
+
+.layout__tabbar-alert {
+  inset-block-start: calc(var(--space-1) * -0.5);
+  inset-inline-start: calc(100% - var(--space-1) * 1.5);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+}
+
+.layout__rail-link[aria-current="page"],
+.layout__rail-more.is-current,
+.layout__rail-more-link[aria-current="page"],
+.layout__tabbar-link[aria-current="page"],
+.layout__tabbar-more.is-current,
+.layout__tabbar-more-link[aria-current="page"] {
+  @mixin nav-current;
+}
+
+[dir="rtl"] .layout__rail-link[aria-current="page"],
+[dir="rtl"] .layout__rail-more.is-current,
+[dir="rtl"] .layout__rail-more-link[aria-current="page"],
+[dir="rtl"] .layout__tabbar-more-link[aria-current="page"] {
+  @mixin nav-current-rtl;
+}
+
+/* The "More" sheet: the caller's slots around the list of what did not fit,
+   icon + label rows, the current page marked. */
+.layout__tabbar-slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.layout__rail-more-list,
+.layout__tabbar-more-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.layout__rail-more-link,
+.layout__tabbar-more-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height-lg);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-decoration: none;
+
+  &:hover:where(:not([aria-current="page"])) {
+    @mixin hover-ground;
+  }
+
+  &:focus-visible {
+    outline-offset: var(--ring-offset-inset);
+  }
+}
+
+button:is(.layout__rail-more-link, .layout__tabbar-more-link) {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.layout__tabbar-end {
+  margin-inline-start: auto;
+}
+
+@media screen and (max-width: 767.98px) {
+  /*
+   * The bar's height (home indicator not included): anything else pinned to
+   * the bottom of the page offsets by it (Form's save bar does).
+   */
+  .layout--rail,
+  .layout--tabbar {
+    --layout-tabbar-height: var(--layout-tabbar-size);
+  }
+
+  .layout--rail-labels,
+  .layout--tabbar-labels {
+    --layout-tabbar-height: var(--layout-tabbar-size-labelled);
+  }
+
+  .layout__rail,
+  .layout__tabbar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    display: flex;
+    height: auto;
+    box-sizing: border-box;
+    min-height: calc(var(--layout-tabbar-height) + env(safe-area-inset-bottom, 0px));
+    flex-direction: row;
+    justify-content: space-around;
+    align-items: center;
+    padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface);
+    border-top: var(--border-width) solid var(--color-border);
+    z-index: var(--z-sticky);
+  }
+
+  .layout__tabbar-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text-subtle);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .layout__rail-link,
+  .layout__tabbar-link {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* On the bar the current tab's mark runs along its top. */
+  .layout--rail .layout__rail-link[aria-current="page"],
+  .layout--rail .layout__rail-more.is-current,
+  .layout--tabbar .layout__tabbar-link[aria-current="page"],
+  .layout--tabbar .layout__tabbar-more.is-current {
+    box-shadow: inset 0 var(--border-width-thick) 0 0 var(--nav-current-indicator, var(--color-accent));
+  }
+
+  /* Labelled tabs share the bar evenly: icon over a one-line label. */
+  .layout--rail-labels .layout__rail,
+  .layout--tabbar-labels .layout__tabbar {
+    gap: 0;
+    padding-inline: var(--space-1);
+  }
+
+  .layout--rail-labels .layout__rail-link,
+  .layout--tabbar-labels .layout__tabbar-link {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: var(--space-1);
+  }
+
+  .layout--rail-labels .layout__rail-label,
+  .layout__tabbar-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--font-size-2xs);
+    line-height: var(--line-height-tight);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* What does not fit waits behind "More". */
+  .layout--rail-more .layout__rail-more {
+    display: inline-flex;
+  }
+
+  .layout--rail-more .layout__rail-link--overflow,
+  .layout--tabbar-more .layout__tabbar-link--overflow {
+    display: none;
+  }
+
+  /* Room for the bar under everything the frame holds. */
+  .layout--tabbar {
+    padding-bottom: calc(var(--layout-tabbar-height) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The bar's height on :root as well, so something fixed outside the
+   layout (a toast region, a back-to-top button, a FAB) can offset by it.
+   Rules of their own: a browser without :has() drops them, and those
+   elements fall back to 0. */
+@media screen and (max-width: 767.98px) {
+  :root:has(.layout--rail, .layout--tabbar) {
+    --layout-tabbar-height: var(--layout-tabbar-size);
+  }
+
+  :root:has(.layout--rail-labels, .layout--tabbar-labels) {
+    --layout-tabbar-height: var(--layout-tabbar-size-labelled);
+  }
+}
+
+/*
+ * The "More" tab opens a dialog, which needs the script: without it every
+ * item stays on the bar, which scrolls sideways.
+ */
+@media screen and (max-width: 767.98px) and (scripting: none) {
+  .layout--rail-more .layout__rail,
+  .layout--tabbar-more .layout__tabbar {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .layout--rail-more .layout__rail-more,
+  .layout--tabbar-more .layout__tabbar-more {
+    display: none;
+  }
+
+  .layout--rail-more .layout__rail-link--overflow,
+  .layout--tabbar-more .layout__tabbar-link--overflow {
+    display: inline-flex;
+  }
+
+  .layout--rail-labels.layout--rail-more .layout__rail-link,
+  .layout--tabbar-labels.layout--tabbar-more .layout__tabbar-link {
+    flex: 0 0 var(--layout-rail-width);
+  }
+}
+
+@media (forced-colors: active) {
+  .layout__tabbar-alert {
+    background: Highlight;
+    outline-color: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .layout__tabbar-badge {
+    outline-color: Canvas;
+  }
+
+  .layout__rail-link[aria-current="page"],
+  .layout__rail-more.is-current,
+  .layout__rail-more-link[aria-current="page"],
+  .layout__tabbar-link[aria-current="page"],
+  .layout__tabbar-more.is-current,
+  .layout__tabbar-more-link[aria-current="page"] {
+    outline: var(--border-width-thick) solid Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
+  }
+
+  /* The current one is outlined already: focus shows in another colour. */
+  :is(.layout__rail-link, .layout__rail-more-link, .layout__tabbar-link, .layout__tabbar-more-link):focus-visible {
+    outline-color: CanvasText;
+  }
+}

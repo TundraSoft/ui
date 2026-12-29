@@ -59,6 +59,15 @@
     display: none !important;
   }
 
+  /* A dark header's name in light ink would vanish with its ground. */
+  :is(.navbar, .layout__header)[data-ground="inverse"] {
+    --color-surface: var(--page-surface);
+    --color-text: var(--page-text);
+    --color-text-muted: var(--page-text-muted);
+    --color-border: var(--page-border);
+    color: var(--color-text);
+  }
+
   /* A sticky header is printed once, where it is, not over the content. */
   .layout__header {
     position: static;

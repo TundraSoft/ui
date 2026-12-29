@@ -15,7 +15,7 @@
  *                                   Opened by touch the browser's choice
  *                                   stands: a field would raise the keyboard. A
  *                                   ConfirmModal places its own focus
- *   uiDialog.close(dialog, { force })
+ *   uiDialog.close(dialog, { force, then })
  *                                   plays its exit (uiMotion.exit: the
  *                                   component's `.is-closing` rule), closes
  *                                   it, and returns focus to the opener — or,
@@ -24,6 +24,8 @@
  *                                   panel that held it. A
  *                                   guarded dialog holding unsaved input
  *                                   asks first (below); `force` skips that.
+ *                                   `then` runs once it has closed and focus
+ *                                   is back.
  *   uiDialog.manage(selector, { name })
  *                                   for every dialog matching `selector`:
  *                                   a click on the backdrop closes it — only
@@ -171,7 +173,10 @@
     globalThis.uiMotion.cancelExit(dialog);
     const from = opener ?? document.activeElement;
     if (from instanceof HTMLElement && from !== document.body && !dialog.contains(from)) openers.set(dialog, from);
-    chains.set(dialog, chainOf(openers.get(dialog)));
+    // An opener that is itself out of view (a row of a sheet that has closed): back to where focus was.
+    const was = document.activeElement;
+    const chain = chainOf(openers.get(dialog));
+    chains.set(dialog, was === document.body || dialog.contains(was) ? chain : [...chain, was]);
     if (!dialog.open) {
       globalThis.uiLive.prepare(dialog);
       dialog.removeAttribute("data-dialog-dirty");
@@ -211,7 +216,7 @@
       asking.add(dialog);
       confirmDiscard(dialog).then((yes) => {
         asking.delete(dialog);
-        if (yes) close(dialog, { force: true });
+        if (yes) close(dialog, { ...options, force: true });
       });
       return;
     }
@@ -223,6 +228,7 @@
       // A swap may have drawn the opener again meanwhile: the new one, by its id.
       const back = opener?.isConnected || !opener?.id ? opener : document.getElementById(opener.id);
       globalThis.uiFocus.to(back, ...(chains.get(dialog) ?? []));
+      options.then?.();
     };
     globalThis.uiMotion.exit(dialog, done);
   }
@@ -247,15 +253,19 @@
   // component that closed a list of its own has consumed the key by then):
   // preventing the keydown is what stops the browser's own close request,
   // which, unlike `cancel`, it cannot force through on a second press.
-  globalThis.uiInit.ready(() => {
-    addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      const dialog = top();
-      if (!dialog || !isManaged(dialog)) return;
-      event.preventDefault();
-      dismiss(dialog);
-    });
-  });
+  // The microtask puts it last where the bundle is deferred too: the document
+  // is parsed by then, `ready` calls at once, and layer.js comes after this file.
+  globalThis.uiInit.ready(() =>
+    queueMicrotask(() =>
+      addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+        const dialog = top();
+        if (!dialog || !isManaged(dialog)) return;
+        event.preventDefault();
+        dismiss(dialog);
+      })
+    )
+  );
 
   // A close request that came some other way (a phone's back gesture).
   // `cancel` does not bubble: capture.

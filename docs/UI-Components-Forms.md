@@ -692,7 +692,8 @@ the arrow keys move through a radio set and Space toggles a checkbox with no scr
 invalid are sibling rules off the input, and the corner mark changes shape as well as colour. The group is a
 `<fieldset>` with a `<legend>`, `columns` 1 to 4 (stacked on a phone, two per row from 576px) and a `hint` or `error`
 wired with `aria-describedby`; an `error` frames every card for as long as the message is there. A required radio set in
-a `Form({ validate })` gets one message for the whole set. "At least one" of a checkbox group is the server's rule.
+a `Form({ validate })` gets one message for the whole set. A checkbox group takes `min` and `minMessage`, as a
+[ChoiceGroup](#switch-choice-segmented-slider) does.
 
 See also: [Validation](#validation).
 
@@ -797,6 +798,29 @@ required box's message lands in the same place. `indeterminate` has no HTML attr
 server rendered it, unchecked or checked. `selectAll: "<name>"` makes a box the parent of the checkboxes of that name in
 its form: it checks or clears them and shows checked, unchecked or indeterminate as they change (`choice:change`). The
 server still reads the children, never the parent.
+
+```ts
+FormField({
+  id: "days",
+  label: "Delivery days",
+  required: true,
+  control: ({ id, labelledBy }) =>
+    ChoiceGroup({
+      id,
+      labelledBy,
+      min: 2,
+      minMessage: "Pick two days or more.",
+      items: days.map((day) => Checkbox({ name: "days", value: day, label: day })),
+    }),
+});
+```
+
+**At least so many boxes**: `ChoiceGroup({ min })` of checkboxes (and `ChoiceCardGroup({ type: "checkbox", min })`) asks
+for `min` ticked ones, which no native attribute can say. The group is one field: a `Form({ validate })` shows one
+message under it, not under its first box, moving between the boxes is not leaving it, and ticking enough clears it. In
+a plain form the browser reports it on the first box. The message is `minMessage`, else `labels.min` ("Pick at least
+{n}.") or `labels.minOne` ("Pick at least one."). A disabled box does not count, so a group with fewer live boxes than
+`min` asks for those, and one with none asks for nothing. choice.js does the check, so the server must check it too.
 
 Both are drawn by the kit rather than the browser (`appearance: none` on the native input, which still submits and still
 takes the keyboard). A switch's thumb squashes wider while it is pressed (`--switch-thumb-press-width`) and slides over
@@ -1141,6 +1165,16 @@ disabled). Panels are applied on load, in swapped markup, on every change and af
 the panel appears beside the control that was changed. Without the script every panel shows and posts, so the server
 ignores the fields that do not apply.
 
+`data-show-unless` is the mirror: the panel shows while the control does **not** hold one of the `data-show-value`s, or,
+without values, while it holds nothing. A panel with both attributes shows when both agree; `data-show-value` then
+belongs to `data-show-when`. Nest two panels when each needs its own values.
+
+```ts
+html`${Checkbox({ id: "same", name: "same", label: "Bill to the delivery address", checked: true })}
+<div data-show-unless="#same">${billingAddress}</div>
+<div data-show-unless="#plan-native" data-show-value="free">${cardFields}</div>`;
+```
+
 `Form` lays its children out as a column of fields (`.form`). A form that is not a column turns that off with
 `layout: false` and brings its own class in `attrs`: a filter bar (`attrs: { class: "cluster" }`, or your toolbar's
 class), or a one-button POST in a table row, a menu or a sentence, whose button would otherwise stretch to the form's
@@ -1303,6 +1337,8 @@ A control the browser cannot check by itself reports through the same slot, on t
   be cleared. [Masked inputs](#masked-inputs-input-mask-): an impossible time, or a value that stops short of its mask.
 - [Password](#password-input-type-password-): `strengthMin` and `match`. [CardFields](#cardfields): the number, expiry
   and CVC formats.
+- A [ChoiceGroup](#switch-choice-segmented-slider) or [ChoiceCardGroup](#choicecard-choicecardgroup) with `min`: too few
+  boxes ticked, once, under the group.
 - [Dropzone](#dropzone) and [FileInput](#fileinput): a file of the wrong type or too large.
 - [Editor](#editor): `required`, and text past `maxLength`. [Otp](#otp): `required`, on the first cell.
 

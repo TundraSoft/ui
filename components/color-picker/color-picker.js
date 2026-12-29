@@ -628,5 +628,5 @@
     document.querySelectorAll("[data-color-picker]").forEach((root) => {
       if (state.has(root)) paint(root, { notify: false });
     });
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-theme-default"] });
 })();

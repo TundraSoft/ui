@@ -19,7 +19,8 @@
  * only at the item's `[data-col="<key>"]` cell — a `[data-table-search]`
  * anywhere in that cell's text, a `[data-table-filter]` as whole words in
  * it (or in the cell's `data-filter-value`, when it has one). An item with
- * no such cell does not match. Column controls combine with the scope's
+ * no such cell does not match; when no item in the scope has one, the
+ * control filters nothing and the console names the column once. Column controls combine with the scope's
  * search box, its other filters and each other with AND, and one that
  * holds a value when the page loads (a server-rendered filter, a field the
  * browser restored) is applied then.
@@ -113,6 +114,20 @@
     return hasWhole(given === null ? wordsOf(cell) : given.toLowerCase(), filter.value);
   }
 
+  /** A column no item carries would hide every item: that control is left out, and said so once. */
+  const unnamed = new Set();
+  function named(items, { col }) {
+    if (!items.length || items.some((item) => cellOf(item, col))) return true;
+    if (!unnamed.has(col)) {
+      unnamed.add(col);
+      console.warn(
+        `@tundralibs/ui: nothing carries data-col="${col}", so its filter is ignored ` +
+          "(a DataTable column needs `filterable: true`).",
+      );
+    }
+    return false;
+  }
+
   const sayTimers = new WeakMap();
   function say(scope, visible) {
     clearTimeout(sayTimers.get(scope));
@@ -140,9 +155,8 @@
       .map((el) => el.value)
       .filter(Boolean)
       .map((v) => v.toLowerCase());
-    const columns = columnFilters(scope);
-
     const items = getItems(scope);
+    const columns = columnFilters(scope).filter((f) => named(items, f));
     let visible = 0;
     items.forEach((item) => {
       let matches = !term || item.textContent.toLowerCase().includes(term);

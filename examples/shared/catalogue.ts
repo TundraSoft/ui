@@ -12,7 +12,7 @@ import { Alert, FormErrorAlert } from "../../components/alert/alert.ts";
 import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
 import { Badge, badgeOf, Chip, Count } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
-import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
+import { Button, ButtonGroup, type ButtonQuietVariant, CopyButton } from "../../components/button/button.ts";
 import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../components/card/card.ts";
 import { Chart, chartTypes } from "../../components/chart/chart.ts";
 import { Checkbox, Choice, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
@@ -48,6 +48,7 @@ import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
 import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
 import { Progress } from "../../components/progress/progress.ts";
+import { Section } from "../../components/section/section.ts";
 import { Segmented } from "../../components/segmented/segmented.ts";
 import { Select } from "../../components/select/select.ts";
 import { Sidebar, SidebarToggle } from "../../components/sidebar/sidebar.ts";
@@ -65,7 +66,7 @@ import { renderAttrs } from "../../shared/attrs.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
 import { InfoTip, tipAttrs } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, type IconName } from "../../shared/icons.ts";
 import type { Tone } from "../../shared/vocabulary.ts";
 import { chartSamples } from "./charts.ts";
 import { entry as sheetEntry } from "./catalogue/sheet.ts";
@@ -605,6 +606,15 @@ const alertTones = ["neutral", "accent", "success", "warning", "danger", "info"]
 const avatarSizes = ["sm", "md", "lg"] as const;
 const badgeTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
 const badgeSizes = ["sm", "md", "lg"] as const;
+const buttonQuiet: ButtonQuietVariant[] = ["ghost", "outline", "subtle"];
+const iconTones: [Tone, IconName][] = [
+  ["neutral", "clock"],
+  ["accent", "star"],
+  ["success", "checkCircle"],
+  ["warning", "warning"],
+  ["danger", "xCircle"],
+  ["info", "info"],
+];
 const buttonVariants = ["primary", "secondary", "outline", "subtle", "ghost", "accent", "danger"] as const;
 const buttonSizes = ["sm", "md", "lg"] as const;
 const cardVariants = ["outlined", "elevated", "flat", "danger"] as const;
@@ -984,6 +994,47 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "button",
       cases: [
         c("Button variants", row(...buttonVariants.map((variant) => Button({ label: variant, variant })))),
+        c(
+          "tone: danger — a quiet variant for one destructive action among several (#cat-btn-tone-*)",
+          row(
+            ...buttonQuiet.map((variant) =>
+              Button({
+                id: `cat-btn-tone-${variant}`,
+                label: `Remove, ${variant}`,
+                variant,
+                tone: "danger",
+                iconStart: "trash",
+              })
+            ),
+            Button({
+              id: "cat-btn-tone-hold",
+              label: "Hold to remove",
+              variant: "outline",
+              tone: "danger",
+              hold: true,
+            }),
+            Button({ label: "Removing", variant: "ghost", tone: "danger", loading: true }),
+            Button({ label: "Locked", variant: "outline", tone: "danger", disabled: true }),
+          ),
+        ),
+        c(
+          "tone: danger on an inverse ground (#cat-btn-tone-inverse)",
+          Section({
+            id: "cat-btn-tone-inverse",
+            ground: "inverse",
+            content: row(
+              ...buttonQuiet.map((variant) => Button({ label: `Remove, ${variant}`, variant, tone: "danger" })),
+            ),
+          }),
+        ),
+        c(
+          "Icon({ tone }) — an icon coloured by what it says",
+          row(
+            ...iconTones.map(([tone, icon]) =>
+              html`<span class="cat-icon-tone">${Icon(icon, { tone, size: 18 })} ${tone}</span>`
+            ),
+          ),
+        ),
         c("Button sizes", row(...buttonSizes.map((size) => Button({ label: size, size })))),
         c(
           "disabled — every variant; ghost and subtle stay transparent, outline keeps a frame (#cat-btn-off-*)",
@@ -1184,6 +1235,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `tag ${tag}`,
             Card({ tag, href: tag === "a" ? "#" : undefined, interactive: true, title: `<${tag}> card`, body: lorem }),
           )
+        ),
+        c(
+          "variant danger on an inverse ground — its frame takes the tone meant for that ground (#cat-card-danger-inverse)",
+          html`<div id="cat-card-danger-inverse" data-ground="inverse">${
+            Card({ variant: "danger", title: "Delete workspace", body: lorem })
+          }</div>`,
         ),
         ...cardMediaRatios.map((ratio) =>
           c(
@@ -1459,6 +1516,48 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 required: true,
                 requiredMessage: "Tick the box to go on.",
               })}${FormActions({ content: Button({ label: "Create", type: "submit" }) })}
+            `,
+          }),
+        ),
+        c(
+          "ChoiceGroup min / minMessage — at least so many, one message under the group; a disabled box does not count (#cat-ch-min)",
+          Form({
+            id: "cat-ch-min",
+            action: "?days",
+            method: "get",
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-ch-min-days",
+                label: "Delivery days",
+                required: true,
+                help: "Two or more, so a missed parcel has a second chance.",
+                control: ({ id, labelledBy }) =>
+                  ChoiceGroup({
+                    id,
+                    labelledBy,
+                    inline: true,
+                    min: 2,
+                    items: ["Monday", "Wednesday", "Friday"].map((day) =>
+                      Checkbox({ id: `cat-ch-min-${day}`, name: "days", value: day, label: day })
+                    ).concat(Checkbox({ name: "days", value: "Sunday", label: "Sunday", disabled: true })),
+                  }),
+              })}${FormFieldset({
+                id: "cat-ch-min-contact",
+                legend: "Tell me by",
+                content: ChoiceGroup({
+                  min: 1,
+                  minMessage: "Pick a way to reach you.",
+                  items: [
+                    Checkbox({ name: "by", value: "email", label: "Email" }),
+                    Checkbox({ name: "by", value: "sms", label: "Text message" }),
+                  ],
+                }),
+              })}${FormActions({
+                content: html`${Button({ label: "Save", type: "submit" })}${
+                  Button({ label: "Reset", type: "reset", variant: "ghost" })
+                }`,
+              })}
             `,
           }),
         ),
@@ -4022,6 +4121,47 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   id: "cat-show-remind-days",
                   label: "Days before",
                   control: (a) => Input({ ...a, name: "remind_days", type: "number", value: "3", stepper: false }),
+                })}</div>${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
+            `,
+          }),
+        ),
+        c(
+          "data-show-unless — the mirror: shown while another control does not hold a value (or holds nothing) (#cat-show-unless)",
+          Form({
+            id: "cat-show-unless",
+            csrfToken: routes.csrfToken,
+            action: "?save",
+            validate: true,
+            content: html`
+              ${Checkbox({
+                id: "cat-unless-same",
+                name: "same",
+                label: "Bill to the delivery address",
+                checked: true,
+              })}<div id="cat-unless-address" data-show-unless="#cat-unless-same">${FormField({
+                id: "cat-unless-billing",
+                label: "Billing address",
+                required: true,
+                control: (a) => Textarea({ ...a, name: "billing", rows: 2 }),
+              })}</div>${FormField({
+                id: "cat-unless-plan",
+                label: "Plan",
+                control: (a) =>
+                  Select({
+                    ...a,
+                    name: "plan",
+                    value: "free",
+                    options: [{ value: "free", label: "Free" }, { value: "team", label: "Team" }, {
+                      value: "business",
+                      label: "Business",
+                    }],
+                  }),
+              })}<div
+                id="cat-unless-card" data-show-unless="#cat-unless-plan-native" data-show-value="free">${FormField({
+                  id: "cat-unless-card-name",
+                  label: "Name on card",
+                  required: true,
+                  control: (a) => Input({ ...a, name: "card_name" }),
                 })}</div>${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
             `,
           }),
@@ -6778,6 +6918,71 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })}
           `,
         ),
+        c(
+          'purposes — each answered on its own; Choose shows a switch for each, and mode "ask" runs nothing before an answer (#cat-consent-purposes)',
+          html`
+            ${Button({
+              label: "Show the banner",
+              variant: "outline",
+              attrs: { "data-cat-swap-in": "#cat-consent-purposes-template", id: "cat-consent-purposes-show" },
+            })}${Button({
+              label: "Cookie settings",
+              variant: "ghost",
+              attrs: { "data-consent-open": "#cat-consent-purposes" },
+            })}<template id="cat-consent-purposes-template">${ConsentBanner({
+              id: "cat-consent-purposes",
+              title: "Cookies on Acme",
+              body: "We would like to count visits and measure our ads. Neither runs unless you say yes.",
+              mode: "ask",
+              storageKey: "cat-consent-purposes",
+              purposes: [
+                {
+                  key: "analytics",
+                  title: "Analytics",
+                  text: "Counts visits and shows which pages help. Shared with Google Analytics.",
+                  loaders: [{ src: `${routes.consentLoader}?analytics` }],
+                  cookies: ["_ga*", "cat_*"],
+                  signals: ["analytics_storage"],
+                },
+                {
+                  key: "ads",
+                  title: "Ads",
+                  text: "Tells us which ad brought you here. Shared with Google Ads.",
+                  loaders: [{ src: `${routes.consentLoader}?ads` }],
+                  cookies: ["_gcl_*"],
+                  signals: ["ad_storage", "ad_user_data"],
+                },
+              ],
+            })}</template>
+          `,
+        ),
+        c(
+          'mode "until-refused" — on until the visitor says no: Got it, Turn off (#cat-consent-until)',
+          html`
+            ${Button({
+              label: "Show the banner",
+              variant: "outline",
+              attrs: { "data-cat-swap-in": "#cat-consent-until-template", id: "cat-consent-until-show" },
+            })}${Button({
+              label: "Cookie settings",
+              variant: "ghost",
+              attrs: { "data-consent-open": "#cat-consent-until" },
+            })}<template id="cat-consent-until-template">${ConsentBanner({
+              id: "cat-consent-until",
+              title: "Acme counts visits",
+              body: "We count visits to see which pages help. You can turn it off, now or later.",
+              mode: "until-refused",
+              storageKey: "cat-consent-until",
+              purposes: [{
+                key: "analytics",
+                title: "Analytics",
+                text: "Counts visits and shows which pages help. Shared with Google Analytics.",
+                loaders: [{ src: `${routes.consentLoader}?until` }],
+                signals: ["analytics_storage"],
+              }],
+            })}</template>
+          `,
+        ),
       ],
     },
     {
@@ -7014,6 +7219,7 @@ export const catalogueCss =
 .cat-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
 @media (pointer: coarse) { .cat-row { row-gap: var(--space-4); } } /* room for the small buttons' press areas */
 .cat-narrow { max-width: 320px; }
+.cat-icon-tone { display: inline-flex; align-items: center; gap: var(--space-1); }
 .cat-sidebar-frame { display: flex; height: 34rem; padding-inline-end: var(--space-6); }
 .cat-room { padding-bottom: 9rem; }
 .cat-mockup { display: block; width: 10rem; aspect-ratio: 9 / 16; border-radius: var(--radius-xl); border: 10px solid var(--color-border-strong, var(--color-border)); background: var(--color-surface); }

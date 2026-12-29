@@ -28,6 +28,8 @@ export type HeroProps = {
   lead?: string | Html;
   /** Buttons, usually a primary and an outline one. */
   actions?: Html;
+  /** A small muted line under the buttons ("Free for 14 days. No card needed."). */
+  note?: string | Html;
   /** An `<img>`, a `<video>`, an illustration — anything that fills a box. */
   media?: Html;
   /**
@@ -119,7 +121,8 @@ export function Hero(props: HeroProps): Html {
           props.headingLevel ?? 1,
           props.title,
         )}${props.lead && html`<p class="hero__lead">${props.lead}</p>`}${props
-          .actions && html`<div class="hero__actions">${props.actions}</div>`}</div>${media}
+          .actions && html`<div class="hero__actions">${props.actions}</div>`}${props.note &&
+          html`<p class="hero__note">${props.note}</p>`}</div>${media}
       </div>${props.footer && html`
         <div class="container hero__footer" ${inverse}>${props.footer}</div>
       `}

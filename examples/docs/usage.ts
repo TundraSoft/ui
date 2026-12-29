@@ -755,6 +755,37 @@ const ownUsage: Record<string, UsageExample[]> = {
           })}<a href="#" data-consent-open>Cookie settings</a>
         `,
     },
+    {
+      title: "Two purposes, answered apart",
+      note:
+        'Each purpose has its own scripts, cookies and Google consent types, and its answer is stored on its own. Choose shows one switch for each. In a script, `uiConsent.allowed("ads")` says whether that purpose may run now, and `consent:change` fires once per answer.',
+      render: () =>
+        ConsentBanner({
+          title: "Cookies on Acme",
+          body: "We would like to count visits and measure our ads. Neither runs unless you say yes.",
+          storageKey: "acme-consent",
+          purposes: [
+            {
+              key: "analytics",
+              title: "Analytics",
+              text: "Counts visits and shows which pages help. Shared with Google Analytics.",
+              loaders: [
+                { src: "https://www.googletagmanager.com/gtag/js?id=G-XXXX", async: true },
+                { src: "/public/ga.js", attrs: { "data-id": "G-XXXX" } },
+              ],
+              cookies: ["_ga*", "_gid"],
+              signals: ["analytics_storage"],
+            },
+            {
+              key: "ads",
+              title: "Ads",
+              text: "Tells us which ad brought you here. Shared with Google Ads.",
+              cookies: ["_gcl_*"],
+              signals: ["ad_storage", "ad_user_data", "ad_personalization"],
+            },
+          ],
+        }),
+    },
   ],
   "components/command": [
     {
@@ -2746,6 +2777,42 @@ const ownUsage: Record<string, UsageExample[]> = {
           }),
           content: html`
             <div class="stack stack--lg">${PageHeader({ title: "Dashboard" })}<p>…</p></div>
+          `,
+        }),
+    },
+    {
+      title: "A tab bar on a phone",
+      note:
+        "Below 768px `tabBar` puts the pages at the foot of the window instead of behind the drawer button, so list every page: what does not fit `max` (5) waits behind More. An item without an `href` is a button that does what its `attrs` say. `moreStart` and `moreEnd` go above and under the list in the More sheet.",
+      render: () =>
+        SidebarLayout({
+          sidebarId: "nav",
+          header: Navbar({ brand: "Acme" }),
+          sidebar: Sidebar({
+            id: "nav",
+            items: [
+              { label: "Home", href: "/", icon: "home", active: true },
+              { label: "Links", href: "/links", icon: "link" },
+              { label: "Alerts", href: "/alerts", icon: "bell", badge: 3, badgeTone: "danger" },
+              { label: "Billing", href: "/billing", icon: "creditCard" },
+              { label: "Settings", href: "/settings", icon: "settings" },
+            ],
+          }),
+          tabBar: {
+            items: [
+              { label: "Home", href: "/", icon: "home", active: true },
+              { label: "Links", href: "/links", icon: "link" },
+              { label: "Search", icon: "search", attrs: { "data-command-open": "#palette" } },
+              { label: "Alerts", href: "/alerts", icon: "bell", badge: 3, badgeTone: "danger" },
+              { label: "Billing", href: "/billing", icon: "creditCard" },
+              { label: "Settings", href: "/settings", icon: "settings" },
+            ],
+            moreEnd: html`
+              <a href="/help">Help</a>
+            `,
+          },
+          content: html`
+            <h1>Home</h1>
           `,
         }),
     },

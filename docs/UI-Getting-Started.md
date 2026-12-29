@@ -256,9 +256,10 @@ else is optional. A page with a `Chart` also imports `styles/chart-skin.css`, wi
 tooltip and menus on the kit's tokens. Some components style their neighbours' hooks — `skeleton.css` paints the
 `[data-busy]` veil every swap wears, `form-field` holds the error slot `input`, `select` and the pickers report into,
 `combobox` is what `select` and `datepicker` render their lists with, `datepicker` is the trigger and panel
-`monthpicker` builds on — so take a component's dependencies with it (its stylesheet's class names say which). The
-`@supports` blocks around `color-mix()` and the `@layer` statement survive minification with esbuild; other minifiers
-may not keep either, so check the output for both.
+`monthpicker` builds on, `layouts/tab-bar.css` is the phone tab bar of `RailLayout` and `SidebarLayout`, and a
+`ConsentBanner` with `purposes` draws a `switch` — so take a component's dependencies with it (its stylesheet's class
+names say which). The `@supports` blocks around `color-mix()` and the `@layer` statement survive minification with
+esbuild; other minifiers may not keep either, so check the output for both.
 
 **JS.** Concatenate `shared/js/init.js` first — every component script registers its setup through `uiInit` and looks
 markup selectors up with `uiFind` — then the helpers the components call: `motion` (`uiMotion`, every script that hides
@@ -271,14 +272,14 @@ open/close/placement shell of Select, Combobox, the date, month, time and colour
 Modal, Sheet, Lightbox), `unsaved` (`uiUnsaved`: what a guarded form or dialog counts as an edit), `label-control` (a
 field label naming a DatePicker or MonthPicker), `live` (`uiLive`: `live-feed`, `presence`, `load-more`), `net`
 (`uiNet`: the CSRF and swap headers of a script's own request — Editor, Combobox, Form, LockScreen), `drag` (`uiDrag`:
-Kanban, Sortable), `form-reset` (`uiReset`: the date, month, time, date-time pickers and Slider), `swipe` (`uiSwipe`:
-Sheet, Toast, swipe rows, the sidebar drawer), `files` (`uiFiles`: Dropzone, FileInput) `requests` (`uiRequests`,
-following the request a click starts: Button, Form, Otp, Dropzone, Toast, LikeButton, Inbox, the effects), `scroll`
-(`uiScroll`, "more this way" fades and scroll boxes: Tabs, Segmented, DataTable, Editor, the command palette, `dialog`,
-`toggle`), `clip` (`uiClip`: Tabs and Segmented with `indicator: "clip"`), `suggest` (`uiSuggest`: the Editor's `/`, `@`
-and `:` lists), `selection` (`uiSelection`: the ticked rows of a DataTable and cards of a CardGrid), `card-number`
-(`uiCard`: Input and CardFields), `liquid` (`uiLiquid`: LiquidGauge) and `format` (`uiFormat`: number formats, `{key}`
-filling of labels and URLs).
+Kanban, Sortable), `form-reset` (`uiReset`: the date, month, time, date-time pickers, Slider and Choice), `swipe`
+(`uiSwipe`: Sheet, Toast, swipe rows, the sidebar drawer), `files` (`uiFiles`: Dropzone, FileInput) `requests`
+(`uiRequests`, following the request a click starts: Button, Form, Otp, Dropzone, Toast, LikeButton, Inbox, the
+effects), `scroll` (`uiScroll`, "more this way" fades and scroll boxes: Tabs, Segmented, DataTable, Editor, the command
+palette, `dialog`, `toggle`), `clip` (`uiClip`: Tabs and Segmented with `indicator: "clip"`), `suggest` (`uiSuggest`:
+the Editor's `/`, `@` and `:` lists), `selection` (`uiSelection`: the ticked rows of a DataTable and cards of a
+CardGrid), `card-number` (`uiCard`: Input and CardFields), `liquid` (`uiLiquid`: LiquidGauge) and `format` (`uiFormat`:
+number formats, `{key}` filling of labels and URLs).
 
 The rest of `shared/js/` is behaviour that markup asks for, with no component script behind it: `header-offset` (every
 layout with a sticky header: it writes the header's real height to `--scroll-padding-top`), `toggle` and `dismiss`,
@@ -289,8 +290,9 @@ Breadcrumb's folded menu) and `swipe-actions` (`SwipeRow({ actions })`).
 The simplest correct build takes all of `shared/js/` with `init.js` first (about 28 KB gzipped once minified). Then add
 each chosen component's `.js`, after every helper: some components take a helper when they load (Lightbox and Sheet
 `uiDialog`, Combobox `uiListbox`, every picker `uiPicker`, DataTable and CardGrid `uiSelection`), so a component placed
-before its helper fails to start. Among the components order does not matter, and setup runs in the order the scripts
-registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
+before its helper fails to start. `ChoiceCardGroup({ min })` is checked by `choice.js`. Among the components order does
+not matter, and setup runs in the order the scripts registered — the rules `scripts/build-js.ts` follows. Serve it
+`defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
 build only trims the shipped CSS and JS, so do it when the ~85 KB gzipped of styles and ~165 KB of scripts the full

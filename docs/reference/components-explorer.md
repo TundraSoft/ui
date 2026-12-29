@@ -93,7 +93,8 @@ in-row strip (`RowActions`' default) in a list from 768px, which grows
 over the row's values. `icons`: the `menu` items as icon buttons
 (`RowActions` `icons`, each item's `icon`) in a list from 768px, beside
 the quick actions — fold them behind a ⋮ with `actionsCollapse`. A tile
-and a phone card keep the menu in both, since a strip spans a table row.
+and a phone card keep the menu in both, since a strip spans a table row;
+with `icons` that ⋮ opens the page's `ActionSheet` when it has one.
 
 - `"menu"`
 - `"strip"`
@@ -804,4 +805,4 @@ Classes defined by `components/explorer/explorer.css` — structural, token-driv
 
 `components/explorer/explorer.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action-strip-item`, `data-action-strip-more`, `data-explorer`, `data-explorer-context`, `data-explorer-view`, `data-row-actions`, `data-row-key`, `data-view`.
+Attributes it reads or writes: `data-action-strip-item`, `data-action-strip-more`, `data-explorer`, `data-explorer-context`, `data-explorer-view`, `data-row-actions`, `data-row-key`, `data-table`, `data-view`.

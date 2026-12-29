@@ -190,7 +190,10 @@ The table is in `docs/UI-Theming.md`, "Names you can rely on", and `test-templat
 - A script that stops a submit or a click does it in the capture phase with `stopImmediatePropagation`: rAPId's bubbling
   listeners were registered first.
 - One `ConfirmModal` and one toast region per page: the first wins. A sample of one sits in a `<template>`.
-- The consent banner's Accept and Reject are the same button.
+- The consent banner's Accept and Reject are the same button. With `purposes`, an answer to one never withdraws a cookie
+  or a signal another allowed purpose names.
+- A rule about several boxes (`ChoiceGroup({ min })`) is a custom validity on one of them, which speaks for the group;
+  the others carry `data-validate-skip`.
 
 ### Accessibility and HTML
 
@@ -304,14 +307,17 @@ raise it in the change that needs the room, to the first 1 KB step above the new
 ### Themes, dark mode, density
 
 - Order of choice: `data-theme` on `<html>`, then the site's `data-theme-default`, then the system. A server-set
-  `data-theme` wins over the stored choice; a toggle fires `theme:change` for the app to save.
+  `data-theme` wins over the stored choice; a toggle fires `theme:change` for the app to save. `system` is a choice too
+  (`data-theme-set`): it is stored, and takes both attributes off `<html>`.
 - Both dark blocks are inside `@media screen`, in the base and in every theme: paper is always light. A theme copies the
   selectors of `tokens/default.css` exactly and sets the full colour set, or the base's neutrals show through. Its own
   partials stay outside any layer.
 - A theme that sets a control height in plain px opts that height out of density; it retunes the `-base` token instead.
 - Contrast: text at least 4.5:1 (`--color-text-subtle` is the lightest legal), a control's outline 3:1
   (`--color-border-control`). Text on a picture uses `--color-media-scrim` and `--color-on-media`, which stay the same
-  in dark mode. An inverse ground carries `data-ground="inverse"`, which re-maps the text and status colours.
+  in dark mode. An inverse ground carries `data-ground="inverse"`, which re-maps the text and status colours. A floating
+  panel opened from there wears the page's palette: add a new panel to that list in `styles/shared.css`, and a token
+  added to `inverse-remap` to `page-palette-keep` and `page-palette` beside it.
 
 ### Every state, every setting
 
@@ -345,6 +351,8 @@ raise it in the change that needs the room, to the first 1 KB step above the new
   the script adds (`uiMotion.beat`).
 - A field that animates never waits on a positive `animation-delay`: Safari draws the text of a waiting `<input>` at its
   bottom edge until it is clicked. Stagger with a negative delay of one whole turn less the offset (the Otp's cells).
+- Names for a transition between two pages hold only inside `:active-view-transition-type(…)`, so they never meet a
+  swap's own transition. `@view-transition` is page-global: the app writes it, never the bundle.
 - A sticky or transformed ancestor traps a `z-index`. A tip goes in the top layer (Popover API); a panel in a scroll box
   escapes with `uiFloat`.
 
@@ -423,6 +431,7 @@ What each does at each width is the table in `docs/UI-Layouts.md`.
 - `asRapidLayout()` turns any frame into `ui.layout`; a route's `layoutData` arrives as `data.page`.
 - `--scroll-padding-top` is the offset under a sticky header, measured by `header-offset.js`; `--layout-header-room` is
   the room the header takes at the top of the page. They are two things: a full-height block subtracts the second.
+- The phone tab bar is one piece, `layouts/tab-bar.{ts,css}`, for the rail and the sidebar layout.
 - A bottom-fixed element clears `--layout-tabbar-height` and the safe area (`@mixin fixed-corner`).
 
 ## Adding a component or a layout

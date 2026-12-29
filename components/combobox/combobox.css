@@ -5,6 +5,9 @@
  */
 .combobox {
   position: relative;
+  /* The one frame an open field and its list share: read here, so a list
+     on a palette of its own (an inverse ground) still matches the field. */
+  --combobox-frame: var(--ring-color);
 }
 
 /* While its list is open the whole control steps above its neighbours (a
@@ -56,8 +59,8 @@
 }
 
 .combobox.is-open .combobox__list {
-  border-color: var(--ring-color);
-  box-shadow: 0 0 0 1px var(--ring-color), var(--shadow-lg);
+  border-color: var(--combobox-frame);
+  box-shadow: 0 0 0 1px var(--combobox-frame), var(--shadow-lg);
 }
 
 .combobox__input {
@@ -129,7 +132,7 @@
 }
 
 .combobox.is-open.combobox--above .combobox__list {
-  border-color: var(--ring-color);
+  border-color: var(--combobox-frame);
 }
 
 /* A server search on its way (combobox.js): the rows answer the older text. */

@@ -15,6 +15,7 @@
 @import "../layouts/stacked/stacked.css" layer(layouts);
 @import "../layouts/sidebar/sidebar.css" layer(layouts);
 @import "../layouts/rail/rail.css" layer(layouts);
+@import "../layouts/tab-bar.css" layer(layouts);
 @import "../layouts/split/split.css" layer(layouts);
 @import "../layouts/article/article.css" layer(layouts);
 @import "../layouts/docs/docs.css" layer(layouts);

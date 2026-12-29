@@ -373,17 +373,26 @@
  *       still stands off its ground.
  *
  * A Button, a Card, an Input, a link or a heading inside needs no rule of
- * its own. Status colours are not re-mapped: a status tone keeps its own
- * soft ground and text. Without color-mix() the quieter steps fall back to
- * the nearest solid token. `--focus-ring-color` is re-declared for themes
- * that still read the read-only `--focus-ring-*` aliases; no kit rule does.
+ * its own. The status colours take their on-inverse tones; the soft ones
+ * (a badge, an alert) keep their own ground and text. Without color-mix()
+ * the quieter steps fall back to the nearest solid token.
+ * `--focus-ring-color` is re-declared for themes that still read the
+ * read-only `--focus-ring-*` aliases; no kit rule does.
+ *
+ * `:root` holds the same private names for the page's inverse surface
+ * (styles/base.css), so the attribute works on an element with no band
+ * around it: a Navbar, a layout's header, a Sidebar.
  */
-@define-mixin inverse-band {
+@define-mixin inverse-inputs {
   --inverse-ink: var(--color-text-inverse);
   --inverse-accent: var(--color-accent-inverse);
   --inverse-flip-ground: var(--color-surface);
   --inverse-flip-ink: var(--color-text);
   --inverse-flip-accent: var(--color-accent);
+}
+
+@define-mixin inverse-band {
+  @mixin inverse-inputs;
   color: var(--inverse-ink);
 }
 
@@ -444,4 +453,88 @@
     --color-secondary-strong: color-mix(in oklab, var(--inverse-ink) 26%, var(--inverse-ground));
     --color-secondary-contrast: var(--inverse-ink);
   }
+}
+
+/*
+ * The page's own palette, for what floats over the page from inside an
+ * inverse ground (a dropdown in a dark navbar): `page-palette-keep` holds
+ * every token `inverse-remap` changes under a second name on `:root`,
+ * where it still has the page's (or the theme's) value, and `page-palette`
+ * reads them back. A token added to the re-map is added to both. With
+ * them goes `--color-hover`, unset by default: read back it is unset too.
+ */
+@define-mixin page-palette-keep {
+  --page-canvas: var(--color-canvas);
+  --page-surface: var(--color-surface);
+  --page-surface-alt: var(--color-surface-alt);
+  --page-surface-sunken: var(--color-surface-sunken);
+  --page-surface-inverse: var(--color-surface-inverse);
+  --page-text: var(--color-text);
+  --page-text-muted: var(--color-text-muted);
+  --page-text-subtle: var(--color-text-subtle);
+  --page-text-inverse: var(--color-text-inverse);
+  --page-border-subtle: var(--color-border-subtle);
+  --page-border: var(--color-border);
+  --page-border-strong: var(--color-border-strong);
+  --page-border-control: var(--color-border-control);
+  --page-primary: var(--color-primary);
+  --page-primary-strong: var(--color-primary-strong);
+  --page-primary-contrast: var(--color-primary-contrast);
+  --page-secondary: var(--color-secondary);
+  --page-secondary-strong: var(--color-secondary-strong);
+  --page-secondary-contrast: var(--color-secondary-contrast);
+  --page-accent: var(--color-accent);
+  --page-accent-strong: var(--color-accent-strong);
+  --page-accent-contrast: var(--color-accent-contrast);
+  --page-accent-inverse: var(--color-accent-inverse);
+  --page-success: var(--color-success);
+  --page-warning: var(--color-warning);
+  --page-danger: var(--color-danger);
+  --page-danger-strong: var(--color-danger-strong);
+  --page-info: var(--color-info);
+  --page-success-contrast: var(--color-success-contrast);
+  --page-warning-contrast: var(--color-warning-contrast);
+  --page-danger-contrast: var(--color-danger-contrast);
+  --page-info-contrast: var(--color-info-contrast);
+  --page-hover: var(--color-hover);
+  --page-ring: var(--ring-color);
+}
+
+@define-mixin page-palette {
+  --color-canvas: var(--page-canvas);
+  --color-surface: var(--page-surface);
+  --color-surface-alt: var(--page-surface-alt);
+  --color-surface-sunken: var(--page-surface-sunken);
+  --color-surface-inverse: var(--page-surface-inverse);
+  --color-text: var(--page-text);
+  --color-text-muted: var(--page-text-muted);
+  --color-text-subtle: var(--page-text-subtle);
+  --color-text-inverse: var(--page-text-inverse);
+  --color-border-subtle: var(--page-border-subtle);
+  --color-border: var(--page-border);
+  --color-border-strong: var(--page-border-strong);
+  --color-border-control: var(--page-border-control);
+  --color-primary: var(--page-primary);
+  --color-primary-strong: var(--page-primary-strong);
+  --color-primary-contrast: var(--page-primary-contrast);
+  --color-secondary: var(--page-secondary);
+  --color-secondary-strong: var(--page-secondary-strong);
+  --color-secondary-contrast: var(--page-secondary-contrast);
+  --color-accent: var(--page-accent);
+  --color-accent-strong: var(--page-accent-strong);
+  --color-accent-contrast: var(--page-accent-contrast);
+  --color-accent-inverse: var(--page-accent-inverse);
+  --color-success: var(--page-success);
+  --color-warning: var(--page-warning);
+  --color-danger: var(--page-danger);
+  --color-danger-strong: var(--page-danger-strong);
+  --color-info: var(--page-info);
+  --color-success-contrast: var(--page-success-contrast);
+  --color-warning-contrast: var(--page-warning-contrast);
+  --color-danger-contrast: var(--page-danger-contrast);
+  --color-info-contrast: var(--page-info-contrast);
+  --color-hover: var(--page-hover);
+  --ring-color: var(--page-ring);
+  --focus-ring-color: var(--page-ring);
+  color: var(--color-text);
 }

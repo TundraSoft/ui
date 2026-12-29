@@ -122,8 +122,10 @@
 }
 
 /* headerWidth: "boxed" — the header's ground still spans the viewport;
-   its contents line up with a boxed content column. */
+   its contents line up with a boxed content column, whose gutter a Navbar
+   takes over (navbar.css). */
 .layout--header-boxed > .layout__header {
+  --navbar-gutter: var(--layout-gutter);
   padding-inline: max(0px, (100% - var(--layout-max-width)) / 2);
 }
 
@@ -154,6 +156,11 @@
    off-canvas (below lg). */
 .layout__drawer-toggle {
   margin-inline-start: var(--space-3);
+}
+
+/* The bar beside it paints a ground of its own, over the ring. */
+.layout__drawer-toggle:focus-visible {
+  z-index: 1;
 }
 
 /* PageCrumbs (templates/layout.ts): a route's layoutData.crumbs, above the page. */

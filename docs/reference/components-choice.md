@@ -80,6 +80,15 @@ many or long. Two to five short single choices read better as a
 | `describedBy` | `string` |  |  | Id(s) of text that describes the input (a FormField's help or error), before the choice's own error and hint. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. |
 
+### `ChoiceGroupLabels`
+
+The words a group of checkboxes has of its own: a `ChoiceGroup`'s, and a `ChoiceCardGroup`'s.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `min` | `string` | yes | `"Pick at least {n}."` | Reported while fewer than `min` boxes are ticked, unless `minMessage` words it; `{n}` is the number. |
+| `minOne` | `string` | yes | `"Pick at least one."` | The same when `min` is 1. |
+
 ### `ChoiceGroupProps`
 
 | Prop | Type | Required | Default | Description |
@@ -90,7 +99,14 @@ many or long. Two to five short single choices read better as a
 | `labelledBy` | `string` |  |  | Id of the visible label that names the group (a FormField passes it) → `aria-labelledby`. |
 | `items` | `Html[]` | yes |  | The `Choice`s, already rendered. |
 | `inline` | `boolean` |  |  | Side by side, wrapping, instead of stacked. |
+| `min` | `number` |  |  | Checkboxes: at least this many must be ticked. The browser refuses the submit, and in a `Form({ validate })` the message stands once, under the group, until enough are ticked. A disabled box does not count, and when fewer than `min` can be ticked all of those are asked for. HTML has no such rule, so it needs the script: the server checks it too. |
+| `minMessage` | `string` |  |  | Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. |
+| `labels` | `Partial<ChoiceGroupLabels>` |  |  | Built-in text, any subset replaced (see [`ChoiceGroupLabels`](#choicegrouplabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
+
+## Constants
+
+- `CHOICE_GROUP_LABELS`: `ChoiceGroupLabels` — English defaults of [`ChoiceGroupLabels`](#choicegrouplabels).
 
 ## Usage
 
@@ -223,16 +239,17 @@ ChoiceGroup({
 
 Classes defined by `components/choice/choice.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.choice`, `.choice--described`, `.choice--lg`, `.choice--sm`, `.choice-group`, `.choice-group--inline`, `.choice-group__label`, `.choice__dash`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`, `.choice__mark`, `.choice__tick`
+`.choice`, `.choice--described`, `.choice--lg`, `.choice--sm`, `.choice-group`, `.choice-group--inline`, `.choice-group__label`, `.choice__dash`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`, `.choice__mark`, `.choice__tick`, `.form-field__error`
 
 ## Behaviour
 
 `components/choice/choice.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-choice-parent`, `data-indeterminate`.
+Attributes it reads or writes: `data-choice-min`, `data-choice-parent`, `data-choice-reports`, `data-indeterminate`, `data-label-min`, `data-validate-skip`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
 | `choice:change` |  | `checked`, `count`, `total` | on a select-all checkbox when it or one of its boxes changes |
+| `validate:check` |  |  | on the box that speaks for a `min` group, for form.js to look at the group again |

@@ -107,8 +107,11 @@ Cards per row from 768px, written as the other grids' columns are.
 | `columns` | `ChoiceCardColumns` |  | `"1"` | Cards per row from 768px. A phone stacks them; from 576px there are two per row when more are asked for. |
 | `hint` | `string \| Html` |  |  | Help text under the cards; part of the group's description. |
 | `error` | `string` |  |  | An error message under the cards (`RapidFormError.fields[name]`). It takes the hint's place, joins the group's description and frames every card in the danger colour for as long as the message is there. |
-| `required` | `boolean` |  |  | Radios: one must be picked (the browser's own rule, on every radio). Checkboxes: marked on the legend only, because "at least one" is not a rule HTML has; the server checks it. |
+| `required` | `boolean` |  |  | Radios: one must be picked (the browser's own rule, on every radio). Checkboxes: marked on the legend only; `min` is the rule that asks for a number of them. |
 | `requiredMessage` | `string` |  |  | Radios: the text shown when `required` fails, instead of the browser's wording. |
+| `min` | `number` |  |  | Checkboxes: at least this many must be ticked, as `ChoiceGroup`'s `min`: one message for the group, under the cards. The legend is marked as `required` marks it. It needs the script, so the server checks it too. |
+| `minMessage` | `string` |  |  | Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. |
+| `labels` | `Partial<ChoiceGroupLabels>` |  |  | Built-in text, any subset replaced (see [`ChoiceGroupLabels`](components-choice.md#choicegrouplabels)). |
 | `invalid` | `boolean` |  |  | The invalid state without a message of its own (a FormField around it shows it): every card in the danger frame. |
 | `describedBy` | `string` |  |  | Id(s) of text that describes the group (a FormField's help or error), before its own error and hint. |
 | `disabled` | `boolean` |  |  | Disables the whole fieldset, every card with it. |

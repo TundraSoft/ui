@@ -17,12 +17,24 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           data-demo-target="#cat-marks [data-status-mark]">Replay</button></div>`,
       ),
       caseOf(
-        "size sm / md / lg; draw: false (the last) is simply there (#cat-marks-sizes)",
+        "size sm / sm-md / md / lg; draw: false (the last) is simply there (#cat-marks-sizes)",
         html`<div class="cat-row" id="cat-marks-sizes">${StatusMark({ tone: "success", size: "sm" })}${
-          StatusMark({ tone: "success", size: "md" })
-        }${StatusMark({ tone: "success", size: "lg" })}${
+          StatusMark({ tone: "success", size: "sm-md" })
+        }${StatusMark({ tone: "success", size: "md" })}${StatusMark({ tone: "success", size: "lg" })}${
           StatusMark({ tone: "danger", size: "lg", draw: false, ariaLabel: "Import failed" })
         }</div>`,
+      ),
+      caseOf(
+        "glyph alert / cross — a danger mark that asks for someone, and one that failed (#cat-marks-glyph)",
+        html`<div class="cat-row" id="cat-marks-glyph">${
+          StatusMark({
+            tone: "danger",
+            glyph: "alert",
+            size: "sm-md",
+            caption: "Payment overdue",
+            ariaLabel: "Overdue",
+          })
+        }${StatusMark({ tone: "danger", glyph: "cross", size: "sm-md", caption: "Payment failed" })}</div>`,
       ),
       caseOf(
         "inline, beside text — labels replace the accessible names (#cat-mark-inline)",

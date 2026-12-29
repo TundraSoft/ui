@@ -5,6 +5,7 @@ import { Icon, iconOf } from "../../shared/icons.ts";
 import { fillLabel, labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
 import { badgeOf, type BadgeTone } from "../badge/badge.ts";
+import type { SectionGround } from "../section/section.ts";
 
 /** One column of a mega panel: an optional heading over a list of links. */
 export type NavbarMegaColumn = {
@@ -114,6 +115,9 @@ export type NavbarTogglePosition = "start" | "end";
 /** What happens to top-level links that do not fit the bar from 768px: `more` folds them into a trailing "More" panel. */
 export type NavbarOverflow = "more";
 
+/** The bar's ground, in the words of `Section({ ground })`: the page's surface, or the inverse one. */
+export type NavbarGround = Extract<SectionGround, "default" | "inverse">;
+
 export type NavbarProps = {
   /**
    * The bar's id; the phone menu is `<id>-nav` and a link's panel
@@ -172,6 +176,15 @@ export type NavbarProps = {
    * @default "start"
    */
   toggle?: NavbarTogglePosition | false;
+  /**
+   * `inverse` puts the bar on the inverse surface (dark on a light page,
+   * light on a dark one): its links, buttons, borders and focus rings
+   * follow, and so does the phone menu. What floats from it (a dropdown, a
+   * mega panel, More) keeps the page's own palette. In a layout with
+   * `headerGround: "inverse"` the bar needs no ground of its own.
+   * @default "default"
+   */
+  ground?: NavbarGround;
   /** Replaces any of the built-in text. */
   labels?: Partial<NavbarLabels>;
   /** Extra attributes on the `<nav>`; a `class` merges. */
@@ -359,6 +372,7 @@ export function Navbar(props: NavbarProps): Html {
         id: props.id,
         "aria-label": props.ariaLabel ??
           (props.attrs?.["aria-label"] || props.attrs?.["aria-labelledby"] ? undefined : labels.nav),
+        "data-ground": props.ground === "inverse" ? "inverse" : undefined,
         "data-navbar": hasPanels ? "" : undefined,
         "data-navbar-hover": hasPanels && props.hover ? "" : undefined,
         "data-navbar-scroll": props.scroll,

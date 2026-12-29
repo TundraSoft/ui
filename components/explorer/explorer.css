@@ -157,6 +157,7 @@
 
 .explorer__name {
   display: inline-flex;
+  vertical-align: top;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
@@ -540,6 +541,7 @@ a.explorer__pick-link:focus-visible {
 }
 
 .explorer[data-view="grid"] .data-table tr.data-table__row > * {
+  --data-table-cell-room: 0px;
   position: static;
   display: block;
   width: auto;

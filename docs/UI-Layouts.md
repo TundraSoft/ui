@@ -26,7 +26,7 @@ inside a slot.
 | Layout          | Frame                                   | < 768 (phone)                                  | 768–991 (tablet)                  | 992–1399 (laptop)                          | ≥ 1400 (wide)                                                            |
 | --------------- | --------------------------------------- | ---------------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------ |
 | `StackedLayout` | header → content → footer               | navbar collapses to a toggle                   | horizontal nav                    | —                                          | `width: "boxed"` caps at `--layout-max-width`; fluid grows the gutter    |
-| `SidebarLayout` | header + sidebar + content (+ aside)    | off-canvas drawer with backdrop; Escape closes | drawer                            | full sidebar, collapsible to icons, sticky | content capped when boxed                                                |
+| `SidebarLayout` | header + sidebar + content (+ aside)    | off-canvas drawer with backdrop, or a `tabBar` | drawer                            | full sidebar, collapsible to icons, sticky | content capped when boxed                                                |
 | `RailLayout`    | icon rail + content                     | bottom tab bar                                 | rail                              | rail                                       | rail                                                                     |
 | `SplitLayout`   | master pane + detail                    | one pane at a time (`mobileView`)              | both, narrow list                 | both                                       | detail capped                                                            |
 | `ArticleLayout` | reading column (+ aside)                | aside below                                    | aside below                       | aside beside                               | measure capped at `--layout-measure` (70ch); `measure: "wide"` for grids |
@@ -60,27 +60,30 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
 - **StackedLayout** — `header?`, `subheader?`, `content`, `footer?`, `width?: "fluid" | "boxed" | "bleed"`
   (`StackedLayoutWidth`), `headerWidth?: "full" | "boxed"` (`LayoutHeaderWidth`), `stickyHeader?`, `contentId?`,
   `attrs?`. `headerWidth: "boxed"` keeps the header's ground full width but lines its contents up with a boxed content
-  column. Every child of the content column takes its full width, so the usual centred container (`max-width` +
+  column: a Navbar in it takes the content's gutter (`--layout-gutter`) at every width, so the brand starts where the
+  page title does. Every child of the content column takes its full width, so the usual centred container (`max-width` +
   `margin-inline: auto`) fills up to its cap instead of shrinking to its content. From 1400px `fluid` pads the column to
   `--layout-max-width`; `bleed` drops the column's padding and gap altogether, for a marketing page of full-width bands
   that each set their own inner width. The footer loses its padding and top rule too, so a footer band (a `SiteFooter`
   with its own ground) spans the viewport. In any layout, `--layout-footer-padding` retunes the footer's padding alone.
 - **SidebarLayout** — `header?`, `subheader?`, `sidebar`, `sidebarId`, `content`, `aside?`, `footer?`, `side?`, `width?`
-  (`LayoutWidth`), `headerWidth?`, `stickyHeader?`, `drawerToggle?`, `contentId?`, `attrs?`. Renders a `SidebarToggle`
-  (class-only, so the sidebar never gets `hidden` and survives a resize) and a backdrop; the root carries
-  `data-layout-drawer="#<sidebarId>"`, and the page under an open drawer does not scroll. `side: "end"` puts the sidebar
-  on the other side, and the drawer then slides in from there.
-- **RailLayout** — `brand?`, `items: RailItem[]` (`href`, `label`, `ariaLabel?`, `icon`, `active`), `end?`, `header?`,
-  `subheader?`, `content`, `footer?`, `width?`, `stickyHeader?`, `contentId?`, `tabBar?`. A `footer` sits under the
-  content beside the rail; on a phone it is what pads clear of the tab bar. On a phone the rail is a bottom tab bar,
-  padded above the home indicator (`env(safe-area-inset-bottom)`: add `viewport-fit=cover` to the viewport meta,
-  `createCoreTemplate`'s `viewport`). `tabBar: { showLabels: true }` puts each item's `label` under its icon there (the
-  desktop rail stays icon-only); with more items than `tabBar.max` (5, More included) the first four stay and the rest
-  open from a More tab in a bottom `Sheet` (`moreId`, default `rail-more`; More is marked current when the current page
-  is in it; `more: false` keeps every item on a bar that scrolls sideways, which is also what a page without JS gets).
-  The bar's height is `--layout-tabbar-height` on `.layout--rail` (0 above 767px; sized by the `--layout-tabbar-size`
-  and `--layout-tabbar-size-labelled` tokens), and on `:root` as well while a rail page is on a phone, so anything
-  pinned to the bottom — `Form({ saveBar })`, a toast region, a back-to-top button — offsets by
+  (`LayoutWidth`), `headerWidth?`, `stickyHeader?`, `drawerToggle?`, `tabBar?`, `contentId?`, `attrs?`. Renders a
+  `SidebarToggle` (class-only, so the sidebar never gets `hidden` and survives a resize) and a backdrop; the root
+  carries `data-layout-drawer="#<sidebarId>"`, and the page under an open drawer does not scroll. `side: "end"` puts the
+  sidebar on the other side, and the drawer then slides in from there. `tabBar` puts the pages on a bar at the foot of a
+  phone instead ([below](#a-phone-tab-bar)).
+- **RailLayout** — `brand?`, `items: RailItem[]` (`href?`, `label`, `ariaLabel?`, `icon`, `active`, and `badge`, `alert`
+  and `attrs` as in [a phone tab bar](#a-phone-tab-bar)), `end?`, `header?`, `subheader?`, `content`, `footer?`,
+  `width?`, `stickyHeader?`, `contentId?`, `tabBar?`. A `footer` sits under the content beside the rail; on a phone it
+  is what pads clear of the tab bar. On a phone the rail is a bottom tab bar, padded above the home indicator
+  (`env(safe-area-inset-bottom)`: add `viewport-fit=cover` to the viewport meta, `createCoreTemplate`'s `viewport`).
+  `tabBar: { showLabels: true }` puts each item's `label` under its icon there (the desktop rail stays icon-only); with
+  more items than `tabBar.max` (5, More included) the first four stay and the rest open from a More tab in a bottom
+  `Sheet` (`moreId`, default `rail-more`; More is marked current when the current page is in it; `more: false` keeps
+  every item on a bar that scrolls sideways, which is also what a page without JS gets). The bar's height is
+  `--layout-tabbar-height` on `.layout--rail` (0 above 767px; sized by the `--layout-tabbar-size` and
+  `--layout-tabbar-size-labelled` tokens), and on `:root` as well while a rail page is on a phone, so anything pinned to
+  the bottom — `Form({ saveBar })`, a toast region, a back-to-top button — offsets by
   `var(--layout-tabbar-height, 0px) + env(safe-area-inset-bottom)`.
 - **SplitLayout** — `header?`, `subheader?`, `pane`, `paneId?`, `content`, `contentId?`,
   `mobileView?: "pane" | "detail"` (a route decision on phones), `footer?` (under both panes), `stickyHeader?`. Both
@@ -97,7 +100,14 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
   heading, muted text, a link or a button in it reads as it would on the page. `sequence` (`AuthSequence`: an
   `UnlockSequence`'s props without `content` and `brand`) wraps the panel in the unlock sequence, the brand inside it:
   the card goes away while the server checks and the frame opens or refuses (see Components › UnlockSequence).
-- **FocusLayout** — `header?`, `content`, `footer?`, `width?: "narrow" | "wide"`, `contentId?`.
+- **FocusLayout** — `header?`, `content`, `footer?`, `width?: "narrow" | "wide"`, `align?: "center"`, `contentId?`.
+  `align: "center"` puts the column in the middle of the height left between the header and the footer (a sign-in, a
+  short result); one taller than that starts at the top, as it does without it.
+
+Every layout with a header takes `headerGround: "inverse"` (`LayoutHeaderGround`): the whole region goes on the inverse
+surface, the row and the drawer button beside it, the `subheader`, the rule and the focus rings, and the core template's
+skip link turns over with it. A Navbar inside needs no `ground` of its own, and what floats from it keeps the page's
+palette.
 
 `subheader` is a full-width second row under the header — an announcement or ticker strip, section tabs. Pass it instead
 of putting a strip in `header` beside the navbar (the header row is a flex row: the two would sit side by side and
@@ -146,6 +156,48 @@ The class vocabulary is the template's output: `.layout.layout--stacked`, `.layo
 `.layout__sidebar`, `.layout__aside`, `.layout__rail`, `.layout__pane`, `.layout__toc`, `.layout__footer`,
 `.layout--boxed`, `.layout__backdrop`. Render any layout once with the template and copy the markup, or read the
 [reference page](./Reference.md#layouts) for the full class list per layout.
+
+### A phone tab bar
+
+An app used on a phone wants its pages under the thumb, not behind a menu button. `SidebarLayout({ tabBar })` draws a
+bar at the foot of the window below 768px; from 768 to 991px the drawer works as without it, and from 992px the sidebar
+is in the page.
+
+```ts
+SidebarLayout({
+  sidebarId: "nav",
+  sidebar: Sidebar({ id: "nav", items: [{ label: "Home", href: "/" }] }),
+  tabBar: {
+    items: [
+      { label: "Home", href: "/", icon: "home", active: true },
+      { label: "Links", href: "/links", icon: "link" },
+      { label: "Search", icon: "search", attrs: { "data-command-open": "#palette" } },
+      { label: "Alerts", href: "/alerts", icon: "bell", badge: 3, badgeTone: "danger" },
+      { label: "Billing", href: "/billing", icon: "creditCard" },
+      { label: "Settings", href: "/settings", icon: "settings" },
+    ],
+    moreStart: Dropdown({ id: "workspace", trigger: "Acme Studio", items: [{ label: "Acme Shop", href: "/shop" }] }),
+    moreEnd: html`<p>Free plan, 3 of 5 links used</p>`,
+  },
+  content,
+});
+```
+
+- **List every page in `items`.** The drawer button is not shown on a phone with a tab bar, so a page that is only in
+  the sidebar cannot be reached there. `menuButton: true` keeps the button for an app that wants both.
+- Up to `max` (5) tabs fit, More included. The rest wait behind More, in a bottom `Sheet` (`moreId`, default
+  `tab-bar-more`), with `moreStart` above the list and `moreEnd` under it. More is marked current when the current page
+  is behind it. `more: false` keeps every item on the bar.
+- An item without an `href` is a button that does what its `attrs` say. Behind More it closes the sheet first.
+- `badge` is a count at the icon's corner (`badgeTone: "danger"` is solid red); a number above 99 reads "99+". `alert`
+  is a dot. More carries the dot while an item behind it has a danger badge or an `alert`, and a screen reader hears
+  "More, needs attention" (`labels.alert`). `alert: false` keeps a danger badge from doing that.
+- Labels show under the icons; `showLabels: false` leaves the icons, whose names screen readers still hear.
+
+`RailLayout`'s items and `tabBar` take the same `badge`, `alert`, `attrs`, `moreStart` and `moreEnd`. Both bars pad for
+the home indicator (add `viewport-fit=cover` to the viewport meta), publish `--layout-tabbar-height` so a save bar, a
+toast or a consent banner stays clear of them, and are left off paper. Without a script every item is on the bar, which
+scrolls sideways.
 
 ---
 

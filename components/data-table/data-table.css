@@ -8,6 +8,9 @@
   --data-table-header-height: calc(var(--space-6) + var(--border-width-thick));
   --data-table-row-height: calc(var(--space-6) + var(--border-width-thick));
   --data-table-cell-padding: var(--space-4);
+  /* Room above and below a cell's content: it shows once a cell holds a
+     second line. A one-line row is as tall without it. */
+  --data-table-cell-padding-block: var(--space-1);
   --data-table-select-width: var(--space-8);
   /* The checkbox's hit area: 24px with a fine pointer, 40px on touch. */
   --data-table-select-hit: var(--space-5);
@@ -77,6 +80,7 @@
 .data-table--compact {
   --data-table-row-height: calc(var(--space-5) + var(--space-1));
   --data-table-cell-padding: var(--space-3);
+  --data-table-cell-padding-block: calc(var(--space-1) / 2);
 
   > .data-table__toolbar {
     padding: var(--space-2) var(--space-3);
@@ -289,13 +293,27 @@
 }
 
 .data-table__table :is(td, th:where(.data-table__row-header)) {
+  --data-table-cell-room: var(--data-table-cell-padding-block);
   height: var(--data-table-row-height);
-  padding-inline: var(--data-table-cell-padding);
+  padding: var(--data-table-cell-room) var(--data-table-cell-padding);
   white-space: nowrap;
   border-bottom: var(--border-width) solid var(--color-border-subtle);
   /* Transparent, so the scroll box's edge fades show through; the sticky
      cells (selection, pinned, actions) paint their own ground below. */
   background: transparent;
+}
+
+/* The cells that hold a control and no text need no room of their own. */
+.data-table__table :is(td, th):is(.data-table__select, .data-table__expand, .data-table__actions) {
+  --data-table-cell-room: var(--border-width);
+}
+
+/* A control or a picture beside the text is taller than a line: it uses
+   the cell's room but for a hairline, so its row stays as tall as it was.
+   The cell's own children and one level in, never a panel's content. */
+.data-table__row > :is(td, th) > :where(.btn, .avatar, .select, .combobox, .input, .input-group, .number-input, .switch, .toggle, .segmented, .rating, .inline-edit, .sortable__handle),
+.data-table__row > :is(td, th) > :where(:not(.input-group, .number-input)) > :where(.btn, .avatar, .explorer__icon) {
+  margin-block: min(0px, var(--border-width) - var(--data-table-cell-room));
 }
 
 .data-table__table td.data-table__select,
@@ -316,6 +334,24 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* A wrapping column (`wrap`): the whole text, in lines between the two
+   widths. A long word breaks rather than widen the column. */
+.data-table__table :is(td, th:where(.data-table__row-header)).data-table__cell--wrap {
+  min-width: var(--data-table-wrap-min-width, 14rem);
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.data-table__wrap {
+  max-inline-size: var(--data-table-wrap-max-width, 28rem);
+}
+
+/* With `fill` the lines take the spare width too. */
+.data-table__cell--fill > .data-table__wrap {
+  max-inline-size: none;
 }
 
 /* Not a detail row: its one cell keeps its own ground, and whatever it
@@ -425,7 +461,8 @@ th.data-table__cell--pinned {
 
 .data-table__actions {
   width: calc(var(--space-4) + var(--space-5));
-  text-align: center;
+  /* The last icon of every row under the one above it, however many. */
+  text-align: end;
 }
 
 /* Row action strip (RowActions): absolutely positioned in the sticky
@@ -1020,6 +1057,7 @@ th[aria-sort] .data-table__sort {
     grid-column: 1 / -1;
     align-items: baseline;
     column-gap: var(--space-3);
+    --data-table-cell-room: 0px;
     height: auto;
     min-width: 0;
     padding: 0;
@@ -1213,16 +1251,12 @@ th[aria-sort] .data-table__sort {
   white-space: nowrap;
 }
 
+/* Its text and hover are the shared danger item's (styles/shared.css); this
+   takes the fill of the .btn--danger it also is. */
 .data-table__row-menu .data-table__row-menu-item--danger,
 .data-table__row-menu .data-table__row-menu-item--danger:hover {
   background: transparent;
   border-color: transparent;
-  color: var(--color-danger);
-  filter: none;
-}
-
-.data-table__row-menu .data-table__row-menu-item--danger:hover {
-  @mixin hover-ground;
 }
 
 .data-table__row-menu-sep {
@@ -1919,7 +1953,7 @@ th[aria-sort] .data-table__sort {
    DataTableColumn.edit: an InlineEdit in the cell. Its text button pulls
    itself back by its own padding, so the value lines up with the column. */
 .data-table__table :is(td, th:where(.data-table__row-header)).data-table__cell--edit {
-  padding-block: 0;
+  --data-table-cell-room: 0px;
 }
 
 /* --------------------------------------------------------- pushed rows

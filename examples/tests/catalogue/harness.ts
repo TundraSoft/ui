@@ -8,6 +8,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { ensureDir, readTextFile, realPath } from "@tundralibs/compat/file";
 import { getEnv } from "@tundralibs/compat/runtime";
 import type { Browser, Page } from "puppeteer-core";
+import { type Html, render } from "@tundralibs/rapid/ui";
+import { ChartScript } from "../../../components/chart/chart.ts";
 import { catalogue } from "../../shared/catalogue.ts";
 import { closeIsolated, isBlockedRequest, isNetworkNoise, isolatedPage as contextPage, launch } from "../browser.ts";
 
@@ -397,3 +399,30 @@ export const onlyBlock = (getEnv().CATALOGUE_BLOCK ?? "").trim();
 // CATALOGUE_GROUPS=forms,data runs only those groups (a debugging aid; CI runs all).
 const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 export const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
+
+/** `root`: attributes for `<html>`, as the server would render them. `page`: a tab to use again, with what it stored. */
+export type At = { width?: number; height?: number; touch?: boolean; engine?: boolean; root?: string; page?: Page };
+
+/** A page of its own holding only `body`, with the built bundle. */
+export async function bare(body: Html, at: At = {}): Promise<Page> {
+  const p = at.page ?? await browser.newPage();
+  await p.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: "light" },
+    { name: "prefers-reduced-motion", value: "no-preference" },
+  ]);
+  const { width = 1280, height = 800, touch = false } = at;
+  await p.setViewport({ width, height, hasTouch: touch, isMobile: touch });
+  if (!at.page) p.on("pageerror", (e) => fail(`a page of its own: pageerror: ${e}`));
+  // A page of the demo gives the document its file:// address; its own content goes.
+  await p.goto(`file://${root}/components/separator.html`, { waitUntil: "domcontentloaded" });
+  await p.setContent(
+    `<!doctype html><html lang="en" ${at.root ?? ""}><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../../dist/ui.css">${at.engine ? render(ChartScript()) : ""}
+    <script defer src="../../dist/ui.js"></script></head><body>${render(body)}</body></html>`,
+    { waitUntil: "load" },
+  );
+  await p.waitForFunction(() => document.documentElement.classList.contains("js"));
+  await pause(100);
+  return p;
+}

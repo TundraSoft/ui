@@ -12,7 +12,7 @@ import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { ensureDir, writeTextFile } from "@tundralibs/compat/file";
 import { catalogue } from "../shared/catalogue.ts";
 import { consentSampleScript, staticRoutes, uploadedImageSvg } from "../shared/data.ts";
-import { layoutNames, layoutSamples } from "../shared/layout-samples.ts";
+import { layoutNames, layoutSamples, sidebarTabBarSample } from "../shared/layout-samples.ts";
 import { catalogueCss } from "../shared/catalogue.ts";
 import { themeBuilderCss, themeBuilderJs } from "../shared/theme-builder.ts";
 import { usage } from "../docs/usage.ts";
@@ -160,6 +160,8 @@ for (const name of layoutNames) {
   );
 }
 
+await writeTextFile("demo/frames/sidebar-tab-bar.html", frame("Layout: sidebar, tabBar", sidebarTabBarSample()));
+
 /* rAPId */
 for (const f of errorFrames()) await writeTextFile(`demo/frames/${f.id}.html`, frame(`Error: ${f.id}`, f.body));
 const rapidPage = (file: string) => RAPID_PAGES.find((p) => p.path === `rapid/${file}.html`)!;
@@ -188,7 +190,11 @@ await writeTextFile(
   JSON.stringify(
     {
       site: pages,
-      frames: [...layoutNames.map((n) => `frames/${n}.html`), ...errorFrames().map((f) => `frames/${f.id}.html`)],
+      frames: [
+        ...layoutNames.map((n) => `frames/${n}.html`),
+        "frames/sidebar-tab-bar.html",
+        ...errorFrames().map((f) => `frames/${f.id}.html`),
+      ],
       admin: ADMIN_PAGES.map((p) => `admin/${p.file}.html`),
     },
     null,
@@ -198,6 +204,6 @@ await writeTextFile(
 
 console.log(
   `Built demo/: ${pages.length} site pages (${entries.length} components, ${FOUNDATIONS.length} foundations, ${layoutNames.length} layouts, ${RAPID_PAGES.length} rAPId) and ${
-    layoutNames.length + errorFrames().length
+    layoutNames.length + 1 + errorFrames().length
   } frames`,
 );

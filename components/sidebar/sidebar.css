@@ -465,6 +465,14 @@
   }
 }
 
+/* SidebarLayout({ tabBar }) without a script: every page is on the bar, so
+   the sidebar, which has no drawer to hide in, is left out on a phone. */
+@media screen and (max-width: 767.98px) and (scripting: none) {
+  .layout--tabbar:not(.layout--tabbar-menu) > .layout__body > .sidebar {
+    display: none;
+  }
+}
+
 @media (forced-colors: active) {
   .sidebar__resize::before {
     forced-color-adjust: none;

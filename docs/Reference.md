@@ -111,7 +111,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [tabs](reference/components-tabs.md) — `Tabs`, `TabLinks`
 - [testimonial](reference/components-testimonial.md) — `Testimonial`, `TestimonialGrid`
 - [textarea](reference/components-textarea.md) — `Textarea`
-- [theme-toggle](reference/components-theme-toggle.md) — `ThemeToggle`
+- [theme-toggle](reference/components-theme-toggle.md) — `ThemeToggle`, `ThemeChoice`
 - [timeline](reference/components-timeline.md) — `Timeline`
 - [timepicker](reference/components-timepicker.md) — `timeToMinutes`, `minutesToTime`, `timeSlots`, `formatTime12`, `TimePicker`
 - [toast](reference/components-toast.md) — `Toast`, `UndoToast`, `undoAttrs`, `ToastTemplate`, `ToastRegion`

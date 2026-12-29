@@ -503,6 +503,44 @@ function doubledAttributes(markup: string, name: string): string[] {
   const all = out(RailLayout({ items: items(7), tabBar: { more: false, max: 3 }, content: html`x` }));
   check(!all.includes("layout__rail-more") && !all.includes("--overflow"), "tabBar.more: false still moved items");
 
+  // SidebarLayout({ tabBar }): nothing without it; an item without an href is a button; a name is escaped.
+  const { SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
+  const frame = (tabBar?: Parameters<typeof SidebarLayout>[0]["tabBar"]) =>
+    out(SidebarLayout({ sidebar: html`<aside id="sb"></aside>`, sidebarId: "sb", content: html`x`, tabBar }));
+  check(!/tabbar|<dialog|count/.test(frame()), `SidebarLayout without tabBar mentions one (${frame()})`);
+  const phone = frame({
+    items: [
+      { label: "<b>", icon: "search", attrs: { "data-command-open": "#p", class: "mine" }, badge: 120 },
+      ...items(5, 4),
+    ],
+  });
+  check(
+    /<button type="button"\s+class="layout__tabbar-link mine"\s+data-command-open="#p"\s+aria-label="&lt;b&gt;, 120"/
+      .test(phone) &&
+      phone.includes(">99+</span>") && !phone.includes("<b>") &&
+      /layout__tabbar-more is-current"[^>]*aria-current="true"/.test(phone),
+    `SidebarLayout tabBar: a button item, its count, More current (${phone})`,
+  );
+  check(!frame({ items: items(5) }).includes("<dialog"), "SidebarLayout tabBar adds More when every item fits");
+
+  const { ConsentBanner } = await import("../../components/consent/consent.ts");
+  const ask = out(ConsentBanner({ title: "T", body: "B", mode: "ask" }));
+  check(
+    ask === out(ConsentBanner({ title: "T", body: "B" })) && !/purposes|mode|switch|choose/.test(ask),
+    `ConsentBanner without purposes renders something of theirs (${ask})`,
+  );
+  const several = out(ConsentBanner({
+    title: "T",
+    body: "B",
+    loaders: [{ src: "/mine.js" }],
+    purposes: [{ key: "a", title: "<i>", text: "x", loaders: [{ src: '/a.js?"' }] }],
+  }));
+  check(
+    several.includes("&lt;i&gt;") && !several.includes("<i>") && !several.includes("/mine.js") &&
+      several.includes("/a.js?\\&quot;"),
+    `ConsentBanner purposes: escaped, and in place of the banner's own loaders (${several})`,
+  );
+
   const saved = out(Form({ id: "w", saveBar: true, content: html`<input name="a">` }));
   const tag = saved.match(/<form\b[^>]*>/)?.[0] ?? "";
   check(
@@ -1281,6 +1319,14 @@ function doubledAttributes(markup: string, name: string): string[] {
       `StatusMark({ tone: "${tone}" }) (${mark})`,
     );
   }
+  const strokes = (mark: string) => mark.match(/ d="[^"]*"/g)?.join();
+  const alertMark = out(StatusMark({ tone: "danger", glyph: "alert" }));
+  check(
+    alertMark.includes("status-mark--danger") && strokes(alertMark) === strokes(out(StatusMark({ tone: "warning" }))) &&
+      out(StatusMark({ tone: "danger", glyph: "cross" })) === out(StatusMark({ tone: "danger" })) &&
+      out(StatusMark({ tone: "success", glyph: "alert" })) === out(StatusMark({ tone: "success" })),
+    `StatusMark({ glyph }): the danger mark alone takes it (${alertMark})`,
+  );
   const still = out(StatusMark({ tone: "success", draw: false, caption: "Sent" }));
   check(
     !still.includes("data-status-mark") && still.includes('<span class="status-mark__caption">Sent</span>'),
@@ -1925,6 +1971,30 @@ function doubledAttributes(markup: string, name: string): string[] {
     check(!legacy.includes(added), `DataTable: "${added.trim()}" appears in a table that asked for none of it`);
   }
   check(count(legacy, "data-col=") === 1, "DataTable: cells are keyed (data-col) without columnToggle or a filter");
+
+  // The per-column options: each names its own cells and leaves the others alone.
+  const picked = out(DataTable<Row>({
+    id: "t",
+    columns: [{ key: "name", label: "Name", wrap: true, fill: true }, { key: "client", label: "C", filterable: true }],
+    rows,
+    rowKey,
+    rowGrow: true,
+  }));
+  check(
+    count(picked, "data-table__cell--wrap") === rows.length && !picked.includes(' title="') &&
+      count(picked, 'data-col="client"') === rows.length + 1 && !picked.includes('data-col="name"') &&
+      count(picked, "data-row-grow") === 1 && !/data-row-grow|cell--wrap/.test(legacy),
+    `DataTable: wrap, filterable and rowGrow mark more or less than they should (${picked})`,
+  );
+  const only = [{ label: "Delete", icon: "trash" as const, danger: true, post: "#" }];
+  for (const display of ["strip", "menu", "icons"] as const) {
+    const seps = (items: Parameters<typeof RowActions>[0]["items"]) =>
+      count(out(RowActions({ id: "r", display, items })), 'sep"');
+    check(
+      seps([{ label: "Edit", icon: "edit", href: "#" }, ...only]) - seps(only) === 1,
+      `RowActions ${display}: a danger action with nothing before it draws a separator`,
+    );
+  }
 
   // Everything at once, server-driven: five kinds of form, none inside another.
   // Whitespace collapsed: the checks below read attributes, and the formatter owns the line breaks between them.
@@ -2675,7 +2745,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { ALERT_LABELS, Alert } = await import("../../components/alert/alert.ts");
   const { AVATAR_LABELS, Avatar } = await import("../../components/avatar/avatar.ts");
   const { BACK_TO_TOP_LABELS, BackToTop } = await import("../../components/back-to-top/back-to-top.ts");
-  const { THEME_TOGGLE_LABELS, ThemeToggle } = await import("../../components/theme-toggle/theme-toggle.ts");
+  const { THEME_CHOICE_LABELS, THEME_TOGGLE_LABELS, ThemeChoice, ThemeToggle } = await import(
+    "../../components/theme-toggle/theme-toggle.ts"
+  );
+  const { CHOICE_GROUP_LABELS, ChoiceGroup } = await import("../../components/choice/choice.ts");
   const { CHIP_LABELS, Chip } = await import("../../components/badge/badge.ts");
   const { BANNER_LABELS, Banner } = await import("../../components/banner/banner.ts");
   const { BREADCRUMB_LABELS, Breadcrumb } = await import("../../components/breadcrumb/breadcrumb.ts");
@@ -2802,6 +2875,20 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       "ThemeToggle",
       THEME_TOGGLE_LABELS,
       out(html`${ThemeToggle({ labels: l })}${ThemeToggle({ text: true, labels: l })}`),
+    );
+  }
+  await translated(
+    "ThemeChoice",
+    THEME_CHOICE_LABELS,
+    out(ThemeChoice({ id: "1", labels: marked(THEME_CHOICE_LABELS) })),
+  );
+  {
+    const l = marked(CHOICE_GROUP_LABELS);
+    await translated(
+      "ChoiceGroup",
+      CHOICE_GROUP_LABELS,
+      out(html`${[1, 2].map((min) => ChoiceGroup({ min, items: [], labels: l }))}`),
+      { script: "components/choice/choice.js" },
     );
   }
   await translated("Chip", CHIP_LABELS, out(Chip({ label: "1", removable: true, labels: marked(CHIP_LABELS) })));
@@ -2968,7 +3055,15 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "ConsentBanner",
     CONSENT_BANNER_LABELS,
-    out(ConsentBanner({ title: "1", body: "2", labels: marked(CONSENT_BANNER_LABELS) })),
+    ([undefined, "ask", "until-refused"] as const).map((mode) =>
+      out(ConsentBanner({
+        title: "1",
+        body: "2",
+        mode,
+        purposes: mode ? [{ key: "a", title: "3", text: "4" }] : undefined,
+        labels: marked(CONSENT_BANNER_LABELS),
+      }))
+    ).join(""),
   );
   await translated(
     "DateTimePicker",
@@ -4655,7 +4750,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     }), { readers: ["shared/js/toggle.js"] });
   labelled("RailLayout", RAIL_LAYOUT_LABELS, (labels) =>
     RailLayout({
-      items: Array.from({ length: 6 }, (_, i) => ({ href: `#${i}`, label: `«${i}»`, icon: html`<i></i>` })),
+      items: Array.from(
+        { length: 6 },
+        (_, i) => ({ href: `#${i}`, label: `«${i}»`, icon: html`<i></i>`, alert: i === 5 }),
+      ),
       tabBar: { showLabels: true },
       content: one,
       labels,
@@ -4665,6 +4763,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       sidebar: html`<aside id="sb"></aside>`,
       sidebarId: "sb",
       content: one,
+      tabBar: { items: [{ href: "#1", label: "«1»", icon: html`<i></i>`, alert: true }], moreEnd: one },
       labels,
     }), { readers: ["shared/js/toggle.js"] });
   labelled("ErrorTemplate", ERROR_LABELS, (labels) => {
@@ -4673,9 +4772,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   });
   // The frame's sidebar is not resizable, so it never prints `resize`.
   const { resize: _resize, ...frameSidebarLabels } = side.SIDEBAR_LABELS;
+  // Nor has it a phone tab bar.
+  const { tabBar: _bar, more: _more, moreTitle: _title, moreClose: _close, alert: _alert, ...frameLabels } =
+    SIDEBAR_LAYOUT_LABELS;
   labelled(
     "createLayoutTemplate",
-    { ...frameSidebarLabels, ...SIDEBAR_LAYOUT_LABELS },
+    { ...frameSidebarLabels, ...frameLabels },
     (labels) =>
       createLayoutTemplate({ sidebarItems: links, labels }).render({
         body: one,
@@ -6116,6 +6218,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { StackedLayout } = await import("../../layouts/stacked/stacked.ts");
   const { SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
   const { DocsLayout } = await import("../../layouts/docs/docs.ts");
+  const { ArticleLayout } = await import("../../layouts/article/article.ts");
+  const { FocusLayout } = await import("../../layouts/focus/focus.ts");
   const { RailLayout } = await import("../../layouts/rail/rail.ts");
   const { AuthLayout } = await import("../../layouts/auth/auth.ts");
   const read = (path: string) => readTextFile(path);
@@ -6362,6 +6466,30 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
   // Layouts: boxed header, footers, drawer hook, the auth narrative's inverse re-map, article RTL.
   const one = html`<p>x</p>`;
+  for (
+    const [name, layout] of Object.entries({
+      Stacked: (o: object) => StackedLayout({ content: one, header: one, ...o }),
+      Sidebar: (o: object) => SidebarLayout({ sidebarId: "sb", sidebar: one, content: one, header: one, ...o }),
+      Rail: (o: object) => RailLayout({ items: [], content: one, header: one, ...o }),
+      Split: (o: object) => SplitLayout({ pane: one, content: one, header: one, ...o }),
+      Article: (o: object) => ArticleLayout({ content: one, header: one, ...o }),
+      Docs: (o: object) => DocsLayout({ navId: "dn", nav: one, content: one, header: one, ...o }),
+      Focus: (o: object) => FocusLayout({ content: one, header: one, ...o }),
+    })
+  ) {
+    const plain = out(layout({}));
+    const inverse = out(layout({ headerGround: "inverse" }));
+    check(
+      plain.includes('<header class="layout__header">') &&
+        inverse === plain.replace('class="layout__header"', 'class="layout__header" data-ground="inverse"'),
+      `${name}Layout({ headerGround }): the header's one attribute, and none by default`,
+    );
+  }
+  check(
+    !out(FocusLayout({ content: one })).includes("layout--focus-center") &&
+      out(FocusLayout({ content: one, align: "center" })).includes(" layout--focus-center"),
+    "FocusLayout({ align })",
+  );
   check(
     out(StackedLayout({ content: one, header: one, headerWidth: "boxed" })).includes("layout--header-boxed") &&
       out(SidebarLayout({ sidebarId: "sb", sidebar: one, content: one, headerWidth: "boxed" })).includes(
@@ -6415,8 +6543,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   const article = await read("layouts/article/article.css");
   check(!article.includes("direction: rtl"), "article.css: aside-start uses grid order, not the direction trick");
-  const rcss = await read("layouts/rail/rail.css");
-  check(rcss.includes(":root:has(.layout--rail)"), "rail.css: --layout-tabbar-height published on :root");
+  const bar = await read("layouts/tab-bar.css");
+  check(bar.includes(":root:has(.layout--rail, .layout--tabbar)"), "tab-bar.css: --layout-tabbar-height is on :root");
 }
 
 // A rolling price keeps the page's locale in the browser (an en-IN
@@ -6465,6 +6593,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const inverse = m("hero", Hero({ title: "T", ground: "inverse", actions: html`<a class="btn">A</a>` }));
   check(/class="hero[^"]*\bhero--inverse\b/.test(inverse), `Hero ground inverse: no hero--inverse class (${inverse})`);
   check(/<h1 class="hero__title"/.test(inverse), "Hero: the default title is not an h1");
+  const noted = m("hero", Hero({ title: "T", actions: html`<a>A</a>`, note: "<b>14</b> days" }));
+  check(
+    noted.includes('</div><p class="hero__note">&lt;b&gt;14&lt;/b&gt; days</p></div>') &&
+      !inverse.includes("hero__note"),
+    `Hero({ note }): under the actions, escaped, absent by default (${noted})`,
+  );
   check(/<h2 class="hero__title"/.test(m("hero", Hero({ title: "T", headingLevel: 2 }))), "Hero headingLevel ignored");
   check(
     m("hero", Hero({ title: "T", media: html`<img alt="">`, mediaFrame: false })).includes("hero__media--plain"),
@@ -7003,7 +7137,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
     // A size ceiling, so growth is a decision rather than a drift. When a
     // feature needs the room, raise it deliberately in the same change.
-    const CSS_BUNDLE_CEILING = 595_968; // bytes: the first 1 KB step above the size after the confirmed fixes (595,633)
+    const CSS_BUNDLE_CEILING = 616_448; // bytes: the first 1 KB step above twenty options and the page-palette rules (613,176) plus room for fixes
     const bytes = new TextEncoder().encode(bundleCss).length;
     check(
       bytes <= CSS_BUNDLE_CEILING,
@@ -7183,6 +7317,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
   // UI-16 / UI-17: the toggle at the trailing edge, or none at all.
   const plain = out(Navbar({ brand: "X", links }));
+  const inverseBar = out(Navbar({ brand: "X", links, ground: "inverse" }));
+  check(
+    !plain.includes("data-ground") && out(Navbar({ brand: "X", links, ground: "default" })) === plain &&
+      inverseBar.replace(' data-ground="inverse"', "") === plain && inverseBar !== plain,
+    `Navbar({ ground }): more than one attribute, or one by default (${inverseBar.slice(0, 200)})`,
+  );
   const end = out(Navbar({ brand: "X", links, toggle: "end" }));
   const none = out(Navbar({ brand: "X", links, toggle: false }));
   check(!/navbar--toggle-end|navbar--no-toggle/.test(plain), "Navbar: a default bar carries no toggle class");
@@ -10826,6 +10966,78 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     }
     for (const [copy, what] of copies) check(!copy.test(script), `${name}.js ${what} (shared/js/picker.js does)`);
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * optionsForms: what the options of examples/tests/catalogue/options-forms.ts
+ * put in the markup, and that a call without them renders what it always did.
+ * ------------------------------------------------------------------------- */
+{
+  // optionsForms
+  const { Button } = await import("../../components/button/button.ts");
+  const { Checkbox, ChoiceGroup } = await import("../../components/choice/choice.ts");
+  const { ChoiceCardGroup } = await import("../../components/choice-card/choice-card.ts");
+  const { LockScreen } = await import("../../components/lock-screen/lock-screen.ts");
+  const { PricingTable } = await import("../../components/pricing/pricing.ts");
+  const { ThemeChoice } = await import("../../components/theme-toggle/theme-toggle.ts");
+  const { Icon } = await import("../../shared/icons.ts");
+  const nasty = '"><b>x';
+
+  const items = [Checkbox({ name: "n", label: "A" })];
+  const cards = { id: "c", type: "checkbox" as const, name: "c", label: "C", items: [{ value: "a", label: "A" }] };
+  const screen = { id: "l", user: { name: "Ada" }, content: html`` };
+  const plan = { name: "A", price: "$1", features: [], action: html`` };
+  const none: [string, Html, RegExp][] = [
+    ["ChoiceGroup without min", ChoiceGroup({ items }), /data-choice-min|data-validate-group|data-label/],
+    ["ChoiceCardGroup without min", ChoiceCardGroup(cards), /data-choice-min|data-label/],
+    ["LockScreen without reasonText", LockScreen(screen), /data-label-(?:text|reason)/],
+    ["PricingTable without attrs", PricingTable({ plans: [plan] }), /plan" data-spotlight-item (?!>)/],
+    ["Button without tone", Button({ label: "A", variant: "ghost" }), /tone/],
+    ["Icon without tone", Icon("info"), /class=/],
+  ];
+  for (const [name, markup, extra] of none) check(!extra.test(out(markup)), `${name}: its markup changed`);
+
+  const group = out(ChoiceGroup({ min: 2, minMessage: `Pick {n} ${nasty}`, items }));
+  check(
+    group.includes('data-choice-min="2"') && group.includes('data-label-min="Pick 2 &quot;&gt;&lt;b&gt;x"'),
+    `ChoiceGroup minMessage: {n} is filled and the text escaped (${group})`,
+  );
+  check(
+    out(ChoiceGroup({ min: 1, items })).includes('data-label-min="Pick at least one."') &&
+      out(ChoiceCardGroup({ ...cards, min: 1 })).includes('data-label-min="Pick at least one."') &&
+      !out(ChoiceCardGroup({ ...cards, type: "radio", min: 1 })).includes("data-choice-min"),
+    "min: one box has its own words, and a radio set takes no min",
+  );
+  const lock = out(LockScreen({ ...screen, locked: true, reasonText: { idle: nasty, server: "By <us>" } }));
+  check(
+    lock.includes('data-label-reason-idle="&quot;&gt;&lt;b&gt;x"') && !lock.includes("reason-tab") &&
+      />By &lt;us&gt;<\/p>/.test(lock),
+    `LockScreen reasonText: escaped, only what was given, a server lock's in the markup (${lock.slice(0, 600)})`,
+  );
+  const plans = out(PricingTable({
+    plans: [{ ...plan, attrs: { id: "p", class: "mine", "data-spotlight-item": undefined } }, {
+      ...plan,
+      price: undefined,
+      amount: 2,
+      attrs: { class: "mine", title: nasty },
+    }],
+  }));
+  check(
+    (plans.match(/class="pricing__plan[^"]* mine"/g) ?? []).length === 2 &&
+      (plans.match(/data-spotlight-item/g) ?? []).length === 2 && plans.includes('title="&quot;&gt;&lt;b&gt;x"'),
+    `PricingPlan attrs: merged beside the plan's own, escaped (${plans})`,
+  );
+  const choice = out(ThemeChoice({ id: "t", value: "dark" }));
+  check(
+    (choice.match(/data-theme-set/g) ?? []).length === 3 && (choice.match(/form="t-scope"/g) ?? []).length === 3 &&
+      /value="dark"[^>]*checked/.test(choice) && choice.includes("js-only"),
+    `ThemeChoice: three radios of no form, the server's one checked (${choice})`,
+  );
+  check(
+    out(Button({ label: "A", variant: "ghost", tone: "danger" })).includes("btn--ghost btn--tone-danger") &&
+      out(Icon("info", { tone: "danger", className: "x" })).includes('class="x icon--danger"'),
+    "tone: one add-on class on a Button and on an Icon",
+  );
 }
 
 /* ---------------------------------------------------------------------------

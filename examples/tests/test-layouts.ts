@@ -20,7 +20,7 @@ const outDir = ".test-output/layouts";
 await ensureDir(outDir);
 const root = await realPath("demo/frames");
 
-const layouts = ["stacked", "sidebar", "rail", "split", "article", "docs", "auth", "focus"];
+const layouts = ["stacked", "sidebar", "rail", "split", "article", "docs", "auth", "focus", "sidebar-tab-bar"];
 const bands = [
   { name: "phone", width: 375, height: 740 },
   { name: "phone-landscape", width: 667, height: 375 },
@@ -146,7 +146,7 @@ await pool(layouts.flatMap((name) => bands.map((band) => ({ name, band }))), asy
       navbarNav: visible(document.querySelector(".navbar__nav")),
       navbarToggle: visible(document.querySelector(".navbar__toggle:not(.navbar__toggle--sidebar)")),
       drawerToggle: visible(document.querySelector(".navbar__toggle--sidebar")),
-      rail: visible(document.querySelector(".layout__rail")),
+      rail: visible(document.querySelector(".layout__rail, .layout__tabbar")),
       pane: visible(document.querySelector(".layout__pane")),
       isAuthOrFocus: !!document.querySelector(".layout--auth, .layout--focus"),
     };
@@ -255,6 +255,44 @@ await pool(layouts.flatMap((name) => bands.map((band) => ({ name, band }))), asy
       await new Promise((done) => setTimeout(done, 300));
     } else if (r.tabs.length !== 6 || r.more || r.labels !== 0 || r.declared !== 0) {
       fail(`${tag}: the rail is not every item, icons only, without More (${JSON.stringify(r)})`);
+    }
+  }
+
+  // SidebarLayout({ tabBar }): on a phone every page is reached from the bar
+  // or its More sheet, and the drawer button is gone; wider there is no bar.
+  if (name === "sidebar-tab-bar") {
+    const reach = () =>
+      page.evaluate(() => {
+        const links = [...document.querySelectorAll<HTMLElement>(".layout__tabbar a, #tab-bar-more a[href]")];
+        return {
+          bar: document.querySelector(".layout__tabbar")!.getClientRects().length > 0,
+          drawer: document.querySelector(".navbar__toggle--sidebar")!.getClientRects().length > 0,
+          open: document.querySelector<HTMLDialogElement>("#tab-bar-more")!.open,
+          links: [...new Set(links.filter((a) => a.getClientRects().length).map((a) => a.getAttribute("href")))],
+          focus: document.activeElement?.className ?? "",
+        };
+      });
+    if (band.width < 768) {
+      await page.click(".layout__tabbar-more");
+      await pause(500);
+      const open = await reach();
+      const missing = ["#", "#links", "#alerts", "#domains", "#reports", "#billing", "#settings"]
+        .filter((href) => !open.links.includes(href));
+      if (!open.bar || open.drawer || !open.open || missing.length) {
+        fail(`${tag}: not every page is on the bar or in More (${JSON.stringify({ missing, ...open })})`);
+      }
+      await page.screenshot({ path: `${outDir}/${name}-${band.name}-more.png` });
+      await page.keyboard.press("Escape");
+      await pause(500);
+      const closed = await reach();
+      if (closed.open || !closed.focus.includes("layout__tabbar-more")) {
+        fail(`${tag}: Escape did not close More with focus back on it (${JSON.stringify(closed)})`);
+      }
+    } else {
+      const wide = await reach();
+      if (wide.bar || wide.drawer !== band.width < 992) {
+        fail(`${tag}: a bar on a wide screen (${JSON.stringify(wide)})`);
+      }
     }
   }
 

@@ -1,6 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
-import { frameHeader } from "../header.ts";
+import { frameHeader, type LayoutHeaderGround } from "../header.ts";
+
+export type { LayoutHeaderGround } from "../header.ts";
 
 export type SplitLayoutProps = {
   /** The header across the top of the frame; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. */
@@ -28,6 +30,8 @@ export type SplitLayoutProps = {
   footer?: Html;
   /** Header is sticky by default. */
   stickyHeader?: boolean;
+  /** `inverse` puts the whole header on the inverse surface (see {@link LayoutHeaderGround}). @default "default" */
+  headerGround?: LayoutHeaderGround;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
@@ -47,7 +51,9 @@ export function SplitLayout(props: SplitLayoutProps): Html {
       props.stickyHeader === false && "layout--static-header",
       !props.header && !props.subheader && "layout--no-header",
     )
-  }>${frameHeader(props.header, props.subheader)}<main class="layout__body"><section class="layout__pane" id="${
+  }>${
+    frameHeader(props.header, props.subheader, props.headerGround)
+  }<main class="layout__body"><section class="layout__pane" id="${
     props.paneId ?? "pane"
   }">${props.pane}</section><div class="layout__content" id="${
     props.contentId ?? "main-content"

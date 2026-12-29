@@ -27,7 +27,11 @@ import { effectPartials, effectsRound4, gesturesRound4, motionEffects, motionRou
 import { decidedNames, decidedTyped, review3Renames } from "./names.ts";
 import { navSidebarRound4, navTabs, refactorFlyout, round5Nav, uiReviewNavigation } from "./navigation.ts";
 import { decidedOpenPanels } from "./open-panels.ts";
+import { optionsFrames } from "./options-frames.ts";
+import { optionsForms } from "./options-forms.ts";
+import { optionsTables } from "./options-tables.ts";
 import { decidedOverlays, inboxRound4, review3F, round5Auth, uiReviewFeedback } from "./overlays.ts";
+import { optionsPhone } from "./options-phone.ts";
 import { decidedDateField, pickerAsks, refactorPickers, uiReviewPickers } from "./pickers.ts";
 import { decidedClosedField, inputGroupLists, review3B, selectRefill, tokenFields } from "./selects.ts";
 import { decidedApp, decidedNav, decidedSite, review3Docs, review3E, uiReviewStructure } from "./structure.ts";
@@ -76,6 +80,7 @@ const R3_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   refactorSelection,
   refactorFlyout,
   refactorPickers,
+  optionsPhone,
 };
 /** The older blocks, by name: each takes the group and skips the pages that are not in it. */
 const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
@@ -137,6 +142,9 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   round5Auth,
   round5Display,
   confirmedFixes,
+  optionsFrames,
+  optionsForms,
+  optionsTables,
 };
 /** Every named block, in the order the issues are printed. */
 export const BLOCKS: Record<string, (group: string) => Promise<void>> = { ...OLDER_BLOCKS, ...R3_BLOCKS };

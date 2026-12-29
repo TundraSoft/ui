@@ -324,7 +324,7 @@ Classes defined by `components/color-picker/color-picker.css` and, for the looks
 
 `components/color-picker/color-picker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-clear`, `data-color-picker-clearable`, `data-color-picker-contrast`, `data-color-picker-error`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-required`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-format`, `data-label-area-value`, `data-label-placeholder`, `data-label-required`, `data-msg-required`, `data-pass`, `data-theme`.
+Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-clear`, `data-color-picker-clearable`, `data-color-picker-contrast`, `data-color-picker-error`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-required`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-format`, `data-label-area-value`, `data-label-placeholder`, `data-label-required`, `data-msg-required`, `data-pass`, `data-theme`, `data-theme-default`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

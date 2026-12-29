@@ -335,7 +335,7 @@ export const invoices: Invoice[] = [
   { id: "INV-2043", client: "Alpine Ski House", status: "Open", total: "$1,050.00" },
   { id: "INV-2042", client: "Adventure Works", status: "Paid", total: "$27,800.00" },
 ];
-const statusVariant = (s: string) =>
+export const statusVariant = (s: string) =>
   s === "Paid" ? "success" : s === "Open" ? "info" : s === "Overdue" ? "danger" : "neutral";
 
 /** Sort invoices the way the table's sort links ask for. */

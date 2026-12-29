@@ -14,6 +14,7 @@ import {
   RowActions,
 } from "../../../components/data-table/data-table.ts";
 import { Input } from "../../../components/input/input.ts";
+import { Segmented } from "../../../components/segmented/segmented.ts";
 import { caseOf, type CatalogueCase, type CatalogueState } from "../catalogue.ts";
 import { type DemoRoutes, ordersTable } from "../data.ts";
 import { gridCases } from "./data-grid.ts";
@@ -31,6 +32,18 @@ const accounts: Account[] = [
   { id: "a2", name: "Contoso", status: "Inactive", plan: "Free", owner: "Grace Hopper", seats: "3" },
   { id: "a3", name: "Fabrikam", status: "Active", plan: "Scale", owner: "Graham Bell", seats: "112" },
   { id: "a4", name: "Northwind Labs", status: "Trial", plan: "Team", owner: "Ada Lovelace", seats: "8" },
+];
+/** Rows with a remark to read whole. */
+const notes = [
+  { id: "n1", ref: "REQ-104", note: "Replace the reception chairs", amount: "$1,240" },
+  {
+    id: "n2",
+    ref: "REQ-105",
+    note:
+      "Two laptops for the new designers. The first one is needed before Monday, the second can wait for the next order if that saves the delivery fee.",
+    amount: "$3,980",
+  },
+  { id: "n3", ref: "REQ-106", note: "Renew the parking permits", amount: "$310" },
 ];
 /** The same rows with the active ones first — the order a table with group headings is given. */
 const grouped = [...accounts].sort((a, b) => Number(b.status === "Active") - Number(a.status === "Active"));
@@ -412,6 +425,83 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
           { id: "l2", slug: "lnk.test/docs", destination: "https://example.com/docs", clicks: 87 },
         ],
         rowKey: (r) => String(r.id),
+      }),
+    ),
+    caseOf(
+      "wrap — a note reads whole, in lines between two widths (--data-table-wrap-min-width / -max-width); each row's last icon lines up, and a danger action alone has no separator (#cat-dt-wrap)",
+      DataTable<Record<string, unknown>>({
+        id: "cat-dt-wrap",
+        columns: [
+          { key: "ref", label: "Request", mono: true },
+          { key: "note", label: "Note", wrap: true },
+          { key: "amount", label: "Amount", numeric: true },
+        ],
+        rows: notes,
+        rowKey: (r) => String(r.id),
+        rowActions: (r) =>
+          RowActions({
+            id: `cat-dt-wrap-${r.id}`,
+            display: "icons",
+            csrfToken: routes.csrfToken,
+            ariaLabel: `Actions for ${r.ref}`,
+            items: [
+              ...(r.id === "n2" ? [] : [{ label: "Edit", icon: "edit" as const, href: "#" }]),
+              { label: "Delete", icon: "trash" as const, danger: true, post: "#" },
+            ],
+          }),
+      }),
+    ),
+    caseOf(
+      "wrap with fill — the column takes the spare width and wraps instead of cutting its text (#cat-dt-wrap-fill)",
+      DataTable<Record<string, unknown>>({
+        id: "cat-dt-wrap-fill",
+        density: "compact",
+        columns: [
+          { key: "ref", label: "Request", mono: true, pinned: true },
+          { key: "note", label: "Note", wrap: true, fill: true },
+          { key: "amount", label: "Amount", numeric: true },
+        ],
+        rows: notes,
+        rowKey: (r) => String(r.id),
+      }),
+    ),
+    caseOf(
+      "filterable — a filter that stands outside the table works on one of its columns (#cat-dt-filterable)",
+      html`
+        <div class="stack" data-filter-scope>
+          ${Segmented({
+            id: "cat-dt-status",
+            name: "cat-dt-status",
+            ariaLabel: "Status",
+            value: "",
+            inputAttrs: { "data-table-filter": "", "data-filter-col": "status" },
+            options: [
+              { value: "", label: "All" },
+              { value: "Active", label: "Active" },
+              { value: "Trial", label: "Trial" },
+            ],
+          })}${DataTable<Account>({
+            id: "cat-dt-filterable",
+            columns: [
+              { key: "name", label: "Account" },
+              { key: "status", label: "Status", filterable: true, render: statusBadge },
+              { key: "plan", label: "Plan" },
+            ],
+            rows: accounts,
+            rowKey: (r) => r.id,
+          })}
+        </div>
+      `,
+    ),
+    caseOf(
+      "rowGrow — with the page transition line in the app's CSS, a row grows into the page it opens and back (effectAttrs({ grow }) marks that page; the example app's /records shows it) (#cat-dt-grow)",
+      DataTable<Account>({
+        id: "cat-dt-grow",
+        columns: [{ key: "name", label: "Account" }, { key: "plan", label: "Plan" }],
+        rows: accounts.slice(0, 2),
+        rowKey: (r) => r.id,
+        rowHref: (r) => `#account-${r.id}`,
+        rowGrow: true,
       }),
     ),
     // Sections, tiny charts, cells edited in place, pushed rows: ./data-grid.ts.

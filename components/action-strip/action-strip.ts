@@ -50,7 +50,7 @@ export type ActionStripItem = ActionConfirm & {
   fields?: Readonly<Record<string, string>>;
   /** With `post`: swap the reply `outer` into this selector instead of navigating. */
   target?: string;
-  /** Rendered last, after a separator, in the danger colour. */
+  /** Rendered last, after a separator when another action comes before it, in the danger colour. */
   danger?: boolean;
   /**
    * Off: a disabled `<button>` (an `href` item is rendered as one too, since
@@ -209,8 +209,8 @@ export function ActionStrip(props: ActionStripProps): Html {
     expanded && "action-strip--start-expanded is-open",
   );
   const items = html`${plain.map(item)}${
-    danger.length ? html`<span class="action-strip__sep" aria-hidden="true"></span>${danger.map(item)}` : ""
-  }`;
+    plain.length && danger.length ? html`<span class="action-strip__sep" aria-hidden="true"></span>` : ""
+  }${danger.map(item)}`;
   if (collapse) {
     const itemsId = `${props.id}-items`;
     return html`
@@ -224,9 +224,7 @@ export function ActionStrip(props: ActionStripProps): Html {
   }
   return html`
     <div
-      ${root}><div class="action-strip__items">${plain.map(item)}${danger.length
-        ? html`<span class="action-strip__sep" aria-hidden="true"></span>${danger.map(item)}`
-        : ""}</div><button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more js-only" aria-haspopup="dialog"
+      ${root}><div class="action-strip__items">${items}</div><button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more js-only" aria-haspopup="dialog"
         data-action-strip-more>${Icon("kebab", { size: 16 })}<span class="sr-only">${name}</span></button></div>
   `;
 }

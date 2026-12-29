@@ -164,7 +164,7 @@ await Application.initialize({
 const BANDS: Record<LayoutName, [string, string, string, string]> = {
   stacked: ["Navbar collapses", "Horizontal nav", "—", "Boxed caps at --layout-max-width; fluid grows the gutter"],
   sidebar: [
-    "Off-canvas drawer, Escape and backdrop close",
+    "Off-canvas drawer, Escape and backdrop close; a bottom tab bar with tabBar",
     "Drawer",
     "Full sidebar, collapsible rail, sticky",
     "Content capped when boxed",
@@ -202,7 +202,7 @@ function framePreview(id: string, src: string, title: string, view = "desktop"):
       })}</div>
       <div class="site-preview__scroll">
         <div class="site-preview__frame" id="${id}" data-view="${view}">
-          <iframe src="${src}" title="${title}" loading="lazy"></iframe>
+          <iframe src="${src}" title="${title}"></iframe>
         </div>
       </div>
     </div>
@@ -211,7 +211,8 @@ function framePreview(id: string, src: string, title: string, view = "desktop"):
 
 export async function layoutPage(name: LayoutName, usage: UsageExample[], snippets: string[]): Promise<Html> {
   const info = LAYOUT_INFO[name];
-  const css = await readTextFile(`layouts/${name}/${name}.css`);
+  const bar = name === "rail" || name === "sidebar" ? await readTextFile("layouts/tab-bar.css") : "";
+  const css = await readTextFile(`layouts/${name}/${name}.css`) + bar;
   const tokens = [...new Set([...css.matchAll(/var\((--layout-[a-z-]+|--scroll-padding-top)/g)].map((m) => m[1]!))]
     .sort();
   const fn = `${name[0]!.toUpperCase()}${name.slice(1)}Layout`;
@@ -231,6 +232,21 @@ export async function layoutPage(name: LayoutName, usage: UsageExample[], snippe
       framePreview(`frame-${name}`, `../frames/${name}.html`, `${info.label} layout sample`),
       "The frame with placeholder content. Switch the width to see each band; open it on its own to resize freely.",
     )
+  }
+    ${
+    name === "sidebar"
+      ? section(
+        "tab-bar",
+        "With tabBar",
+        framePreview(
+          "frame-sidebar-tab-bar",
+          "../frames/sidebar-tab-bar.html",
+          "Sidebar layout with a tab bar",
+          "phone",
+        ),
+        "On a phone the pages are on a bar at the foot of the window, and More opens a sheet with the rest. From 768px the frame is the one above.",
+      )
+      : ""
   }
     ${
     section(

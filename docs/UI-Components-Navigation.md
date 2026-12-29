@@ -148,28 +148,30 @@ Browsers that predate the feature (before Chrome 120, Firefox 113, Safari 17) ke
 so give a parent an `href` to its section's index page wherever one exists.
 
 The navbar collapses to a toggle on phones, and links stay on one line (`white-space: nowrap`) while the bar is
-horizontal. `actions` never wrap or shrink, so a long set overflows a phone: move the extras into `menuActions` (shown
-inside the phone menu, hidden from 768px) and mark their twins in `actions` `hide-md` (hidden below 768px; `hide-sm`
-hides below 576px). A top-level link takes `icon` and `badge` (a count — a string or number drawn as a `Badge` in
-`badgeTone` — or `Html`), as panel links already did. The sidebar is the drawer / collapsible rail the `SidebarLayout`
-manages; `SidebarToggle({ targetId })` is the button it renders. Beyond `brand` and `items` a sidebar takes `head`
-(below the brand: an action, an organisation switcher — wrap a control's text in `<span class="sidebar__label">` and it
-folds to its icon on the rail, the text shown as its tooltip; a dropdown there floats free of the sidebar's scroll box),
-`sections` (labelled groups after `items`, `{ label?, items }`, a rule between them on the rail), `foot` (pinned to the
-bottom above the toggle — a usage card; hidden on the rail) and `labels.nav` (the nav's accessible name, default "Main";
-give each nav on a page its own). When the links overflow, a shade at the top or bottom edge of the scroll box says
-there is more (pure CSS: scroll-linked background layers). `size` sets the link rows' height.
-`collapsible: { position: "edge" }` puts the collapse toggle on the sidebar's end border at the top, a small round
-button, and makes the nav scroll between a fixed head and foot; `true` keeps it at the foot. As the off-canvas drawer
-(below 992px) a sidebar with an `id` shows a close (×) button at the top (`closeButton: false` drops it, `labels.close`
-names it), which hands focus back to the toggle; the drawer slides only when it opens or closes, never when a window is
-resized across the breakpoint. **The open drawer is modal** (toggle.js, for a class-only target that is a `.sidebar` or
-carries `data-toggle-modal`, while it is `position: fixed`): it becomes `role="dialog"` with `aria-modal`, named
-"Navigation" (`labels.drawer`; another target by its toggle); focus moves to its close button (else its first link); the
-rest of the page is `inert` (the backdrop stays live, so a press there closes it); the page stops scrolling
-(`html.has-drawer` says a drawer is open); Escape, the backdrop, the × or a picked link close it, and focus goes back to
-the toggle. The DocsLayout nav drawer is the same `Sidebar`, so it behaves the same. Menus nest to any depth; the script
-marks the link matching the full URL (path + hash) current and opens its parents.
+horizontal. `actions` never wrap or shrink. Below 576px icon-only actions stand edge to edge (their touch areas are 44px
+wide already), so four of them and the toggle fit a 320px screen beside a readable brand. The brand is what gives way to
+a longer set, down to `--navbar-brand-min-width` (0 by default); past that the bar overflows: move the extras into
+`menuActions` (shown inside the phone menu, hidden from 768px) and mark their twins in `actions` `hide-md` (hidden below
+768px; `hide-sm` hides below 576px). A top-level link takes `icon` and `badge` (a count — a string or number drawn as a
+`Badge` in `badgeTone` — or `Html`), as panel links already did. The sidebar is the drawer / collapsible rail the
+`SidebarLayout` manages; `SidebarToggle({ targetId })` is the button it renders. Beyond `brand` and `items` a sidebar
+takes `head` (below the brand: an action, an organisation switcher — wrap a control's text in
+`<span class="sidebar__label">` and it folds to its icon on the rail, the text shown as its tooltip; a dropdown there
+floats free of the sidebar's scroll box), `sections` (labelled groups after `items`, `{ label?, items }`, a rule between
+them on the rail), `foot` (pinned to the bottom above the toggle — a usage card; hidden on the rail) and `labels.nav`
+(the nav's accessible name, default "Main"; give each nav on a page its own). When the links overflow, a shade at the
+top or bottom edge of the scroll box says there is more (pure CSS: scroll-linked background layers). `size` sets the
+link rows' height. `collapsible: { position: "edge" }` puts the collapse toggle on the sidebar's end border at the top,
+a small round button, and makes the nav scroll between a fixed head and foot; `true` keeps it at the foot. As the
+off-canvas drawer (below 992px) a sidebar with an `id` shows a close (×) button at the top (`closeButton: false` drops
+it, `labels.close` names it), which hands focus back to the toggle; the drawer slides only when it opens or closes,
+never when a window is resized across the breakpoint. **The open drawer is modal** (toggle.js, for a class-only target
+that is a `.sidebar` or carries `data-toggle-modal`, while it is `position: fixed`): it becomes `role="dialog"` with
+`aria-modal`, named "Navigation" (`labels.drawer`; another target by its toggle); focus moves to its close button (else
+its first link); the rest of the page is `inert` (the backdrop stays live, so a press there closes it); the page stops
+scrolling (`html.has-drawer` says a drawer is open); Escape, the backdrop, the × or a picked link close it, and focus
+goes back to the toggle. The DocsLayout nav drawer is the same `Sidebar`, so it behaves the same. Menus nest to any
+depth; the script marks the link matching the full URL (path + hash) current and opens its parents.
 
 ```ts
 Navbar({
@@ -205,11 +207,13 @@ focus is inside it or a panel, a dropdown or the phone menu is open, and focus a
 layout header the header moves. Under reduced motion it shows and hides without the slide. `indicator: true` draws a bar
 under the current top-level link from 768px; it glides to the link under the pointer and back when the pointer leaves,
 jumps at once for keyboard focus, does not glide under reduced motion and stays drawn in forced colours.
-`overflow: "more"` folds top-level links that do not fit into a trailing More disclosure (`labels.more`) from 768px,
-last first, and brings them back as room returns; the panel holds a copy of every link rendered by the server (a parent
-as a titled group of its links), shown as its original folds. When the current page folds away, More is marked current.
-A `mega` of your own markup cannot be copied there: such a link folds as a single link to its `href`, and one without an
-`href` never folds. Without the script nothing folds.
+`ground: "inverse"` puts the bar on the inverse surface: links, buttons, borders, rings and the phone menu follow it,
+and what floats from it (a dropdown, a mega panel, More) keeps the page's palette. In a layout set `headerGround`
+instead. `overflow: "more"` folds top-level links that do not fit into a trailing More disclosure (`labels.more`) from
+768px, last first, and brings them back as room returns; the panel holds a copy of every link rendered by the server (a
+parent as a titled group of its links), shown as its original folds. When the current page folds away, More is marked
+current. A `mega` of your own markup cannot be copied there: such a link folds as a single link to its `href`, and one
+without an `href` never folds. Without the script nothing folds.
 
 A collapsible sidebar's toggle keeps `aria-expanded` and its name in step with the rail — "Collapse sidebar" / "Expand
 sidebar" (`labels.collapse`, `labels.expand`) — on load and on every toggle. The choice is stored per sidebar id and
@@ -314,17 +318,24 @@ such a node an `href` to a page that lists it too. A `disabled` node stays in th
 click does nothing, the arrow keys and type-ahead pass it, its `href` is not rendered and its branch cannot be opened or
 closed (render it `expanded` and its children still work).
 
-### [ThemeToggle](./reference/components-theme-toggle.md)
+### [ThemeToggle, ThemeChoice](./reference/components-theme-toggle.md)
 
 ```ts
 ThemeToggle(); // an icon button: a moon while the page is light, a sun while it is dark
 ThemeToggle({ text: true, variant: "outline" }); // words that say what a click does: "Dark mode" / "Light mode"
 ThemeToggle({ transition: "wipe" }); // the new palette grows as a circle from the button
+ThemeChoice({ id: "theme" }); // System, Light, Dark
+ThemeChoice({ id: "theme", iconOnly: true, size: "sm", value: user.theme }); // value: what the server rendered
 ```
 
 The dark-mode switch, hidden without the script. What it sets, how a choice is kept and how a plain button becomes a
 toggle are in [Theming](./UI-Theming.md#dark-mode). `transition` (`fade` or `wipe`) wins over a `data-theme-transition`
 on the page.
+
+`ThemeChoice` is the same switch with a way back: a [Segmented](./UI-Components-Forms.md#switch-choice-segmented-slider)
+of System, Light and Dark, where System follows the device again. Several on one page stay in step. Its radios belong to
+no form, so inside a settings form they are not posted and do not mark it changed: to keep the choice with the account,
+save `detail.choice` of `theme:change`.
 
 ---
 

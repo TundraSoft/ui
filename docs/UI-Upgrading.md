@@ -16,7 +16,29 @@ name stops working in the release that renames it.
 
 ---
 
-## 0.40 to the next release
+## 0.41 to the next release
+
+Nothing is renamed. These look or behave differently without a change of yours:
+
+- **Panels on a dark ground**: a dropdown, list, dialog or toast opened from inside `[data-ground="inverse"]` (a dark
+  sidebar, a hero) now wears the page's colours, not the region's. Remove rules of your own that set them back.
+- **Status banners on a dark ground** are a quiet tint of their tone, not the pale strip.
+- **Data tables**: cells keep 4px above and below their content (2px in compact), so a two-line row is a little taller
+  and a one-line row is not (`--data-table-cell-padding-block`). Row icons line up at the end of the row. A danger
+  action with nothing before it has no separator.
+- **`Explorer` with `actionsDisplay: "icons"`**: on a phone and on a tile the ⋮ opens the page's `ActionSheet` when it
+  has one. A right-click still opens the menu.
+- **Danger items in menus, row menus and action strips** show the soft danger ground under the pointer, not the grey
+  one.
+- **`Navbar` below 576px** closes the gaps between its actions, so the brand keeps more of its name.
+- **`headerWidth: "boxed"`**: the bar pads by `--layout-gutter`, in line with the content under it.
+- **A filter for a column no row names** is ignored, with one warning in the console, where it used to hide every row.
+  Give the column `filterable: true`.
+- **`theme:change`** also carries `detail.choice`, and the stored `ui-theme` can be `"system"` once a page offers it.
+
+---
+
+## 0.40 to 0.41
 
 ### Check these first
 

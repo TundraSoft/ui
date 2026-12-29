@@ -89,7 +89,10 @@
  * change of the count is announced politely (`uiLive.announce`).
  *
  * Row links (`rowHref`): a click in a `.data-table__row--link` that lands
- * on nothing interactive follows its `[data-row-link]`.
+ * on nothing interactive follows its `[data-row-link]`. With `rowGrow`
+ * (`[data-row-grow]`), the row that leads to the page being opened, or to
+ * the one just left, is marked `data-growing` for the page transition
+ * (components/effects/effects.css, "grow").
  *
  * A failed swap of the table (`rapid:error` on the table or on a region
  * holding it) clones its [data-table-error] box from the table's own
@@ -933,6 +936,21 @@
     }
     link.click();
   });
+
+  /* The two sides of a navigation between pages. A page restored on Back
+     still runs this script; one loaded afresh may be shown before it does,
+     and then opens without the row. */
+  function grow(url) {
+    document.querySelectorAll("tr[data-growing]").forEach((row) => row.removeAttribute("data-growing"));
+    const link = url &&
+      [...document.querySelectorAll("[data-row-grow] tr.data-table__row--link [data-row-link]")]
+        .find((el) => el.href === url);
+    link?.closest("tr").setAttribute("data-growing", "");
+    // A record's page with such a list of its own: the row has the names, its card does not.
+    document.documentElement.toggleAttribute("data-row-growing", !!link);
+  }
+  addEventListener("pageswap", (event) => event.viewTransition && grow(event.activation?.entry?.url));
+  addEventListener("pagereveal", (event) => event.viewTransition && grow(globalThis.navigation?.activation?.from?.url));
 
   /* ----------------------------------------------------------- sort by */
   /* The Select that stands in for a header row out of sight: a pick goes

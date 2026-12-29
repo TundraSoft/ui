@@ -1,5 +1,6 @@
 /** Catalogue cases for components/explorer — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
+import { ActionSheet } from "../../../components/action-strip/action-strip.ts";
 import { Badge } from "../../../components/badge/badge.ts";
 import { Button } from "../../../components/button/button.ts";
 import { Empty } from "../../../components/empty/empty.ts";
@@ -385,7 +386,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         }),
       ),
       caseOf(
-        'row actions as collapsed icons (actionsDisplay: "icons", actionsCollapse: true): from 768px in a list the quick actions stay out and the rest fold behind a ⋮ that slides them out over the row; right-click or Shift+F10 expands it; a tile or a phone card keeps the menu (#cat-explorer-icons)',
+        'row actions as collapsed icons (actionsDisplay: "icons", actionsCollapse: true): from 768px in a list the quick actions stay out and the rest fold behind a ⋮ that slides them out over the row; right-click or Shift+F10 expands it; on a tile or a phone card the ⋮ opens the ActionSheet of the page, or the menu when the page has none (#cat-explorer-icons)',
         Explorer<Doc>({
           id: "cat-explorer-icons",
           csrfToken: routes.csrfToken,
@@ -397,6 +398,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           actions: iconActions,
         }),
       ),
+      caseOf("ActionSheet — the page's one sheet, for the ⋮ above on a tile or a phone card", ActionSheet()),
       caseOf(
         "an empty folder (empty)",
         Explorer<Doc>({

@@ -13,6 +13,11 @@
   border-bottom: 0;
 }
 
+/* A ground of its own is painted. */
+.layout--focus .layout__header[data-ground="inverse"] {
+  background: var(--color-surface);
+}
+
 .layout--focus .layout__content {
   width: 100%;
   max-width: var(--layout-focus-width);
@@ -22,6 +27,20 @@
 
 .layout--focus-wide .layout__content {
   max-width: var(--layout-measure);
+}
+
+/* align: "center" — auto margins share out the height that is left, and
+   there is none under a column taller than the window. The small viewport,
+   so a phone's toolbar does not push the middle down. */
+.layout--focus-center {
+  @supports (height: 100svh) {
+    min-height: 100svh;
+  }
+
+  .layout__content {
+    flex: none;
+    margin-block: auto;
+  }
 }
 
 .layout--focus .layout__footer {

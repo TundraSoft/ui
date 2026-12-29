@@ -229,7 +229,7 @@ export type ConfirmModalProps = {
  * carrying `data-confirm="<question>"` (`RowAction.confirm`, or `attrs`)
  * asks here first; Confirm carries on with exactly what was clicked —
  * same submitter, same swap — Cancel or Escape drops it. The OK button
- * turns danger when the trigger is a `btn--danger` (or carries
+ * turns danger when the trigger is a danger button, by `variant` or `tone` (or carries
  * `data-confirm-tone="danger"`). Render it once per page (the core
  * template does, unless `confirmDialog: false`); without it modal.js
  * falls back to the browser's `confirm()`, whose only words are the

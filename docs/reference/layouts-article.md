@@ -18,6 +18,16 @@ A reading column with an optional aside.
 
 ## Types
 
+### `LayoutHeaderGround`
+
+The header's ground: the page's surface, or the inverse one for the whole
+region: the row and what stands beside it, the subheader, the rule under
+them. What floats from it (a dropdown, a mega panel) keeps the page's palette.
+
+```ts
+type LayoutHeaderGround = NavbarGround
+```
+
 ### `ArticleLayoutProps`
 
 | Prop | Type | Required | Default | Description |
@@ -30,6 +40,7 @@ A reading column with an optional aside.
 | `footer` | `Html` |  |  | Under the content, in the frame's `<footer>`. Without it there is no footer. |
 | `measure` | `"reading" \| "wide"` |  |  | `reading` (default) caps at --layout-measure; `wide` at --layout-max-width. |
 | `stickyHeader` | `boolean` |  | `true` | `false` lets the header scroll away with the page. |
+| `headerGround` | `LayoutHeaderGround` |  | `"default"` | `inverse` puts the whole header on the inverse surface (see [`LayoutHeaderGround`](#layoutheaderground)). |
 | `contentId` | `string` |  | `"main-content"` | The id of the `<main>` content region, for skip links and swaps. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 

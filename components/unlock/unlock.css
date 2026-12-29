@@ -241,21 +241,23 @@
 }
 
 /* Arrival: the doors close in, the mark draws itself, the card rises.
-   .is-arriving replays it (a LockScreen locking). */
+   .is-arriving replays it (a LockScreen locking). Filled backwards only: a
+   finished animation that keeps its last frame would hide the opening's
+   transitions. */
 .unlock--arrive .unlock__door,
 .unlock.is-arriving .unlock__door {
-  animation: unlock-door-close var(--unlock-beat) var(--unlock-ease) both;
+  animation: unlock-door-close var(--unlock-beat) var(--unlock-ease) backwards;
 }
 
 .unlock--arrive .unlock__mark [pathLength="1"],
 .unlock.is-arriving .unlock__mark [pathLength="1"] {
   stroke-dasharray: 1;
-  animation: unlock-draw calc(var(--unlock-beat) * 2) var(--unlock-ease) both;
+  animation: unlock-draw calc(var(--unlock-beat) * 2) var(--unlock-ease) backwards;
 }
 
 .unlock--arrive .unlock__card,
 .unlock.is-arriving .unlock__card {
-  animation: ui-rise-in var(--unlock-beat) var(--unlock-ease) both;
+  animation: ui-rise-in var(--unlock-beat) var(--unlock-ease) backwards;
   animation-delay: calc(var(--unlock-beat) * 0.5);
 }
 

@@ -4,7 +4,9 @@ import { Icon, iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
 import { SidebarToggle } from "../../components/sidebar/sidebar.ts";
-import { frameHeader } from "../header.ts";
+import { frameHeader, type LayoutHeaderGround } from "../header.ts";
+
+export type { LayoutHeaderGround } from "../header.ts";
 
 /** The text `DocsLayout` prints of its own. */
 export type DocsLayoutLabels = {
@@ -47,6 +49,8 @@ export type DocsLayoutProps = {
   footer?: Html;
   /** `false` lets the header scroll away with the page. @default true */
   stickyHeader?: boolean;
+  /** `inverse` puts the whole header on the inverse surface (see {@link LayoutHeaderGround}). @default "default" */
+  headerGround?: LayoutHeaderGround;
   /** The id of the `<main>`, for skip links and swaps; the contents panel is `<contentId>-toc`. @default "main-content" */
   contentId?: string;
   /**
@@ -87,6 +91,7 @@ export function DocsLayout(props: DocsLayoutProps): Html {
           })
         }${props.header ?? ""}`,
         props.subheader,
+        props.headerGround,
       )}<div class="layout__body">${props.nav}<div class="layout__backdrop" data-toggle-close="#${props
         .navId}"></div><main class="layout__content" id="${props.contentId ??
         "main-content"}"><article class="layout__article">${props.content}</article>${props.toc &&

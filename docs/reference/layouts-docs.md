@@ -42,6 +42,7 @@ The text `DocsLayout` prints of its own.
 | `toc` | `Html` |  |  | "On this page" links. |
 | `footer` | `Html` |  |  | Under the frame's body, in a `<footer>`. Without it there is no footer. |
 | `stickyHeader` | `boolean` |  | `true` | `false` lets the header scroll away with the page. |
+| `headerGround` | `LayoutHeaderGround` |  | `"default"` | `inverse` puts the whole header on the inverse surface (see [`LayoutHeaderGround`](layouts-article.md#layoutheaderground)). |
 | `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps; the contents panel is `<contentId>-toc`. |
 | `drawerIcon` | `IconSlot` |  | the `menu` icon | The drawer button's glyph, in place of the three-line `menu` icon — so it does not read as a second copy of a Navbar's phone-menu button beside it (`"columns"`, say; a kit icon name or markup). It still turns into an `x` while the drawer is open. Or give the header's Navbar `toggle: false` and let the drawer be the phone's navigation. |
 | `labels` | `Partial<DocsLayoutLabels>` |  |  | Built-in text; see `DocsLayoutLabels`. |

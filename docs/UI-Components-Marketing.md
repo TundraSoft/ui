@@ -55,7 +55,8 @@ stay above a Section's at every width. `mediaFrame: false` drops the media's rad
 its own shape; a framed picture's shadow is no longer clipped by the hero. `parallax` lets the media drift on scroll —
 only beside the text in a split layout from 992px, and only downwards (away from the actions) when stacked; the text
 always paints above it. `fill` makes it the first screen (`100svh` minus `--hero-fill-offset`: by default the room the
-layout's header takes, sticky or not), with a `footer` strip (facts, logos) inside it.
+layout's header takes, sticky or not), with a `footer` strip (facts, logos) inside it. `note` is a small muted line
+under the buttons ("Free for 14 days. No card needed.").
 
 A FeatureGrid has no heading of its own: put it in a Section, which titles it, and its items' titles are `h3`s
 (`headingLevel` otherwise). A linked item is clickable as a whole; its title carries an arrow, underlines on hover and
@@ -65,10 +66,12 @@ A plan's name is the card's title (`--pricing-name-size`, default `--font-size-2
 `recommended` (the same name as CompareTable's) draws the plan raised with a badge — `labels.recommended`
 ("Recommended") unless `badge` says otherwise — and `recommendedFirst` puts it first on a phone. An excluded feature is
 struck through and says "Not included" to a screen reader (`labels.excluded`); a feature's `hint` adds an `InfoTip`
-beside it. Four plans are two by two from 768px and four across from 992px, the recommended plan raised only when the
-row is one row. The pricing toggle is the kit's `Segmented` (a real radio group, `.pricing__toggle` on its root) that
-`pricing.js` mirrors onto `data-billing`; without the script both prices show. `toggle.value` is the period the page
-opens on (read the submitted `name`, default `billing`, back into it after a round trip).
+beside it. A plan's `attrs` go on its own element (a `class` merges): an id to link to, or an effect such as
+`attrs: effectAttrs({ beam: true })`, which quietens the recommended plan's frame and runs a light round it. Four plans
+are two by two from 768px and four across from 992px, the recommended plan raised only when the row is one row. The
+pricing toggle is the kit's `Segmented` (a real radio group, `.pricing__toggle` on its root) that `pricing.js` mirrors
+onto `data-billing`; without the script both prices show. `toggle.value` is the period the page opens on (read the
+submitted `name`, default `billing`, back into it after a round trip).
 
 Give a plan a numeric `amount` (and `amountYearly`) instead of a `price` string and it prints as a `RollingNumber` in
 the table's `currency` (ISO 4217, default `"USD"`; the server formats in `locale`, the script in `<html lang>`), so the

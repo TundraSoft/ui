@@ -1,5 +1,7 @@
 import { type Html, html, raw } from "@tundralibs/rapid/ui";
+import { cx } from "./classnames.ts";
 import { inline } from "./inline.ts";
+import type { Tone } from "./vocabulary.ts";
 
 /**
  * A small, consistent line-icon set — 24x24, stroke-based, so `color`
@@ -142,6 +144,8 @@ const ICONS = {
   cursor: '<polygon points="5 3 19 12 12 13 9 20"/>',
   /* Round 5 (2026-12-21): sign-in and devices. Primitives and arcs only. */
   circle: '<circle cx="12" cy="12" r="9"/>',
+  monitor:
+    '<rect x="2" y="4" width="20" height="13" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>',
   smartphone: '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/>',
   qrCode:
     '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><polyline points="14 14 17 14 17 17"/><polyline points="17 21 21 21 21 17"/><line x1="21" y1="14" x2="21" y2="14.1"/><line x1="14" y1="21" x2="14" y2="17.5"/>',
@@ -247,19 +251,24 @@ export function spriteSvg(inline = false): string {
  * One icon as an inline `<svg>` (`aria-hidden`; name the control it sits
  * in). A registered name works too (see {@link registerIcons}); an unknown
  * one throws, so a typo fails at render, not as an empty square.
+ *
+ * `tone` colours it by what it says (a danger warning, a success tick);
+ * without one it takes the colour of the text around it, which is what an
+ * icon inside a button or a link wants. `size` is its box in px (20).
  */
 export function Icon(
   name: IconName,
-  opts: { size?: number; className?: string } = {},
+  opts: { size?: number; className?: string; tone?: Tone } = {},
 ): Html {
   const markup = markupOf(name);
   if (markup === undefined) throw new Error(`Icon: unknown icon "${name}" (register it with registerIcons)`);
   // Only the constant path data is raw(); size and class are escaped.
   const size = Number(opts.size ?? 20);
+  const className = cx(opts.className, opts.tone && `icon--${opts.tone}`);
   return inline(html`
-    <svg${opts.className
+    <svg${className
       ? html`
-        class="${opts.className}"
+        class="${className}"
       `
       : ""} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${raw(markup)}</svg>

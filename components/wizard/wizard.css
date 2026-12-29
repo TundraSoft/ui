@@ -182,6 +182,11 @@
     margin-inline: 0 var(--space-1);
   }
 
+  /* The line keeps clear of the one label that shows, as a mark's does. */
+  .wizard:not(.wizard--vertical) .wizard__step--active:not(:last-child)::after {
+    margin-inline-start: var(--space-1);
+  }
+
   /* The current step's label takes the room the others gave up. */
   .wizard:not(.wizard--vertical) .wizard__step--active {
     flex-grow: 3;

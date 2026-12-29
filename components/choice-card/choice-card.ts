@@ -1,7 +1,10 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { choiceMinAttrs } from "../../shared/choice-min.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+import { CHOICE_GROUP_LABELS, type ChoiceGroupLabels } from "../choice/choice.ts";
 import { nameAttrs } from "../form-field/form-field.ts";
 
 export type ChoiceCardType = "radio" | "checkbox";
@@ -160,12 +163,22 @@ export type ChoiceCardGroupProps = {
   error?: string;
   /**
    * Radios: one must be picked (the browser's own rule, on every radio).
-   * Checkboxes: marked on the legend only, because "at least one" is not a
-   * rule HTML has; the server checks it.
+   * Checkboxes: marked on the legend only; `min` is the rule that asks for
+   * a number of them.
    */
   required?: boolean;
   /** Radios: the text shown when `required` fails, instead of the browser's wording. */
   requiredMessage?: string;
+  /**
+   * Checkboxes: at least this many must be ticked, as `ChoiceGroup`'s `min`:
+   * one message for the group, under the cards. The legend is marked as
+   * `required` marks it. It needs the script, so the server checks it too.
+   */
+  min?: number;
+  /** Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. */
+  minMessage?: string;
+  /** Built-in text, any subset replaced (see {@link ChoiceGroupLabels}). */
+  labels?: Partial<ChoiceGroupLabels>;
   /** The invalid state without a message of its own (a FormField around it shows it): every card in the danger frame. */
   invalid?: boolean;
   /** Id(s) of text that describes the group (a FormField's help or error), before its own error and hint. */
@@ -192,6 +205,8 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
     ? undefined
     : new Set(typeof props.value === "string" ? [props.value] : props.value);
   const columns = props.columns ?? "1";
+  const l = resolveLabels(CHOICE_GROUP_LABELS, props.labels);
+  const min = radio ? {} : choiceMinAttrs(props.min, props.minMessage ?? (props.min === 1 ? l.minOne : l.min));
   const root: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     role: radio ? "radiogroup" : undefined,
@@ -203,6 +218,7 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
     disabled: props.disabled ? "" : undefined,
     // form.js: moving between the cards is not leaving the field.
     "data-validate-group": "",
+    ...min,
   });
 
   // The error comes first in the markup (and is drawn under the cards):
@@ -212,7 +228,7 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
     <fieldset${classAttrs("choice-card-group", root, columns !== "1" && `choice-card-group--cols-${columns}`)}>
       ${props.label &&
         html`<legend class="choice-card-group__legend">${props.label}${
-          props.required &&
+          (props.required || "data-choice-min" in min) &&
           html`<span class="form-field__required" aria-hidden="true">*</span>`
         }</legend>`}
       <div

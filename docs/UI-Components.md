@@ -176,8 +176,8 @@ invoices table with bulk actions, an upload with progress — in both rAPId and 
 - [ListGroup](./UI-Components-Navigation.md#listgroup-scrollspy-backtotop-menubar): A bordered list of rows, links or
   actions.
 - [Tree](./UI-Components-Navigation.md#tree): A hierarchy that expands and collapses, with keyboard support.
-- [ThemeToggle](./UI-Components-Navigation.md#themetoggle): The dark-mode switch: a moon or a sun, kept in step with the
-  page's mode.
+- [ThemeToggle, ThemeChoice](./UI-Components-Navigation.md#themetoggle-themechoice): The dark-mode switch: a moon or a
+  sun, or System, Light and Dark.
 - [Command](./UI-Components-Navigation.md#command): Search-to-act: a ⌘K palette, local or server-filtered.
 - [ShortcutsDialog, ShortcutKeys](./UI-Components-Navigation.md#shortcutsdialog-shortcutkeys) (keyboard shortcuts):
   Press ? for every shortcut the page declares; declared keys can press their element.

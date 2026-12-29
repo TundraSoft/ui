@@ -38,10 +38,6 @@
   background: var(--color-border);
 }
 
-.action-strip__item--danger {
-  color: var(--color-danger);
-}
-
 .action-strip__more {
   display: none;
 }
@@ -249,10 +245,6 @@
   &:focus-visible {
     outline-offset: var(--ring-offset-inset);
   }
-}
-
-.action-sheet__item--danger {
-  color: var(--color-danger);
 }
 
 /* A disabled strip item is copied disabled: dimmed, no hover, no pointer. */

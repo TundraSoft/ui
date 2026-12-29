@@ -26,6 +26,8 @@ One centred column, no distractions.
 | `content` | `Html` | yes |  | The page itself, in the one centred column. |
 | `footer` | `Html` |  |  | Under the column, in a `<footer>`. Without it there is no footer. |
 | `width` | `"narrow" \| "wide"` |  | `"narrow"` | `wide` widens the column from `--layout-focus-width` to `--layout-measure`. |
+| `align` | `"center"` |  |  | `center` puts the column in the middle of the height left between the header and the footer (a sign-in, a short result). One taller than that starts at the top, as it does without the prop. |
+| `headerGround` | `LayoutHeaderGround` |  | `"default"` | `inverse` puts the whole header on the inverse surface (see [`LayoutHeaderGround`](layouts-article.md#layoutheaderground)). |
 | `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
@@ -89,4 +91,4 @@ FocusLayout({
 
 Classes defined by `layouts/focus/focus.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.layout--focus`, `.layout--focus-wide`, `.layout__content`, `.layout__footer`, `.layout__header`
+`.layout--focus`, `.layout--focus-center`, `.layout--focus-wide`, `.layout__content`, `.layout__footer`, `.layout__header`

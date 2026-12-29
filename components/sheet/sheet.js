@@ -6,6 +6,10 @@
  * (sheet.css `.is-closing`) and focus going back to the opener are
  * shared/js/dialog.js (uiDialog).
  *
+ * [data-sheet-pick] on a button inside: a press closes the sheet and only
+ * then acts, so what it opens (a command palette, a modal) is not behind
+ * the sheet. The "More" sheet of a layout's tab bar marks its buttons so.
+ *
  * dialog[data-sheet-autoopen] (Sheet({ open })) opens on load and when a
  * swap brings it in, once per element.
  *
@@ -34,6 +38,26 @@
     const closer = event.target.closest?.("[data-sheet-close]");
     if (closer) close(closer.closest("dialog[data-sheet]"));
   });
+
+  // Capture: before the button's own handler, which gets the click replayed.
+  const replaying = new WeakSet();
+  document.addEventListener("click", (event) => {
+    const pick = event.target.closest?.("[data-sheet-pick]");
+    const dialog = pick?.closest("dialog[data-sheet]");
+    if (!dialog?.open || replaying.has(pick)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // Already asked about (`data-confirm`): the replay is not asked again.
+    const confirmed = globalThis.uiConfirmModal?.replaying(pick);
+    close(dialog, {
+      then() {
+        replaying.add(pick);
+        if (confirmed) globalThis.uiConfirmModal.pass(pick);
+        else pick.click();
+        replaying.delete(pick);
+      },
+    });
+  }, true);
 
   const GRIP = ".sheet__handle, .sheet__header";
   const SKIP = "a, button, input, select, textarea, label, [contenteditable], [role=button]";

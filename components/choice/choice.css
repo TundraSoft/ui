@@ -187,6 +187,13 @@
   @mixin focus-ring var(--ring-offset);
 }
 
+/* Too few ticked (ChoiceGroup({ min })): one box carries the state, every
+   box that could be ticked shows it. */
+[data-choice-min]:has([data-choice-reports][aria-invalid="true"]) .choice__input[type="checkbox"]:not(:disabled, :focus-visible) {
+  outline: var(--border-width) solid var(--color-danger);
+  outline-offset: var(--border-width);
+}
+
 /* Indeterminate ("some, not all"): a dash on the checked ground. The state
    is a DOM property with no attribute; choice.js sets it from
    [data-indeterminate], so a page without the script shows the box as the
@@ -228,7 +235,13 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* In a row the label keeps a line of its own above the choices. */
+/* In a row the label keeps a line of its own above the choices, and a
+   message one under them. */
+.choice-group--inline > .form-field__error {
+  flex-basis: 100%;
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
 .choice-group--inline > .choice-group__label {
   flex-basis: 100%;
   margin-block-end: calc(-1 * var(--space-2));
