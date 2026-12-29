@@ -63,7 +63,8 @@ export type EffectOptions = {
    * its status (each once per page). In the list, `DataTable({ rowGrow })`
    * marks the row and its link; a status there carries `"status"` too, in
    * every row. Both pages opt in with one line in the app's own stylesheet,
-   * `@view-transition { navigation: auto; types: ui-grow; }`; without it,
+   * `@view-transition { navigation: auto; types: ui-grow; }`, served so the
+   * browser caches it (fetched late, the transition is dropped); without it,
    * in a browser that cannot do it, and under reduced motion the link just
    * opens the page.
    */

@@ -202,7 +202,7 @@ function framePreview(id: string, src: string, title: string, view = "desktop"):
       })}</div>
       <div class="site-preview__scroll">
         <div class="site-preview__frame" id="${id}" data-view="${view}">
-          <iframe src="${src}" title="${title}" loading="lazy"></iframe>
+          <iframe src="${src}" title="${title}"></iframe>
         </div>
       </div>
     </div>

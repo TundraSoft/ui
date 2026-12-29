@@ -1029,10 +1029,12 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     () => ({ content: { assets } }),
   );
 
-  // Both pages load the one line that lets a row grow into its page.
+  // Both pages load the one line that lets a row grow into its page. Cached:
+  // the page being opened has to know it before its first frame, or the
+  // browser drops the transition.
   app.get("/grow.css", () => ({
     content: "@view-transition { navigation: auto; types: ui-grow; }",
-    headers: { "content-type": "text/css; charset=utf-8" },
+    headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=86400" },
   }));
   const growHead = html`<link rel="stylesheet" href="/grow.css">`;
   app.get("/records", {

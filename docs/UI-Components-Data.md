@@ -107,6 +107,9 @@ them, and both opt in with one line in your own stylesheet (the kit never ships 
 }
 ```
 
+Serve that stylesheet so the browser may cache it (`view.asset()` does): the page being opened must know the line before
+its first frame. When it still has to be fetched, the browser may drop the transition and just open the page.
+
 The page it opens marks its parts with `effectAttrs({ grow: "record" })` on the card, `"title"` on the heading and
 `"status"` on a status, each once; a status in the list's rows carries `"status"` too. Leave `types` out and pages only
 cross-fade. A browser without page transitions, and one asked for reduced motion, just opens the page.
