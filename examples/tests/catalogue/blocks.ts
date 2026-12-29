@@ -19,6 +19,7 @@ import {
 import { displayRound4, realtimeKit, review3D, round4Gaps, round5Display } from "./display.ts";
 import { decidedEditor, editorMocksA, editorMocksB } from "./editor.ts";
 import { formsBatch, otpStates, rangeAndProgress, review3Fields, uiReviewFields } from "./fields.ts";
+import { confirmedFixes } from "./fixes.ts";
 import { decidedFields, decidedFollowUps, labelsAndTemplates, review3A, review3J, round5Forms } from "./forms.ts";
 import { decidedReview, review3Shared, reviewFixes, sectionFiveFixes } from "./kit-wide.ts";
 import { pricingMocks, review3G, sectionCompareLogoChat, uiReviewMarketing } from "./marketing.ts";
@@ -135,6 +136,7 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   round5Forms,
   round5Auth,
   round5Display,
+  confirmedFixes,
 };
 /** Every named block, in the order the issues are printed. */
 export const BLOCKS: Record<string, (group: string) => Promise<void>> = { ...OLDER_BLOCKS, ...R3_BLOCKS };

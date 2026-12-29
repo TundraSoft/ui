@@ -215,7 +215,7 @@ Card({
 
 Classes defined by `components/stat/stat.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card__body`, `.stat`, `.stat--accent`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--success`, `.stat--warning`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__trend`, `.stat__value`
+`.card__body`, `.stat`, `.stat--accent`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--success`, `.stat--warning`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__spark-link`, `.stat__trend`, `.stat__value`
 
 ## Behaviour
 

@@ -59,9 +59,12 @@
   z-index: 1;
 }
 
-/* No brand to sit beside: the button heads the drawer in flow. */
+/* No brand to sit beside: the button heads the drawer in flow. Relative,
+   not static: its touch area (shared.css) is placed against it, and against
+   the drawer it covered every link in it. */
 .sidebar__close--flow {
-  position: static;
+  position: relative;
+  inset: auto;
   align-self: flex-end;
 }
 
@@ -438,6 +441,12 @@
   .js .sidebar.is-dragging {
     transition: none;
     user-select: none;
+  }
+
+  /* The open drawer clips what hangs out of it: a panel opened in it is
+     no wider (uiFloat.place keeps it inside). */
+  .js .sidebar.is-open :is(.dropdown__panel--fixed, .float-escaped) {
+    max-width: calc(100% - 2 * var(--space-4));
   }
 
   /* The resize handle is a desktop affordance. */

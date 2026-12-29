@@ -131,13 +131,17 @@ const pointText = (data: number[], i: number, l: StatLabels, labels?: string[]):
  * The sparkline SVG: a line plus a filled area under it (currentColor),
  * and one hit column per point carrying its label in `data-tip` (the kit's
  * tooltip) and a `<title>`, the no-script fallback stat.js removes. Points
- * with names are also a list for a screen reader.
+ * with names are also a list for a screen reader. On a linked tile the
+ * columns are a link too (they lie above the tile's stretched one, for
+ * their tips): out of the tab order and hidden from a screen reader, which
+ * has the tile's own, so there the drawing's name is text beside it.
  */
-function sparkline(data: number[], l: StatLabels, label?: string, labels?: string[]): Html {
+function sparkline(data: number[], l: StatLabels, label?: string, labels?: string[], href?: string): Html {
   const points = sparkPoints(data);
   const first = points.split(" ")[0]!.split(",")[0];
   const last = points.split(" ").pop()!.split(",")[0];
   const area = `${first},${SPARK_H} ${points} ${last},${SPARK_H}`;
+  const named = href === undefined ? label : undefined;
   const n = data.length;
   const step = n > 1 ? SPARK_W / (n - 1) : SPARK_W;
   const hits = data.map((_, i) => {
@@ -155,9 +159,9 @@ function sparkline(data: number[], l: StatLabels, label?: string, labels?: strin
     <svg class="stat__spark" viewBox="0 0 ${String(SPARK_W)} ${String(
       SPARK_H,
     )}" preserveAspectRatio="none" ${renderAttrs({
-      role: label ? "img" : undefined,
-      "aria-label": label,
-      "aria-hidden": label ? undefined : "true",
+      role: named ? "img" : undefined,
+      "aria-label": named,
+      "aria-hidden": named ? undefined : "true",
     })}>
       <polygon class="stat__spark-area" points="${area}"></polygon>
       <polyline
@@ -170,8 +174,8 @@ function sparkline(data: number[], l: StatLabels, label?: string, labels?: strin
         stroke-linecap="round"
         vector-effect="non-scaling-stroke"
       ></polyline>
-      ${hits}
-    </svg>${labels &&
+      ${href === undefined ? hits : html`<a class="stat__spark-link" href="${href}" tabindex="-1">${hits}</a>`}
+    </svg>${href !== undefined && label && html`<span class="sr-only">${label}</span>`}${labels &&
       html`<ul class="sr-only">${data.map((_, i) => html`<li>${pointText(data, i, l, labels)}</li>`)}</ul>`}
   `;
 }
@@ -224,7 +228,7 @@ export function Stat(props: StatProps): Html {
           `}</span>${props.note !== undefined
           ? html`<span class="stat__note">${props.note}</span>`
           : ""}${props.sparkline && props.sparkline.length > 1
-          ? sparkline(props.sparkline, l, props.sparklineLabel, props.sparklineLabels)
+          ? sparkline(props.sparkline, l, props.sparklineLabel, props.sparklineLabels, props.href)
           : ""}
       </div>
   `;

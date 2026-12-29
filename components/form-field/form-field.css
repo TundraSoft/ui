@@ -47,7 +47,7 @@
 
   .form-field--horizontal > .form-field__label {
     grid-column: 1;
-    grid-row: 1 / span 4;
+    grid-row: 1;
     display: flex;
     align-items: center;
     min-height: var(--control-height-md);
@@ -99,7 +99,7 @@
 
   .form-fieldset--horizontal > .form-fieldset__legend {
     grid-column: 1;
-    grid-row: 1 / span 3;
+    grid-row: 1;
     float: none;
   }
 

@@ -99,7 +99,8 @@
    the tile — or over the Card when the stat is the card's body (the card
    is the positioned ancestor then), so the whole card is the target while
    the link's name stays the label. The sparkline sits above the stretch
-   so its point tips still answer the pointer. */
+   so its point tips still answer the pointer; its columns are the same
+   link, so a press on the line opens the page too. */
 .stat--link {
   position: relative;
 }
@@ -215,6 +216,11 @@
 
 .stat__spark-hit:hover {
   fill-opacity: 0.14;
+}
+
+/* The line keeps the tile's tone inside the link. */
+.stat__spark-link {
+  color: inherit;
 }
 
 /* A narrow tile (two-up on a phone) drops the value a size so four

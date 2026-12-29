@@ -159,12 +159,15 @@
       });
       uiMotion.cancelExit(strip);
       strip.classList.remove("is-closing");
-      strip.classList.add("is-open", "is-opening");
+      strip.classList.add("is-open");
       more.setAttribute("aria-expanded", "true");
       if (transient(strip)) {
         uiLayer.open(panel, { close: () => fold(strip, false), trigger: more, inside: [strip] });
         fitPanel(strip, panel);
       }
+      // After the measuring: the icons slide in from the side, and their
+      // offset would count as room to scroll.
+      strip.classList.add("is-opening");
     }
     if (hover) hovered.set(strip, performance.now());
     else hovered.delete(strip);

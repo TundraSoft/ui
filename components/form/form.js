@@ -221,8 +221,14 @@
   function place(slot, control) {
     const field = fieldOf(control);
     const help = field?.querySelector(":scope > .form-field__help");
-    if (field) (help ?? field).insertAdjacentElement(help ? "beforebegin" : "beforeend", slot);
-    else outerOf(control).insertAdjacentElement("afterend", slot);
+    if (!field) {
+      outerOf(control).insertAdjacentElement("afterend", slot);
+      return;
+    }
+    (help ?? field).insertAdjacentElement(help ? "beforebegin" : "beforeend", slot);
+    // A lone Choice puts its label and message in one column only when it is
+    // laid out as one with a hint.
+    if (field.matches(".choice")) field.classList.add("choice--described");
   }
 
   function describe(target, add, remove) {
@@ -640,7 +646,10 @@
     }
     // A submit button that opts out (`formnovalidate`: Cancel, Save draft,
     // a Dropzone row's Remove) is not validated, as in a native form.
-    if (event.submitter?.formNoValidate) return;
+    if (event.submitter?.formNoValidate) {
+      saving(form);
+      return;
+    }
     let first = null;
     for (const control of form.querySelectorAll(CONTROLS)) {
       control.dataset.touched = "";

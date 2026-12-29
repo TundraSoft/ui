@@ -140,6 +140,12 @@
     const style = getComputedStyle(panel);
     const rtl = style.direction === "rtl";
     const vertical = side === "top" || side === "bottom";
+    // The room sideways: the viewport, or the open drawer the panel hangs in,
+    // whose transform makes it the panel's frame and whose overflow clips it.
+    const drawer = style.position === "fixed" ? panel.closest(".sidebar.is-open") : null;
+    const box = drawer && getComputedStyle(drawer).transform !== "none" ? drawer.getBoundingClientRect() : null;
+    const from = Math.max(0, box?.left ?? 0) + gutter;
+    const to = Math.min(vw, box?.right ?? vw) - gutter;
 
     let s = side;
     if (s === "bottom" && a.bottom + offset + h > vh - gutter && a.top - offset - h >= gutter) s = "top";
@@ -154,7 +160,7 @@
       const startEdge = rtl ? a.right - w : a.left;
       const endEdge = rtl ? a.left : a.right - w;
       left = align === "start" ? startEdge : align === "end" ? endEdge : a.left + a.width / 2 - w / 2;
-      left = Math.max(gutter, Math.min(left, vw - gutter - w));
+      left = Math.max(from, Math.min(left, to - w));
     } else {
       left = s === "right" ? a.right + offset : a.left - offset - w;
       top = align === "start" ? a.top : align === "end" ? a.bottom - h : a.top + a.height / 2 - h / 2;

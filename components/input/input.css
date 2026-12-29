@@ -4,7 +4,7 @@
   height: var(--control-height-md);
   padding-inline: var(--space-3);
   color: var(--color-text);
-  font-family: inherit;
+  /* No font-family: the reset has it inherit, so `.text-mono` can set it. */
   font-size: max(var(--field-font-size-min), var(--font-size-base));
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }

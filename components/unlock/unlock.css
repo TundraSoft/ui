@@ -71,8 +71,10 @@
   transform: translateX(var(--unlock-door-away));
 }
 
+/* Above the stage, whose top padding reaches over it: the brand may be a link. */
 .unlock__brand {
   position: absolute;
+  z-index: 1;
   inset-block-start: var(--space-6);
   inset-inline: 0;
   display: flex;

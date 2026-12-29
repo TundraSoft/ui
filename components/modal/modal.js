@@ -31,7 +31,9 @@
     const opener = event.target.closest?.("[data-modal-open]");
     if (opener) {
       const dialog = globalThis.uiFind(opener.getAttribute("data-modal-open"));
-      if (dialog instanceof HTMLDialogElement && !dialog.open) dialogs.open(dialog, opener);
+      if (dialog instanceof HTMLDialogElement && !dialogs.follows(event, opener) && !dialog.open) {
+        dialogs.open(dialog, opener);
+      }
       return;
     }
     const closer = event.target.closest?.("[data-modal-close]");

@@ -8,5 +8,10 @@
     "rule": "scrollable-region-focusable",
     "target": "cat-ed-suggest-.*-(slash|mention)-list",
     "reason": "False alarm (owner: components/editor): focus stays in the text and the arrow keys move through the list (aria-activedescendant), scrolling the current option into view. axe knows that pattern on a combobox only, not on a text area."
+  },
+  {
+    "rule": "color-contrast",
+    "target": "^\\.unlock__brand > span$",
+    "reason": "False alarm (owner: components/unlock): the brand is near-white on the two dark doors, about 17:1. It stands on the seam, so neither door is behind the whole word, and axe skips both and compares it with the page."
   }
 ]
