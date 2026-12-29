@@ -11,8 +11,11 @@ import { resolveLabels } from "../../shared/labels.ts";
  */
 export type StatusMarkTone = "success" | "danger" | "warning";
 
-/** How big the mark is drawn: 1.5rem, 3rem or 4.5rem across. */
-export type StatusMarkSize = "sm" | "md" | "lg";
+/** How big the mark is drawn: 1.5rem, 2rem, 3rem or 4.5rem across. `sm-md` suits a row or a card's heading. */
+export type StatusMarkSize = "sm" | "sm-md" | "md" | "lg";
+
+/** What a `danger` mark draws in its ring: a cross, or an exclamation mark. */
+export type StatusMarkGlyph = "cross" | "alert";
 
 /** The words a `StatusMark` says of its own: its accessible name per tone. */
 export type StatusMarkLabels = {
@@ -36,6 +39,14 @@ export type StatusMarkProps = {
   tone: StatusMarkTone;
   /** How big the mark is, see {@link StatusMarkSize}. @default "md" */
   size?: StatusMarkSize;
+  /**
+   * The glyph of a `danger` mark. `cross` says it failed; `alert` (an
+   * exclamation mark) that something is wrong and wants a person: a payment
+   * overdue, a certificate about to lapse. The other tones have one glyph.
+   * Give such a mark an `ariaLabel`: its name is still `labels.danger`.
+   * @default "cross"
+   */
+  glyph?: StatusMarkGlyph;
   /** A line under the mark ("Payment sent"). */
   caption?: string | Html;
   /**
@@ -70,7 +81,8 @@ const GLYPHS: Record<StatusMarkTone, string[]> = {
  */
 export function StatusMark(props: StatusMarkProps): Html {
   const l = resolveLabels(STATUS_MARK_LABELS, props.labels);
-  const glyphs = GLYPHS[props.tone].map((d, i) =>
+  const shape = props.tone === "danger" && props.glyph === "alert" ? "warning" : props.tone;
+  const glyphs = GLYPHS[shape].map((d, i) =>
     html`<path class="${cx("status-mark__glyph", i > 0 && "status-mark__glyph--2")}" d="${d}" pathLength="1"></path>`
   );
   const svg = html`

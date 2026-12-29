@@ -125,6 +125,7 @@ Extends `({ price: string | Html } | { amount: number })`.
 | `action` | `Html` | yes |  | The call to action — a `Button({ href })`. |
 | `recommended` | `boolean` |  |  | The plan to steer towards: raised, accent-framed, badged (`badge`, else `labels.recommended`). The same word `CompareTable` uses. |
 | `badge` | `string` |  | labels.recommended on a `recommended` plan | A label on the card's top edge — "Most popular". |
+| `attrs` | `Attrs` |  |  | Extra attributes on this plan's card, such as `effectAttrs({ beam: true })` or an `id`; a `class` merges, and the plan's own attributes win. |
 
 ### `PricingToggle`
 

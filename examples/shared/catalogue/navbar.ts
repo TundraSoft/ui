@@ -5,6 +5,7 @@
  */
 import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
+import { Dropdown } from "../../../components/dropdown/dropdown.ts";
 import {
   Navbar,
   type NavbarLink,
@@ -272,6 +273,45 @@ export function cases(): CatalogueCase[] {
           ],
         })}</div>
       `,
+    ),
+    caseOf(
+      'ground: "inverse" — the bar on the dark surface, its links, buttons and rings with it; the panels that float from it keep the page\'s palette, the phone menu stays on the bar (#cat-nav-ground)',
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-ground",
+          brand: "Acme",
+          ground: "inverse",
+          links: [
+            { href: "#cat-nav-ground", label: "Overview", active: true },
+            { label: "Products", children: products("#cat-nav-ground") },
+            { href: "#cat-nav-ground", label: "Pricing" },
+          ],
+          actions: html`${
+            Dropdown({
+              id: "cat-nav-ground-account",
+              trigger: "Account",
+              items: [{ label: "Profile", href: "#cat-nav-ground" }, {
+                label: "Sign out",
+                href: "#cat-nav-ground",
+                danger: true,
+              }],
+            })
+          }${Button({ label: "Sign up" })}`,
+        })}</div>
+      `,
+    ),
+    caseOf(
+      "four icon actions in a phone's width — they stand edge to edge and the brand has the room (#cat-nav-actions)",
+      Navbar({
+        id: "cat-nav-actions",
+        brand: "Acme Console",
+        links: [{ href: "#cat-nav-actions", label: "Overview" }],
+        actions: html`${
+          (["search", "bell", "help", "user"] as const).map((icon) =>
+            Button({ iconStart: icon, iconOnly: true, label: icon, variant: "ghost" })
+          )
+        }`,
+      }),
     ),
   ];
 }

@@ -28,7 +28,7 @@ import { StackedLayout } from "../../layouts/stacked/stacked.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
 import { Button } from "../../components/button/button.ts";
 import { Card } from "../../components/card/card.ts";
-import { DataTableCellEditor } from "../../components/data-table/data-table.ts";
+import { DataTable, DataTableCellEditor } from "../../components/data-table/data-table.ts";
 import { Kanban, type KanbanColumnData, kanbanMove } from "../../components/kanban/kanban.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
@@ -47,6 +47,8 @@ import { ComboboxCreated, ComboboxList } from "../../components/combobox/combobo
 import { CommandList } from "../../components/command/command.ts";
 import { DatePicker } from "../../components/datepicker/datepicker.ts";
 import { Dropzone, type DropzoneFile } from "../../components/dropzone/dropzone.ts";
+import { effectAttrs } from "../../components/effects/effects.ts";
+import { renderAttrs } from "../../shared/attrs.ts";
 import { emailFrom, telFrom, urlFrom } from "../../shared/compose.ts";
 import { Icon } from "../../shared/icons.ts";
 import { APEXCHARTS } from "../../components/chart/chart.ts";
@@ -83,7 +85,9 @@ import {
   type DemoRoutes,
   type Dir,
   inviteForm,
+  type Invoice,
   type InvoiceEdits,
+  invoices,
   invoicesTable,
   matches,
   orderDetail,
@@ -95,6 +99,7 @@ import {
   type ProjectsState,
   projectsTable,
   reviewerOptions,
+  statusVariant,
   storedDropzone,
   storedFileNames,
   tagCreateFields,
@@ -143,6 +148,7 @@ const nav = (active: string) =>
       { href: "/layouts", label: "Layouts", active: active === "layouts" },
       { href: "/components", label: "Components", active: active === "components" },
       { href: "/forms", label: "Forms", active: active === "forms" },
+      { href: "/records", label: "Records", active: active === "records" },
       { href: "/errors", label: "Errors", active: active === "errors" },
     ],
     actions: Button({
@@ -539,6 +545,60 @@ const validateSignup = (body: Record<string, string>): SignupState => {
   }
   return { state: "added", values };
 };
+
+/* A list whose row grows into the page it opens: two pages, no swap. */
+const RecordsPage = Static(
+  "RecordsPage",
+  html`
+    <div class="stack stack--lg">
+      ${PageHeader({ title: "Records", subtitle: "Open one: its row grows into the page." })}${DataTable<Invoice>({
+        id: "records",
+        responsive: "cards",
+        rowKey: (r) => r.id,
+        rowHref: (r) => `/records/open?id=${r.id}`,
+        rowGrow: true,
+        columns: [
+          { key: "id", label: "Invoice" },
+          { key: "client", label: "Client" },
+          {
+            key: "status",
+            label: "Status",
+            render: (r) =>
+              Badge({ label: r.status, tone: statusVariant(r.status), attrs: effectAttrs({ grow: "status" }) }),
+          },
+          { key: "total", label: "Total", numeric: true },
+        ],
+        rows: invoices,
+      })}
+    </div>
+  `,
+);
+
+const RecordPage = template<Invoice>((r) =>
+  html`
+    <div class="stack">
+      <p><a href="/records">All records</a></p>
+      ${Card({
+        attrs: { id: "record", ...effectAttrs({ grow: "record" }) },
+        body: html`
+          <div class="stack">
+            <div class="cluster">
+              <h1 ${renderAttrs(effectAttrs({ grow: "title" }))}>${r.id}</h1>
+              ${Badge({ label: r.status, tone: statusVariant(r.status), attrs: effectAttrs({ grow: "status" }) })}
+            </div>
+            ${Grid({
+              items: [
+                GridCol({ span: 4, content: Stat({ label: "Client", value: r.client }) }),
+                GridCol({ span: 4, content: Stat({ label: "Total", value: r.total }) }),
+              ],
+            })}
+            <p>Consulting, January. Sent by email to the billing contact, with payment due in 30 days.</p>
+          </div>
+        `,
+      })}
+    </div>
+  `
+);
 
 const ErrorsPage = Static(
   "ErrorsPage",
@@ -968,6 +1028,24 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     { template: { render: Home, title: "@tundralibs/ui example" }, layout: shell("home") },
     () => ({ content: { assets } }),
   );
+
+  // Both pages load the one line that lets a row grow into its page.
+  app.get("/grow.css", () => ({
+    content: "@view-transition { navigation: auto; types: ui-grow; }",
+    headers: { "content-type": "text/css; charset=utf-8" },
+  }));
+  const growHead = html`<link rel="stylesheet" href="/grow.css">`;
+  app.get("/records", {
+    template: { render: RecordsPage, title: "Records", head: growHead },
+    layout: shell("records"),
+  }, () => ({ content: {} }));
+  app.get("/records/open", {
+    template: { render: RecordPage, title: "Record", head: growHead },
+    layout: shell("records"),
+  }, (ctx) => {
+    const id = new URL(ctx.url).searchParams.get("id");
+    return { content: invoices.find((r) => r.id === id) ?? invoices[0]! };
+  });
 
   // Layouts: each sample is a complete frame of its own, so no shell.
   app.get("/layouts", {

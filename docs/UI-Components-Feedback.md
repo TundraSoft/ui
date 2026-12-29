@@ -214,6 +214,59 @@ scripts the bundle inserts. The page's nonce is not copied onto the loaders: the
 would let injected markup load a trusted script. In a rAPId app pass the props to `createCoreTemplate({ consent })` and
 every page carries it.
 
+**Several purposes.** `purposes` asks about each thing apart:
+
+```ts
+ConsentBanner({
+  title: "Cookies on Acme",
+  body: "We would like to count visits and measure our ads. Neither runs unless you say yes.",
+  storageKey: "acme-consent",
+  purposes: [
+    {
+      key: "analytics",
+      title: "Analytics",
+      text: "Counts visits and shows which pages help. Shared with Google Analytics.",
+      loaders: [{ src: "https://www.googletagmanager.com/gtag/js?id=G-XXXX", async: true }, { src: "/public/ga.js" }],
+      cookies: ["_ga*", "_gid"],
+      signals: ["analytics_storage"],
+    },
+    {
+      key: "ads",
+      title: "Ads",
+      text: "Tells us which ad brought you here. Shared with Google Ads.",
+      cookies: ["_gcl_*"],
+      signals: ["ad_storage", "ad_user_data", "ad_personalization"],
+    },
+  ],
+});
+```
+
+The banner opens short: Accept all, Reject all, and a quiet Choose that shows one switch per purpose, all off, with
+"Save my choices". Opened again from a `[data-consent-open]` it shows the switches as they were answered. Each answer is
+stored under `<storageKey>:<key>` and acts alone: a yes loads that purpose's `loaders`, in order; a no expires its
+`cookies`. A purpose you add later brings the banner back, with the other answers kept. `cookies` and `signals` have no
+default here.
+
+`signals` are Google consent types. Where each stands is told before any loader runs, through `gtag`, or on `dataLayer`
+when the loader brings `gtag` itself; until the visitor answers, it is `denied`. A type or a cookie that two purposes
+name stays while either is allowed. `analytics_storage` also answers Clarity.
+
+`consent:change` fires once per answer, with `detail: { state, key, purpose }`. A script asks at any time:
+
+| Call                       | Returns                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `uiConsent.get("ads")`     | The visitor's own answer: `"granted"`, `"denied"`, or `undefined` when they gave none.     |
+| `uiConsent.allowed("ads")` | `true` when it may run now: the answer, else what the banner's `mode` takes no answer for. |
+
+Without a purpose, both read a banner that asks one question. A script that is already running keeps running after a no,
+until the next page.
+
+**On until refused.** `mode: "until-refused"` counts a visitor who has not answered as a yes: the loaders run at once,
+the switches start on, and the buttons read "Got it" and "Turn off". The banner stays until it is answered. A browser
+that sends Global Privacy Control counts as a refusal and gets no banner; an answer the visitor gave on your site comes
+before it. Use this mode only where the law allows it. Your app decides where that is, per request, and passes the mode;
+the kit does not know where a visitor is.
+
 ### [NotificationBell](./reference/components-notification-bell.md), [StatusIsland](./reference/components-status-island.md)
 
 ```ts
@@ -302,15 +355,18 @@ form: its rows carry forms of their own.
 ```ts
 StatusMark({ tone: "success", caption: "Payment sent" });
 StatusMark({ tone: "danger", size: "lg", caption: "Card declined" });
+StatusMark({ tone: "danger", glyph: "alert", size: "sm-md", ariaLabel: "Payment overdue" });
 StatusMark({ tone: "warning", size: "sm", draw: false, ariaLabel: "Needs attention" });
 ```
 
 A checkmark drawn in: the ring draws round, then the tick (`success`), the cross (`danger`) or the exclamation mark
-(`warning`) strokes in and the mark settles with a small pop. It draws when it first scrolls into view, so a success
-screen swapped in by rAPId plays it then; `uiStatusMark.draw(el)` plays it again. `draw: false` renders it already
-drawn. It is an image named by `ariaLabel` (else "Done" / "Failed" / "Warning", `labels`), with an optional visible
-`caption`; `size` is `sm | md | lg` and the timings are `--status-mark-ring-duration` and
-`--status-mark-glyph-duration`. Reduced motion, print and the no-script page show it drawn.
+(`warning`) strokes in and the mark settles with a small pop. `glyph: "alert"` gives a `danger` mark the exclamation
+mark, for what is wrong rather than what failed; name it with `ariaLabel`. It draws when it first scrolls into view, so
+a success screen swapped in by rAPId plays it then; `uiStatusMark.draw(el)` plays it again. `draw: false` renders it
+already drawn. It is an image named by `ariaLabel` (else "Done" / "Failed" / "Warning", `labels`), with an optional
+visible `caption`; `size` is `sm | sm-md | md | lg` (24, 32, 48 and 72px) and the timings are
+`--status-mark-ring-duration` and `--status-mark-glyph-duration`. Reduced motion, print and the no-script page show it
+drawn.
 
 ---
 
@@ -350,9 +406,10 @@ its footer for the home indicator and caps a bottom sheet at 85% of the small vi
 
 A banner is the page-level strip an alert is not: full width, centred text, one action, an optional close that
 `storageKey` remembers across visits; `sticky` keeps it at the top. It renders visible, so a page without the script
-shows it; shared/js/dismiss.js removes it when the browser dismissed it before, and the `ui-banner-<key>=1` cookie lets
-the server leave it out instead (`bannerDismissed(cookieHeader, key)`), which spares the jump. Its role follows its tone
-like an alert's.
+shows it. In a `[data-ground="inverse"]` band (a dark layout header's `subheader`) the soft tones are a quiet tint of
+themselves in the band's own ground, with its ink. shared/js/dismiss.js removes it when the browser dismissed it before,
+and the `ui-banner-<key>=1` cookie lets the server leave it out instead (`bannerDismissed(cookieHeader, key)`), which
+spares the jump. Its role follows its tone like an alert's.
 
 ### [Tour](./reference/components-tour.md)
 
@@ -436,6 +493,21 @@ and focus goes back where it was. Sign out is a POST with the CSRF field. `lock-
 bubble from the dialog with `detail.reason` (`idle`, `demand`, `server`, `tab`); `uiLockScreen.lock()` / `.unlock()` for
 scripts. The server must refuse every request while the session is locked: the lock screen is the face of that rule, not
 the rule.
+
+`reasonText` words the line under the name by why the screen is locked: `{ idle, demand, server, tab }`, any of them. A
+reason without its own text uses `labels.text`.
+
+```ts
+LockScreen({
+  user,
+  idle: 15,
+  reasonText: {
+    idle: "Locked after 15 quiet minutes. Unlock to go on.",
+    tab: "Locked in another tab. Unlock to go on.",
+  },
+  content: unlockForm,
+});
+```
 
 ---
 

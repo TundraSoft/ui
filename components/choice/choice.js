@@ -1,5 +1,5 @@
 /*
- * Choice: the two things a checkbox cannot say in HTML.
+ * Choice: the three things a checkbox cannot say in HTML.
  *
  * Indeterminate: `indeterminate` is a DOM property with no attribute, so
  * Choice({ indeterminate }) renders [data-indeterminate] and this sets the
@@ -16,11 +16,23 @@
  * the picture changes. The listener runs in the capture phase so a script
  * that submits on `change` (autosubmit.js) posts the boxes as they now are.
  *
+ * At least so many: ChoiceGroup({ min }) (and ChoiceCardGroup's) renders
+ * [data-choice-min="<n>"] on the group. While fewer of its boxes are ticked,
+ * one of them, the first that is not disabled ([data-choice-reports]),
+ * carries the message (`data-label-min`) as a custom validity, so a plain
+ * form shows the browser's bubble and form.js one message under the group;
+ * the others are left out of its checks (`data-validate-skip`). A disabled
+ * box neither counts nor is asked for, so a group that is all disabled is
+ * not checked. It is worked out again on every tick, after a form reset, and
+ * when boxes come, go or are switched on or off (a swap, show-when.js).
+ *
  * A box a person checks pops once (`.is-popping`, uiMotion.beat); one
  * rendered checked, or checked by its select-all parent, does not.
  *
  * @event choice:change { checked, count, total }: on a select-all checkbox when
  *   it or one of its boxes changes
+ * @event validate:check: on the box that speaks for a `min` group, for form.js
+ *   to look at the group again
  */
 (() => {
   const PARENT = "input[type=checkbox][data-choice-parent]";
@@ -78,6 +90,69 @@
       emit(box, box.checked ? boxes.length : 0, boxes.length);
     }
     parentsOf(box).forEach((parent) => reflect(parent, true));
+  }, true);
+
+  /* ----------------------------------------------- at least so many */
+  const MIN = "[data-choice-min]";
+  const REPORTS = "data-choice-reports";
+
+  /** The box that speaks for a group, with the group's validity on it. */
+  function refreshMin(group) {
+    const boxes = Array.from(group.querySelectorAll("input[type=checkbox]"));
+    const live = boxes.filter((box) => !box.disabled && !box.hasAttribute("data-choice-parent"));
+    const last = boxes.find((box) => box.hasAttribute(REPORTS));
+    const reporter = live[0] ?? last; // none left to tick: the last one takes its message back
+    if (!reporter) return null;
+    const need = Math.min(Number(group.getAttribute("data-choice-min")) || 0, live.length);
+    const short = live.filter((box) => box.checked).length < need;
+    if (last && last !== reporter) {
+      last.removeAttribute(REPORTS);
+      last.removeAttribute("aria-invalid");
+      last.classList.remove(`${last.classList[0]}--invalid`);
+      last.setCustomValidity("");
+      const described = (last.getAttribute("aria-describedby") ?? "").split(" ").filter((id) =>
+        id && id !== `${group.id}-error`
+      );
+      if (described.length) last.setAttribute("aria-describedby", described.join(" "));
+      else last.removeAttribute("aria-describedby");
+    }
+    // A box that is required on its own still answers for itself.
+    for (const box of boxes) box.toggleAttribute("data-validate-skip", box !== reporter && !box.required);
+    reporter.setAttribute(REPORTS, "");
+    reporter.setCustomValidity(short ? group.getAttribute("data-label-min") || `Pick at least ${need}.` : "");
+    if (last?.dataset.touched !== undefined && (last !== reporter || !live.length)) recheck(reporter);
+    return reporter;
+  }
+  /** Have form.js look at the group again (it ignores a plain form). */
+  const recheck = (box) => box.dispatchEvent(new CustomEvent("validate:check", { bubbles: true }));
+
+  const minObserver = new MutationObserver((records) => {
+    new Set(records.map(({ target }) => target.closest(MIN))).forEach((group) => group && refreshMin(group));
+  });
+  let unnamed = 0;
+  globalThis.uiInit(MIN, (group) => {
+    group.id ||= `choice-group-${++unnamed}`; // form.js keys the group's one message by it
+    refreshMin(group);
+    minObserver.observe(group, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
+  });
+  globalThis.uiReset(MIN, refreshMin);
+  // `input` comes first, and form.js reads the validity on it.
+  document.addEventListener("input", (event) => {
+    const group = event.target.closest?.(MIN);
+    if (group) refreshMin(group);
+  }, true);
+  // A tick anywhere in the group answers for all of it. One in a select-all
+  // box may have ticked a group's boxes from outside, hence every group.
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches?.("input[type=checkbox]")) return;
+    const own = event.target.closest(MIN);
+    const groups = event.target.matches(PARENT) ? document.querySelectorAll(MIN) : own ? [own] : [];
+    groups.forEach((group) => {
+      const reporter = refreshMin(group);
+      if (reporter && (reporter.dataset.touched !== undefined || (group === own && reporter.validity.valid))) {
+        recheck(reporter);
+      }
+    });
   }, true);
 
   // A reset puts every box back; the parents follow once it has.

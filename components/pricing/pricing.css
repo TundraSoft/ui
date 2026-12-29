@@ -51,8 +51,16 @@
   box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-lg);
 }
 
+/* effectAttrs({ beam }) in the plan's `attrs`: the light is the accent, so
+   the border it runs over is quiet. */
+.pricing__plan--recommended.has-beam {
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-lg);
+}
+
 .pricing__badge {
   position: absolute;
+  z-index: 1; /* over a beam, which the script adds after it */
   top: 0;
   inset-inline-start: 50%;
   translate: -50% -50%;

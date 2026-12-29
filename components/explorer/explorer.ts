@@ -82,7 +82,8 @@ export type ExplorerWrap = "anywhere" | "word";
  * over the row's values. `icons`: the `menu` items as icon buttons
  * (`RowActions` `icons`, each item's `icon`) in a list from 768px, beside
  * the quick actions — fold them behind a ⋮ with `actionsCollapse`. A tile
- * and a phone card keep the menu in both, since a strip spans a table row.
+ * and a phone card keep the menu in both, since a strip spans a table row;
+ * with `icons` that ⋮ opens the page's `ActionSheet` when it has one.
  */
 export type ExplorerActionsDisplay = "menu" | "strip" | "icons";
 

@@ -3,11 +3,15 @@
      how far a mega panel stays from the bar's edges. */
   --navbar-panel-min-width: var(--layout-sidebar-width);
   --navbar-panel-max-width: var(--layout-pane-width);
-  --navbar-mega-inset: var(--space-4);
+  --navbar-mega-inset: var(--navbar-gutter, var(--space-4));
+  /* The least the brand keeps when the actions want its room. None by
+     default: a bar too full for its screen gives up the brand before it
+     widens the page. */
+  --navbar-brand-min-width: 0px;
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--navbar-gutter, var(--space-4));
   background: var(--color-surface);
   border-bottom: var(--border-width) solid var(--color-border);
   position: sticky;
@@ -24,7 +28,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-width: 0;
+  min-width: var(--navbar-brand-min-width);
   font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-lg);
   color: var(--color-text);
@@ -268,8 +272,8 @@
   align-items: center;
   gap: var(--space-3);
   margin-inline-start: auto;
-  /* Never shrink below the buttons; the brand (min-width: 0, ellipsis)
-     is what gives way on narrow screens. */
+  /* Never shrink below the buttons; the brand is what gives way on narrow
+     screens, down to --navbar-brand-min-width. */
   flex-shrink: 0;
 }
 
@@ -350,7 +354,7 @@
     margin-inline-start: 0;
     background: var(--color-surface);
     border-bottom: var(--border-width) solid var(--color-border);
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--navbar-gutter, var(--space-4));
   }
 
   /* No JS means no way to toggle the collapsed menu open again, so only
@@ -384,6 +388,12 @@
     display: inline-flex;
   }
 
+  /* SidebarLayout({ tabBar }): the bar holds the pages, so the header has
+     no drawer button here (menuButton: true keeps it). */
+  .layout--tabbar:not(.layout--tabbar-menu) > .layout__header .navbar__toggle--sidebar {
+    display: none;
+  }
+
   /* toggle: "end" — at the bar's trailing edge. `order` moves the box
      only: in the Tab order it still comes right before the menu it opens. */
   .navbar--toggle-end > .navbar__toggle {
@@ -402,6 +412,26 @@
     gap: var(--space-3);
     padding-block: var(--space-3);
     border-top: var(--border-width) solid var(--color-border);
+  }
+}
+
+/* A narrow phone: icon buttons bring air of their own, so they stand edge
+   to edge and the brand has their gaps. Everything else keeps one. */
+@media screen and (max-width: 575.98px) {
+  .navbar {
+    gap: var(--space-2);
+  }
+
+  .navbar__spacer {
+    display: none;
+  }
+
+  .navbar__actions {
+    gap: var(--space-2);
+  }
+
+  .navbar__actions > .btn--ghost.btn--icon + .btn--ghost.btn--icon {
+    margin-inline-start: calc(var(--space-2) * -1);
   }
 }
 

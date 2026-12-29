@@ -205,10 +205,12 @@
   // closes on the second.
   addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
+    // A modal opened from the drawer is above it: the key is the modal's.
+    const modal = globalThis.uiDialog.top();
     let last = null;
     document.querySelectorAll("[data-toggle-class][aria-expanded='true']").forEach((trigger) => {
       const target = globalThis.uiFind(trigger.getAttribute("data-toggle"));
-      if (!target || target.closest("[inert]")) return;
+      if (!target || target.closest("[inert]") || (modal && !modal.contains(target))) return;
       const { at, trigger: by } = opened.get(target) ?? { at: 0 };
       if (!last || at > last.at) last = { target, at, trigger: by?.isConnected ? by : trigger };
     });

@@ -156,8 +156,13 @@
    */
   // A radio set is one answer: its radios share one slot, keyed by the name
   // (each checks itself on submit; the pick that answers clears them all).
+  // A group of checkboxes that asks for a number of them is one answer too,
+  // the group's: the box that speaks for it (choice.js) reports as the group.
+  const groupOf = (control) =>
+    control.hasAttribute("data-choice-reports") ? control.closest("[data-choice-min]") : null;
   const keyOf = (control) =>
-    (control.type === "radio" && control.name) || (standIn(control) ?? control).id || control.id || control.name || "";
+    (control.type === "radio" && control.name) || groupOf(control)?.id || (standIn(control) ?? control).id ||
+    control.id || control.name || "";
   const errorId = (control) => (keyOf(control) ? `${keyOf(control)}-error` : "");
 
   // The kit's wrappers around a control: outside a FormField the error goes
@@ -175,7 +180,7 @@
   // A Choice outside a FormField is its own field: the message goes under its label.
   const fieldOf = (control) =>
     control.closest(".form-field, [data-validate-field]") ?? control.closest("[data-combobox]:not(.select__ui)") ??
-      control.closest(".choice");
+      groupOf(control) ?? control.closest(".choice");
 
   /** The control a field's server-rendered error (no data-for) speaks about: its first reporting control. */
   const primary = (field) =>
@@ -307,8 +312,11 @@
   }
 
   const check = (control, urgent = false) => {
-    if (!visible(control) || control.disabled || control.hasAttribute("data-validate-skip")) return true;
-    const text = message(control);
+    if (!visible(control) || control.hasAttribute("data-validate-skip")) return true;
+    // Switched off, it asks for nothing: a message it still shows goes.
+    const off = control.matches(":disabled");
+    if (off && control.dataset.validated !== "invalid") return true;
+    const text = off ? "" : message(control);
     render(control, text, urgent);
     return !text;
   };
@@ -371,12 +379,13 @@
   });
 
   // A proxied control blurs when focus leaves its group (a Select: the
-  // button, its search box, its list).
+  // button, its search box, its list), and so does the box that speaks for
+  // a group of checkboxes, whichever of them had focus.
   document.addEventListener("focusout", (event) => {
     const group = event.target.closest?.("[data-validate-group]");
     if (!group || staying(group, event) || !formOf(group)) return;
     if (picking(event.target, event.relatedTarget)) return;
-    group.querySelectorAll("[data-validate-proxy]").forEach((control) => {
+    group.querySelectorAll("[data-validate-proxy], [data-choice-reports]").forEach((control) => {
       leave(control);
     });
   });

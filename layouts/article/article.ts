@@ -1,6 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
-import { frameHeader } from "../header.ts";
+import { frameHeader, type LayoutHeaderGround } from "../header.ts";
+
+export type { LayoutHeaderGround } from "../header.ts";
 
 export type ArticleLayoutProps = {
   /** The header across the top of the frame; sticky unless `stickyHeader` is false. Without it and without `subheader` there is no header. */
@@ -23,6 +25,8 @@ export type ArticleLayoutProps = {
   measure?: "reading" | "wide";
   /** `false` lets the header scroll away with the page. @default true */
   stickyHeader?: boolean;
+  /** `inverse` puts the whole header on the inverse surface (see {@link LayoutHeaderGround}). @default "default" */
+  headerGround?: LayoutHeaderGround;
   /** The id of the `<main>` content region, for skip links and swaps. @default "main-content" */
   contentId?: string;
   /** Extra attributes on the root; a `class` merges. */
@@ -40,7 +44,7 @@ export function ArticleLayout(props: ArticleLayoutProps): Html {
       props.asideSide === "start" && "layout--aside-start",
       props.stickyHeader === false && "layout--static-header",
     )
-  }>${frameHeader(props.header, props.subheader)}<main class="layout__content" id="${
+  }>${frameHeader(props.header, props.subheader, props.headerGround)}<main class="layout__content" id="${
     props.contentId ?? "main-content"
   }"><article class="layout__article">${props.content}</article>${
     props.aside && html`<aside class="layout__aside">${props.aside}</aside>`

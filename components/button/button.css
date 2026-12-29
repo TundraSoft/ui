@@ -134,6 +134,12 @@
   }
 }
 
+/* Button({ tone: "danger" }) on a quiet variant: styles/shared.css draws it,
+   with the menus' danger items. Here, the parts only a button has. */
+.btn--tone-danger {
+  --btn-loading-color: var(--color-danger);
+}
+
 /* Disabled ghost, subtle and outline buttons keep their shape: a disabled
    ghost or subtle button stays transparent, an outline one keeps a quiet
    frame — not the filled grey pill of a disabled primary, which made a
@@ -422,6 +428,11 @@
 .btn--hold:is(.btn--secondary, .btn--outline, .btn--subtle, .btn--ghost) {
   --btn-hold-fill: var(--color-text);
   --btn-hold-text: var(--color-surface);
+}
+
+.btn--hold.btn--tone-danger {
+  --btn-hold-fill: var(--color-danger);
+  --btn-hold-text: var(--color-danger-contrast);
 }
 
 .btn--hold:is(.btn--accent, .btn--danger) {

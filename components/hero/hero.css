@@ -71,6 +71,13 @@
   margin-top: var(--space-2);
 }
 
+.hero__note {
+  margin: 0;
+  max-width: 34rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
 .hero__media {
   min-width: 0;
   border-radius: var(--radius-lg);

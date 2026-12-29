@@ -35,6 +35,22 @@ How wide a frame's content column runs: `fluid` fills the frame (from
 - `"fluid"`
 - `"boxed"`
 
+### `TabBarItem`
+
+One tab: a link, or a button when it has no `href`.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `href` | `string` |  |  | The URL the link goes to. Without it the item is a `<button>` that does what its `attrs` say. |
+| `ariaLabel` | `string` |  |  | The accessible name and tooltip. Defaults to `label`; where only the icon shows, give one of the two. |
+| `label` | `string` |  |  | The words under the icon on the phone tab bar when `showLabels` is on (a desktop rail stays icon-only), and in the "More" sheet. Also the item's name when there is no `ariaLabel`. |
+| `icon` | `IconSlot` | yes |  | A kit icon by name, or markup. |
+| `active` | `boolean` |  |  | Marks the current page (`aria-current="page"`); when the item is behind "More", that tab is marked too. |
+| `badge` | `string \| number` |  |  | A count at the icon's corner, or at the end of the item's row in the "More" sheet. A number above 99 is drawn as "99+"; the item's name says the exact one ("Alerts, 120"). |
+| `badgeTone` | `BadgeTone` |  | `"neutral"` | The badge's colour; `danger` is the solid fill of the `NotificationBell`. |
+| `alert` | `boolean` |  | `true` when `badgeTone` is "danger" and there is a `badge` | Asks for attention: a dot at the icon's corner when there is no `badge`, and a dot on "More" while the item is behind it. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the link or button; a `class` merges. For an item that acts on the page instead of leaving it: `{ "data-command-open": "#palette" }`. In the "More" sheet such a button closes the sheet first. |
+
 ### `RailLayoutLabels`
 
 The text `RailLayout` prints of its own.
@@ -45,16 +61,15 @@ The text `RailLayout` prints of its own.
 | `more` | `string` | yes | `"More"` | The phone tab bar's "More" tab (`tabBar.more`). |
 | `moreTitle` | `string` | yes | `"More"` | Title of the sheet the "More" tab opens. |
 | `moreClose` | `string` | yes | `"Close"` | Accessible name of that sheet's × button. |
+| `alert` | `string` | yes | `"{name}, needs attention"` | Accessible name of an item with a dot, and of "More" while such an item is behind it. |
 
 ### `RailItem`
 
-| Prop | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `href` | `string` | yes |  | The URL the link goes to. |
-| `ariaLabel` | `string` |  |  | The link's accessible name and tooltip. Defaults to `label`; the rail shows only the icon, so give one of the two. |
-| `label` | `string` |  |  | The words under the icon on the phone tab bar when `tabBar.showLabels` is on (the desktop rail stays icon-only), and in the "More" sheet. Also the link's name when there is no `ariaLabel`. |
-| `icon` | `IconSlot` | yes |  | A kit icon by name, or markup. |
-| `active` | `boolean` |  |  | Marks the current page (`aria-current="page"`); when the item is behind "More", that tab is marked too. |
+One item of the rail, and of the phone tab bar it becomes.
+
+```ts
+type RailItem = TabBarItem
+```
 
 ### `RailTabBar`
 
@@ -66,6 +81,8 @@ The phone (< 768px) tab bar.
 | `max` | `number` |  | `5` | The most tabs the bar holds, the "More" tab included: with more items than this, the first `max - 1` stay on the bar and the rest move into the "More" sheet. |
 | `more` | `boolean` |  | `true` | Collect the overflow behind a "More" tab that opens a bottom `Sheet` listing it (icon and label). `false` keeps every item on the bar, which then scrolls sideways. |
 | `moreId` | `string` |  | `"rail-more"` | Id of the "More" sheet. |
+| `moreStart` | `Html` |  |  | Above the list in the "More" sheet: a workspace switcher. With it or `moreEnd` the bar always has a "More" tab. |
+| `moreEnd` | `Html` |  |  | Under the list in the "More" sheet: plan use, help, sign out. |
 
 ### `RailLayoutProps`
 
@@ -79,6 +96,7 @@ The phone (< 768px) tab bar.
 | `content` | `Html` | yes |  | The page itself, in the `<main>` beside the rail. |
 | `footer` | `Html` |  |  | Under the content, beside the rail (above the tab bar on a phone, which pads it clear of the bar instead of the content). |
 | `width` | `LayoutWidth` |  | `"fluid"` | `boxed` caps the content and the footer at `--layout-max-width` and centres them (see [`LayoutWidth`](#layoutwidth)). |
+| `headerGround` | `LayoutHeaderGround` |  | `"default"` | `inverse` puts the whole header on the inverse surface (see [`LayoutHeaderGround`](layouts-article.md#layoutheaderground)). |
 | `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
 | `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps. |
 | `tabBar` | `RailTabBar` |  |  | The phone tab bar: labels under the icons, and a "More" tab for what does not fit. Without it the bar shows every item, icons only. On a phone the bar sits above the home indicator either way (`env(safe-area-inset-bottom)`, which needs `viewport-fit=cover` in the viewport meta) and its height is `--layout-tabbar-height` on `.layout--rail`, for anything else pinned to the bottom (a form's save bar reads it). |
@@ -225,6 +243,6 @@ RailLayout({
 
 ## CSS hooks
 
-Classes defined by `layouts/rail/rail.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `layouts/rail/rail.css` and, for the phone tab bar, `layouts/tab-bar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-current`, `.layout--has-footer`, `.layout--rail`, `.layout--rail-labels`, `.layout--rail-more`, `.layout__body`, `.layout__content`, `.layout__footer`, `.layout__header`, `.layout__rail`, `.layout__rail-brand`, `.layout__rail-end`, `.layout__rail-label`, `.layout__rail-link`, `.layout__rail-link--overflow`, `.layout__rail-more`, `.layout__rail-more-link`, `.layout__rail-more-list`
+`.is-current`, `.layout--has-footer`, `.layout--rail`, `.layout--rail-labels`, `.layout--rail-more`, `.layout__body`, `.layout__content`, `.layout__footer`, `.layout__header`, `.layout__rail`, `.layout__rail-brand`, `.layout__rail-end`, `.layout__rail-label`, `.layout__rail-link`, `.layout__rail-link--overflow`, `.layout__rail-more`, `.layout__rail-more-link`, `.layout__rail-more-list`, `.layout__tabbar-alert`, `.layout__tabbar-badge`, `.layout__tabbar-end`, `.layout__tabbar-icon`, `.layout__tabbar-slots`

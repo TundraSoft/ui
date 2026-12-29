@@ -20,7 +20,11 @@
  * clip together.
  *
  * A control wider than its box marks the sides that hold more options
- * (uiScroll.edges) and segmented.css fades that edge. */
+ * (uiScroll.edges) and segmented.css fades that edge.
+ *
+ * @listens segmented:refresh: on a radio or the root, measures again after a
+ *   script checked another option itself (no `change`: nobody picked it)
+ */
 (() => {
   function place(root) {
     const checked = root.querySelector(".segmented__input:checked");
@@ -112,10 +116,12 @@
     reveal(root);
     place(root);
   });
-  document.addEventListener("change", (event) => {
+  const follow = (event) => {
     const root = event.target.closest?.("[data-segmented]");
     if (!root) return;
     reveal(root);
     place(root);
-  });
+  };
+  document.addEventListener("change", follow);
+  document.addEventListener("segmented:refresh", follow);
 })();

@@ -29,6 +29,9 @@ import { Wizard } from "../../components/wizard/wizard.ts";
 import { Menu } from "../../components/menu/menu.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { TabLinks } from "../../components/tabs/tabs.ts";
+import { Command } from "../../components/command/command.ts";
+import { Dropdown } from "../../components/dropdown/dropdown.ts";
+import { Progress } from "../../components/progress/progress.ts";
 import { Icon } from "../../shared/icons.ts";
 
 export const layoutNames = ["stacked", "sidebar", "rail", "split", "article", "docs", "auth", "focus"] as const;
@@ -86,6 +89,67 @@ const cards = (n: number, span: 12 | 6 | 4 | 3 = 4) =>
 
 const footer =
   html`<p>&copy; 2026 Layout gallery &middot; every frame from <code class="text-mono">layouts/</code></p>`;
+
+/** `SidebarLayout({ tabBar })`: an app used on a phone, its pages on a bar at the foot of the window. */
+export function sidebarTabBarSample(): Html {
+  return html`${
+    SidebarLayout({
+      header: Navbar({ id: "tabbar-nav", brand: "Acme", actions: Button({ label: "New link", size: "sm" }) }),
+      sidebar: Sidebar({
+        id: "tabbar-sidebar",
+        collapsible: true,
+        items: [
+          { label: "Home", href: "#", icon: "home", active: true },
+          { label: "Links", href: "#links", icon: "link" },
+          { label: "Alerts", href: "#alerts", icon: "bell", badge: 3, badgeTone: "danger" },
+          { label: "Domains", href: "#domains", icon: "globe" },
+          { label: "Reports", href: "#reports", icon: "trendUp", badge: 12 },
+          { label: "Billing", href: "#billing", icon: "creditCard", badge: 1, badgeTone: "danger" },
+          { label: "Settings", href: "#settings", icon: "settings" },
+        ],
+      }),
+      sidebarId: "tabbar-sidebar",
+      tabBar: {
+        items: [
+          { label: "Home", href: "#", icon: "home", active: true },
+          { label: "Links", href: "#links", icon: "link" },
+          { label: "Search", icon: "search", attrs: { "data-command-open": "#tabbar-palette" } },
+          { label: "Alerts", href: "#alerts", icon: "bell", badge: 3, badgeTone: "danger" },
+          { label: "Domains", href: "#domains", icon: "globe" },
+          { label: "Reports", href: "#reports", icon: "trendUp", badge: 12 },
+          { label: "Billing", href: "#billing", icon: "creditCard", badge: 1, badgeTone: "danger" },
+          { label: "Settings", href: "#settings", icon: "settings" },
+          { label: "Commands", icon: "code", attrs: { "data-command-open": "#tabbar-palette" } },
+        ],
+        moreStart: Dropdown({
+          id: "tabbar-workspace",
+          trigger: "Acme Studio",
+          items: ["Acme Studio", "Acme Shop", "Acme Labs", "Acme Press", "Acme Travel"].map((label) => ({
+            label,
+            href: "#",
+          })),
+        }),
+        moreEnd: Progress({ label: "Links this month", value: 640, max: 1000 }),
+      },
+      footer,
+      content: html`<div class="stack stack--lg">${
+        PageHeader({
+          title: "Sidebar with a tab bar",
+          subtitle: "Below 768px the pages are on a bar at the foot of the window; the drawer button is gone there.",
+        })
+      }${cards(4, 6)}</div>`,
+    })
+  }${
+    Command({
+      id: "tabbar-palette",
+      labels: { placeholder: "Search links and pages" },
+      items: [
+        { label: "Spring sale", group: "Links", icon: "link", href: "#links" },
+        { label: "Reports", group: "Pages", icon: "trendUp", href: "#reports" },
+      ],
+    })
+  }`;
+}
 
 /** Every layout's sample page, keyed by name. */
 export function layoutSamples(hrefs: LayoutHrefs = staticHrefs, csrfToken?: string): Record<LayoutName, Html> {
@@ -183,6 +247,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs, csrfToken?: stri
 
     article: ArticleLayout({
       header: navbar("article-nav", hrefs),
+      headerGround: "inverse",
       footer,
       aside: Card({
         title: "On this page",
@@ -244,6 +309,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs, csrfToken?: stri
     }),
 
     focus: FocusLayout({
+      align: "center",
       header:
         html`<a href="${hrefs.index}" class="navbar__brand"><span class="sidebar__brand-mark">L</span> Layouts</a>`,
       footer: html`<p>Need help? <a href="#">Contact support</a></p>`,

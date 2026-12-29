@@ -28,6 +28,14 @@ shows it again with focus on its first button; `consent:change`
 script nothing loads and nothing is asked. CSP-clean: the loaders are
 data attributes, never inline script.
 
+With `purposes` each is stored, loaded and withdrawn on its own, one that
+is added later brings the banner back with the other answers kept, and
+`consent:change` fires once per answer with its `purpose`. A script reads
+them from `window.uiConsent`: `get(key)` is the visitor's own answer,
+`"granted"`, `"denied"`, or `undefined` while they have not given one;
+`allowed(key)` is whether the purpose may run now, which in
+`mode: "until-refused"` is `true` before any answer.
+
 ## Types
 
 ### `ConsentLoader`
@@ -40,14 +48,41 @@ A script to load once the visitor accepts — a tracker's loader.
 | `async` | `boolean` |  | `false` | Load without blocking the next loader (`gtag/js`). loaders run in order |
 | `attrs` | `Readonly<Record<string, string>>` |  |  | Attributes the loader reads (`data-id`, `data-path`) and `integrity` / `crossorigin`. Event-handler attributes (`on*`) are refused. |
 
+### `ConsentPurpose`
+
+One thing the visitor is asked about, answered on its own.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `key` | `string` | yes |  | Names the purpose: its answer is stored under `<storageKey>:<key>`, and `consent:change` and `uiConsent.get(key)` name it. Letters, digits and hyphens. |
+| `title` | `string \| Html` | yes |  | The switch's label: "Analytics". |
+| `text` | `string \| Html` | yes |  | What it does and who gets the data, under the title. |
+| `loaders` | `readonly ConsentLoader[]` |  |  | Loaded, in order, once this purpose is allowed, and on every later visit while it is. Without loaders the answer is only stored, for the app to read (`uiConsent.allowed(key)`). |
+| `cookies` | `readonly string[]` |  | none | Cookies expired when this purpose is refused, on the host and every parent domain; a trailing `*` matches a prefix. One that another allowed purpose also names is kept. |
+| `signals` | `readonly string[]` |  | none | The Google consent types this answer sets (`"analytics_storage"`, `"ad_storage"`, `"ad_user_data"`, `"ad_personalization"`). A type that two purposes name stays granted while either is allowed. `"analytics_storage"` also answers Microsoft Clarity. |
+
+### `ConsentMode`
+
+What a visitor who has not answered counts as: `"ask"` — refused, nothing
+runs before a yes; `"until-refused"` — allowed until they say no.
+
+- `"ask"`
+- `"until-refused"`
+
 ### `ConsentBannerLabels`
 
 The words a `ConsentBanner` prints of its own.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `accept` | `string` | yes | `"Accept"` | The Accept button's text. |
+| `accept` | `string` | yes | `"Accept"` | The Accept button's text; with `mode: "until-refused"`, once the visitor has refused. |
 | `reject` | `string` | yes | `"Reject"` | The Reject button's text. |
+| `acceptAll` | `string` | yes | `"Accept all"` | With `purposes`: the button that allows every one. |
+| `rejectAll` | `string` | yes | `"Reject all"` | With `purposes`: the button that refuses every one. |
+| `choose` | `string` | yes | `"Choose"` | With `purposes`: the quiet button that shows a switch for each. |
+| `save` | `string` | yes | `"Save my choices"` | With `purposes`: stores the switches as they stand. |
+| `gotIt` | `string` | yes | `"Got it"` | `mode: "until-refused"`: the button that leaves things on. |
+| `turnOff` | `string` | yes | `"Turn off"` | `mode: "until-refused"`: the button that refuses. |
 
 ### `ConsentBannerProps`
 
@@ -58,8 +93,10 @@ The words a `ConsentBanner` prints of its own.
 | `body` | `string \| Html` | yes |  | What is collected, by whom, and where to read more. |
 | `labels` | `Partial<ConsentBannerLabels>` |  |  | Built-in text, any subset replaced (see [`ConsentBannerLabels`](#consentbannerlabels)). |
 | `variant` | `ButtonVariant` |  | `"primary"` | Both buttons wear the same variant: refusing is as easy and as prominent as accepting, and nothing is pre-ticked. |
+| `purposes` | `readonly ConsentPurpose[]` |  |  | Ask about several things, each answered on its own. The banner first shows its title, body and one answer for all; "Choose" opens a switch per purpose. The purposes carry their own `loaders` and `cookies`: the banner's are not used. |
+| `mode` | `ConsentMode` |  | `"ask"` | What counts before the visitor answers. `"until-refused"` runs the loaders at once, starts the switches on, and its buttons read "Got it" and "Turn off"; a browser that sends Global Privacy Control counts as a refusal and is shown no banner. Only for places whose law allows it: your app decides where, for each request. |
 | `loaders` | `readonly ConsentLoader[]` |  |  | Loaded, in order, after Accept — and on every later visit while the choice stands. |
-| `storageKey` | `string` |  | `"ui-consent"` | Where the choice is kept (`granted` \| `denied`) in localStorage — in the browser, so every visitor gets the same cached page. |
+| `storageKey` | `string` |  | `"ui-consent"` | Where the choice is kept (`granted` \| `denied`) in localStorage — in the browser, so every visitor gets the same cached page. Each of the `purposes` has its own, `<storageKey>:<key>`. |
 | `cookies` | `readonly string[]` |  | Google Analytics and Microsoft Clarity's: `_ga*`, `_gid`, `_gat*`, `_clck`, `_clsk` | Cookies expired on Reject, on the host and every parent domain; a trailing `*` matches a prefix. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
@@ -110,20 +147,91 @@ html`
 <a href="#" data-consent-open>Cookie settings</a>
 ```
 
+### Two purposes, answered apart
+
+Each purpose has its own scripts, cookies and Google consent types, and its answer is stored on its own. Choose shows one switch for each. In a script, `uiConsent.allowed("ads")` says whether that purpose may run now, and `consent:change` fires once per answer.
+
+```ts
+ConsentBanner({
+  title: "Cookies on Acme",
+  body: "We would like to count visits and measure our ads. Neither runs unless you say yes.",
+  storageKey: "acme-consent",
+  purposes: [
+    {
+      key: "analytics",
+      title: "Analytics",
+      text: "Counts visits and shows which pages help. Shared with Google Analytics.",
+      loaders: [
+        { src: "https://www.googletagmanager.com/gtag/js?id=G-XXXX", async: true },
+        { src: "/public/ga.js", attrs: { "data-id": "G-XXXX" } },
+      ],
+      cookies: ["_ga*", "_gid"],
+      signals: ["analytics_storage"],
+    },
+    {
+      key: "ads",
+      title: "Ads",
+      text: "Tells us which ad brought you here. Shared with Google Ads.",
+      cookies: ["_gcl_*"],
+      signals: ["ad_storage", "ad_user_data", "ad_personalization"],
+    },
+  ],
+})
+```
+
+```html
+<div class="consent consent--purposes" id="consent" role="region" aria-labelledby="consent-title" data-consent="" data-consent-key="acme-consent" data-consent-purposes="[{&quot;key&quot;:&quot;analytics&quot;,&quot;loaders&quot;:[{&quot;src&quot;:&quot;https://www.googletagmanager.com/gtag/js?id=G-XXXX&quot;,&quot;async&quot;:true},{&quot;src&quot;:&quot;/public/ga.js&quot;,&quot;attrs&quot;:{&quot;data-id&quot;:&quot;G-XXXX&quot;}}],&quot;cookies&quot;:[&quot;_ga*&quot;,&quot;_gid&quot;],&quot;signals&quot;:[&quot;analytics_storage&quot;]},{&quot;key&quot;:&quot;ads&quot;,&quot;cookies&quot;:[&quot;_gcl_*&quot;],&quot;signals&quot;:[&quot;ad_storage&quot;,&quot;ad_user_data&quot;,&quot;ad_personalization&quot;]}]" hidden="">
+  <div class="consent__card">
+    <div class="consent__text">
+      <p class="consent__title" id="consent-title">Cookies on Acme</p>
+      <div class="consent__body">We would like to count visits and measure our ads. Neither runs unless you say yes.</div>
+    </div>
+    <div class="consent__choices" hidden>
+      <label class="switch">
+        <input type="checkbox" class="switch__input" data-consent-purpose="analytics" id="consent-analytics" role="switch" aria-labelledby="consent-analytics-text" aria-describedby="consent-analytics-switch-hint">
+        <span class="switch__track">
+          <span class="switch__thumb"></span>
+        </span>
+        <span class="switch__text">
+          <span class="switch__label" id="consent-analytics-text">Analytics</span>
+          <span class="switch__hint" id="consent-analytics-switch-hint">Counts visits and shows which pages help. Shared with Google Analytics.</span>
+        </span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" class="switch__input" data-consent-purpose="ads" id="consent-ads" role="switch" aria-labelledby="consent-ads-text" aria-describedby="consent-ads-switch-hint">
+        <span class="switch__track">
+          <span class="switch__thumb"></span>
+        </span>
+        <span class="switch__text">
+          <span class="switch__label" id="consent-ads-text">Ads</span>
+          <span class="switch__hint" id="consent-ads-switch-hint">Tells us which ad brought you here. Shared with Google Ads.</span>
+        </span>
+      </label>
+    </div>
+    <div class="consent__actions">
+      <button type="button" class="btn" data-consent-accept="">Accept all</button>
+      <button type="button" class="btn" data-consent-reject="">Reject all</button>
+      <button type="button" class="btn btn--ghost consent__choose" data-consent-choose="">Choose</button>
+      <button type="button" class="btn" data-consent-save="" hidden="">Save my choices</button>
+    </div>
+  </div>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/consent/consent.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.consent`, `.consent__actions`, `.consent__body`, `.consent__card`, `.consent__text`, `.consent__title`
+`.consent`, `.consent--purposes`, `.consent__actions`, `.consent__body`, `.consent__card`, `.consent__choices`, `.consent__choose`, `.consent__text`, `.consent__title`, `.is-choosing`
 
 ## Behaviour
 
 `components/consent/consent.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-consent`, `data-consent-accept`, `data-consent-cookies`, `data-consent-key`, `data-consent-loaders`, `data-consent-open`, `data-consent-ready`, `data-consent-reject`.
+Attributes it reads or writes: `data-consent`, `data-consent-accept`, `data-consent-choose`, `data-consent-cookies`, `data-consent-key`, `data-consent-loaders`, `data-consent-mode`, `data-consent-open`, `data-consent-purpose`, `data-consent-purposes`, `data-consent-ready`, `data-consent-reject`, `data-consent-save`, `data-label-accept`, `data-label-got-it`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
-| `consent:change` |  | `state`, `key` | on the banner after a choice; `state` is "granted" or "denied" |
+| `consent:change` |  | `state`, `key`, `purpose` | on the banner after a choice; `state` is "granted" or "denied". With purposes once for each answer given, `purpose` naming it; without, there is no `purpose` |

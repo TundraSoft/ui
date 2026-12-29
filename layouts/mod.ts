@@ -4,13 +4,15 @@
  * turns any of them into the `RapidTemplate` a rAPId app hands to
  * `ui.layout`.
  */
-export type { LayoutHeaderWidth, LayoutWidth } from "./header.ts";
+export type { LayoutHeaderGround, LayoutHeaderWidth, LayoutWidth } from "./header.ts";
+export type { TabBarItem } from "./tab-bar.ts";
 export { StackedLayout, type StackedLayoutProps, type StackedLayoutWidth } from "./stacked/stacked.ts";
 export {
   SIDEBAR_LAYOUT_LABELS,
   SidebarLayout,
   type SidebarLayoutLabels,
   type SidebarLayoutProps,
+  type SidebarTabBar,
 } from "./sidebar/sidebar.ts";
 export {
   RAIL_LAYOUT_LABELS,
@@ -18,6 +20,7 @@ export {
   RailLayout,
   type RailLayoutLabels,
   type RailLayoutProps,
+  type RailTabBar,
 } from "./rail/rail.ts";
 export { SplitLayout, type SplitLayoutProps } from "./split/split.ts";
 export { ArticleLayout, type ArticleLayoutProps } from "./article/article.ts";

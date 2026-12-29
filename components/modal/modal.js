@@ -128,7 +128,7 @@
       }
     }
     if (ok) {
-      const danger = trigger.classList.contains("btn--danger") ||
+      const danger = trigger.matches(".btn--danger, .btn--tone-danger") ||
         trigger.getAttribute("data-confirm-tone") === "danger";
       ok.classList.toggle("btn--danger", danger);
       const label = trigger.getAttribute("data-confirm-label") || ownText(trigger) ||
@@ -186,7 +186,17 @@
   }
   // `replaying(el)`: this click is the one the person already confirmed
   // (a Button({ hold }) must not ask for the hold again).
-  globalThis.uiConfirmModal = { ask: askWith, replaying: (el) => passing.has(el) };
+  // `pass(el)` clicks it as confirmed: a script that held a confirmed click
+  // back (sheet.js) and now lets it through.
+  function pass(el) {
+    passing.add(el);
+    try {
+      el.click();
+    } finally {
+      passing.delete(el);
+    }
+  }
+  globalThis.uiConfirmModal = { ask: askWith, replaying: (el) => passing.has(el), pass };
 
   // A key still down from the press that asked never answers: Enter held on
   // a trigger would click OK before the question was read.
@@ -207,13 +217,7 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     ask(trigger).then((yes) => {
-      if (!yes) return;
-      passing.add(trigger);
-      try {
-        trigger.click();
-      } finally {
-        passing.delete(trigger);
-      }
+      if (yes) pass(trigger);
     });
   }, true);
 })();

@@ -716,6 +716,27 @@ export async function round5Auth(group: string): Promise<void> {
 
   // Each effect: a right password plays the opening, nothing is left behind.
   const p = await open("unlock");
+  // After its arrival has played, a frame opens as any other: the doors start shut and the card shown.
+  const began = await p.evaluate(async () => {
+    const frame = document.getElementById("cat-unlock-arrive")!;
+    frame.scrollIntoView({ block: "center", behavior: "instant" });
+    const arrival = frame.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation);
+    await Promise.all(arrival.map((a) => a.finished.catch(() => {})));
+    const door = frame.querySelector(".unlock__door")!;
+    const card = frame.querySelector(".unlock__card")!;
+    frame.setAttribute("data-unlock", "open");
+    const at = {
+      door: getComputedStyle(door).transform,
+      card: getComputedStyle(card).opacity,
+      arrivals: arrival.length,
+    };
+    frame.setAttribute("data-unlock", "locked");
+    return at;
+  });
+  check(
+    /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(began.door) && began.card === "1",
+    `unlock: after an arrival the doors and the card jump open (${JSON.stringify(began)})`,
+  );
   for (const id of ["cat-unlock-doors", "cat-unlock-vanish", "cat-unlock-dust", "cat-unlock-fold"]) {
     await submit(p, id, "letmein");
     await sleep(120);

@@ -269,6 +269,134 @@
   object-fit: cover;
 }
 
+/* ------------------------------------------------------------------ grow */
+/* A list's row grows into the record's page (effectAttrs({ grow }),
+   DataTable({ rowGrow })). The names hold only during a navigation whose
+   @view-transition rule says `types: ui-grow`: a swap's own transition on
+   either page never meets them. The record's page needs no script;
+   data-table.js marks the one row (`data-growing`). `!important` outranks
+   the names scripts write (a row's own, a `morph`). */
+:root:active-view-transition-type(ui-grow) {
+  .data-table__table tr {
+    view-transition-name: none !important;
+  }
+
+  &::view-transition-group(ui-grow-record),
+  &::view-transition-group(ui-grow-title),
+  &::view-transition-group(ui-grow-status) {
+    animation-timing-function: var(--ease-out);
+  }
+
+  /* The box becomes the card; what it holds stays at its own size at the
+     box's start, the old fading early and the new late. */
+  &::view-transition-group(ui-grow-record) {
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+    overflow: clip;
+  }
+
+  &::view-transition-old(ui-grow-record),
+  &::view-transition-new(ui-grow-record) {
+    animation: calc(var(--duration-slow) * 1.2) linear both;
+    object-fit: none;
+    object-position: top left;
+  }
+
+  &::view-transition-old(ui-grow-record) {
+    animation-name: ui-grow-out;
+  }
+
+  &::view-transition-new(ui-grow-record) {
+    animation-name: ui-grow-in;
+  }
+
+  /* The words travel as they will read, scaled by their height. A part
+     that only one of the pages has fades with the box. */
+  &::view-transition-image-pair(ui-grow-title),
+  &::view-transition-image-pair(ui-grow-status) {
+    overflow: visible;
+  }
+
+  &::view-transition-new(ui-grow-title),
+  &::view-transition-new(ui-grow-status) {
+    animation: none;
+    inline-size: auto;
+  }
+
+  &::view-transition-old(ui-grow-title),
+  &::view-transition-old(ui-grow-status) {
+    animation: none;
+    opacity: 0;
+  }
+
+  &::view-transition-old(ui-grow-title):only-child,
+  &::view-transition-old(ui-grow-status):only-child {
+    animation: ui-grow-out calc(var(--duration-slow) * 1.2) linear both;
+    opacity: 1;
+  }
+
+  &::view-transition-new(ui-grow-title):only-child,
+  &::view-transition-new(ui-grow-status):only-child {
+    animation: ui-grow-in calc(var(--duration-slow) * 1.2) linear both;
+  }
+
+  &[dir="rtl"]::view-transition-old(ui-grow-record),
+  &[dir="rtl"]::view-transition-new(ui-grow-record) {
+    object-position: top right;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(ui-grow) {
+    &:not([data-row-growing]) [data-grow]:not(tr *),
+    tr[data-growing],
+    tr[data-growing] :is([data-row-link], [data-grow="status"]) {
+      view-transition-class: morph !important;
+    }
+
+    &:not([data-row-growing]) [data-grow="record"]:not(tr *),
+    tr[data-growing] {
+      view-transition-name: ui-grow-record !important;
+    }
+
+    /* As wide as its text: a full-width heading would scale from its
+       middle. The words sit where they sat. */
+    &:not([data-row-growing]) [data-grow="title"]:not(tr *),
+    tr[data-growing] [data-row-link] {
+      inline-size: fit-content;
+      view-transition-name: ui-grow-title !important;
+    }
+
+    tr[data-growing] [data-row-link] {
+      display: inline-block;
+    }
+
+    &:not([data-row-growing]) [data-grow="status"]:not(tr *),
+    tr[data-growing] [data-grow="status"] {
+      view-transition-name: ui-grow-status !important;
+    }
+  }
+}
+
+@keyframes ui-grow-out {
+  30%,
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-grow-in {
+  from,
+  25% {
+    opacity: 0;
+  }
+
+  70% {
+    opacity: 1;
+  }
+}
+
 /* --------------------------------------------------------------- shimmer */
 /* A narrow soft band (a third of the text's width) crosses the muted text
    from the reading start, then pauses — a still frame reads as one light

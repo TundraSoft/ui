@@ -2,7 +2,8 @@
  * ChoiceCard: a radio or checkbox drawn as a card. The <label> is the
  * card; the real <input> lies over it, invisible but focusable, and every
  * state is a sibling rule off it (`input:checked + .choice-card__box`), so
- * nothing here needs :has() or a script.
+ * nothing here needs :has() or a script (but the frame of a group with too
+ * few cards picked, which only the script can know).
  */
 .choice-card {
   --choice-card-padding: var(--space-4);
@@ -214,6 +215,13 @@
   box-shadow:
     0 0 0 var(--border-width) var(--color-danger),
     var(--shadow-sm);
+}
+
+/* Too few picked (ChoiceCardGroup({ min })): one card's input carries the
+   state (choice.js), every card that could be picked shows it. */
+[data-choice-min]:has([data-choice-reports][aria-invalid="true"]) .choice-card__input:not(:disabled) + .choice-card__box {
+  border-color: var(--color-danger);
+  border-style: dashed;
 }
 
 /* A message form.js puts under a card that stands alone. */

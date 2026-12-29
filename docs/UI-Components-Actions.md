@@ -12,6 +12,7 @@ Buttons, the menus and panels they open, and the effects any element can carry. 
 ```ts
 Button({ label: "Save", type: "submit" });
 Button({ label: "Cancel", variant: "ghost" }); // primary | secondary | outline | subtle | ghost | accent | danger
+Button({ label: "Remove", variant: "ghost", tone: "danger" }); // tone: ghost, outline and subtle only
 Button({ label: "Small", size: "sm" }); // sm | md | lg
 Button({ label: "Saving", loading: true });
 Button({ label: "Docs", href: "/docs" });
@@ -34,6 +35,13 @@ the script stops every click on it (pointer, Enter, Space); a screen reader hear
 each still reads as the kind of button it is; no disabled or loading button answers the pointer. A `danger` button
 hovers to `--color-danger-strong` (a theme that sets `--color-danger` sets it too, in each palette). `ButtonGroup` is a
 `role="group"`; name it with `ariaLabel` when the buttons alone do not say what they choose between.
+
+`tone: "danger"` is the quiet way to say an action destroys something: danger-coloured text on a `ghost`, `outline` or
+`subtle` button, and the soft danger ground on hover, the look of a danger item in a menu or a row. Use it where the
+action sits among others (a row, a card, a toolbar) and is asked about before it happens. The filled `danger` variant is
+for the button that carries it out: the last one in a dialog or a danger zone. An icon beside text takes the same
+vocabulary: `Icon("warning", { tone: "warning" })` colours it `neutral`, `accent`, `success`, `warning`, `danger` or
+`info`; without `tone` it has the colour of the text around it. The words still have to say it.
 
 Any button can be a swap:
 `attrs: { "data-action": "/fragments/toast",
@@ -275,6 +283,9 @@ script, and under reduced motion and in forced colours each one stands still.
 - `morph` names an element for a shared-element transition: when a rAPId swap (which rides a View Transition) replaces
   it with an element carrying the same name, a card in a list and the hero of its page, the one grows into the other.
   Give each element on a page its own name. Browsers without View Transitions just swap.
+- `grow` does it between two real pages, for a list and the record it opens: `"record"`, `"title"` and `"status"` mark
+  the parts of the record's page, and `DataTable({ rowGrow: true })` is the list. It needs one line of CSS on both
+  pages; see "A row that grows into its page" in [Data](./UI-Components-Data.md).
 - `decode` scrambles the element's text and settles it from start to end when the element first scrolls into view;
   `"hover"` also plays it on pointer entry. While it plays, a visually hidden copy carries the real text (the scramble
   is `aria-hidden`) and the element's own markup comes back when it ends. `--decode-color` colours the glyphs.

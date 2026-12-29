@@ -169,7 +169,8 @@
   }
 
   function open(palette, opener) {
-    openers.set(palette, opener ?? document.activeElement);
+    // From a row of a sheet that has closed: focus goes back to where it is now.
+    openers.set(palette, globalThis.uiFocus.can(opener) ? opener : document.activeElement);
     globalThis.uiMotion.cancelExit(palette);
     palette.hidden = false;
     hold(palette);

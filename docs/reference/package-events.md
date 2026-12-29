@@ -15,7 +15,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `combobox:creating` |  | `text`, `data`, `done`, `fail` | on the root when the create form is saved; can be cancelled — then call `done({ value, label, lead })` or `fail(message)` yourself. | `components/combobox/combobox.js` |
 | `combobox:pick` |  | `value`, `label`, `created` | on the root when a single field takes an option, also the one it had. | `components/combobox/combobox.js` |
 | `command:run` | yes | `label`, `value`, `href` | on the picked item, before its link is followed and the palette closes | `components/command/command.js` |
-| `consent:change` |  | `state`, `key` | on the banner after a choice; `state` is "granted" or "denied" | `components/consent/consent.js` |
+| `consent:change` |  | `state`, `key`, `purpose` | on the banner after a choice; `state` is "granted" or "denied". With purposes once for each answer given, `purpose` naming it; without, there is no `purpose` | `components/consent/consent.js` |
 | `context-menu:close` |  | `trigger` | on the menu when it closes, as its exit animation starts | `components/context-menu/context-menu.js` |
 | `context-menu:open` |  | `trigger` | on the menu when it opens; `trigger` is the element it opened on | `components/context-menu/context-menu.js` |
 | `copy:done` |  | `text` | on the button once the text is on the clipboard | `shared/js/copy.js` |
@@ -63,6 +63,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `pull-refresh:refresh` | yes | `target`, `done` | on the root when rAPId cannot fetch the target (no runtime, or nothing to fetch it from); cancel it, do the work, then call `done(ok)` | `components/pull-refresh/pull-refresh.js` |
 | `rating:change` |  | `value` | on the group when a star is picked | `components/rating/rating.js` |
 | `repeater:change` |  | `type`, `index`, `row`, `count`, `from` | on the root when a row is added, removed or moved (`from` for a move) | `components/repeater/repeater.js` |
+| `segmented:refresh` |  |  | on a `ThemeChoice`'s radio the script checked, for segmented.js to move its thumb | `shared/js/theme-toggle.js` |
 | `select:change` |  | `value` | on the root when a person picks an option | `components/select/select.js` |
 | `sheet:close` |  |  | on the dialog once it has closed | `shared/js/dialog.js` |
 | `sheet:open` |  | `trigger` | on the dialog once it is open | `shared/js/dialog.js` |
@@ -77,7 +78,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `swipe:action` |  | `action` | on an action a full swipe has run | `shared/js/swipe-actions.js` |
 | `swipe:dismiss` |  |  | on an element that was swiped away, before its dismiss button is clicked | `shared/js/swipe.js` |
 | `tabs:change` |  | `tab`, `panel` | on the tab when another panel is shown | `components/tabs/tabs.js` |
-| `theme:change` |  | `theme` | on `<html>` after a toggle; save it to render `data-theme` from the server | `shared/js/theme-toggle.js` |
+| `theme:change` |  | `theme`, `choice` | on `<html>` after a toggle or a pick; `theme` is the mode shown (`light`, `dark`), `choice` what was picked (`system` too). Save `choice` to render `data-theme` from the server | `shared/js/theme-toggle.js` |
 | `timepicker:change` |  | `value` | on the root when a person changes the time; "" while it is incomplete | `components/timepicker/timepicker.js` |
 | `toggle:change` |  | `pressed`, `value` | on the button when it is pressed or released | `components/toggle/toggle.js` |
 | `tour:done` |  | `completed` | on the tour when it ends; `completed` is false when it was left early | `components/tour/tour.js` |
@@ -90,6 +91,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `undo:restore` |  |  | on the form when Undo brings the row back | `components/toast/toast.js` |
 | `unlock:open` | yes | `next` | on the frame when the opening has played, before `next` is loaded | `components/unlock/unlock.js` |
 | `unlock:state` |  | `state` | on the frame at each state it enters | `components/unlock/unlock.js` |
+| `validate:check` |  |  | on the box that speaks for a `min` group, for form.js to look at the group again | `components/choice/choice.js` |
 | `validate:check` |  | `message` | on the field when a save failed; form.js shows the message | `components/inline-edit/inline-edit.js` |
 
 ## Events a page sends
@@ -103,6 +105,7 @@ Dispatched by your own script on the element named, to make a component follow a
 | `otp:bad` |  |  | shows that result state on the root it is sent to | `components/otp/otp.js` |
 | `otp:checking` |  |  | shows that result state on the root it is sent to | `components/otp/otp.js` |
 | `otp:ok` |  |  | shows that result state on the root it is sent to | `components/otp/otp.js` |
+| `segmented:refresh` |  |  | on a radio or the root, measures again after a script checked another option itself (no `change`: nobody picked it) | `components/segmented/segmented.js` |
 | `select:refresh` |  |  | sent to the native `<select>` after a script changed its value, options or `disabled`; the button and list follow | `components/select/select.js` |
 | `tabs:refresh` |  |  | measures the indicator again after a tab's text changed | `components/tabs/tabs.js` |
 | `timepicker:refresh` |  | `value` | takes `detail.value` in when given, and reads the bounds again | `components/timepicker/timepicker.js` |

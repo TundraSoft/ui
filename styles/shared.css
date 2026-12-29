@@ -405,6 +405,24 @@ html:not(.js) .datepicker__clear {
   @mixin float-surface;
 }
 
+/* ------------------------------------- a floating panel on an inverse ground */
+/* What floats over the page is a surface of its own: opened from inside a
+   dark region (a Sidebar, a navbar, a band) it wears the page's palette,
+   not the region's. The panels above, a list, a rail's flyout, and the
+   dialogs and toasts written there. Not a picker's inline panel, which is
+   part of the region, and not a tooltip, which is the ink of where it is. */
+:where([data-ground="inverse"]) :is(.dropdown__panel, .popover__panel, .context-menu, .menubar__panel, .breadcrumb__menu-list, .combobox__list, .combobox__create, .datepicker__panel:where(:not(.datepicker--inline *)), .timepicker__list, .color-picker__panel:where(:not(.color-picker--inline *)), .editor__suggest, .editor__popover, .editor__bubble, .form-savebar, .menu__sublist--flyout, .modal, .sheet, .lock-screen, .command:where(:not(.command--inline)), .toast-region, .consent, .tour) {
+  @mixin page-palette;
+}
+
+/* A navbar's panel floats from 768px. Below that, and with scripting off,
+   it is in flow: part of the bar, on the bar's ground. */
+@media screen and (min-width: 768px) {
+  :where(.js [data-ground="inverse"]) .navbar__panel {
+    @mixin page-palette;
+  }
+}
+
 /* ------------------------------------------------ escaped floating panel */
 /* uiFloat.escape() (shared/js/float.js) lifts a panel out of a clipping box
    and places it through the CSSOM. Doubled class: each panel's own rule
@@ -689,6 +707,50 @@ html:not(.js) .datepicker__clear {
   }
 }
 
+/* ----------------------------------------------------------- quiet danger */
+/* A destructive action that is not the point of its group: danger text on no
+   ground of its own, the soft danger ground under the pointer. A quiet
+   Button({ tone: "danger" }) and the danger item of a menu, a row menu, an
+   action strip and its sheet. */
+:is(.btn.btn--tone-danger, .menu__link.menu__link--danger, .data-table__row-menu .btn.data-table__row-menu-item--danger, .btn.action-strip__item--danger, .action-sheet__item.action-sheet__item--danger):where(:not(:disabled, [aria-disabled="true"])) {
+  color: var(--color-danger);
+}
+
+/* On the sunken ground the danger colour is under 4.5:1 in dark. */
+.btn.btn--subtle.btn--tone-danger:where(:not(:disabled, [aria-disabled="true"])) {
+  color: var(--color-danger-strong);
+}
+
+:is(.btn.btn--tone-danger, .menu__link.menu__link--danger, .data-table__row-menu .btn.data-table__row-menu-item--danger, .btn.action-strip__item--danger, .action-sheet__item.action-sheet__item--danger):hover:where(:not(:disabled, [aria-disabled="true"])) {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-soft-text);
+}
+
+/* Icon({ tone }). */
+.icon--neutral {
+  color: var(--color-text-muted);
+}
+
+.icon--accent {
+  color: var(--color-accent);
+}
+
+.icon--success {
+  color: var(--color-success);
+}
+
+.icon--warning {
+  color: var(--color-warning);
+}
+
+.icon--danger {
+  color: var(--color-danger);
+}
+
+.icon--info {
+  color: var(--color-info);
+}
+
 /* ---------------------------------------------------------------- ink bar */
 /* Buttons on an inverse bar: the DataTable bulk bar, its row-actions strip,
    the CardGrid bar. Outlined in the ink; danger keeps its fill; a disabled
@@ -719,8 +781,8 @@ html:not(.js) .datepicker__clear {
    recolour a hovered button; they keep the ink look. Not under the hover
    query below: a touch screen's :hover sticks after a tap. (The card grid's
    rest rule is heavier and needs none of this.) */
-.data-table__bulk .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)),
-.data-table__row-actions .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)) {
+.data-table__bulk .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger, .btn--tone-danger)),
+.data-table__row-actions .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger, .btn--tone-danger)) {
   background: transparent;
   border-color: var(--color-text-muted);
   color: var(--color-text-inverse);
@@ -731,9 +793,9 @@ html:not(.js) .datepicker__clear {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .data-table__bulk .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)),
-  .data-table__row-actions .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)),
-  .card-grid__bar.is-active .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger)) {
+  .data-table__bulk .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger, .btn--tone-danger)),
+  .data-table__row-actions .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger, .btn--tone-danger)),
+  .card-grid__bar.is-active .btn:hover:where(:not(:disabled, [aria-disabled="true"], .btn--danger, .btn--tone-danger)) {
     background: var(--color-surface-sunken);
     color: var(--color-text);
 
@@ -742,6 +804,12 @@ html:not(.js) .datepicker__clear {
       color: var(--color-text-inverse);
     }
   }
+}
+
+/* A quiet danger button there takes the ink's own danger tone, and under
+   the pointer its soft ground, as anywhere. */
+:is(.data-table__bulk, .data-table__row-actions, .card-grid__bar.is-active) .btn.btn--tone-danger:not(:hover):where(:not(:disabled, [aria-disabled="true"])) {
+  color: var(--color-danger-on-inverse);
 }
 
 /* -------------------------------------------- a ghost button on a hovered row */

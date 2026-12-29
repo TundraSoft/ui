@@ -191,7 +191,7 @@ Classes defined by `components/sheet/sheet.css` and, for the looks it shares wit
 
 `components/sheet/sheet.js` and `shared/js/dialog.js` ship in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-sheet`, `data-sheet-autoopen`, `data-sheet-autoopened`, `data-sheet-close`, `data-sheet-open`.
+Attributes it reads or writes: `data-confirm`, `data-sheet`, `data-sheet-autoopen`, `data-sheet-autoopened`, `data-sheet-close`, `data-sheet-open`, `data-sheet-pick`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

@@ -116,6 +116,9 @@ for (const [fileUrl, { symbols }] of Object.entries(api.nodes)) {
 }
 modules.sort((a, b) => a.group.localeCompare(b.group) || a.id.localeCompare(b.id));
 
+/** The phone tab bar of RailLayout and SidebarLayout. */
+const TAB_BAR_CSS = "layouts/tab-bar.css";
+
 /**
  * Props and functions allowed to have no description, as
  * `"components/x/x.ts XProps.name": "why"`. Only for one whose effect the code
@@ -252,11 +255,21 @@ for (const m of modules) {
   }
   if (m.css) {
     const own = await cssHooks(m.css);
-    const shared = m.group === "components" ? (await sharedHooks(m.id)).filter((h) => !own.includes(h)) : [];
+    // The tab bar two layouts draw has its own stylesheet; a class named for one of them is that one's.
+    const bar = {
+      rail: "layout__tabbar-(alert|badge|end|icon|slots)|layout__rail|layout--rail",
+      sidebar: "layout__tabbar|layout--tabbar",
+    }[m.id];
+    const tabBar = m.group === "layouts" && bar
+      ? (await cssHooks(TAB_BAR_CSS)).filter((h) => new RegExp(`^(${bar})`).test(h) && !own.includes(h))
+      : [];
+    const shared = m.group === "components" ? (await sharedHooks(m.id)).filter((h) => !own.includes(h)) : tabBar;
     const hooks = [...own, ...shared].sort();
     if (hooks.length) {
       const where = shared.length
-        ? `\`${m.css}\` and, for the looks it shares with other components, \`${SHARED_CSS}\``
+        ? m.group === "components"
+          ? `\`${m.css}\` and, for the looks it shares with other components, \`${SHARED_CSS}\``
+          : `\`${m.css}\` and, for the phone tab bar, \`${TAB_BAR_CSS}\``
         : `\`${m.css}\``;
       L.push(
         "## CSS hooks",

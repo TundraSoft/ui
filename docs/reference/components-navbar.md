@@ -94,6 +94,14 @@ What happens to top-level links that do not fit the bar from 768px: `more` folds
 type NavbarOverflow = "more"
 ```
 
+### `NavbarGround`
+
+The bar's ground, in the words of `Section({ ground })`: the page's surface, or the inverse one.
+
+```ts
+type NavbarGround = Extract<SectionGround, "default" | "inverse">
+```
+
 ### `NavbarProps`
 
 | Prop | Type | Required | Default | Description |
@@ -109,6 +117,7 @@ type NavbarOverflow = "more"
 | `indicator` | `boolean` |  |  | From 768px a bar under the current top-level link that glides to the link the pointer is over and back (keyboard focus moves it at once). |
 | `overflow` | `NavbarOverflow` |  |  | `more`: from 768px, top-level links that do not fit fold into a trailing "More" panel (`labels.more`), last first, and come back as room returns (navbar.js measures). Without the script nothing folds. |
 | `toggle` | `NavbarTogglePosition \| false` |  | `"start"` | The phone-menu toggle (below 768px). `"end"` moves it to the bar's trailing edge, after the actions; it stays first in the Tab order, right before the menu it opens. `false` renders no toggle: the links and `menuActions` are then not shown below 768px at all — for a page that offers its navigation elsewhere there (a drawer, a tab bar). |
+| `ground` | `NavbarGround` |  | `"default"` | `inverse` puts the bar on the inverse surface (dark on a light page, light on a dark one): its links, buttons, borders and focus rings follow, and so does the phone menu. What floats from it (a dropdown, a mega panel, More) keeps the page's own palette. In a layout with `headerGround: "inverse"` the bar needs no ground of its own. |
 | `labels` | `Partial<NavbarLabels>` |  |  | Replaces any of the built-in text. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<nav>`; a `class` merges. |
 
@@ -449,7 +458,7 @@ Navbar({
 
 Classes defined by `components/navbar/navbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-closing`, `.js`, `.js-only`, `.layout__header`, `.navbar`, `.navbar--indicator`, `.navbar--no-toggle`, `.navbar--scroll-shadow`, `.navbar--toggle-end`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__link-badge`, `.navbar__link-icon`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__more`, `.navbar__more-group`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`, `.navbar__toggle-icon`
+`.btn--ghost`, `.is-closing`, `.js`, `.js-only`, `.layout--tabbar`, `.layout--tabbar-menu`, `.layout__header`, `.navbar`, `.navbar--indicator`, `.navbar--no-toggle`, `.navbar--scroll-shadow`, `.navbar--toggle-end`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__link-badge`, `.navbar__link-icon`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__more`, `.navbar__more-group`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`, `.navbar__toggle-icon`
 
 ## Behaviour
 

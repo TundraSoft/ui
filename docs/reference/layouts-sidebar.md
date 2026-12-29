@@ -30,6 +30,26 @@ The text `SidebarLayout` prints of its own.
 | --- | --- | --- | --- | --- |
 | `drawerToggle` | `string` | yes | `"Open navigation"` | Accessible name of the button that opens the sidebar drawer. |
 | `drawerClose` | `string` | yes | `"Close navigation"` | That button's name while the drawer is open. |
+| `tabBar` | `string` | yes | `"Main"` | The phone tab bar's accessible name (`tabBar`). |
+| `more` | `string` | yes | `"More"` | The tab bar's "More" tab. |
+| `moreTitle` | `string` | yes | `"More"` | Title of the sheet the "More" tab opens. |
+| `moreClose` | `string` | yes | `"Close"` | Accessible name of that sheet's × button. |
+| `alert` | `string` | yes | `"{name}, needs attention"` | Accessible name of a tab with a dot, and of "More" while such an item is behind it. |
+
+### `SidebarTabBar`
+
+The phone (< 768px) tab bar beside a `SidebarLayout`'s sidebar.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `TabBarItem[]` | yes |  | The tabs, the most used first. List every page: on a phone the bar and its "More" sheet stand in for the sidebar, whose drawer button is not shown there (unless `menuButton`). |
+| `showLabels` | `boolean` |  | `true` | Show each item's `label` under its icon. |
+| `max` | `number` |  | `5` | The most tabs the bar holds, the "More" tab included: what does not fit moves into the "More" sheet. |
+| `more` | `boolean` |  | `true` | Collect the overflow behind a "More" tab that opens a bottom `Sheet` listing it (icon, label and badge). `false` keeps every item on the bar, without the slots below. |
+| `moreId` | `string` |  | `"tab-bar-more"` | Id of the "More" sheet. |
+| `moreStart` | `Html` |  |  | Above the list in the "More" sheet: a workspace switcher. With it or `moreEnd` the bar always has a "More" tab. |
+| `moreEnd` | `Html` |  |  | Under the list in the "More" sheet: plan use, help, sign out. |
+| `menuButton` | `boolean` |  | `false` | Keep the header's drawer button on a phone too, for an app whose bar does not hold every page. |
 
 ### `SidebarLayoutProps`
 
@@ -45,8 +65,10 @@ The text `SidebarLayout` prints of its own.
 | `side` | `"start" \| "end"` |  | `"start"` | Which side of the content the sidebar sits on (`"end"` is the right, or the left in a right-to-left page). Below 992px the drawer slides in from that side. |
 | `width` | `LayoutWidth` |  | `"fluid"` | `boxed` caps the content and the footer at `--layout-max-width` and centres them (see [`LayoutWidth`](layouts-rail.md#layoutwidth)). |
 | `headerWidth` | `LayoutHeaderWidth` |  | `"full"` | `boxed` lines the header's contents up with a boxed content column (see [`LayoutHeaderWidth`](layouts-rail.md#layoutheaderwidth)). |
+| `headerGround` | `LayoutHeaderGround` |  | `"default"` | `inverse` puts the whole header on the inverse surface (see [`LayoutHeaderGround`](layouts-article.md#layoutheaderground)). |
 | `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
 | `drawerToggle` | `boolean` |  |  | Set false if the header already contains its own `SidebarToggle`. |
+| `tabBar` | `SidebarTabBar` |  |  | A tab bar at the foot of the window below 768px, for an app used on a phone. It replaces the drawer button there; from 768 to 991px the drawer works as without it, and from 992px the sidebar is in the page. The bar sits above the home indicator (`viewport-fit=cover` in the viewport meta) and publishes its height as `--layout-tabbar-height`, so a save bar, a toast or a consent banner stays clear of it. Without a script it shows every item and scrolls sideways. |
 | `contentId` | `string` |  | `"main-content"` | The id of the `<main>`, for skip links and swaps. |
 | `labels` | `Partial<SidebarLayoutLabels>` |  |  | Built-in text; see `SidebarLayoutLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -142,8 +164,183 @@ SidebarLayout({
 </div>
 ```
 
+### A tab bar on a phone
+
+Below 768px `tabBar` puts the pages at the foot of the window instead of behind the drawer button, so list every page: what does not fit `max` (5) waits behind More. An item without an `href` is a button that does what its `attrs` say. `moreStart` and `moreEnd` go above and under the list in the More sheet.
+
+```ts
+SidebarLayout({
+  sidebarId: "nav",
+  header: Navbar({ brand: "Acme" }),
+  sidebar: Sidebar({
+    id: "nav",
+    items: [
+      { label: "Home", href: "/", icon: "home", active: true },
+      { label: "Links", href: "/links", icon: "link" },
+      { label: "Alerts", href: "/alerts", icon: "bell", badge: 3, badgeTone: "danger" },
+      { label: "Billing", href: "/billing", icon: "creditCard" },
+      { label: "Settings", href: "/settings", icon: "settings" },
+    ],
+  }),
+  tabBar: {
+    items: [
+      { label: "Home", href: "/", icon: "home", active: true },
+      { label: "Links", href: "/links", icon: "link" },
+      { label: "Search", icon: "search", attrs: { "data-command-open": "#palette" } },
+      { label: "Alerts", href: "/alerts", icon: "bell", badge: 3, badgeTone: "danger" },
+      { label: "Billing", href: "/billing", icon: "creditCard" },
+      { label: "Settings", href: "/settings", icon: "settings" },
+    ],
+    moreEnd: html`
+      <a href="/help">Help</a>
+    `,
+  },
+  content: html`
+    <h1>Home</h1>
+  `,
+})
+```
+
+```html
+<div class="layout layout--sidebar layout--tabbar layout--tabbar-labels layout--tabbar-more" data-layout-drawer="#nav">
+  <header class="layout__header">
+    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation" data-label-open="Open navigation" data-label-close="Close navigation">
+      <span class="navbar__toggle-icon" aria-hidden="true">
+        <svg width="20" height="20" …>…</svg>
+        <svg width="20" height="20" …>…</svg>
+      </span>
+    </button>
+    <nav class="navbar" aria-label="Site">
+      <div class="navbar__brand">Acme</div>
+      <div class="navbar__spacer"></div>
+    </nav>
+  </header>
+  <nav class="layout__tabbar" aria-label="Main">
+    <a class="layout__tabbar-link" href="/" aria-label="Home" title="Home" aria-current="page">
+      <svg width="20" height="20" …>…</svg>
+      <span class="layout__tabbar-label">Home</span>
+    </a>
+    <a class="layout__tabbar-link" href="/links" aria-label="Links" title="Links">
+      <svg width="20" height="20" …>…</svg>
+      <span class="layout__tabbar-label">Links</span>
+    </a>
+    <button type="button" class="layout__tabbar-link" data-command-open="#palette" aria-label="Search" title="Search">
+      <svg width="20" height="20" …>…</svg>
+      <span class="layout__tabbar-label">Search</span>
+    </button>
+    <a class="layout__tabbar-link" href="/alerts" aria-label="Alerts, 3" title="Alerts">
+      <span class="layout__tabbar-icon">
+        <svg width="20" height="20" …>…</svg>
+        <span class="count count--danger count--alert layout__tabbar-badge" aria-hidden="true">3</span>
+      </span>
+      <span class="layout__tabbar-label">Alerts</span>
+    </a>
+    <a class="layout__tabbar-link layout__tabbar-link--overflow" href="/billing" aria-label="Billing" title="Billing">
+      <svg width="20" height="20" …>…</svg>
+      <span class="layout__tabbar-label">Billing</span>
+    </a>
+    <a class="layout__tabbar-link layout__tabbar-link--overflow" href="/settings" aria-label="Settings" title="Settings">
+      <svg width="20" height="20" …>…</svg>
+      <span class="layout__tabbar-label">Settings</span>
+    </a>
+    <button type="button" class="layout__tabbar-link layout__tabbar-more" data-sheet-open="#tab-bar-more" aria-haspopup="dialog" title="More">
+      <svg width="20" height="20" …>…</svg>
+      <span class="layout__tabbar-label">More</span>
+    </button>
+  </nav>
+  <dialog class="sheet sheet--bottom sheet--md layout__tabbar-sheet" id="tab-bar-more" aria-labelledby="tab-bar-more-title" data-sheet="">
+    <div class="sheet__panel">
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <div class="sheet__header">
+        <h2 class="sheet__title" id="tab-bar-more-title">More</h2>
+        <button type="button" class="sheet__close" data-sheet-close aria-label="Close">
+          <svg width="16" height="16" …>…</svg>
+        </button>
+      </div>
+      <div class="sheet__body" data-dropdown-clip>
+        <div class="layout__tabbar-slots">
+          <ul class="layout__tabbar-more-list">
+            <li>
+              <a class="layout__tabbar-more-link" href="/billing" data-sheet-close="">
+                <svg width="20" height="20" …>…</svg>
+                <span>Billing</span>
+              </a>
+            </li>
+            <li>
+              <a class="layout__tabbar-more-link" href="/settings" data-sheet-close="">
+                <svg width="20" height="20" …>…</svg>
+                <span>Settings</span>
+              </a>
+            </li>
+          </ul>
+          <a href="/help">Help</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <div class="layout__body">
+    <aside class="sidebar sidebar--has-close" id="nav" data-label-drawer="Navigation">
+      <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon sidebar__close--flow" data-toggle-close="#nav" aria-label="Close navigation">
+        <svg width="16" height="16" …>…</svg>
+      </button>
+      <nav class="sidebar__nav" aria-label="Main">
+        <ul class="menu__list">
+          <li>
+            <a class="menu__link menu__link--active" href="/" aria-current="page">
+              <span class="menu__icon">
+                <svg width="16" height="16" …>…</svg>
+              </span>
+              <span class="menu__link-label">Home</span>
+            </a>
+          </li>
+          <li>
+            <a class="menu__link" href="/links">
+              <span class="menu__icon">
+                <svg width="16" height="16" …>…</svg>
+              </span>
+              <span class="menu__link-label">Links</span>
+            </a>
+          </li>
+          <li>
+            <a class="menu__link menu__link--alert" href="/alerts">
+              <span class="menu__icon">
+                <svg width="16" height="16" …>…</svg>
+              </span>
+              <span class="menu__link-label">Alerts</span>
+              <span class="menu__badge">
+                <span class="badge badge--danger">3</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="menu__link" href="/billing">
+              <span class="menu__icon">
+                <svg width="16" height="16" …>…</svg>
+              </span>
+              <span class="menu__link-label">Billing</span>
+            </a>
+          </li>
+          <li>
+            <a class="menu__link" href="/settings">
+              <span class="menu__icon">
+                <svg width="16" height="16" …>…</svg>
+              </span>
+              <span class="menu__link-label">Settings</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </aside>
+    <div class="layout__backdrop" data-toggle-close="#nav"></div>
+    <main class="layout__content" id="main-content">
+      <h1>Home</h1>
+    </main>
+  </div>
+</div>
+```
+
 ## CSS hooks
 
-Classes defined by `layouts/sidebar/sidebar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `layouts/sidebar/sidebar.css` and, for the phone tab bar, `layouts/tab-bar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.layout--sidebar`, `.layout--sidebar-end`, `.layout__aside`, `.layout__body`, `.layout__content`, `.sidebar`
+`.layout--sidebar`, `.layout--sidebar-end`, `.layout--tabbar`, `.layout--tabbar-labels`, `.layout--tabbar-more`, `.layout__aside`, `.layout__body`, `.layout__content`, `.layout__tabbar`, `.layout__tabbar-alert`, `.layout__tabbar-badge`, `.layout__tabbar-end`, `.layout__tabbar-icon`, `.layout__tabbar-label`, `.layout__tabbar-link`, `.layout__tabbar-link--overflow`, `.layout__tabbar-more`, `.layout__tabbar-more-link`, `.layout__tabbar-more-list`, `.layout__tabbar-slots`, `.sidebar`

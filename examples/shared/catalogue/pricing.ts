@@ -2,6 +2,7 @@
 import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
 import { type PricingPlan, PricingTable } from "../../../components/pricing/pricing.ts";
+import { effectAttrs } from "../../../components/effects/effects.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
@@ -124,6 +125,13 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             },
             { ...amounts[2], amount: 59.5, amountYearly: 47 },
           ],
+        }),
+      ),
+      caseOf(
+        "plan attrs — effectAttrs({ beam: true }) on the recommended plan: a light runs round its border (#cat-pricing-beam)",
+        PricingTable({
+          id: "cat-pricing-beam",
+          plans: plans.map((p) => p.recommended ? { ...p, attrs: effectAttrs({ beam: true }) } : p),
         }),
       ),
       caseOf("columns 2 · no toggle", PricingTable({ plans: plans.slice(0, 2), columns: "2" })),

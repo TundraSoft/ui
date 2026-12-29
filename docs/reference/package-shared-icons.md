@@ -65,12 +65,16 @@ built `dist/icons.svg` holds the built-in set only.
 ### `Icon`
 
 ```ts
-Icon(name: IconName, opts?: { size?: number; className?: string }): Html
+Icon(name: IconName, opts?: { size?: number; className?: string; tone?: Tone }): Html
 ```
 
 One icon as an inline `<svg>` (`aria-hidden`; name the control it sits
 in). A registered name works too (see [`registerIcons`](#registericons)); an unknown
 one throws, so a typo fails at render, not as an empty square.
+
+`tone` colours it by what it says (a danger warning, a success tick);
+without one it takes the colour of the text around it, which is what an
+icon inside a button or a link wants. `size` is its box in px (20).
 
 ## Types
 

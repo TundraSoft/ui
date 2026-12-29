@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Avatar, type AvatarProps } from "../avatar/avatar.ts";
 import { Button } from "../button/button.ts";
 import { Card } from "../card/card.ts";
@@ -23,6 +23,13 @@ export const LOCK_SCREEN_LABELS: LockScreenLabels = {
   text: "Unlock to carry on. Nothing on the page is lost.",
   signOut: "Sign out",
 };
+
+/**
+ * Why the screen is locked: nobody used the page (`idle`), somebody asked
+ * (`demand`: a `[data-lock-now]` click, `uiLockScreen.lock()`), the server
+ * rendered it locked (`server`), another tab locked it (`tab`, with `sync`).
+ */
+export type LockScreenReason = "idle" | "demand" | "server" | "tab";
 
 /** Who is signed in, shown on the lock screen. */
 export type LockScreenUser = {
@@ -81,6 +88,13 @@ export type LockScreenProps = {
    * keeps every tab's idle clock awake.
    */
   sync?: boolean;
+  /**
+   * The line under the name, by why the screen locked: `{ idle: "Locked
+   * after 15 quiet minutes." }`. It describes the dialog, so a screen
+   * reader hears it as the screen locks. A reason without its own text
+   * shows `labels.text`.
+   */
+  reasonText?: Partial<Record<LockScreenReason, string>>;
   /** Built-in text, any subset replaced (see {@link LockScreenLabels}). */
   labels?: Partial<LockScreenLabels>;
   /** The unlock sequence's words (the pill), see `UnlockLabels`. */
@@ -106,6 +120,7 @@ export function LockScreen(props: LockScreenProps): Html {
   const l = resolveLabels(LOCK_SCREEN_LABELS, props.labels);
   const id = props.id ?? "lock-screen";
   const user = props.user;
+  const why = props.reasonText;
   const attrs = mergeAttrs(props.attrs, {
     id,
     "aria-labelledby": `${id}-title`,
@@ -115,6 +130,13 @@ export function LockScreen(props: LockScreenProps): Html {
     "data-lock-action": props.lockAction,
     "data-lock-sync": props.sync ? "" : undefined,
     "data-lock-open": props.locked ? "" : undefined,
+    ...(why && labelAttrs({
+      text: l.text,
+      reasonIdle: why.idle,
+      reasonDemand: why.demand,
+      reasonServer: why.server,
+      reasonTab: why.tab,
+    })),
     open: props.locked ? "" : undefined,
   });
   const card = Card({
@@ -126,7 +148,7 @@ export function LockScreen(props: LockScreenProps): Html {
         })}<h2 class="lock-screen__title" id="${id}-title">${l.title}</h2><p class="lock-screen__name">${user
           .name}</p>${user.detail
           ? html`<p class="lock-screen__detail">${user.detail}</p>`
-          : ""}<p class="lock-screen__text" id="${id}-text">${l.text}</p></div>
+          : ""}<p class="lock-screen__text" id="${id}-text">${(props.locked && why?.server) || l.text}</p></div>
       <div class="lock-screen__form" id="${id}-form"
         data-lock-slot>${props.locked ? props.content : ""}</div>
       <template data-lock-form>${props.content}</template>

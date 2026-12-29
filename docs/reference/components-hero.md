@@ -75,6 +75,7 @@ The title's heading level. A hero further down a page (a second one) takes 2.
 | `title` | `string \| Html` | yes |  | The headline, a heading of `headingLevel`. |
 | `lead` | `string \| Html` |  |  | The paragraph under the title, as `Section`'s `lead`. |
 | `actions` | `Html` |  |  | Buttons, usually a primary and an outline one. |
+| `note` | `string \| Html` |  |  | A small muted line under the buttons ("Free for 14 days. No card needed."). |
 | `media` | `Html` |  |  | An `<img>`, a `<video>`, an illustration — anything that fills a box. |
 | `mediaFrame` | `boolean` |  | `true` | Draw the media in a frame: rounded, shadowed and clipped. `false` places it as it is — a transparent product render, an illustration, a device mockup that brings its own edge. |
 | `align` | `HeroAlign` |  | `"start"` | Where the text and actions sit; a `split` hero centres them only below 992px. |
@@ -202,4 +203,4 @@ Hero({
 
 Classes defined by `components/hero/hero.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.hero`, `.hero--accent`, `.hero--center`, `.hero--fill`, `.hero--inverse`, `.hero--md`, `.hero--split`, `.hero--sunken`, `.hero__actions`, `.hero__body`, `.hero__eyebrow`, `.hero__footer`, `.hero__inner`, `.hero__lead`, `.hero__media`, `.hero__media--plain`, `.hero__title`
+`.hero`, `.hero--accent`, `.hero--center`, `.hero--fill`, `.hero--inverse`, `.hero--md`, `.hero--split`, `.hero--sunken`, `.hero__actions`, `.hero__body`, `.hero__eyebrow`, `.hero__footer`, `.hero__inner`, `.hero__lead`, `.hero__media`, `.hero__media--plain`, `.hero__note`, `.hero__title`

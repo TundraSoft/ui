@@ -1,9 +1,12 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
-import { Icon } from "../../shared/icons.ts";
+import { cx } from "../../shared/classnames.ts";
+import { Icon, type IconName } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { ControlSize } from "../../shared/vocabulary.ts";
 import type { ButtonSize, ButtonVariant } from "../button/button.ts";
+import { Segmented } from "../segmented/segmented.ts";
 import { tipAttrs } from "../tooltip/tooltip.ts";
 
 /**
@@ -83,4 +86,89 @@ export function ThemeToggle(props: ThemeToggleProps = {}): Html {
       props.size !== undefined && props.size !== "md" && `btn--${props.size}`,
     )}>${face("light", "moon", l.toDark)}${face("dark", "sun", l.toLight)}</button>
   `);
+}
+
+/**
+ * What a person can choose: a palette, or `"system"`, which follows the
+ * device's own setting.
+ */
+export type ThemeChoiceValue = "system" | "light" | "dark";
+
+/** The words a `ThemeChoice` prints of its own. */
+export type ThemeChoiceLabels = {
+  /** The group's accessible name, unless `ariaLabel` or `labelledBy` gives one. @default "Theme" */
+  name: string;
+  /** The option that follows the device's setting. @default "System" */
+  system: string;
+  /** The light palette. @default "Light" */
+  light: string;
+  /** The dark palette. @default "Dark" */
+  dark: string;
+};
+
+/** English defaults of {@link ThemeChoiceLabels}. */
+export const THEME_CHOICE_LABELS: ThemeChoiceLabels = { name: "Theme", system: "System", light: "Light", dark: "Dark" };
+
+export type ThemeChoiceProps = {
+  /** The group's id; the radios are `<id>-0` to `<id>-2`. */
+  id: string;
+  /**
+   * The choice shown before the script runs, when the server knows it. The
+   * script then shows the choice in force, whatever this says.
+   * @default "system"
+   */
+  value?: ThemeChoiceValue;
+  /** Icons in place of the words (a monitor, a sun, a moon); the words become the radios' names. */
+  iconOnly?: boolean;
+  /** The control's height, as `Segmented`'s `size`. @default "md" */
+  size?: ControlSize;
+  /** Fills the container's width, the options sharing it equally. */
+  block?: boolean;
+  /** How a change plays (see {@link ThemeTransition}), as `ThemeToggle`'s `transition`. */
+  transition?: ThemeTransition;
+  /** The group's accessible name; wins over `labelledBy` and `labels.name`. */
+  ariaLabel?: string;
+  /** Id of the visible label that names the group (a `FormField` passes it). */
+  labelledBy?: string;
+  /** Id of the text that describes the group (a `FormField`'s help) → `aria-describedby`. */
+  describedBy?: string;
+  /** Built-in text, any subset replaced (see {@link ThemeChoiceLabels}). */
+  labels?: Partial<ThemeChoiceLabels>;
+  /** Extra attributes on the root; a `class` merges. */
+  attrs?: Attrs;
+};
+
+/**
+ * System, Light, Dark: a `Segmented` whose radios carry `data-theme-set`,
+ * for a settings page or a menu's foot. `ThemeToggle` is the one-button
+ * switch; use this one where people may hand the choice back to their
+ * device.
+ *
+ * It applies at once and is kept in the browser, so it is not a form field:
+ * inside a `<form>` its radios belong to no form and are neither posted nor
+ * counted as an unsaved change. An app that keeps the choice with the
+ * account saves `detail.choice` of `theme:change`. Hidden without the
+ * script (`js-only`), since nothing could switch the palette.
+ */
+export function ThemeChoice(props: ThemeChoiceProps): Html {
+  const l = resolveLabels(THEME_CHOICE_LABELS, props.labels);
+  const option = (value: ThemeChoiceValue, icon: IconName) =>
+    props.iconOnly ? { value, icon, ariaLabel: l[value] } : { value, label: l[value] };
+  return Segmented({
+    id: props.id,
+    name: props.id,
+    value: props.value ?? "system",
+    size: props.size,
+    block: props.block,
+    ariaLabel: props.ariaLabel ?? (props.labelledBy ? undefined : l.name),
+    labelledBy: props.labelledBy,
+    describedBy: props.describedBy,
+    options: [option("system", "monitor"), option("light", "sun"), option("dark", "moon")],
+    // `form` names no form on purpose: a control without one is never posted.
+    inputAttrs: { "data-theme-set": "", form: `${props.id}-scope` },
+    attrs: mergeAttrs(props.attrs, {
+      class: cx("js-only", props.attrs?.class),
+      "data-theme-transition": props.transition,
+    }),
+  });
 }

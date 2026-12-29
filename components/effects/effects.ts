@@ -57,6 +57,18 @@ export type EffectOptions = {
    */
   morph?: string;
   /**
+   * The row of a list that grows into the page it opens, and back into its
+   * row on Back: two real pages, not a swap. Mark the parts of the record's
+   * page: `"record"` on its card, `"title"` on its heading, `"status"` on
+   * its status (each once per page). In the list, `DataTable({ rowGrow })`
+   * marks the row and its link; a status there carries `"status"` too, in
+   * every row. Both pages opt in with one line in the app's own stylesheet,
+   * `@view-transition { navigation: auto; types: ui-grow; }`; without it,
+   * in a browser that cannot do it, and under reduced motion the link just
+   * opens the page.
+   */
+  grow?: GrowPart;
+  /**
    * A soft band of light crosses the text, then pauses: "working", without
    * a spinner and without hiding the words. `"busy"` shimmers only while
    * the element, or a region around it, has `aria-busy="true"` — the
@@ -107,6 +119,9 @@ export type EffectOptions = {
   fold?: boolean | string;
 };
 
+/** Which part of a record's page `grow` marks. */
+export type GrowPart = "record" | "title" | "status";
+
 /** How long the border beam takes to go once round: 3 s, 6 s or 10 s. */
 export type BeamSpeed = "fast" | "calm" | "slow";
 
@@ -127,6 +142,7 @@ export function effectAttrs(options: EffectOptions): Attrs {
     "data-burst": options.burst ? (options.burst === "click" ? "click" : "swap") : undefined,
     "data-focus-glide": options.focusGlide ? "" : undefined,
     "data-morph": options.morph || undefined,
+    "data-grow": options.grow,
     "data-shimmer": options.shimmer ? (options.shimmer === "busy" ? "busy" : "") : undefined,
     "data-beam": options.beam
       ? (typeof options.beam === "object" && options.beam.speed && options.beam.speed !== "calm"

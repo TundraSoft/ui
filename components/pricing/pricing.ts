@@ -160,6 +160,11 @@ export type PricingPlan = {
   recommended?: boolean;
   /** A label on the card's top edge — "Most popular". @default labels.recommended on a `recommended` plan */
   badge?: string;
+  /**
+   * Extra attributes on this plan's card, such as `effectAttrs({ beam: true })`
+   * or an `id`; a `class` merges, and the plan's own attributes win.
+   */
+  attrs?: Attrs;
 } & ({ price: string | Html } | { amount: number });
 
 export type PricingToggle = {
@@ -356,6 +361,7 @@ function plan(p: PricingPlan, ctx: PlanContext): Html {
   const raised = p.recommended;
   const badgeText = p.badge ?? (p.recommended ? l.recommended : undefined);
   const badge = badgeText && html`<span class="pricing__badge">${badgeText}</span>`;
+  const className = cx("pricing__plan", raised && "pricing__plan--recommended");
   const head = html`<div class="pricing__head">${planName(ctx.level, p.name)}${
     p.description &&
     html`<p class="pricing__description">${p.description}</p>`
@@ -391,14 +397,16 @@ function plan(p: PricingPlan, ctx: PlanContext): Html {
       `
       : "";
     return html`
-      <div${renderAttrs({
-        class: cx("pricing__plan", raised && "pricing__plan--recommended"),
-        "data-pricing-plan": "",
-        // Under effectAttrs({ spotlight }) only the plans glow, not the toggle beside them.
-        "data-spotlight-item": "",
-        "data-amount-monthly": String(p.amount),
-        "data-amount-yearly": p.amountYearly === undefined ? undefined : String(p.amountYearly),
-      })}>${badge}${head}<div class="pricing__amount"><span
+      <div${classAttrs(
+        className,
+        mergeAttrs(p.attrs, {
+          "data-pricing-plan": "",
+          // Under effectAttrs({ spotlight }) only the plans glow, not the toggle beside them.
+          "data-spotlight-item": "",
+          "data-amount-monthly": String(p.amount),
+          "data-amount-yearly": p.amountYearly === undefined ? undefined : String(p.amountYearly),
+        }),
+      )}>${badge}${head}<div class="pricing__amount"><span
           class="pricing__price pricing__price--live" data-pricing-price>${RollingNumber({
             value: current,
             format,
@@ -417,10 +425,11 @@ function plan(p: PricingPlan, ctx: PlanContext): Html {
         data-period="yearly">${p.priceYearly}</span>
     `
     : html`<span class="pricing__price">${p.price}</span>`;
+  const { class: extra, "data-spotlight-item": _own, ...rest } = p.attrs ?? {};
   return html`
     <div
-      class="${cx("pricing__plan", raised && "pricing__plan--recommended")}"
-      data-spotlight-item>${badge}${head}<div class="pricing__amount">${prices}${p.period &&
+      class="${cx(className, extra)}"
+      data-spotlight-item${renderAttrs(rest)}>${badge}${head}<div class="pricing__amount">${prices}${p.period &&
         html`<span class="pricing__period">${p.period}</span>`}</div>${features}<div class="pricing__action">${p
         .action}</div></div>
   `;

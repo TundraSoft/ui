@@ -13,6 +13,9 @@
  *   remembered and returns on unlock) and replays the arrival; focus goes
  *   to the form's first field. With `data-lock-action` the server is told
  *   (POST, empty body, the CSRF header from `<body data-*>`).
+ * - The line under the name says why: `data-label-reason-<reason>`
+ *   (LockScreen({ reasonText })), else `data-label-text`. It is set before
+ *   the dialog opens, so a screen reader hears it with the dialog.
  * - Escape, a close request and the backdrop never close it; if the
  *   browser closes it anyway (a second close request), it reopens.
  * - The UnlockSequence's `unlock:open` with no `next` unlocks: the dialog
@@ -59,6 +62,9 @@
       slot.replaceChildren(form.content.cloneNode(true));
       globalThis.uiInit.scan(slot);
     }
+    const words = dialog.getAttribute(`data-label-reason-${reason}`) ?? dialog.getAttribute("data-label-text");
+    const line = dialog.querySelector(".lock-screen__text");
+    if (words !== null && line) line.textContent = words;
     const frame = frameOf(dialog);
     globalThis.uiUnlock?.reset(frame);
     // Rendered open (no JS fallback) is not modal: reopen it as a modal.

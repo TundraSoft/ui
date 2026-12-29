@@ -11,6 +11,9 @@
  *   `actionsDisplay: "strip"`, the folded icon strip's ⋮ with "icons" and
  *   `actionsCollapse`) — the same items, so there is one set to keep
  *   right. Text fields keep the browser's own menu.
+ * - With `actionsDisplay: "icons"` on a page with an ActionSheet, the ⋮ of a
+ *   tile or a phone card opens that sheet with the menu's items, as the same
+ *   strip does in a DataTable. A right-click still opens the menu itself.
  */
 (() => {
   document.addEventListener("click", (event) => {
@@ -30,6 +33,7 @@
     return root?.hasAttribute("data-explorer-context") ? row : null;
   }
 
+  let asMenu = false; // a right-click or a menu key asked for the menu itself
   function openMenu(row) {
     // With actionsDisplay "strip" a row holds a strip kebab and a menu
     // kebab, one of them hidden by the view or the width: take the shown one.
@@ -39,12 +43,33 @@
     const trigger = [...row.querySelectorAll("[data-row-actions], [data-action-strip-more]")]
       .find((el) => el.getClientRects().length > 0);
     if (!trigger) return false;
-    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
-    else if (trigger.hasAttribute("data-action-strip-more")) {
+    if (trigger.getAttribute("aria-expanded") !== "true") {
+      asMenu = true;
+      trigger.click();
+      asMenu = false;
+    } else if (trigger.hasAttribute("data-action-strip-more")) {
       (trigger.closest(".action-strip")?.querySelector("[data-action-strip-item]") ?? trigger).focus();
     } else trigger.focus();
     return true;
   }
+
+  // Captured, so the menu's own handler never sees a press the sheet took.
+  document.addEventListener("click", (event) => {
+    const more = event.target.closest?.(".explorer--icons .explorer__menu [data-row-actions]");
+    if (!more || asMenu || more.getAttribute("aria-expanded") === "true") return;
+    const menu = globalThis.uiFind(more.getAttribute("data-row-actions"));
+    if (!menu) return;
+    // The menu draws no icons: each is the one its action has elsewhere in the row.
+    const drawn = [...more.closest("tr").querySelectorAll(".explorer__quick :is(a, button), [data-action-strip-item]")];
+    const wordOf = (el) => (el.querySelector(".sr-only") ?? el).textContent.trim() || el.getAttribute("aria-label");
+    const shown = globalThis.uiActionSheet.open("", {
+      name: menu.getAttribute("aria-label"),
+      items: [...menu.querySelectorAll(".data-table__row-menu-item")],
+      more,
+      iconOf: (item) => drawn.find((el) => wordOf(el) === item.textContent.trim())?.querySelector("svg"),
+    });
+    if (shown) event.stopPropagation();
+  }, true);
 
   document.addEventListener("contextmenu", (event) => {
     if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;

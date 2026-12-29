@@ -1,15 +1,20 @@
 /*
- * Show a part of a form only while another control holds a value: the
+ * Show a part of a form only while another control holds a value (or does not): the
  * card fields while "Card" is the payment method, an "Other" text box
  * while "Other" is picked, the schedule fields while a switch is on.
  *
  *   <div data-show-when="[name=pay]" data-show-value="card">…</div>
  *   <div data-show-when="#remind">…</div>
+ *   <div data-show-unless="#same-address">…</div>
  *
  * `data-show-when` is a selector for the control(s) the panel follows,
  * looked up in the panel's form first, then in the document: an id, or a
  * radio group's `[name=…]`. `data-show-value` lists the values (separated
- * by spaces) that show the panel. What counts as the control's value:
+ * by spaces) that show the panel. `data-show-unless` is the mirror: the
+ * panel shows while that control holds none of the values, or, without
+ * `data-show-value`, holds nothing (a box that is not ticked). With both
+ * attributes the panel shows while both agree; `data-show-value` then
+ * belongs to `data-show-when`. What counts as the control's value:
  *
  * - radios: the checked one's value;
  * - checkboxes and switches: the value of each one that is checked;
@@ -17,9 +22,9 @@
  *   its value, or every selected value of a multiple select;
  * - any other field: its text.
  *
- * Without `data-show-value` the panel shows while the control holds
- * anything at all: a checked box or switch, a checked radio, a non-empty
- * select or field.
+ * Without `data-show-value` a `data-show-when` panel shows while the
+ * control holds anything at all: a checked box or switch, a checked radio,
+ * a non-empty select or field.
  *
  * A panel that does not apply is `hidden`, and every control inside it is
  * disabled for as long as it is (`data-show-disabled` marks the ones this
@@ -31,13 +36,15 @@
  * every panel shows.
  */
 (() => {
-  const PANEL = "[data-show-when]";
+  const WHEN = "data-show-when";
+  const UNLESS = "data-show-unless";
+  const PANEL = `:is([${WHEN}], [${UNLESS}])`;
   const CONTROL = "input, select, textarea, button";
   const MARK = "data-show-disabled";
 
-  /** The controls a panel follows: in its own form first, else anywhere. */
-  function controlsOf(panel) {
-    const selector = panel.getAttribute("data-show-when");
+  /** The controls one of a panel's attributes names: in its own form first, else anywhere. */
+  function controlsOf(panel, attribute) {
+    const selector = panel.getAttribute(attribute);
     if (!selector) return [];
     try {
       const form = panel.closest("form");
@@ -63,9 +70,14 @@
   }
 
   function applies(panel) {
-    const held = valuesOf(controlsOf(panel));
     const wanted = (panel.getAttribute("data-show-value") ?? "").split(/\s+/).filter(Boolean);
-    return wanted.length ? held.some((v) => wanted.includes(v)) : held.length > 0;
+    const holds = (attribute, values) => {
+      const held = valuesOf(controlsOf(panel, attribute));
+      return values.length ? held.some((v) => values.includes(v)) : held.length > 0;
+    };
+    const when = panel.hasAttribute(WHEN);
+    return (!when || holds(WHEN, wanted)) &&
+      (!panel.hasAttribute(UNLESS) || !holds(UNLESS, when ? [] : wanted));
   }
 
   /** Disable what a shut panel holds; give back what this script took. */
@@ -94,7 +106,7 @@
     }
   }
 
-  const follows = (panel, target) => controlsOf(panel).includes(target);
+  const follows = (panel, target) => [WHEN, UNLESS].some((name) => controlsOf(panel, name).includes(target));
   for (const type of ["input", "change"]) {
     document.addEventListener(type, (event) => {
       const target = event.target;

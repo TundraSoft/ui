@@ -1015,6 +1015,26 @@ for (
   await page.waitForFunction(() => document.documentElement.dataset.consentSample === "1", { timeout: 5000 })
     .catch(() => fail("consent: Accept did not run the app's /consent-sample.js"));
   await page.evaluate(() => localStorage.removeItem("cat-consent"));
+
+  // Two purposes: refusing one expires its cookies and leaves the other's,
+  // whose script the app serves and runs.
+  await page.evaluate(() => {
+    for (const c of ["_ga=1", "cat_seen=4", "_gcl_au=6"]) document.cookie = `${c}; path=/`;
+    const sample = document.querySelector<HTMLTemplateElement>("#cat-consent-purposes-template")!;
+    document.body.append(sample.content.cloneNode(true));
+  });
+  await page.waitForSelector("#cat-consent-purposes:not([hidden])");
+  await page.$eval("#cat-consent-purposes [data-consent-choose]", (el) => (el as HTMLElement).click());
+  await page.$eval("#cat-consent-purposes-analytics", (el) => (el as HTMLElement).click());
+  await page.$eval("#cat-consent-purposes [data-consent-save]", (el) => (el as HTMLElement).click());
+  const apart = await page.evaluate(() =>
+    document.cookie.split("; ").filter((c) => !c.startsWith("csrf=")).sort().join(" ")
+  );
+  ok(apart === "_ga=1 cat_seen=4 keep=5", `consent: refusing ads alone left these cookies: ${apart}`);
+  await page.waitForFunction(() => document.documentElement.dataset.consentSample === "2", { timeout: 5000 })
+    .catch(() => fail("consent: a yes to analytics alone did not run its script once"));
+  const ran = await page.$$eval('script[src*="consent-sample.js?"]', (all) => all.map((s) => s.getAttribute("src")));
+  ok(ran.join() === "/consent-sample.js?analytics", `consent: scripts run after a yes to analytics alone: ${ran}`);
   await page.close();
 }
 
@@ -1998,6 +2018,117 @@ for (
     }
   }
   ok(posted >= 12, `csrf: only ${posted} posting routes were found on the app's pages`);
+}
+
+/* ------------------- a row that grows into the page it opens, and back */
+{
+  type Seen = { on: boolean; parts: string[]; from: number[]; to: number[] };
+  const watch = () => {
+    addEventListener("pagereveal", async (event) => {
+      const g = globalThis as unknown as { __grow: Seen | false };
+      const transition = (event as Event & { viewTransition: ViewTransition | null }).viewTransition;
+      g.__grow = false;
+      if (!transition) return;
+      await transition.ready.catch(() => {});
+      const all = document.getAnimations();
+      const part = (a: Animation) => (a.effect as KeyframeEffect).pseudoElement ?? "";
+      const box = all.find((a) => part(a) === "::view-transition-group(ui-grow-record)");
+      const size = () => {
+        const s = getComputedStyle(document.documentElement, "::view-transition-group(ui-grow-record)");
+        return [parseFloat(s.width), parseFloat(s.height)];
+      };
+      const seen: Seen = { on: true, parts: [...new Set(all.map(part))], from: [], to: [] };
+      if (box) {
+        box.currentTime = 0;
+        seen.from = size();
+        box.currentTime = Number(box.effect!.getComputedTiming().endTime) - 0.01;
+        seen.to = size();
+      }
+      g.__grow = seen;
+    });
+  };
+  const grown = async (page: Page, go: () => Promise<unknown>): Promise<Seen | false> => {
+    await Promise.all([page.waitForNavigation(), go()]);
+    await page.waitForFunction(() => (globalThis as unknown as { __grow?: unknown }).__grow !== undefined);
+    return await page.evaluate(() => (globalThis as unknown as { __grow: Seen | false }).__grow);
+  };
+  const heightOf = (page: Page, sel: string) => page.$eval(sel, (el) => el.getBoundingClientRect().height);
+  const near = (a: number, b: number) => Math.abs(a - b) < 2;
+  const names = ["record", "title", "status"].map((n) => `::view-transition-group(ui-grow-${n})`);
+  const row = 'tr[data-row-key="INV-2046"]';
+  for (const width of [1280, 375]) {
+    const page = await browser.newPage();
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+    await page.setViewport({ width, height: 900 });
+    page.on("pageerror", (e) => fail(`/records: pageerror ${e}`));
+    await page.evaluateOnNewDocument(watch);
+    await page.goto(`${base}/records`, { waitUntil: "networkidle0" });
+    const small = await heightOf(page, row);
+    const into = await grown(page, () => page.click(`${row} [data-row-link]`));
+    await pause(500);
+    const large = await heightOf(page, "#record");
+    ok(
+      page.url().endsWith("/records/open?id=INV-2046") && into && names.every((n) => into.parts.includes(n)) &&
+        near(into.from[1], small) && near(into.to[1], large),
+      `grow at ${width}: the row (${small}) did not become the card (${large}) (${JSON.stringify(into)})`,
+    );
+    const back = await grown(page, () => page.goBack());
+    ok(
+      page.url().endsWith("/records") && back && names.every((n) => back.parts.includes(n)) &&
+        near(back.from[1], large) && near(back.to[1], small),
+      `grow at ${width}: Back did not put the card into its row (${JSON.stringify(back)})`,
+    );
+    // A record's page with such a list of its own: its row grows, not its card too.
+    await pause(500);
+    await grown(page, () => page.click(`${row} [data-row-link]`));
+    await pause(500);
+    await page.evaluate(() => {
+      const list = document.createElement("div");
+      list.setAttribute("data-row-grow", "");
+      list.innerHTML = '<table class="data-table__table"><tbody><tr class="data-table__row data-table__row--link">' +
+        '<td><a data-row-link href="/records/open?id=INV-2045">INV-2045</a></td></tr></tbody></table>';
+      document.getElementById("record")!.append(list);
+    });
+    const related = await grown(page, () => page.click("#record [data-row-link]"));
+    ok(
+      related && related.parts.includes(names[0]) && near(related.to[1], await heightOf(page, "#record")),
+      `grow at ${width}: a related record's row did not grow into its page (${JSON.stringify(related)})`,
+    );
+    await pause(500);
+    await page.goto(`${base}/records`, { waitUntil: "networkidle0" });
+    // Any other way out of the list grows no row.
+    await pause(500);
+    const other = await grown(page, () => page.evaluate((to) => location.assign(to), "/records/open?id=INV-0"));
+    ok(!other || !(near(other.from[1] ?? 0, small)), `grow at ${width}: a page no row links to grew out of one`);
+    await page.close();
+  }
+
+  // Reduced motion: no part of the page moves.
+  const still = await browser.newPage();
+  await still.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await still.evaluateOnNewDocument(watch);
+  await still.goto(`${base}/records`, { waitUntil: "networkidle0" });
+  const calm = await grown(still, () => still.click(`${row} [data-row-link]`));
+  ok(!calm || !calm.parts.some((p) => p.includes("ui-grow")), `grow: the row moved under reduced motion`);
+  await still.close();
+
+  // A browser without it: the line is not understood, the link opens the page.
+  const plain = await browser.newPage();
+  const wrong: string[] = [];
+  plain.on("pageerror", (e) => wrong.push(String(e)));
+  await plain.setRequestInterception(true);
+  plain.on(
+    "request",
+    (r) => r.url().endsWith("/grow.css") ? r.respond({ status: 200, contentType: "text/css", body: "" }) : r.continue(),
+  );
+  await plain.evaluateOnNewDocument(watch);
+  await plain.goto(`${base}/records`, { waitUntil: "networkidle0" });
+  const none = await grown(plain, () => plain.click(`${row} [data-row-link]`));
+  ok(
+    none === false && await plain.$eval("h1", (el) => el.textContent) === "INV-2046" && !wrong.length,
+    `grow: without page transitions the link did not just open its page (${JSON.stringify(none)}, ${wrong})`,
+  );
+  await plain.close();
 }
 
 /* ---------------- the guide's Notices example: a notice across a redirect */

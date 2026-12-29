@@ -1,6 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { choiceMinAttrs } from "../../shared/choice-min.ts";
 import { cx } from "../../shared/classnames.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { nameAttrs } from "../form-field/form-field.ts";
 import type { InputSize } from "../input/input.ts";
 
@@ -151,6 +153,17 @@ export function Radio(props: Omit<ChoiceProps, "type" | "indeterminate" | "selec
   return Choice({ ...props, type: "radio" });
 }
 
+/** The words a group of checkboxes has of its own: a `ChoiceGroup`'s, and a `ChoiceCardGroup`'s. */
+export type ChoiceGroupLabels = {
+  /** Reported while fewer than `min` boxes are ticked, unless `minMessage` words it; `{n}` is the number. @default "Pick at least {n}." */
+  min: string;
+  /** The same when `min` is 1. @default "Pick at least one." */
+  minOne: string;
+};
+
+/** English defaults of {@link ChoiceGroupLabels}. */
+export const CHOICE_GROUP_LABELS: ChoiceGroupLabels = { min: "Pick at least {n}.", minOne: "Pick at least one." };
+
 export type ChoiceGroupProps = {
   /** The group's id; a visible `label` is `<id>-label`. */
   id?: string;
@@ -164,6 +177,18 @@ export type ChoiceGroupProps = {
   items: Html[];
   /** Side by side, wrapping, instead of stacked. */
   inline?: boolean;
+  /**
+   * Checkboxes: at least this many must be ticked. The browser refuses the
+   * submit, and in a `Form({ validate })` the message stands once, under
+   * the group, until enough are ticked. A disabled box does not count, and
+   * when fewer than `min` can be ticked all of those are asked for. HTML has
+   * no such rule, so it needs the script: the server checks it too.
+   */
+  min?: number;
+  /** Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. */
+  minMessage?: string;
+  /** Built-in text, any subset replaced (see {@link ChoiceGroupLabels}). */
+  labels?: Partial<ChoiceGroupLabels>;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
@@ -186,9 +211,15 @@ export function ChoiceGroup(props: ChoiceGroupProps): Html {
       (labelId || props.labelledBy || typeof props.label !== "string" ? undefined : props.label),
     labelledBy: labelId ?? props.labelledBy,
   }, props.attrs);
+  const l = resolveLabels(CHOICE_GROUP_LABELS, props.labels);
   const root = classAttrs(
     "choice-group",
-    mergeAttrs(props.attrs, { id: props.id, role: Object.keys(name).length ? "group" : undefined, ...name }),
+    mergeAttrs(props.attrs, {
+      id: props.id,
+      role: Object.keys(name).length ? "group" : undefined,
+      ...name,
+      ...choiceMinAttrs(props.min, props.minMessage ?? (props.min === 1 ? l.minOne : l.min)),
+    }),
     props.inline && "choice-group--inline",
   );
   return html`

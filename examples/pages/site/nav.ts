@@ -329,7 +329,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   "theme-toggle": {
     label: "Theme toggle",
     icon: "moon",
-    blurb: "The dark-mode switch: a moon or a sun, kept in step with the page's mode.",
+    blurb: "The dark-mode switch: a moon or a sun, or System, Light and Dark.",
   },
   "back-to-top": {
     label: "Back to top",

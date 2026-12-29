@@ -45,7 +45,7 @@ const PLACEHOLDERS: Readonly<Record<string, string>> = Object.fromEntries(
     'import("@tundralibs/rapid").HTTPContext': "ctx",
     'import("@tundralibs/rapid/ui").RapidView': "view",
     'import("@tundralibs/rapid/ui").Html':
-      "aside brand content darkToggle exportButton featured footer form launcherItems nav newButton " +
+      "aside billingAddress brand content darkToggle exportButton featured footer form launcherItems nav newButton " +
       "newFolderLink passwordField planCards presetStrip requestId reminderFields searchInput signupFields socialButtons " +
       "statusLinks statusSelect step1 step2 unlockForm userMenu bulkButtons cardFields fileField chartFromElsewhere markAllForm",
     "any[]":

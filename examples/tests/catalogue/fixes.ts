@@ -3,11 +3,11 @@
  * Defects a downstream app measured on a release, each on the smallest page that shows it. The demo cases do not:
  * a drawer without a brand, a long address in a card, a panel opened inside the drawer.
  */
-import { type Html, html, render } from "@tundralibs/rapid/ui";
+import { type Html, html } from "@tundralibs/rapid/ui";
 import type { Page } from "puppeteer-core";
 import { Banner } from "../../../components/banner/banner.ts";
 import { Button } from "../../../components/button/button.ts";
-import { Chart, ChartScript } from "../../../components/chart/chart.ts";
+import { Chart } from "../../../components/chart/chart.ts";
 import { ChatMessage } from "../../../components/chat/chat.ts";
 import { Checkbox } from "../../../components/choice/choice.ts";
 import { DataTable, RowActions } from "../../../components/data-table/data-table.ts";
@@ -24,33 +24,7 @@ import { Stat } from "../../../components/stat/stat.ts";
 import { ThemeToggle } from "../../../components/theme-toggle/theme-toggle.ts";
 import { AuthLayout } from "../../../layouts/auth/auth.ts";
 import { SidebarLayout } from "../../../layouts/sidebar/sidebar.ts";
-import { browser, check, fail, pause, root } from "./harness.ts";
-
-type At = { width?: number; height?: number; touch?: boolean; engine?: boolean };
-
-/** A page of its own holding only `body`, with the built bundle. */
-async function bare(body: Html, at: At = {}): Promise<Page> {
-  const p = await browser.newPage();
-  await p.emulateMediaFeatures([
-    { name: "prefers-color-scheme", value: "light" },
-    { name: "prefers-reduced-motion", value: "no-preference" },
-  ]);
-  const { width = 1280, height = 800, touch = false } = at;
-  await p.setViewport({ width, height, hasTouch: touch, isMobile: touch });
-  p.on("pageerror", (e) => fail(`confirmed fixes: pageerror: ${e}`));
-  // A page of the demo gives the document its file:// address; its own content goes.
-  await p.goto(`file://${root}/components/separator.html`, { waitUntil: "domcontentloaded" });
-  await p.setContent(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="../../dist/ui.css">${at.engine ? render(ChartScript()) : ""}
-    <script defer src="../../dist/ui.js"></script></head><body>${render(body)}</body></html>`,
-    { waitUntil: "load" },
-  );
-  await p.waitForFunction(() => document.documentElement.classList.contains("js"));
-  await pause(100);
-  return p;
-}
+import { bare, check, pause } from "./harness.ts";
 
 const links = [{ label: "One", href: "#one" }, { label: "Two", href: "#two" }];
 const drawer = (sidebar: Html) =>

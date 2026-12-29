@@ -90,6 +90,12 @@ described above.
   error message or a danger button keeps 4.5:1 there. The defaults are light tones (the band is dark in light mode) and
   dark tones in the two dark blocks. A theme whose inverse ground is not near-black (light mode) or near-white (dark
   mode) sets its own and checks them against that ground.
+- The attribute works on any element that paints `var(--color-surface)`; around it, `:root` holds the page's values, so
+  a Navbar, a layout header or a Sidebar (`attrs: { "data-ground": "inverse" }`) needs no band. What floats over the
+  page from inside it (a dropdown, popover, picker or list panel, a context menu, a rail's flyout, a modal, a sheet, a
+  toast) is a surface of its own and keeps the page's palette (`--page-<token>`, read-only copies on `:root`); what
+  stays in flow, an inline date picker or a phone menu, belongs to the band. A theme overrides its tokens on `:root` as
+  ever and both follow; tokens overridden on a region further down do not reach a panel in an inverse band inside it.
 - Media: `--color-media-scrim`, `--color-on-media` (text over images; fixed in both modes).
 - `--shadow-color` — an RGB triplet feeding the shadows.
 
@@ -237,9 +243,9 @@ follow these rules, and `examples/tests/test-templates.ts` holds them.
 ### Script globals
 
 A component script that offers functions puts them on one global, `ui` plus the component's name: `uiStatusIsland.show`,
-`uiLiquidGauge.set`, `uiNotificationBell.set`, `uiStreamingText.append`, `uiStatusMark.draw`, or the name of the
-template it serves, `uiConfirmModal.ask`. A shared helper is `ui` plus its file's name in `shared/js/` (`uiLive`,
-`uiMotion`).
+`uiLiquidGauge.set`, `uiConsent.get`, `uiNotificationBell.set`, `uiStreamingText.append`, `uiStatusMark.draw`, or the
+name of the template it serves, `uiConfirmModal.ask`. A shared helper is `ui` plus its file's name in `shared/js/`
+(`uiLive`, `uiMotion`).
 
 ---
 
@@ -250,9 +256,10 @@ Anything the base does not cover you build yourself, three rules apart:
 1. Markup and CSS are yours; the class vocabulary is yours (prefix it — `.acme-masthead`). Keep it unlayered and it
    overrides nothing by accident and everything on purpose.
 2. Reuse the shared behaviours instead of re-solving them: `[data-toggle="#id"]` / `[data-toggle-class]` for show/hide,
-   `[data-dismiss]` for close buttons, `[data-theme-toggle]`, the filter scope (`[data-filter-scope]`,
-   `[data-table-search]`, `[data-table-filter]`, `[data-filter-item]`, `[data-filter-group]`), `[data-view-target]`,
-   `[data-show-when]` for parts of a form shown by another control's value, `[data-print-page]` for a print button.
+   `[data-dismiss]` for close buttons, `[data-theme-toggle]` / `[data-theme-set]`, the filter scope
+   (`[data-filter-scope]`, `[data-table-search]`, `[data-table-filter]`, `[data-filter-item]`, `[data-filter-group]`),
+   `[data-view-target]`, `[data-show-when]` / `[data-show-unless]` for parts of a form shown by another control's value,
+   `[data-print-page]` for a print button.
 3. For rAPId, write templates the same way the base does — `html` / `template()` from `@tundralibs/rapid/ui`, `raw()`
    never on caller data — and compose base components inside them. Every base component is a plain exported function you
    can wrap.
@@ -282,6 +289,22 @@ keeps `data-theme-current="dark|light"` on every `[data-theme-toggle]` (on load,
 script writes `data-theme`, and when the system setting changes) and `aria-pressed` on a plain button, and a child
 marked `data-theme-when="light"` or `"dark"` shows only in that mode. A toggle whose words change says
 `data-theme-toggle="next"`.
+
+**A choice of three.** `data-theme-set="system|light|dark"` picks a mode instead of flipping it: on a button or a menu
+item (a click) or a radio (`change`). `system` is a choice like the others: it is stored, and it takes `data-theme` and
+the site's `data-theme-default` off `<html>`, now and on later loads, so the page follows the device. Each control shows
+the current choice however it was made: a radio is checked, a plain button has `aria-pressed`, a radio menu item its
+`aria-checked`. `ThemeChoice({ id })` renders the three as a segmented control.
+
+```html
+<button type="button" data-theme-set="light">Light</button>
+<button type="button" data-theme-set="dark">Dark</button>
+<button type="button" data-theme-set="system">Match my device</button>
+```
+
+Every change fires `theme:change` on `<html>`: `detail.theme` is the mode shown (`light` or `dark`), `detail.choice`
+what was picked (`system` too). Save `choice`; a server that renders it back puts it in `data-theme`, and for `system`
+leaves `data-theme-default` out, so nothing flashes.
 
 The switch cross-fades the page's surfaces by default. `data-theme-transition="wipe"` on the toggle (or on `<html>`, for
 every toggle) grows the new palette as a circle from the button instead, over `--theme-wipe-duration` (450ms), through a
@@ -317,7 +340,8 @@ line wins).
 A dark-first theme (Console) puts its light palette on plain `:root` and its dark palette in
 `@media screen { :root:not([data-theme="light"]) { … } }`, which outranks `:root` on screen by specificity: dark unless
 someone picks light, and light on paper. Render `data-theme-default="dark"` with it: without it the toggle reads the
-system's light preference and its first click is a no-op.
+system's light preference and its first click is a no-op. Such a theme ignores the device on purpose, so offer Light and
+Dark without System on a page that wears it; to follow the device, use the three selectors above.
 
 ---
 

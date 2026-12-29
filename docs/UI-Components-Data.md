@@ -71,6 +71,11 @@ value carries the whole text as the cell's `title` (with `render`, pass a `title
 column per table. Below 768px it is a plain column again (the table scrolls sideways or turns into cards). A theme puts
 a shadow on the frame with `--data-table-shadow` (default `none`).
 
+A text that must be read whole (a note, a reason) gets `wrap: true` instead: it wraps in lines of at most
+`--data-table-wrap-max-width` (28rem), in a column of at least `--data-table-wrap-min-width` (14rem). `wrap` and `fill`
+together take the spare width and wrap in it. A cell that holds two lines keeps `--data-table-cell-padding-block` above
+and below them; a one-line row is as tall without it.
+
 **Named, announced, recoverable.** A `title` names the `<table>` (`aria-labelledby`), `ariaLabel` overrides it. Every
 sort link carries `id="<id>-sort-<key>"`, so focus comes back to it after the sort swap; an unsorted sortable heading
 shows a faint pair of chevrons. Selection counts and client-side filter results are announced politely
@@ -90,6 +95,21 @@ DataTable<Invoice>({
   totals: { total: "$12,480" }, // a <tfoot> row, sticky at the bottom of a capped box, a summary line on a phone
 });
 ```
+
+**A row that grows into its page.** `rowGrow: true` with `rowHref`: the row becomes the card of the page it opens, its
+link the heading there, and Back shrinks it into the row again. These are two real pages, so the browser does it between
+them, and both opt in with one line in your own stylesheet (the kit never ships it, since it is for the whole page):
+
+```css
+@view-transition {
+  navigation: auto;
+  types: ui-grow;
+}
+```
+
+The page it opens marks its parts with `effectAttrs({ grow: "record" })` on the card, `"title"` on the heading and
+`"status"` on a status, each once; a status in the list's rows carries `"status"` too. Leave `types` out and pages only
+cross-fade. A browser without page transitions, and one asked for reduced motion, just opens the page.
 
 **Row header.** `rowHeader: true` on the column that names a row makes its cells `<th scope="row">`, so a screen reader
 says the name while moving down another column. It looks the same. An `Explorer`'s name column has it.
@@ -226,8 +246,10 @@ and each control is a `filter.js` control scoped to its column with `data-filter
 match in that column's cell, a select value matches whole words there (`Paid` never keeps `Unpaid`; a cell's
 `data-filter-value`, from `cellAttrs`, is compared instead of its text when set). They combine with each other, with a
 `[data-table-search]` box in the toolbar and with any other `[data-table-filter]` by AND. A row that is filtered out
-takes its detail with it, and a detail is never matched or counted. On a page without the script this filter row is not
-shown, since nothing there could run it.
+takes its detail with it, and a detail is never matched or counted. A control of your own outside the table does the
+same: put both in one `data-filter-scope`, mark the column `filterable: true` and the control
+`data-table-filter data-filter-col="status"`. A control whose column no row carries is ignored, with one warning in the
+console. On a page without the script this filter row is not shown, since nothing there could run it.
 
 With `filterAction` the server filters:
 
@@ -355,16 +377,17 @@ form too, so the server answers every swap with the whole explorer), so a reload
 `search: true` and no `viewHref` it works on the page instead (the rows it holds; hidden without script for the switch).
 A quick action is an icon button on the row and the first item of its ⋮ menu (a dropdown; with `actionsDisplay: "strip"`
 the in-row strip in a list from 768px, a tile and a phone card keeping the dropdown; with `actionsDisplay: "icons"` the
-menu's own items as icon buttons beside the quick actions, which `actionsCollapse` folds behind a ⋮); right-clicking a
-row, or Shift+F10 in it, opens that same menu, or expands the folded strip with focus on its first icon. An item with
-`sheet` opens that `Sheet` instead of a page. A row's `label` is plain text and names its menu and checkbox; `labelHtml`
-draws the name instead when it needs markup, such as a short link with a `<wbr>` after the host, and `wrap: "word"`
-keeps a narrow column from breaking a name inside a word. Below 768px the folder panel becomes a folder picker: a
-`<details>` listing every folder as a link, indented by depth, the current one marked, badges kept, so it works without
-script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list rows become
-cards. `ExplorerIcon(icon,
-tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes take a
-`badge` for a count or a lock.
+menu's own items as icon buttons beside the quick actions, which `actionsCollapse` folds behind a ⋮, and the ⋮ of a tile
+or a phone card opens the page's `ActionSheet` when it has one, as in a `DataTable`); right-clicking a row, or Shift+F10
+in it, opens that same menu, or expands the folded strip with focus on its first icon. An item with `sheet` opens that
+`Sheet` instead of a page. A row's `label` is plain text and names its menu and checkbox; `labelHtml` draws the name
+instead when it needs markup, such as a short link with a `<wbr>` after the host, and `wrap: "word"` keeps a narrow
+column from breaking a name inside a word. Below 768px the folder panel becomes a folder picker: a `<details>` listing
+every folder as a link, indented by depth, the current one marked, badges kept, so it works without script
+(`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list rows become cards.
+`ExplorerIcon(icon,
+tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes take a `badge` for a
+count or a lock.
 
 ### [Pagination](./reference/components-pagination.md)
 

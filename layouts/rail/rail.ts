@@ -1,12 +1,11 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { Icon, iconOf } from "../../shared/icons.ts";
+import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import type { IconSlot } from "../../shared/vocabulary.ts";
-import { Sheet } from "../../components/sheet/sheet.ts";
-import { frameHeader, type LayoutWidth } from "../header.ts";
+import { frameHeader, type LayoutHeaderGround, type LayoutWidth } from "../header.ts";
+import { tabBar, type TabBarItem } from "../tab-bar.ts";
 
-export type { LayoutHeaderWidth, LayoutWidth } from "../header.ts";
+export type { LayoutHeaderGround, LayoutHeaderWidth, LayoutWidth } from "../header.ts";
+export type { TabBarItem } from "../tab-bar.ts";
 
 /** The text `RailLayout` prints of its own. */
 export type RailLayoutLabels = {
@@ -18,6 +17,8 @@ export type RailLayoutLabels = {
   moreTitle: string;
   /** Accessible name of that sheet's × button. Default "Close". */
   moreClose: string;
+  /** Accessible name of an item with a dot, and of "More" while such an item is behind it. Default "{name}, needs attention". */
+  alert: string;
 };
 
 /** English defaults of `RailLayoutLabels`. */
@@ -26,24 +27,11 @@ export const RAIL_LAYOUT_LABELS: RailLayoutLabels = {
   more: "More",
   moreTitle: "More",
   moreClose: "Close",
+  alert: "{name}, needs attention",
 };
 
-export type RailItem = {
-  /** The URL the link goes to. */
-  href: string;
-  /** The link's accessible name and tooltip. Defaults to `label`; the rail shows only the icon, so give one of the two. */
-  ariaLabel?: string;
-  /**
-   * The words under the icon on the phone tab bar when `tabBar.showLabels` is on
-   * (the desktop rail stays icon-only), and in the "More" sheet. Also the
-   * link's name when there is no `ariaLabel`.
-   */
-  label?: string;
-  /** A kit icon by name, or markup. */
-  icon: IconSlot;
-  /** Marks the current page (`aria-current="page"`); when the item is behind "More", that tab is marked too. */
-  active?: boolean;
-};
+/** One item of the rail, and of the phone tab bar it becomes. */
+export type RailItem = TabBarItem;
 
 /** The phone (< 768px) tab bar. */
 export type RailTabBar = {
@@ -63,6 +51,10 @@ export type RailTabBar = {
   more?: boolean;
   /** Id of the "More" sheet. @default "rail-more" */
   moreId?: string;
+  /** Above the list in the "More" sheet: a workspace switcher. With it or `moreEnd` the bar always has a "More" tab. */
+  moreStart?: Html;
+  /** Under the list in the "More" sheet: plan use, help, sign out. */
+  moreEnd?: Html;
 };
 
 export type RailLayoutProps = {
@@ -89,6 +81,8 @@ export type RailLayoutProps = {
   footer?: Html;
   /** `boxed` caps the content and the footer at `--layout-max-width` and centres them (see {@link LayoutWidth}). @default "fluid" */
   width?: LayoutWidth;
+  /** `inverse` puts the whole header on the inverse surface (see {@link LayoutHeaderGround}). @default "default" */
+  headerGround?: LayoutHeaderGround;
   /** Header is sticky by default. */
   stickyHeader?: boolean;
   /** The id of the `<main>`, for skip links and swaps. @default "main-content" */
@@ -109,67 +103,21 @@ export type RailLayoutProps = {
   attrs?: Attrs;
 };
 
-const itemName = (item: RailItem): string => item.ariaLabel ?? item.label ?? "";
-const itemText = (item: RailItem): string => item.label ?? item.ariaLabel ?? "";
-
 /** Icon rail + content; the rail becomes a bottom tab bar on phones. */
 export function RailLayout(props: RailLayoutProps): Html {
   const l = resolveLabels(RAIL_LAYOUT_LABELS, props.labels);
   const bar = props.tabBar;
   const showLabels = bar?.showLabels === true;
-  const max = Math.max(2, bar?.max ?? 5);
-  const overflow = bar && bar.more !== false && props.items.length > max ? props.items.slice(max - 1) : [];
-  const moreId = bar?.moreId ?? "rail-more";
-  const moreCurrent = overflow.some((item) => item.active);
-
-  const link = (item: RailItem, extra: boolean) =>
-    html`
-      <a ${classAttrs("layout__rail-link", undefined, extra && "layout__rail-link--overflow")} href="${item
-        .href}" ${renderAttrs(
-          {
-            "aria-label": itemName(item),
-            title: itemName(item),
-            "aria-current": item.active ? "page" : undefined,
-          },
-        )}>${iconOf(item.icon, 20)}${showLabels && html`<span class="layout__rail-label">${itemText(item)}</span>`}</a>
-    `;
-
-  const more = overflow.length
-    ? html`
-      <button type="button" ${classAttrs(
-        "layout__rail-link layout__rail-more",
-        undefined,
-        moreCurrent && "is-current",
-      )} data-sheet-open="#${moreId}" aria-haspopup="dialog"
-        ${renderAttrs({
-          "aria-label": showLabels ? undefined : l.more,
-          title: l.more,
-        })}>${Icon("more", { size: 20 })}${showLabels &&
-          html`<span class="layout__rail-label">${l.more}</span>`}</button>
-    `
-    : "";
-
-  const sheet = overflow.length
-    ? Sheet({
-      id: moreId,
-      title: l.moreTitle,
-      side: "bottom",
-      size: "sm",
-      labels: { close: l.moreClose },
-      attrs: { class: "layout__rail-sheet" },
-      body: html`<ul class="layout__rail-more-list">${
-        overflow.map((item) =>
-          html`<li><a class="layout__rail-more-link" href="${item.href}" ${
-            renderAttrs({
-              "aria-current": item.active ? "page" : undefined,
-            })
-          }>${iconOf(item.icon, 20)}<span>${itemText(item)}</span></a></li>`
-        )
-      }</ul>`,
-    })
-    : "";
-
-  const overflowFrom = props.items.length - overflow.length;
+  const { tabs, sheet, hasMore } = tabBar("layout__rail", {
+    items: props.items,
+    showLabels,
+    max: bar?.max ?? 5,
+    more: bar !== undefined && bar.more !== false,
+    moreId: bar?.moreId ?? "rail-more",
+    moreStart: bar?.moreStart,
+    moreEnd: bar?.moreEnd,
+    labels: l,
+  });
   const main = html`<main class="layout__content" id="${props.contentId ?? "main-content"}">${props.content}</main>`;
   return html`<div${
     classAttrs(
@@ -177,17 +125,15 @@ export function RailLayout(props: RailLayoutProps): Html {
       props.attrs,
       props.width === "boxed" && "layout--boxed",
       showLabels && "layout--rail-labels",
-      overflow.length > 0 && "layout--rail-more",
+      hasMore && "layout--rail-more",
       props.footer !== undefined && "layout--has-footer",
       props.stickyHeader === false && "layout--static-header",
     )
   }>${
-    frameHeader(props.header, props.subheader)
+    frameHeader(props.header, props.subheader, props.headerGround)
   }<div class="layout__body"><nav class="layout__rail" aria-label="${l.nav}">${
     props.brand && html`<span class="layout__rail-brand">${props.brand}</span>`
-  }${props.items.map((item, i) => link(item, i >= overflowFrom))}${more}${
-    props.end && html`<span class="layout__rail-end">${props.end}</span>`
-  }</nav>${sheet}${
+  }${tabs}${props.end && html`<span class="layout__rail-end">${props.end}</span>`}</nav>${sheet}${
     props.footer === undefined
       ? main
       : html`<div class="layout__column">${main}<footer class="layout__footer">${props.footer}</footer></div>`

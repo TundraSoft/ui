@@ -79,7 +79,7 @@ Extends `ActionConfirm`.
 | `post` | `string` |  |  | POST to this URL: a submit button in its own small form carrying the CSRF field and `fields`. A destructive action is a POST, never a link. Not inside another `<form>` (HTML has no nested forms). |
 | `fields` | `Readonly<Record<string, string>>` |  |  | Hidden fields the POST carries. |
 | `target` | `string` |  |  | With `post`: swap the reply `outer` into this selector instead of navigating. |
-| `danger` | `boolean` |  |  | Rendered last, after a separator, in the danger colour. |
+| `danger` | `boolean` |  |  | Rendered last, after a separator when another action comes before it, in the danger colour. |
 | `disabled` | `boolean` |  |  | Off: a disabled `<button>` (an `href` item is rendered as one too, since a link cannot be disabled), shown dimmed in the strip and in the phone sheet, which copies it. |
 | `attrs` | `Attrs` |  |  | Attributes on the button or link (a bare button needs its hook here). |
 
@@ -401,7 +401,7 @@ DataTable({
 
 Classes defined by `components/action-strip/action-strip.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.action-sheet__icon`, `.action-sheet__item`, `.action-sheet__item--danger`, `.action-sheet__list`, `.action-sheet__sep`, `.action-strip`, `.action-strip--always`, `.action-strip--collapse`, `.action-strip--expanded`, `.action-strip--start-expanded`, `.action-strip__form`, `.action-strip__item`, `.action-strip__item--danger`, `.action-strip__items`, `.action-strip__more`, `.action-strip__sep`, `.is-closing`, `.is-opening`, `.js`
+`.action-sheet__icon`, `.action-sheet__item`, `.action-sheet__item--danger`, `.action-sheet__list`, `.action-sheet__sep`, `.action-strip`, `.action-strip--always`, `.action-strip--collapse`, `.action-strip--expanded`, `.action-strip--start-expanded`, `.action-strip__form`, `.action-strip__item`, `.action-strip__items`, `.action-strip__more`, `.action-strip__sep`, `.is-closing`, `.is-opening`, `.js`
 
 ## Behaviour
 

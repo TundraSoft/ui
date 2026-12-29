@@ -3,13 +3,21 @@ import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
 import { FormField } from "../../../components/form-field/form-field.ts";
 import { Input } from "../../../components/input/input.ts";
-import { LockScreen } from "../../../components/lock-screen/lock-screen.ts";
+import { LockScreen, type LockScreenReason } from "../../../components/lock-screen/lock-screen.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 import { UNLOCK_PASSWORD, unlockDemoAction, unlockDemoForm, unlockDemoTemplates } from "../unlock-demo.ts";
 
+const reasons: Record<LockScreenReason, string> = {
+  idle: "Locked after 15 quiet minutes. Unlock to go on.",
+  demand: "You locked this screen. Unlock to go on.",
+  server: "Your session was locked. Unlock to go on.",
+  tab: "Locked in another tab. Unlock to go on.",
+};
+
 export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   const frame = { id: "cat-lockpw", effect: "doors" as const, action: routes.unlock, csrfToken: routes.csrfToken };
+  const why = { id: "cat-lockwhy", effect: "vanish" as const, action: routes.unlock, csrfToken: routes.csrfToken };
   const idle = {
     id: "cat-lockidle",
     effect: "disintegrate" as const,
@@ -64,6 +72,24 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
             effect: "disintegrate",
           })
         }${unlockDemoTemplates(idle)}</div>`,
+      ),
+      caseOf(
+        `reasonText — the line under the name says why the screen is locked; “Lock now” says so (#cat-lock-why)`,
+        html`<div data-demo-runtime>${
+          caseRow(Button({ label: "Lock now", variant: "outline", attrs: { "data-lock-now": "#cat-lock-why" } }))
+        }${
+          LockScreen({
+            id: "cat-lock-why",
+            user: { name: "Ada Lovelace", detail: "ada@example.com" },
+            reasonText: reasons,
+            content: unlockDemoForm({
+              id: "cat-lockwhy-form",
+              action: unlockDemoAction(why),
+              csrfToken: routes.csrfToken,
+            }),
+            effect: "vanish",
+          })
+        }${unlockDemoTemplates(why)}</div>`,
       ),
     ],
   };

@@ -32,24 +32,28 @@
 }
 
 .banner--info {
+  --banner-tone: var(--color-info);
   --banner-bg: var(--color-info-soft);
   --banner-fg: var(--color-info-soft-text);
   --banner-rule: transparent;
 }
 
 .banner--success {
+  --banner-tone: var(--color-success);
   --banner-bg: var(--color-success-soft);
   --banner-fg: var(--color-success-soft-text);
   --banner-rule: transparent;
 }
 
 .banner--warning {
+  --banner-tone: var(--color-warning);
   --banner-bg: var(--color-warning-soft);
   --banner-fg: var(--color-warning-soft-text);
   --banner-rule: transparent;
 }
 
 .banner--danger {
+  --banner-tone: var(--color-danger);
   --banner-bg: var(--color-danger-soft);
   --banner-fg: var(--color-danger-soft-text);
   --banner-rule: transparent;
@@ -59,6 +63,20 @@
   --banner-bg: var(--color-accent);
   --banner-fg: var(--color-accent-contrast);
   --banner-rule: transparent;
+}
+
+/* On an inverse ground a pale strip would glare: a quiet tint of the tone
+   in that ground, with its ink. Without color-mix() the ground itself,
+   ruled in the tone. */
+:where([data-ground="inverse"]) :is(.banner--info, .banner--success, .banner--warning, .banner--danger) {
+  --banner-bg: var(--color-surface);
+  --banner-fg: var(--color-text);
+  --banner-rule: var(--banner-tone);
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    --banner-bg: color-mix(in oklab, var(--banner-tone) 18%, var(--color-surface));
+    --banner-rule: transparent;
+  }
 }
 
 .banner__inner {

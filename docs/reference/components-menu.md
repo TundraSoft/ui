@@ -243,9 +243,9 @@ Menu({
 
 ## CSS hooks
 
-Classes defined by `components/menu/menu.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/menu/menu.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-active`, `.menu__badge`, `.menu__caret`, `.menu__check`, `.menu__current-note`, `.menu__disclosure`, `.menu__form`, `.menu__icon`, `.menu__item--split`, `.menu__link`, `.menu__link--active`, `.menu__link--check`, `.menu__link--current-parent`, `.menu__link--danger`, `.menu__link--disabled`, `.menu__list`, `.menu__list--lg`, `.menu__list--sm`, `.menu__separator`, `.menu__shortcut`, `.menu__sublist`
+`.is-active`, `.menu__badge`, `.menu__caret`, `.menu__check`, `.menu__current-note`, `.menu__disclosure`, `.menu__form`, `.menu__icon`, `.menu__item--split`, `.menu__link`, `.menu__link--active`, `.menu__link--check`, `.menu__link--current-parent`, `.menu__link--disabled`, `.menu__list`, `.menu__list--lg`, `.menu__list--sm`, `.menu__separator`, `.menu__shortcut`, `.menu__sublist`, `.menu__sublist--flyout`
 
 ## Behaviour
 

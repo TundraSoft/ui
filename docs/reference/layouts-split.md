@@ -34,6 +34,7 @@ list; where only the list shows, the script takes it there instead.
 | `mobileView` | `"pane" \| "detail"` |  |  | Which pane a phone shows — a route decision (e.g. `/inbox` → list, `/inbox/42` → detail). The detail should carry its own back link. |
 | `footer` | `Html` |  |  | Under both panes, the full width: a status line, legal links. The page scrolls to it past the panes. |
 | `stickyHeader` | `boolean` |  |  | Header is sticky by default. |
+| `headerGround` | `LayoutHeaderGround` |  | `"default"` | `inverse` puts the whole header on the inverse surface (see [`LayoutHeaderGround`](layouts-article.md#layoutheaderground)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage

@@ -37,11 +37,19 @@ tones have no glyph here.
 
 ### `StatusMarkSize`
 
-How big the mark is drawn: 1.5rem, 3rem or 4.5rem across.
+How big the mark is drawn: 1.5rem, 2rem, 3rem or 4.5rem across. `sm-md` suits a row or a card's heading.
 
 - `"sm"`
+- `"sm-md"`
 - `"md"`
 - `"lg"`
+
+### `StatusMarkGlyph`
+
+What a `danger` mark draws in its ring: a cross, or an exclamation mark.
+
+- `"cross"`
+- `"alert"`
 
 ### `StatusMarkLabels`
 
@@ -59,6 +67,7 @@ The words a `StatusMark` says of its own: its accessible name per tone.
 | --- | --- | --- | --- | --- |
 | `tone` | `StatusMarkTone` | yes |  | The result it shows, which picks the glyph and its colour (see [`StatusMarkTone`](#statusmarktone)). |
 | `size` | `StatusMarkSize` |  | `"md"` | How big the mark is, see [`StatusMarkSize`](#statusmarksize). |
+| `glyph` | `StatusMarkGlyph` |  | `"cross"` | The glyph of a `danger` mark. `cross` says it failed; `alert` (an exclamation mark) that something is wrong and wants a person: a payment overdue, a certificate about to lapse. The other tones have one glyph. Give such a mark an `ariaLabel`: its name is still `labels.danger`. |
 | `caption` | `string \| Html` |  |  | A line under the mark ("Payment sent"). |
 | `draw` | `boolean` |  | `true` | Draw the mark when it comes into view (the ring, then the glyph, then a small settle). `false`: it is simply there. |
 | `ariaLabel` | `string` |  | `labels[tone]` | The mark's accessible name. |
@@ -115,7 +124,7 @@ html`${StatusMark({ tone: "danger", caption: "Card declined" })}${
 
 Classes defined by `components/status-mark/status-mark.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-drawing`, `.is-waiting`, `.status-mark`, `.status-mark--danger`, `.status-mark--lg`, `.status-mark--sm`, `.status-mark--warning`, `.status-mark__caption`, `.status-mark__glyph`, `.status-mark__glyph--2`, `.status-mark__ring`, `.status-mark__svg`
+`.is-drawing`, `.is-waiting`, `.status-mark`, `.status-mark--danger`, `.status-mark--lg`, `.status-mark--sm`, `.status-mark--sm-md`, `.status-mark--warning`, `.status-mark__caption`, `.status-mark__glyph`, `.status-mark__glyph--2`, `.status-mark__ring`, `.status-mark__svg`
 
 ## Behaviour
 

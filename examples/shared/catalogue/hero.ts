@@ -100,6 +100,29 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           attrs: { id: "cat-hero-plain-media" },
         }),
       ),
+      caseOf(
+        "note — a small muted line under the buttons, split and stacked (#cat-hero-note)",
+        html`${
+          Hero({
+            title: "Try it with your own numbers",
+            lead: "Import last month's invoices and see who is late.",
+            actions,
+            note: "Free for 14 days. No card needed.",
+            media: photo(44),
+            layout: "split",
+            headingLevel: 2,
+            attrs: { id: "cat-hero-note" },
+          })
+        }${
+          Hero({
+            title: "Or start from a sample",
+            actions,
+            note: html`Read the <a href="#">terms of the trial</a>.`,
+            align: "center",
+            headingLevel: 2,
+          })
+        }`,
+      ),
       caseOf("ground default", Hero({ title: "Just the words", ground: "default", align: "center" })),
       caseOf(
         "fill + footer — hero and its facts strip are the first screen: 100svh minus --hero-fill-offset (the sticky header) (#cat-hero-fill)",
