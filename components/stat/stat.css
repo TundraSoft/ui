@@ -23,6 +23,23 @@
     "spark spark";
 }
 
+.stat--with-meter {
+  grid-template-areas:
+    "label icon"
+    "value icon"
+    "meter meter"
+    "spark spark";
+}
+
+.stat--with-note.stat--with-meter {
+  grid-template-areas:
+    "label icon"
+    "value icon"
+    "note note"
+    "meter meter"
+    "spark spark";
+}
+
 .stat__icon {
   grid-area: icon;
   display: inline-flex;
@@ -31,7 +48,7 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
+  background: var(--color-icon-tile, var(--color-surface-sunken));
   color: var(--color-text-muted);
 }
 
@@ -93,6 +110,12 @@
   min-width: 0;
   font-size: var(--font-size-xs);
   color: var(--color-text-subtle);
+}
+
+.stat__meter {
+  grid-area: meter;
+  min-width: 0;
+  margin-block-start: var(--space-1);
 }
 
 /* A linked stat: the label is the link, and its ::after is stretched over

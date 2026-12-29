@@ -519,7 +519,16 @@ for (const name of layoutNames) {
     await click(page, "#orders-columns [data-toggle]");
     await page.waitForSelector(region, { visible: true, timeout: 5000 });
   }
+  // The same for the pick: see the column gone before sorting, so a press that
+  // was swallowed is not read as a choice that a sort lost.
+  const gone = () =>
+    page.waitForSelector('#orders thead th[data-col="region"]', { hidden: true, timeout: 3000 })
+      .then(() => true, () => false);
   await click(page, region);
+  if (!(await gone())) {
+    await click(page, region);
+    ok(await gone(), "orders: the column menu did not hide a column");
+  }
   await page.keyboard.press("Escape");
   await pause(300);
   await page.$eval('#orders a.data-table__sort[data-action*="osort=id"]', (a) => (a as HTMLElement).click());

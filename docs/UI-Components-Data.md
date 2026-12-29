@@ -658,6 +658,12 @@ Stat({
   sparklineLabels: ["Mon", "Tue", "Wed", "Thu", "Fri"],
 }); // hover a column for its value
 Stat({ label: "Suspended", value: "12", note: "+3 this month", href: "/organisations?status=suspended" });
+Stat({
+  label: "Storage",
+  value: "62 GB",
+  note: "of 100 GB",
+  meter: Meter({ value: 62, size: "sm", ariaLabel: "Storage used" }), // under the note, across the tile
+});
 ```
 
 `AvatarGroup({ fanout: true })` spreads its avatars one after another on hover (with a fine pointer), on keyboard focus

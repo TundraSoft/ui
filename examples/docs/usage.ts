@@ -2323,6 +2323,17 @@ const ownUsage: Record<string, UsageExample[]> = {
           }),
         }),
     },
+    {
+      title: "How much of a limit is used",
+      note: "`meter` takes a `Meter` or a `Progress` and sets it under the note. Give the gauge a name of its own.",
+      render: () =>
+        Stat({
+          label: "Storage",
+          value: "62 GB",
+          note: "of 100 GB",
+          meter: Meter({ value: 62, size: "sm", ariaLabel: "Storage used" }),
+        }),
+    },
   ],
   "components/switch": [
     {

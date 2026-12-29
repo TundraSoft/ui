@@ -15,7 +15,7 @@ Stat(props: StatProps): Html
 ```
 
 A KPI tile: label on top, the value large with its trend inline beside
-it, an optional icon chip at the top end, an optional note and
+it, an optional icon chip at the top end, an optional note, gauge and
 sparkline under. With `href` the tile (or its card) links to the list
 behind the figure.
 
@@ -84,6 +84,7 @@ an up arrow in the danger colour.
 | `sparklineLabel` | `string` |  |  | Accessible name of the sparkline, e.g. "Daily signups, rising". Without it the drawing is decorative. |
 | `sparklineLabels` | `string[]` |  |  | One label per point ("Mar", "Week 12"), shown with the value in the tooltip of that point's column (a native `<title>` without script), and in a list only a screen reader reads, so the values do not need a pointer. Without labels the tooltip reads "3 of 12: 48" (`labels.point`) and there is no list. |
 | `note` | `string \| Html` |  |  | A line under the value — "of 10,000 · renews 1 Nov", "+6 this month". Muted, smaller than the label. |
+| `meter` | `Html` |  |  | A gauge under the note, across the tile: how much of the limit the figure is. `Meter({ value: 62, size: "sm", ariaLabel: "Storage used" })`, or a `Progress`. Name it, since the tile's label is not its label. |
 | `href` | `string` |  |  | Makes the figure a way into the list behind it ("Suspended" → `/organisations?status=suspended`). The label becomes the link and its hit area is stretched over the tile — over the whole `Card` when the stat is a card's body — so the link's name stays the label, not the label, value, trend and note read as one. |
 | `labels` | `Partial<StatLabels>` |  |  | Built-in text; see `StatLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
@@ -211,11 +212,37 @@ Card({
 </div>
 ```
 
+### How much of a limit is used
+
+`meter` takes a `Meter` or a `Progress` and sets it under the note. Give the gauge a name of its own.
+
+```ts
+Stat({
+  label: "Storage",
+  value: "62 GB",
+  note: "of 100 GB",
+  meter: Meter({ value: 62, size: "sm", ariaLabel: "Storage used" }),
+})
+```
+
+```html
+<div class="stat stat--with-note stat--with-meter">
+  <span class="stat__label">Storage</span>
+  <span class="stat__row">
+    <span class="stat__value">62 GB</span>
+  </span>
+  <span class="stat__note">of 100 GB</span>
+  <div class="stat__meter">
+    <meter class="meter meter--sm" value="62" min="0" max="100" aria-label="Storage used">62</meter>
+  </div>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/stat/stat.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card__body`, `.stat`, `.stat--accent`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--success`, `.stat--warning`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__spark-link`, `.stat__trend`, `.stat__value`
+`.card__body`, `.stat`, `.stat--accent`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--success`, `.stat--warning`, `.stat--with-meter`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__meter`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__spark-link`, `.stat__trend`, `.stat__value`
 
 ## Behaviour
 

@@ -20,7 +20,7 @@ export const CDN_BASE: string = "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.4
 export const UI_CSS: UiAsset = {
   file: "ui.css",
   url: "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.42.0/dist/ui.css", // x-release-please-version
-  integrity: "sha384-c8YH9TXXwvACHLJBqAJIXruNItur1QS7lI9Nx6UBUCJGTshrf8+kuv2W5CVBHFSa",
+  integrity: "sha384-Je+2HXy76ZUTzsbOTKjEA3Qz6XB/edWDCUZn4/bBckip3o0gw0nr3bKS0GEyLX7j",
 };
 
 export const UI_JS: UiAsset = {

@@ -608,6 +608,60 @@ export async function downstreamDesignFixes(group: string): Promise<void> {
         stat.unlinked,
       `data: Stat href / note (${JSON.stringify(stat)})`,
     );
+
+    // Stat meter: under the note, as wide as the tile, above a sparkline;
+    // named. On a dark ground the icon's tile stands apart from the card
+    // in the neutral and accent tones, and a panel opened there goes back
+    // to the page's own tile.
+    const gauge = await p.evaluate(() => {
+      const tile = document.getElementById("cat-stat-meter")!;
+      const box = (el: Element) => el.getBoundingClientRect();
+      const meter = tile.querySelector("meter")!;
+      const both = document.querySelector("#cat-stat .stat--with-meter:has(.stat__spark)")!;
+      const lum = (color: string) => {
+        const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => {
+          const c = v / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const ratio = (one: string, two: string) => {
+        const [hi, lo] = [lum(one), lum(two)].sort((x, y) => y - x);
+        return (hi! + 0.05) / (lo! + 0.05);
+      };
+      const ground = (el: Element) => getComputedStyle(el).backgroundColor;
+      const dark = document.querySelector("#cat-stat-inverse .card")!;
+      const tiles = [...dark.querySelectorAll(".stat:not(.stat--success, .stat--warning, .stat--danger, .stat--info)")]
+        .map((stat) => {
+          const icon = stat.querySelector(".stat__icon")!;
+          return [ratio(ground(icon), ground(dark)), ratio(getComputedStyle(icon).color, ground(icon))];
+        });
+      const panel = document.createElement("div");
+      panel.className = "dropdown__panel";
+      panel.innerHTML = '<span class="stat__icon"></span>';
+      dark.append(panel);
+      const inPanel = ground(panel.firstElementChild!);
+      panel.remove();
+      return {
+        below: box(meter).top >= box(tile.querySelector(".stat__note")!).bottom,
+        wide: Math.abs(box(meter).width - box(tile).width) < 1,
+        name: meter.getAttribute("aria-label"),
+        spark: box(both.querySelector(".stat__spark")!).top >= box(both.querySelector("meter")!).bottom,
+        tiles,
+        page: inPanel === ground(tile.querySelector(".stat__icon")!),
+      };
+    });
+    check(
+      gauge.below && gauge.wide && gauge.name === "Storage used" && gauge.spark,
+      `data: Stat meter (${JSON.stringify(gauge)})`,
+    );
+    check(
+      gauge.tiles.length === 2 && gauge.tiles.every(([tile, icon]) => tile! >= 1.3 && icon! >= 3) && gauge.page,
+      `data: an icon's tile on a dark ground (${JSON.stringify(gauge)})`,
+    );
     await p.close();
   }
 

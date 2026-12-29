@@ -92,6 +92,12 @@ export type StatProps = {
    */
   note?: string | Html;
   /**
+   * A gauge under the note, across the tile: how much of the limit the
+   * figure is. `Meter({ value: 62, size: "sm", ariaLabel: "Storage used" })`,
+   * or a `Progress`. Name it, since the tile's label is not its label.
+   */
+  meter?: Html;
+  /**
    * Makes the figure a way into the list behind it ("Suspended" →
    * `/organisations?status=suspended`). The label becomes the link and
    * its hit area is stretched over the tile — over the whole `Card` when
@@ -196,7 +202,7 @@ function trendBadge(trend: StatTrend, l: StatLabels): Html {
 
 /**
  * A KPI tile: label on top, the value large with its trend inline beside
- * it, an optional icon chip at the top end, an optional note and
+ * it, an optional icon chip at the top end, an optional note, gauge and
  * sparkline under. With `href` the tile (or its card) links to the list
  * behind the figure.
  */
@@ -209,6 +215,7 @@ export function Stat(props: StatProps): Html {
     tone !== "neutral" && `stat--${tone}`,
     props.icon && "stat--with-icon",
     props.note !== undefined && "stat--with-note",
+    props.meter && "stat--with-meter",
     props.href !== undefined && "stat--link",
   );
   const label = props.href === undefined ? html`<span class="stat__label">${props.label}</span>` : html`
@@ -225,8 +232,8 @@ export function Stat(props: StatProps): Html {
         >${props.value}</span>${props.trend &&
           html`
             <span class="stat__trend">${trendBadge(props.trend, l)}</span>
-          `}</span>${props.note !== undefined
-          ? html`<span class="stat__note">${props.note}</span>`
+          `}</span>${props.note !== undefined ? html`<span class="stat__note">${props.note}</span>` : ""}${props.meter
+          ? html`<div class="stat__meter">${props.meter}</div>`
           : ""}${props.sparkline && props.sparkline.length > 1
           ? sparkline(props.sparkline, l, props.sparklineLabel, props.sparklineLabels, props.href)
           : ""}
