@@ -177,6 +177,18 @@
   --color-text-muted: var(--chat-bubble-ink);
   --color-accent: var(--chat-bubble-ink);
   --color-accent-strong: var(--chat-bubble-ink);
+  /* And a button or a card in it stands on the bubble's ground, its edge
+     in the ink: on the page's surface its text would be white on white. */
+  --color-accent-contrast: var(--chat-bubble-ground);
+  --color-primary: var(--chat-bubble-ink);
+  --color-primary-strong: var(--chat-bubble-ink);
+  --color-primary-contrast: var(--chat-bubble-ground);
+  --color-surface: var(--chat-bubble-ground);
+  --color-surface-alt: var(--chat-bubble-ground);
+  --color-surface-sunken: var(--chat-bubble-ground);
+  --color-border: var(--chat-bubble-ink);
+  --color-border-strong: var(--chat-bubble-ink);
+  --color-border-control: var(--chat-bubble-ink);
   border-end-start-radius: var(--radius-lg);
   border-end-end-radius: var(--radius-sm);
 }

@@ -33,6 +33,10 @@
  *                                   through close() so the exit plays. With
  *                                   `name`, `<name>:open` (detail.trigger) and
  *                                   `<name>:close` bubble from the dialog.
+ *   uiDialog.follows(event, opener) true for a click the browser keeps: a
+ *                                   modified one (a new tab) on an opener
+ *                                   that is a link. A plain one does not
+ *                                   follow the link.
  *   uiDialog.top()                  the topmost open modal dialog, or null.
  *
  * On the dialog:
@@ -148,6 +152,18 @@
     const over = el.getBoundingClientRect().bottom - box.bottom;
     // The opening animation scales the dialog: its boxes are measured small, its scroll is not.
     if (over > 0) body.scrollTop += over * (body.offsetHeight / box.height) + el.offsetHeight;
+  }
+
+  /**
+   * Is this click on an opener the browser's? A link that opens a dialog
+   * keeps its page for a new tab or window (a modified click): true then.
+   * A plain click opens the dialog and does not follow the link.
+   */
+  function follows(event, opener) {
+    if (!opener.closest("a[href]")) return false;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return true;
+    event.preventDefault();
+    return false;
   }
 
   function open(dialog, opener) {
@@ -296,6 +312,7 @@
   globalThis.uiDialog = {
     open,
     close,
+    follows,
     top,
     manage: (selector, options = {}) => managed.push({ selector, name: options.name }),
   };

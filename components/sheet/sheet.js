@@ -1,7 +1,8 @@
 /*
  * Sheet: [data-sheet-open="#id"] opens a native <dialog class="sheet">
  * with showModal() (focus trap + ::backdrop for free) and
- * [data-sheet-close] closes it. The backdrop, Escape, the slide out
+ * [data-sheet-close] closes it. On a link, a plain click opens the sheet
+ * and a modified one (a new tab) follows the link. The backdrop, Escape, the slide out
  * (sheet.css `.is-closing`) and focus going back to the opener are
  * shared/js/dialog.js (uiDialog).
  *
@@ -16,14 +17,14 @@
  * slide keyframes, which move `transform`, compose with it.
  */
 (() => {
-  const { open, close, manage } = globalThis.uiDialog;
+  const { open, close, manage, follows } = globalThis.uiDialog;
   manage("dialog[data-sheet]", { name: "sheet" });
 
   document.addEventListener("click", (event) => {
     const opener = event.target.closest?.("[data-sheet-open]");
     if (opener) {
       const dialog = globalThis.uiFind(opener.getAttribute("data-sheet-open"));
-      if (dialog?.matches("dialog[data-sheet]")) {
+      if (dialog?.matches("dialog[data-sheet]") && !follows(event, opener)) {
         const panel = dialog.querySelector(".sheet__panel");
         if (panel && !dialog.open) reset(panel);
         open(dialog, opener);

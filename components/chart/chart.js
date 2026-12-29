@@ -176,8 +176,16 @@
     if (THINNABLE.has(type) && !horizontal && Array.isArray(categories) && config.xaxis.tickAmount === undefined) {
       const longest = categories.reduce((n, c) => Math.max(n, String(c).length), 1);
       const fits = Math.max(2, Math.floor((el.clientWidth || 600) / (longest * 7 + 24)));
-      if (categories.length > fits) {
-        config.xaxis.tickAmount = fits;
+      const n = categories.length;
+      if (n > fits) {
+        // The engine draws every k-th label, k = round(n / (tickAmount + 1)):
+        // handed `fits` itself it rounds k down to 1 when just over half the
+        // labels fit, and draws them all. So the count is chosen from the k
+        // that does fit.
+        const k = Math.ceil(n / fits);
+        let shown = Math.round(n / k);
+        while (shown > 2 && Math.round(n / shown) < k) shown--;
+        config.xaxis.tickAmount = shown - 1;
         config.xaxis.labels = { rotate: 0, hideOverlappingLabels: true, ...config.xaxis.labels };
       }
     }

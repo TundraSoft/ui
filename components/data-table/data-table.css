@@ -1026,6 +1026,7 @@ th[aria-sort] .data-table__sort {
     border: none;
     background: transparent;
     white-space: normal;
+    overflow-wrap: anywhere; /* a long address wraps inside the card */
     text-align: start;
   }
 

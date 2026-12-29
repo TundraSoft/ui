@@ -7003,7 +7003,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
     // A size ceiling, so growth is a decision rather than a drift. When a
     // feature needs the room, raise it deliberately in the same change.
-    const CSS_BUNDLE_CEILING = 594_944; // bytes: the first 1 KB step above the size after the review round's fixes (594,914)
+    const CSS_BUNDLE_CEILING = 595_968; // bytes: the first 1 KB step above the size after the confirmed fixes (595,633)
     const bytes = new TextEncoder().encode(bundleCss).length;
     check(
       bytes <= CSS_BUNDLE_CEILING,
