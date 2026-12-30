@@ -217,9 +217,11 @@ export type ChartProps = {
    * options) — deep-merged over what the props above produce, so a
    * key here always wins. Colours, fonts and light/dark mode come from
    * the library's tokens (chart.css maps `--apx-*` to them) and should
-   * not normally be set. JSON only: a function (an ApexCharts
-   * `formatter`, an event handler) cannot reach the page and is dropped,
-   * with a warning — use `format` / `xFormat` for numbers.
+   * not normally be set; a heatmap draws every row in the first series
+   * colour, and `colors` with real colours gives each row its own. JSON
+   * only: a function (an ApexCharts `formatter`, an event handler) cannot
+   * reach the page and is dropped, with a warning — use `format` /
+   * `xFormat` for numbers.
    */
   options?: Readonly<Record<string, unknown>>;
   /**

@@ -4,6 +4,7 @@ import { cx } from "../../shared/classnames.ts";
 import { Icon, iconOf } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
+import { Input, InputIcon } from "../input/input.ts";
 
 export type TreeNode = {
   /** The row's text. */
@@ -52,12 +53,38 @@ export type TreeLabels = {
   loading: string;
   /** In a lazy branch whose children could not be loaded. @default "Could not load this folder. Close it and open it again to retry." */
   failed: string;
+  /** `search`: accessible name of the box. @default "Search the tree" */
+  search: string;
+  /** `search`: placeholder of the box. @default "Search…" */
+  searchPlaceholder: string;
+  /** `search`: accessible name of the × that empties the box. @default "Clear search" */
+  searchClear: string;
+  /** `search`: shown, and announced, when nothing matches. @default "No matches." */
+  empty: string;
+  /** `search`: announced when one item matches. @default "1 result" */
+  resultsOne: string;
+  /** `search`: the same for any other count; `{n}` is the number. @default "{n} results" */
+  resultsOther: string;
 };
 
 /** English defaults of {@link TreeLabels}. */
 export const TREE_LABELS: TreeLabels = {
   loading: "Loading…",
   failed: "Could not load this folder. Close it and open it again to retry.",
+  search: "Search the tree",
+  searchPlaceholder: "Search…",
+  searchClear: "Clear search",
+  empty: "No matches.",
+  resultsOne: "1 result",
+  resultsOther: "{n} results",
+};
+
+/** The words of one tree's search box, when they differ from its `labels`. */
+export type TreeSearch = {
+  /** Placeholder of the box. @default `labels.searchPlaceholder` */
+  placeholder?: string;
+  /** Accessible name of the box. @default `labels.search` */
+  ariaLabel?: string;
 };
 
 /** Any branch below loads its children on demand. */
@@ -73,6 +100,17 @@ export type TreeProps = {
   items: TreeNode[];
   /** Row height. @default "sm" */
   size?: TreeSize;
+  /**
+   * A search box above the tree (script only). It keeps the items whose own
+   * text holds what was typed, in any case, and the items above them;
+   * branches with a match open for the search and go back to how they were
+   * once the box is empty. An item that matches keeps what is under it. A
+   * lazy branch (`action`) that was never opened is not searched, so give a
+   * large tree a server search instead. An object words the box. The tree
+   * then sits in a `<div id="<id>-box">`: that is what a swap replaces.
+   * @default false
+   */
+  search?: boolean | TreeSearch;
   /** Built-in text, any subset replaced (see {@link TreeLabels}). */
   labels?: Partial<TreeLabels>;
   /** Extra attributes on the root `<ul>`; a `class` merges. */
@@ -165,12 +203,13 @@ function node(
  * Enter/Space, type-ahead). Ids derive from `id` and the index path —
  * stable across renders and swaps. Two events bubble from an item:
  * `tree:select` (`detail: { id, href }`) and `tree:toggle` (`detail: { id,
- * expanded }`).
+ * expanded }`). `search` puts a box above it that filters the items as you
+ * type.
  */
 export function Tree(props: TreeProps): Html {
   const l = resolveLabels(TREE_LABELS, props.labels);
   const size = props.size && props.size !== "sm" ? `tree--${props.size}` : undefined;
-  return html`
+  const tree = html`
     <ul ${classAttrs(
       "tree",
       mergeAttrs(props.attrs, { id: props.id, role: "tree", "aria-label": props.ariaLabel }),
@@ -179,6 +218,37 @@ export function Tree(props: TreeProps): Html {
       item,
       i,
     ) => node(item, `${props.id}-${i}`, 1, i, props.items.length, l))}</ul>
+  `;
+  if (!props.search) return tree;
+  const words = props.search === true ? {} : props.search;
+  return html`
+    <div class="tree-search"
+      ${renderAttrs({
+        id: `${props.id}-box`,
+        "data-tree-search": "",
+        ...labelAttrs({ resultsOne: l.resultsOne, resultsOther: l.resultsOther }),
+      })}>${InputIcon({
+        icon: "search",
+        attrs: { class: "tree-search__box js-only" },
+        // `form` names no form: the box is no field of a form around the tree,
+        // which it would otherwise submit on Enter.
+        control: Input({
+          type: "search",
+          size: "sm",
+          id: `${props.id}-search`,
+          placeholder: words.placeholder ?? l.searchPlaceholder,
+          labels: { clear: l.searchClear },
+          attrs: {
+            form: `${props.id}-search-scope`,
+            "aria-label": words.ariaLabel ?? l.search,
+            "aria-controls": props.id,
+            autocomplete: "off",
+            spellcheck: "false",
+            "data-tree-search-input": "",
+            "data-validate-skip": "",
+          },
+        }),
+      })}${tree}<p class="tree-search__empty" data-tree-search-empty hidden>${l.empty}</p></div>
   `;
 }
 

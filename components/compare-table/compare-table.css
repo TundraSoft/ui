@@ -259,6 +259,74 @@
   color: inherit;
 }
 
+/* Groups that fold (`collapsible`): the title is a button that fills its
+   cell, so the row is as tall as its target (the button's look is in
+   styles/shared.css). Folded titles stack like a list; the air over a title
+   is there only when the group before it is open, so a title never moves
+   under the pointer that folds it. */
+.compare-table--collapsible .compare-table__group > .compare-table__group-title {
+  padding: 0;
+}
+
+.compare-table__group-toggle {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-height-lg-base);
+  padding: var(--space-3) var(--compare-table-cell-padding);
+  letter-spacing: inherit;
+}
+
+/* Inside its cell: a pinned column or a scroll box would cut it. */
+.compare-table__group-toggle:focus-visible {
+  outline-offset: var(--ring-offset-inset);
+}
+
+.compare-table__body:not([data-collapsed]) + .compare-table__body .compare-table__group-toggle {
+  padding-block-start: var(--space-6);
+}
+
+/* The chevron takes room a phone's narrow column needs for a long word, in
+   a wide font too. */
+@media screen and (max-width: 575.98px) {
+  .compare-table--collapsible {
+    --compare-table-feature-width: 44%;
+  }
+
+  .compare-table__group-toggle {
+    gap: var(--space-1);
+    font-size: var(--font-size-base);
+  }
+}
+
+.compare-table__group-label {
+  min-width: 0;
+}
+
+.compare-table__group-count {
+  margin-inline-start: var(--space-1);
+  letter-spacing: normal;
+  vertical-align: middle;
+}
+
+.compare-table__body[data-collapsed] > .compare-table__row {
+  display: none;
+}
+
+/* Nothing folds without the script or on paper: every group is open. */
+@media print, (scripting: none) {
+  .compare-table__body[data-collapsed] > .compare-table__row {
+    display: table-row;
+  }
+
+  .compare-table__body[data-collapsed] + .compare-table__body .compare-table__group-toggle {
+    padding-block-start: var(--space-6);
+  }
+
+  .compare-table__group-toggle > svg {
+    display: none;
+  }
+}
+
 .compare-table__feature {
   font-weight: var(--font-weight-medium);
   color: var(--color-text);

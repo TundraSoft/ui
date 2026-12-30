@@ -6,6 +6,7 @@
  * selector so they outrank the table's own phone card layout.
  */
 .explorer {
+  --explorer-tree-min: 14rem;
   --explorer-tile-min: 10rem;
   --explorer-tile-min-phone: 8rem;
   --explorer-tree-height: 34rem;
@@ -14,8 +15,9 @@
   min-width: 0;
 }
 
-.explorer .split-pane {
+.explorer > .split-pane {
   --split-height: var(--explorer-tree-height);
+  --split-min-start: var(--explorer-tree-min);
 }
 
 .explorer__nav {
@@ -307,9 +309,10 @@
   }
 }
 
-/* ------------------------------------------------- the phone folder picker
-   Only below 768px, where the folder panel is hidden. A native <details>:
-   every folder is a link, so picking one needs no script. */
+/* ------------------------------------------------------- the folder picker
+   Only where the folder panel is hidden: below 768px, or in an explorer
+   narrower than 40rem. A native <details>: every folder is a link, so
+   picking one needs no script. */
 .explorer__picker {
   display: none;
   flex: 1 0 100%;
@@ -450,8 +453,8 @@ a.explorer__pick-link:focus-visible {
 
   /* There is no room for a folder panel beside the files: the breadcrumb
      says where you are, and a folder opens by tapping it. */
-  .explorer .split-pane__pane--start,
-  .explorer .split-pane__separator {
+  .explorer > .split-pane > .split-pane__pane--start,
+  .explorer > .split-pane > .split-pane__separator {
     display: none;
   }
 
@@ -468,6 +471,47 @@ a.explorer__pick-link:focus-visible {
     flex: 1 1 0;
     min-width: 0;
     max-width: none;
+  }
+}
+
+/* The same in a narrow explorer on a wider screen, beside a sidebar: the
+   explorer's own width decides, so nothing moves on load. An inline-size
+   container has no content width of its own, hence the width.
+   Browsers of before 2025 make a container a stacking context, and a menu
+   open inside it would paint under what follows the explorer. explorer.js
+   marks the explorers of those browsers, and the open menu lifts them. That
+   takes :has(), so a browser without it, like one without container queries,
+   keeps the panel there. */
+@supports selector(:has(*)) {
+  @media screen and (min-width: 768px) {
+    .explorer:not(.explorer--flat) {
+      width: 100%;
+      container: explorer / inline-size;
+    }
+
+    .explorer[data-explorer-contained]:has(.dropdown__panel.is-open, [data-picker-open], .popover__panel:not([hidden])) {
+      position: relative;
+      z-index: var(--z-dropdown);
+    }
+  }
+}
+
+@container explorer (max-width: 39.99rem) {
+  .explorer > .split-pane {
+    min-height: 0;
+  }
+
+  .explorer > .split-pane > .split-pane__pane--start,
+  .explorer > .split-pane > .split-pane__separator {
+    display: none;
+  }
+
+  .explorer__picker {
+    display: block;
+  }
+
+  .explorer__path {
+    flex-basis: 100%;
   }
 }
 

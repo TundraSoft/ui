@@ -40,7 +40,7 @@ async function retype(page: Page, selector: string, text: string) {
 async function click(page: Page, target: string | ElementHandle<Element>) {
   const el = typeof target === "string" ? await page.$(target) : target;
   if (!el) throw new Error(`No element for ${target}`);
-  await page.evaluate((e) => e.scrollIntoView({ block: "center" }), el);
+  await page.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }), el);
   await el.click();
 }
 
@@ -654,6 +654,20 @@ for (const name of layoutNames) {
     fail(`forms page: combobox list not server-filtered for "ada": ${JSON.stringify(options)}`);
   }
 
+  // Input.action: the field asks while someone types, and keeps its place; its answer lands beside it.
+  const reply = () => page.$eval("#cat-in-ask-reply", (el) => el.textContent!.trim());
+  const askedSwap = await swaps(page);
+  await retype(page, "#cat-in-ask", "acme");
+  await waitForSwaps(page, askedSwap + 1, "forms page Input action");
+  ok(await reply() === "acme.test/acme is free.", `forms page: Input action answered "${await reply()}"`);
+  await retype(page, "#cat-in-ask", "admin");
+  await waitForSwaps(page, askedSwap + 2, "forms page Input action, again");
+  ok(
+    await reply() === "acme.test/admin is taken." &&
+      await page.evaluate(() => document.activeElement?.id) === "cat-in-ask",
+    `forms page: Input action answered "${await reply()}" the second time, or took the focus`,
+  );
+
   // Date picker: month navigation and a day pick re-render the picker from the server.
   const n2 = await swaps(page);
   const monthBefore = await page.$eval("#period .datepicker__month", (e) => e.textContent?.trim() ?? "").catch(() =>
@@ -945,6 +959,28 @@ for (const name of layoutNames) {
     cmds.length === 1 && cmds[0].includes("CSV"),
     `navigation page: command list not server-filtered for "csv": ${JSON.stringify(cmds)}`,
   );
+  // The foot counts what the server sent, for the eye and for a screen reader (a polite status).
+  const foot = () =>
+    page.$eval("#palette", (root) => ({
+      count: root.querySelector(".command__count")!.textContent,
+      rows: root.querySelectorAll("#palette-list .command__item:not([hidden])").length,
+      none: root.querySelector(".command__empty")?.checkVisibility() ?? false,
+    }));
+  const one = await foot();
+  await retype(page, "#palette input", "zzzz");
+  await waitForSwaps(page, 2, "navigation page command, no match");
+  const none = await foot();
+  await page.keyboard.press("Backspace");
+  await page.$eval("#palette input", (el) => (el as HTMLInputElement).select());
+  await page.keyboard.press("Backspace");
+  await waitForSwaps(page, 3, "navigation page command, cleared");
+  await pause(400);
+  const all = await foot();
+  ok(
+    one.count === "1 result" && one.rows === 1 && none.count === "0 results" && none.none &&
+      all.rows > 1 && all.count === `${all.rows} results` && !all.none,
+    `navigation page: the palette does not count the server's results (${JSON.stringify({ one, none, all })})`,
+  );
   await page.close();
 }
 
@@ -1000,6 +1036,49 @@ for (
   ok(await page.$(sel), `${path}: ${sel} missing`);
   ok(await page.$("[data-catalogue]"), `${path}: no catalogue sections`);
   await page.close();
+}
+
+/* ------------------------------------------ an alert closed for good */
+{
+  // Alert({ dismissAction }): the x posts; a refused post brings the alert back, an accepted one removes it.
+  const page = await open("/components/feedback", 1280, [404, 405, 500]);
+  const route = await page.$eval("#cat-alert-post form", (form) => {
+    const was = form.getAttribute("data-action")!;
+    form.setAttribute("data-action", "/no-such-route");
+    // How often it was hidden: the reply may be in before the next look.
+    const g = globalThis as unknown as { __left: number };
+    g.__left = 0;
+    new MutationObserver(() => {
+      if ((document.querySelector("#cat-alert-post") as HTMLElement | null)?.hidden) g.__left++;
+    }).observe(document.querySelector("#cat-alert-post")!, { attributes: true, attributeFilter: ["hidden"] });
+    return was;
+  });
+  await click(page, "#cat-alert-post .alert__close");
+  await pause(600);
+  const back = await page.evaluate(() => ({
+    left: (globalThis as unknown as { __left: number }).__left,
+    seen: document.querySelector("#cat-alert-post")?.checkVisibility() ?? false,
+  }));
+  ok(back.left === 1 && back.seen, `alert dismissAction: a refused post (${JSON.stringify(back)})`);
+  await page.$eval("#cat-alert-post form", (form, to) => form.setAttribute("data-action", to), route);
+  await click(page, "#cat-alert-post .alert__close");
+  await pause(800);
+  ok(
+    !(await page.$("#cat-alert-post")) && await stillSamePage(page),
+    "alert dismissAction: an accepted post does not remove the alert in place",
+  );
+  await page.close();
+
+  const plain = await browser.newPage();
+  await plain.setJavaScriptEnabled(false);
+  await plain.goto(`${base}/components/feedback`, { waitUntil: "load" });
+  const posted = plain.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(route), { timeout: 5000 });
+  await Promise.all([plain.waitForNavigation({ waitUntil: "load" }), plain.click("#cat-alert-post .alert__close")]);
+  ok(
+    await posted.then(() => true, () => false) && plain.url() === `${base}/components/feedback`,
+    `alert dismissAction without a script: did not post and come back (${plain.url()})`,
+  );
+  await plain.close();
 }
 
 /* --------------------------------------------- consent: cookies (#63) */

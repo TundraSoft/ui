@@ -49,6 +49,8 @@ The phone (< 768px) tab bar beside a `SidebarLayout`'s sidebar.
 | `moreId` | `string` |  | `"tab-bar-more"` | Id of the "More" sheet. |
 | `moreStart` | `Html` |  |  | Above the list in the "More" sheet: a workspace switcher. With it or `moreEnd` the bar always has a "More" tab. |
 | `moreEnd` | `Html` |  |  | Under the list in the "More" sheet: plan use, help, sign out. |
+| `moreActive` | `boolean` |  | `false` | The current page is in `moreStart` or `moreEnd` (a `Menu` of pages): marks "More" as current, as an `active` item behind it does by itself. |
+| `moreAlert` | `boolean` |  | `false` | Something in `moreStart` or `moreEnd` asks for attention: puts the dot on "More", as an item with an `alert` behind it does by itself. |
 | `menuButton` | `boolean` |  | `false` | Keep the header's drawer button on a phone too, for an app whose bar does not hold every page. |
 
 ### `SidebarLayoutProps`

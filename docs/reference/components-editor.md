@@ -246,7 +246,7 @@ An emoji the `:` list offers: its shortcode (without colons) and the character i
 | `labelledBy` | `string` |  |  | Id of the visible label that names it (a FormField passes it) → `aria-labelledby`. |
 | `labels` | `Partial<EditorLabels>` |  |  | Built-in text, any subset replaced (see [`EditorLabels`](#editorlabels)). |
 | `selectLabels` | `Partial<SelectLabels>` |  |  | The text of the two kit `Select`s inside the editor (the toolbar's block style, the code block's language): the list's notes and hint bar, passed on as their `labels`. |
-| `rows` | `number` |  | `8` | The textarea's visible lines. |
+| `rows` | `number` |  | `8` | The textarea's visible lines: the Markdown source, and the HTML view of html mode. What the formatted surface and the preview show sets their own height, from `--editor-min-height` (8rem) up; with `--editor-max-height` set, on the editor or around it, every view stops there and scrolls inside. |
 | `disabled` | `boolean` |  |  | Cannot be edited, and is left out of the submit. |
 | `required` | `boolean` |  |  | Something must be written. In html mode the hidden textarea that submits reports on the surface (`data-validate-proxy`): the validator (`Form({ validate })`) and a plain form's own check both show the message and focus the surface; an editor holding only empty paragraphs counts as empty. In the HTML view (`sourceView`) the textarea reports on itself, by the same rules. |
 | `requiredMessage` | `string` |  |  | Text shown when `required` fails, instead of the browser's wording. |

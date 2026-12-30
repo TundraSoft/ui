@@ -5,7 +5,13 @@
  * from the file that fits what it checks and named here; test-templates.ts fails when it is not.
  */
 import { actionCollapseRound4, downstreamAsks, staticDemoResults, uiReviewActions } from "./actions.ts";
+import { asksCompare } from "./asks-compare.ts";
+import { asksControls } from "./asks-controls.ts";
 import { asks038, auditAsks, designAsks, downstreamDesignFixes, issueAsks, playbookAsks } from "./asks.ts";
+import { asksTables } from "./asks-tables.ts";
+import { asksExplorer } from "./asks-explorer.ts";
+import { asksForms } from "./asks-forms.ts";
+import { asksHeatmap } from "./asks-heatmap.ts";
 import { cardMocks, editingBatch, kanbanRound4, review3C } from "./collections.ts";
 import {
   dataGridMocks,
@@ -144,7 +150,13 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   confirmedFixes,
   optionsFrames,
   optionsForms,
+  asksControls,
+  asksForms,
   optionsTables,
+  asksTables,
+  asksExplorer,
+  asksHeatmap,
+  asksCompare,
 };
 /** Every named block, in the order the issues are printed. */
 export const BLOCKS: Record<string, (group: string) => Promise<void>> = { ...OLDER_BLOCKS, ...R3_BLOCKS };

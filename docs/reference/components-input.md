@@ -171,6 +171,8 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 
 ### `InputProps`
 
+Extends `InputNeedsTarget`.
+
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` |  |  | The control's id: a label's `for`, and what its parts' ids derive from. |
@@ -200,6 +202,9 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | `match` | `string` |  |  | Selector of the control this value must equal (a confirm field): `match: "#password"`. Checked by the validator; the server must check it too. |
 | `messages` | `ValidationMessages` |  |  | Per-rule messages for the validator, replacing the browser's wording (`required` has its own prop, `requiredMessage`). |
 | `validateAction` | `string` |  |  | A route that checks one value on the server ("username taken"): on blur, once the native rules pass, the validator POSTs `<name>=<value>` (urlencoded, with the CSRF header) and shows a non-empty text reply as the field's error; an empty reply means fine. Without JS the server catches it on submit. |
+| `action` | `string` |  |  | Ask the server while someone types: once they pause (`delay`), the page GETs this URL with the value added under the field's `name` (`q` without one) and rAPId swaps the fragment it answers with into `target`. For a hint, a preview or a result list beside the field: "that address is free", the matches so far. An emptied field asks too, so what was said about the old value can go. For the native text types (`text`, `search`, `email`, `url`, `tel`, `number`); a password never asks, and the types that render a picker ignore it. A composite field (`domains`, `countries`, `scheme`) sends the part that is typed. The value is in the address, so it reaches logs: not for anything secret. Nothing is asked for a value that did not change or while an input method composes, and a submit calls off a request that still waits; a form reset asks about the value it puts back. Without rAPId's runtime nothing happens. It does not make the field invalid. To refuse a value ("taken") when the field is left, use `validateAction`; the two can be on one field. |
+| `target` | `string` |  |  | With `action`, which needs it: the selector of the element the answer goes into. Not one that holds the field itself, which would go with the swap. When its text matters to someone who cannot see it, make it a live region (`aria-live="polite"`). |
+| `delay` | `number` |  | `300` | With `action`: how long the typing must pause before it asks, in ms. |
 | `counter` | `boolean` |  |  | With `maxLength`: a live "12 / 280" counter under the control (turns warning near the limit). Needs an `id` or `name`. |
 | `prefix` | `string \| Html` |  |  | Text or an icon inside the field's frame before the value (`$`), an `InputGroup` without the ceremony. |
 | `suffix` | `string \| Html` |  |  | Same, after the value (`per seat`, `kg`). |
@@ -226,6 +231,13 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | `maskPlaceholderChar` | `string` |  |  | With no `placeholder`: show the mask's shape with this character in every slot (`"_"` → `__:__`). |
 | `extraClass` | `string` |  |  | Extra classes, e.g. `input-group__control` when nested in an InputGroup. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<input>`; a `class` merges. See `type` for the types that render another control. |
+
+### `InputNeedsTarget`
+
+An `action` has somewhere to put its answer: `Input({ action })` without a `target` is a type error.
+
+- `{ action?: undefined }`
+- `{ action: string; target: string }`
 
 ### `ValidationMessages`
 
@@ -904,10 +916,10 @@ html`
 
 Classes defined by `components/input/input.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox__anchor`, `.combobox__field`, `.combobox__input`, `.combobox__list`, `.input`, `.input--invalid`, `.input--lg`, `.input--multiline`, `.input--sm`, `.input-clear`, `.input-clear__button`, `.input-expand`, `.input-expand__field`, `.input-expand__key`, `.input-expand__toggle`, `.input-float`, `.input-float--static`, `.input-float__label`, `.input-group`, `.input-group--email`, `.input-group--tel`, `.input-group--url`, `.input-group__addon`, `.input-group__at`, `.input-group__control`, `.input-icon`, `.input-icon--end`, `.input-icon__glyph`, `.input__counter`, `.input__counter--near`, `.is-filled`, `.is-open`, `.js`, `.password`, `.password__bar`, `.password__caps`, `.password__field`, `.password__input`, `.password__reveal`, `.password__reveal-icon`, `.password__strength`, `.password__strength-label`, `.select`, `.select__native`, `.select__ui`
+`.combobox__anchor`, `.combobox__field`, `.combobox__input`, `.combobox__list`, `.input`, `.input--invalid`, `.input--lg`, `.input--multiline`, `.input--sm`, `.input-clear`, `.input-clear__button`, `.input-expand`, `.input-expand__field`, `.input-expand__key`, `.input-expand__toggle`, `.input-float`, `.input-float--static`, `.input-float__label`, `.input-group`, `.input-group--email`, `.input-group--tel`, `.input-group--url`, `.input-group__addon`, `.input-group__at`, `.input-group__control`, `.input-icon`, `.input-icon--end`, `.input-icon__glyph`, `.input__counter`, `.input__counter--near`, `.is-filled`, `.is-open`, `.js`, `.password`, `.password__bar`, `.password__caps`, `.password__field`, `.password__input`, `.password__reveal`, `.password__reveal-icon`, `.password__strength`, `.password__strength-label`, `.select`, `.select__native`, `.select__ui`, `.textarea`, `.textarea--autosize`
 
 ## Behaviour
 
 `components/input/input.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-autosize`, `data-autosize-capped`, `data-autosize-max`, `data-counter`, `data-counter-for`, `data-email-domains`, `data-email-local`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-input-expand`, `data-input-expand-key`, `data-input-expand-open`, `data-input-expand-toggle`, `data-label-counter`, `data-label-country-code-refused`, `data-label-email-domain-refused`, `data-label-hide`, `data-label-level-1`, `data-label-level-2`, `data-label-level-3`, `data-label-level-4`, `data-label-mask`, `data-label-mask-incomplete`, `data-label-show`, `data-label-too-weak`, `data-mask`, `data-mask-decimals`, `data-mask-locale`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-revealed`, `data-strength-level`, `data-strength-min`, `data-tel-countries`, `data-tel-national`.
+Attributes it reads or writes: `data-action`, `data-autosize`, `data-autosize-capped`, `data-autosize-max`, `data-counter`, `data-counter-for`, `data-email-domains`, `data-email-local`, `data-icon-hide`, `data-icon-show`, `data-input-action`, `data-input-clear`, `data-input-clear-button`, `data-input-delay`, `data-input-expand`, `data-input-expand-key`, `data-input-expand-open`, `data-input-expand-toggle`, `data-input-target`, `data-label-counter`, `data-label-country-code-refused`, `data-label-email-domain-refused`, `data-label-hide`, `data-label-level-1`, `data-label-level-2`, `data-label-level-3`, `data-label-level-4`, `data-label-mask`, `data-label-mask-incomplete`, `data-label-show`, `data-label-too-weak`, `data-mask`, `data-mask-decimals`, `data-mask-locale`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-revealed`, `data-strength-level`, `data-strength-min`, `data-tel-countries`, `data-tel-national`.

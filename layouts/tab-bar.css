@@ -57,6 +57,18 @@
   gap: var(--space-4);
 }
 
+/* A Menu among them lines up with the list's rows: the same icon, the same
+   room beside it. Not the menu of a Dropdown there, a panel of its own. */
+.layout__tabbar-slots .menu__list:where(:not(.dropdown__panel *)) {
+  --menu-icon-size: 20px;
+  --menu-gap: var(--space-3);
+
+  & .menu__icon > svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+
 .layout__rail-more-list,
 .layout__tabbar-more-list {
   display: flex;

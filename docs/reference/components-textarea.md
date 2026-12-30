@@ -28,7 +28,7 @@ content.
 | `name` | `string` |  |  | The form field it submits as. |
 | `value` | `string` |  |  | The text it is rendered with. |
 | `placeholder` | `string` |  |  | Hint text while it is empty; not a replacement for a label. |
-| `rows` | `number` |  |  | Visible lines of text (native `rows`). |
+| `rows` | `number` |  |  | Visible lines of text (native `rows`). Without it the box has room for a few; with `autosize` the text sets the height instead. |
 | `disabled` | `boolean` |  |  | Cannot be used, and is left out of the submit. |
 | `readonly` | `boolean` |  |  | The text shows and posts but cannot be changed. |
 | `required` | `boolean` |  |  | Native constraint: the value cannot be empty. |

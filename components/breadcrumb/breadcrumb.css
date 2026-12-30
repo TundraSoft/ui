@@ -58,7 +58,11 @@
   white-space: nowrap;
 }
 
+/* The current page gives way first: the crumbs and the "…" before it keep
+   their width, so none is drawn over the next. A block, for the ellipsis. */
 .breadcrumb-nav--collapse .breadcrumb__item[aria-current="page"] {
+  display: block;
+  flex-shrink: 99;
   overflow: hidden;
   text-overflow: ellipsis;
 }

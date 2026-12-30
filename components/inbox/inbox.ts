@@ -82,6 +82,11 @@ export type InboxEntry = {
   datetime?: string;
   /** Not read yet: bold, a dot, "Unread" for a screen reader, and a mark-as-read button. */
   unread?: boolean;
+  /**
+   * The mark-as-read button of an unread row. `false` leaves it out, for a
+   * notification that is read by opening it. @default true
+   */
+  markRead?: boolean;
   /** Before the text: an `Avatar` of who did it. */
   avatar?: Html;
   /** Before the text, when there is no person: an icon name or markup, drawn in a disc. */
@@ -149,7 +154,9 @@ export function InboxItem(props: InboxItemProps): Html {
       })
     }>${Icon("check", { size: 16 })}</button>`;
   let read: Html | string = "";
-  if (props.unread && props.action) {
+  if (props.markRead === false) {
+    // Read by opening it: no button, no form.
+  } else if (props.unread && props.action) {
     const action = fillLabel(props.action, { id: encodeURIComponent(props.id) });
     read = html`<form${
       renderAttrs({
@@ -206,6 +213,12 @@ export type InboxProps = {
    * `inbox:read` with `all: true`.
    */
   markAllAction?: string;
+  /**
+   * The "Mark all as read" button in the head. `false` leaves it out
+   * (`markAllAction` is then unused), for a list whose items are done one
+   * by one. The rows' own buttons are `InboxEntry.markRead`. @default true
+   */
+  markAll?: boolean;
   /** The CSRF token for every form. */
   csrfToken?: string;
   /** The CSRF field's name. @default "_csrf" */
@@ -315,7 +328,7 @@ export function Inbox(props: InboxProps): Html {
         "data-inbox-all": type === "button" ? "" : undefined,
       })
     }>${Icon("listChecks", { size: 14 })}${l.markAll}</button>`;
-  const markAll = props.markAllAction
+  const markAll = props.markAll === false ? "" : props.markAllAction
     ? html`<form${
       renderAttrs({
         class: "inbox__all",

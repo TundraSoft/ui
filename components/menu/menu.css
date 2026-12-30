@@ -9,7 +9,9 @@
  * the inline-start edge), the `nav-current` mixin in styles/mixins.css.
  * Hover is a quieter, different step, and never repaints the current row.
  * A theme retunes the three knobs, on `:root` or on any region (an
- * always-dark sidebar).
+ * always-dark sidebar). `--menu-icon-size` and `--menu-gap` (the icon, and
+ * the room between it and the label) can be set on a region too: a tab
+ * bar's "More" sheet lines a menu up with its own rows.
  */
 .menu__list,
 .menu__sublist {
@@ -27,13 +29,13 @@
 /* A parent with an icon: its children's labels start under its label
    (the icon's width plus its gap), not between the icon and the label. */
 .menu__link:has(> .menu__icon) ~ .menu__sublist {
-  padding-inline-start: calc(1.1em + var(--space-2));
+  padding-inline-start: calc(var(--menu-icon-size, 1.1em) + var(--menu-gap, var(--space-2)));
 }
 
 .menu__link {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--menu-gap, var(--space-2));
   width: 100%;
   min-height: var(--control-height-md);
   padding: var(--space-1) var(--space-3);
@@ -94,8 +96,8 @@
 .menu__icon {
   position: relative;
   flex: 0 0 auto;
-  width: 1.1em;
-  height: 1.1em;
+  width: var(--menu-icon-size, 1.1em);
+  height: var(--menu-icon-size, 1.1em);
 }
 
 .menu__caret {

@@ -60,6 +60,11 @@ table and push history — make them point at the page route
 action is a `post` with a `confirm`, never a link, and a destructive bulk button carries `data-confirm`. `rowLabel` says
 what a row is called: its checkbox, its detail toggle and its editable cells are named by it (the row key without it).
 
+Over a table with group headings (`rowGroup`, `groups`) a heading is never matched or counted: it and its subtotal hide
+while none of the group's rows matches. A folded group stays folded, its heading shows while a row in it matches, and
+unfolding it shows the rows that do. A subtotal and the table's totals keep the server's figures. Rows a swap or a push
+brings into a scope that has been filtered are filtered as they land.
+
 The same scope filters anything that is not a table: mark each entry `data-filter-item` (a `CardGrid`'s cards carry it
 already, and a card that is filtered out is unticked). Wrap a set of entries and their heading (an FAQ section) in
 `data-filter-group`: the group is hidden while none of its entries matches and comes back as soon as one does. The
@@ -96,6 +101,10 @@ DataTable<Invoice>({
 });
 ```
 
+A column hidden at some widths carries its class in both `headAttrs` and `cellAttrs`
+(`headAttrs: { class: "hide-md" }, cellAttrs: { class: "hide-md" }`), and the totals and subtotal rows hide its figure
+with it, so every total stays under its heading. They know the kit's `hide-*` classes, not one of your own.
+
 **A row that grows into its page.** `rowGrow: true` with `rowHref`: the row becomes the card of the page it opens, its
 link the heading there, and Back shrinks it into the row again. These are two real pages, so the browser does it between
 them, and both opt in with one line in your own stylesheet (the kit never ships it, since it is for the whole page):
@@ -122,11 +131,12 @@ above them: each sortable column, ascending and descending, going to the same `b
 (which are out of the tab order while hidden). Without the script it is a disclosure of the same URLs as links. With
 `responsive: "cards"` a selectable table keeps a visible "Select all rows" above the cards, every checkbox has a 40px
 touch target, a selected card is tinted, values start at the same line, and a card without a checkbox starts its title
-where the labels do. The table's own frame goes, so the cards are not a box inside a box: they line up with the column,
-and the toolbar and footer are plain rows. A flush table, a table in a flush `Card` body and a table in an `Explorer`
-keep their inset, because there something else is the frame. In scroll mode below 576px the pinned column scrolls with
-the rest and the actions cell keeps just the kebab, so the window between the sticky cells is wide enough to read; the
-sticky cells cast a shadow while there is more to scroll on their side.
+where the labels do. The first cell is the card's title: its name is semibold, and a second line in it (`text-muted`,
+`text-subtle`, `<small>`) keeps the regular weight. The table's own frame goes, so the cards are not a box inside a box:
+they line up with the column, and the toolbar and footer are plain rows. A flush table, a table in a flush `Card` body
+and a table in an `Explorer` keep their inset, because there something else is the frame. In scroll mode below 576px the
+pinned column scrolls with the rest and the actions cell keeps just the kebab, so the window between the sticky cells is
+wide enough to read; the sticky cells cast a shadow while there is more to scroll on their side.
 
 **The bulk bar overlays the header row** while rows are selected (sticky, inside the scroll box, the select-all cell
 kept above it), so starting or clearing a selection never moves the rows. The trade-off is deliberate: while a selection
@@ -308,12 +318,13 @@ DataTable<Link>({
 A folded group keeps its heading and its subtotal; what is folded survives a sort or page swap (remembered per table id)
 and `data-table:group` fires on each fold. Without the script every group shows. On a phone with `responsive: "cards"`,
 the heading and the subtotal sit above the group's cards, and a sticky heading sticks under the page's sticky header. A
-client-side filter skips the heading and subtotal rows (`data-filter-skip`).
+client-side filter hides a group, heading and subtotal with it, while none of its rows matches.
 
 **Tiny charts.** `chart: { type: "bar" }` on a numeric column draws the value as a bar against the column's largest (or
 `max`), with the number beside it; `chart: { type: "bars" }` draws a short series (`week: [3, 5, 4, 8]`) as tiny columns
-and writes the series out for screen readers (`labels.chartSeries`). Both are SVG sized by their own attributes — no
-inline style — retuned through `--data-table-chart-*` / `--data-table-bars-*`, mirrored in a right-to-left page and
+and writes the series out for screen readers (`labels.chartSeries`). Every figure beside a bar takes the width of the
+column's longest one (up to 16 characters), so the bars start on one line. Both are SVG sized by their own attributes —
+no inline style — retuned through `--data-table-chart-*` / `--data-table-bars-*`, mirrored in a right-to-left page and
 drawn in system colours in a Windows contrast theme.
 
 **Cells edited in place.** `edit: { action: (row) => url }` makes a column's cells `InlineEdit`s: each is a small form
@@ -325,9 +336,11 @@ the editor.
 
 **Rows the server pushes.** `live: { channel, action }` asks rAPId's live bridge for the channel (never a socket of its
 own). Each `rapid:push` on it fills `action`'s `{field}`s from the push and fetches the row the server renders —
-`DataTableRows(props, [row])`, the same cells the table draws; the script never builds markup. A row already showing
-with the pushed key (`key`, default `"key"`) is replaced in place, a new one lands at the start (`insert: "append"` for
-the end), `max` drops the oldest. Every row that arrives — by a push, or by any swap that replaces a row — glows for
+`DataTableRows(props, [row])`, the same cells the table draws; the script never builds markup. Give `props` the page's
+`rows`: a `bar` column's full length and the room for its longest figure are worked out from them, and with the pushed
+row alone its bar is measured against itself and may start off the others' line. A row already showing with the pushed
+key (`key`, default `"key"`) is replaced in place, a new one lands at the start (`insert: "append"` for the end), `max`
+drops the oldest. Every row that arrives — by a push, or by any swap that replaces a row — glows for
 `--data-table-glow-duration` (a still highlight under reduced motion, a highlighted rule in a contrast theme), and the
 change is announced politely in the words of `labels.liveAddedOne|liveAddedOther|liveUpdated`.
 
@@ -385,12 +398,15 @@ or a phone card opens the page's `ActionSheet` when it has one, as in a `DataTab
 in it, opens that same menu, or expands the folded strip with focus on its first icon. An item with `sheet` opens that
 `Sheet` instead of a page. A row's `label` is plain text and names its menu and checkbox; `labelHtml` draws the name
 instead when it needs markup, such as a short link with a `<wbr>` after the host, and `wrap: "word"` keeps a narrow
-column from breaking a name inside a word. Below 768px the folder panel becomes a folder picker: a `<details>` listing
-every folder as a link, indented by depth, the current one marked, badges kept, so it works without script
-(`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list rows become cards.
-`ExplorerIcon(icon,
-tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes take a `badge` for a
-count or a lock.
+column from breaking a name inside a word. Below 768px quick actions move into the menu and list rows become cards.
+
+The folder panel takes `tree.initial` percent of the explorer but never less than `--explorer-tree-min` (14rem), and
+`tree.search` puts a search box above the folders ([Tree](./UI-Components-Navigation.md#tree)'s `search`). Below 768px,
+and in an explorer narrower than 40rem on any screen (beside a sidebar, in a pane), it becomes a folder picker: a
+`<details>` listing every folder as a link, indented by depth, the current one marked, badges kept, so it works without
+script (`tree.phone: "hidden"` leaves the breadcrumb alone). An explorer with a folder panel is a CSS size container, so
+it fills the width it is given; in a flex row, let it grow. `ExplorerIcon(icon, tone)` draws the tinted icon square
+elsewhere (a sheet's preview); `Tree` nodes take a `badge` for a count or a lock.
 
 ### [Pagination](./reference/components-pagination.md)
 
@@ -771,6 +787,31 @@ with or without script, and the weekday labels stay at the start edge while the 
 `--heatmap-ground`, the card colour by default). In forced colours the levels become a square of the highlight colour
 growing from the middle of each box. A grid that starts below the fold grows in, week by week, when it comes into view;
 `entrance: false` keeps it still.
+
+For "when does it happen", give `hours` in place of `days` (one or the other; `end` and `weeks` belong to `days`):
+
+```ts
+ActivityHeatmap({
+  id: "clicks-by-hour",
+  title: "Clicks by hour",
+  hours: [{ weekday: 1, hour: 14, count: 41 }, { weekday: 7, hour: 20, count: 6 }], // missing hours are zero
+  labels: {
+    hour: "{count} clicks on {weekday} at {time}",
+    hourOne: "{count} click on {weekday} at {time}",
+    hourNone: "No clicks on {weekday} at {time}",
+    summary: "{count} clicks",
+  },
+});
+```
+
+That is a row per day and a column per hour. `weekday` is 1 for Monday to 7 for Sunday, and 0 is Sunday too, so
+`Date#getDay()` works as it is. An hour given twice adds up. The component knows no time zone: move each moment into the
+reader's before you count it. The 24 columns share the width there is, so the grid fits a phone without scrolling, and
+on a wide screen a cell grows to twice as wide as it is tall. `--heatmap-cell` is the height of a row here. Every
+weekday is captioned, and every sixth hour. `labels.hours` holds the 24 names of an hour ("00:00" to "23:00"; pass your
+own for "2 pm") and `labels.weekdayNames` the full names of the days. ←/→ move an hour, past midnight into the next day,
+and ↑/↓ a day; Home and End go to the first and last hour. Tab lands on the busiest hour, the answer most people came
+for. Levels, legend, detail line and the rest work as they do for days.
 
 ### [DescriptionList](./reference/components-description-list.md), [Calendar](./reference/components-calendar.md)
 

@@ -188,6 +188,17 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         }</div>`,
       ),
       caseOf(
+        "markAll: false, and markRead: false on the rows — a list to work through, read by opening each one (#cat-inbox-todo)",
+        html`<div class="cat-inbox-width">${
+          Inbox({
+            id: "cat-inbox-todo",
+            panel: "inline",
+            items: inboxSamples.slice(0, 3).map((item) => ({ ...item, markRead: false })),
+            markAll: false,
+          })
+        }</div>`,
+      ),
+      caseOf(
         "InboxItem — the fragment a route answers with: unread (with its mark-as-read form) and read",
         html`<div class="cat-inbox-width inbox inbox--inline" data-view="all">${
           InboxItem({

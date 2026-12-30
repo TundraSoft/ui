@@ -75,6 +75,8 @@ export type DemoRoutes = {
   removeUpload: (name: string) => string;
   /** `Input.validateAction` for the handle field — answers a message (taken) or nothing; empty on a static page. */
   checkHandle: string;
+  /** `Input({ action })` for the address field: `?slug=` added, answers whether that address is free. */
+  address: string;
   /** The invite form (email domains, tel countries, url scheme) posts here; the server joins the parts. */
   invite: string;
   /**
@@ -118,6 +120,8 @@ export type DemoRoutes = {
   deleteFile: (id: string) => string;
   /** Dismisses one sample notification (POST); answers with nothing. One URL for every row on a static page. */
   dismissNote: (id: string) => string;
+  /** A dismissed alert's POST route: a swap is answered with nothing. */
+  dismissAlert: string;
   /** Where the server Kanban board posts a move (`card`, `from`, `column`, `index`); the app answers with the board. */
   kanbanMove: string;
   /**
@@ -161,6 +165,7 @@ export const staticRoutes: DemoRoutes = {
   autosave: "?autosave",
   removeUpload: (name) => `?remove=${name}`,
   checkHandle: "",
+  address: "?address&kind=page",
   invite: "?invite",
   unlock: "?unlock",
   lock: "",
@@ -177,6 +182,7 @@ export const staticRoutes: DemoRoutes = {
   fail: "?fail",
   deleteFile: () => "?delete-file",
   dismissNote: () => "?dismiss-note",
+  dismissAlert: "?dismiss-alert",
   kanbanMove: "?kanban-move",
   kanbanTarget: "#cat-kanban-posted",
   inboxItem: (inbox) => `?inbox=${inbox}&item={id}`,

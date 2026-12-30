@@ -392,7 +392,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   "activity-heatmap": {
     label: "Activity heatmap",
     icon: "calendar",
-    blurb: "A year of daily counts as a grid of squares, walked with the arrow keys.",
+    blurb: "A year of daily counts, or the hours of a week, as a grid of squares walked with the arrow keys.",
   },
   "before-after": {
     label: "Before / after",

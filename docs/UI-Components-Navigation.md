@@ -269,22 +269,25 @@ right-aligned meta; `size` is `sm`, `md` or `lg`. **ListGroup or Menu?** A list 
 it for anything that moves between pages of the app. Both draw the current row the same way. A link or button row can
 carry `actions` (a `Button`, a `CopyButton`, a `Dropdown`) at its end: the label becomes the link, stretched over the
 whole row, so the row keeps its hit area and hover while the actions above it take their own clicks — nothing
-interactive sits inside the link. An item's `icon` takes an icon name as well as markup, and its `badge` text or a
-number (drawn as a `Badge` in `badgeTone`) as well as markup. `dismissible: true` (or per row) lets rows be swiped away:
-drag or flick a row sideways and a layer behind it fills in from the side it uncovers, turning the danger colour with
-"Release to dismiss" once a third of the row is past; let go there and it flies off and folds away. With a mouse a ×
-shows on hover, and Delete (or Backspace) on the focused row does the same, focus moving to the next row. A row with
-`dismissAction` (and a `rowId`) posts the dismissal: its × is a real submit, so without script it still works, and with
-the runtime the reply replaces the hidden row. On a touch screen the × stays visible, so dismissing never needs the
-swipe. Every route ends in a bubbling `swipe:dismiss`. Any other row gets the same through `SwipeRow({ content, item })`
-from `@tundralibs/ui/effects`; its words (`dismiss`, `dismissItem`, `release`) are `labels`. A scroll spy is a nav of
-hash links that lights up (`aria-current`, a parent opens for its child) as the page scrolls past the sections — any
-element with `data-scrollspy` gets the behaviour, and the DocsLayout's TOC carries it. Back-to-top appears past
-`threshold` pixels, scrolls up and moves focus to the main content; it sits above a phone tab bar
-(`--layout-tabbar-height`) and the home indicator, and its name shows as the kit tooltip. A menubar is desktop-app
-chrome: `role="menubar"` buttons whose panels are `Menu({ menu: true })`s in the shared item model (buttons, POSTs,
-choices, separators, shortcut hints), with hover switching while one is open, Left/Right between menus, Down to open,
-Up/Down/Home/End and type-ahead in a panel, Right on a submenu parent to open it and Left to come back, Escape to close.
+interactive sits inside the link. In a `data-filter-scope`, give each item `attrs: { "data-filter-item": "" }`: the mark
+goes on the row's `<li>`, so a search hides the whole row. `--list-group-padding-inline`, on the list or around it, sets
+the rows' side padding (0 starts a flush list on the page's own edge). An item's `icon` takes an icon name as well as
+markup, and its `badge` text or a number (drawn as a `Badge` in `badgeTone`) as well as markup. `dismissible: true` (or
+per row) lets rows be swiped away: drag or flick a row sideways and a layer behind it fills in from the side it
+uncovers, turning the danger colour with "Release to dismiss" once a third of the row is past; let go there and it flies
+off and folds away. With a mouse a × shows on hover, and Delete (or Backspace) on the focused row does the same, focus
+moving to the next row. A row with `dismissAction` (and a `rowId`) posts the dismissal: its × is a real submit, so
+without script it still works, and with the runtime the reply replaces the hidden row. On a touch screen the × stays
+visible, so dismissing never needs the swipe. Every route ends in a bubbling `swipe:dismiss`. Any other row gets the
+same through `SwipeRow({ content, item })` from `@tundralibs/ui/effects`; its words (`dismiss`, `dismissItem`,
+`release`) are `labels`. A scroll spy is a nav of hash links that lights up (`aria-current`, a parent opens for its
+child) as the page scrolls past the sections — any element with `data-scrollspy` gets the behaviour, and the
+DocsLayout's TOC carries it. Back-to-top appears past `threshold` pixels, scrolls up and moves focus to the main
+content; it sits above a phone tab bar (`--layout-tabbar-height`) and the home indicator, and its name shows as the kit
+tooltip. A menubar is desktop-app chrome: `role="menubar"` buttons whose panels are `Menu({ menu: true })`s in the
+shared item model (buttons, POSTs, choices, separators, shortcut hints), with hover switching while one is open,
+Left/Right between menus, Down to open, Up/Down/Home/End and type-ahead in a panel, Right on a submenu parent to open it
+and Left to come back, Escape to close.
 
 ### [Tree](./reference/components-tree.md)
 
@@ -310,13 +313,22 @@ the item: `tree:select` (`detail: { id, href }`) and `tree:toggle` (`detail: { i
 the script folds the ones not `expanded`, so a page without it shows everything. `ariaLabel` names the tree; the chevron
 is pointer-only and hidden from assistive technology (the item's `aria-expanded` says it). `size` (`sm` default, `md`,
 `lg`) sets the row height on `--control-height-*`. A `badge` of text or a number is plain small text here (pass a
-`Badge` for a pill), and a long one gives way before the name does. **Lazy branches**: a node with `action` and no
-`children` is a closed parent whose children the server sends on first expand — tree.js calls
-`rapid.swap(action, "#<item id>-group")` and the route answers `TreeBranch({ parentId, level, items })`;
-`labels.loading` shows meanwhile and `labels.failed` if it fails. Without the runtime the branch cannot open, so give
-such a node an `href` to a page that lists it too. A `disabled` node stays in the list, dimmed and `aria-disabled`: a
-click does nothing, the arrow keys and type-ahead pass it, its `href` is not rendered and its branch cannot be opened or
-closed (render it `expanded` and its children still work).
+`Badge` for a pill). A count is never cut: the name beside it ends in an ellipsis first. A long badge gives way before
+the name does, and in a narrow tree the levels indent less. **Lazy branches**: a node with `action` and no `children` is
+a closed parent whose children the server sends on first expand — tree.js calls `rapid.swap(action, "#<item id>-group")`
+and the route answers `TreeBranch({ parentId, level, items })`; `labels.loading` shows meanwhile and `labels.failed` if
+it fails. Without the runtime the branch cannot open, so give such a node an `href` to a page that lists it too. A
+`disabled` node stays in the list, dimmed and `aria-disabled`: a click does nothing, the arrow keys and type-ahead pass
+it, its `href` is not rendered and its branch cannot be opened or closed (render it `expanded` and its children still
+work).
+
+`search: true` puts a search box above the tree (`search: { placeholder, ariaLabel }` words it for one tree, `labels`
+for all). It keeps the items whose own text holds what was typed, in any case, with the items above them, and opens the
+branches that hold a match; an item that matches keeps what is under it, closed. Emptying the box (Escape, or its ×)
+puts every branch back as it was. The number of matches is announced after a pause, ↓ goes from the box to the first
+match, and the arrow keys walk only what shows. A lazy branch that was never opened is not searched; what it brings when
+it opens is. The box needs the script and does not show without it. The tree then sits in `<div id="<id>-box">`: swap
+that one, and the text in the box is applied to the new tree.
 
 ### [ThemeToggle, ThemeChoice](./reference/components-theme-toggle.md)
 
@@ -378,9 +390,10 @@ are extra words the client-side filter matches ("theme" finds "Toggle dark mode"
 own `Html`. `shortcut` draws the keys with `ShortcutKeys` and binds them, so typing them runs the command with the
 palette closed and the `?` dialog lists them (under `group`); a floating palette also lists its own ⌘K there
 (`labels.open`). The first result is active as the palette opens, so Enter runs it; the count is a polite live region,
-so a screen reader hears "3 results" as the list narrows; the active result keeps a ring in forced colours. The dismiss
-button is named "Close" (`labels.close`): an `esc` keycap where there is a keyboard, an × of at least 24px on a touch
-screen, where the key hints in the footer hide.
+so a screen reader hears "3 results" as the list narrows, whether the page filtered it or the server answered (it counts
+the rows of the `CommandList` that arrived); the active result keeps a ring in forced colours. The dismiss button is
+named "Close" (`labels.close`): an `esc` keycap where there is a keyboard, an × of at least 24px on a touch screen,
+where the key hints in the footer hide.
 
 ### [ShortcutsDialog, ShortcutKeys](./reference/components-shortcuts.md)
 

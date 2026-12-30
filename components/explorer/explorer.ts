@@ -18,7 +18,7 @@ import {
 import { Empty } from "../empty/empty.ts";
 import { Input, InputIcon } from "../input/input.ts";
 import { SplitPane } from "../split-pane/split-pane.ts";
-import { Tree, type TreeNode } from "../tree/tree.ts";
+import { Tree, type TreeLabels, type TreeNode, type TreeSearch } from "../tree/tree.ts";
 
 /** The words an `Explorer` prints of its own. */
 export type ExplorerLabels = {
@@ -36,6 +36,8 @@ export type ExplorerLabels = {
   searchPlaceholder: string;
   /** Accessible name of the folder panel's tree. @default "Folders" */
   folders: string;
+  /** Accessible name of the folder panel's search box (`tree.search`). @default "Search folders" */
+  searchFolders: string;
   /** Accessible name of the folder panel's divider. @default "Resize the folder panel" */
   resize: string;
   /** Accessible name of a row's ⋮ menu; `{name}` is the row's label. @default "Actions for {name}" */
@@ -54,6 +56,7 @@ export const EXPLORER_LABELS: ExplorerLabels = {
   search: "Search",
   searchPlaceholder: "Search…",
   folders: "Folders",
+  searchFolders: "Search folders",
   resize: "Resize the folder panel",
   actions: "Actions for {name}",
   noMatches: "No matches.",
@@ -67,8 +70,8 @@ export type ExplorerKind = "folder" | "item";
 export type ExplorerView = "list" | "grid";
 
 /**
- * What the folder panel becomes below 768px, where there is no room beside
- * the listing: `picker` (a disclosure listing every folder as a link,
+ * What the folder panel becomes where there is no room beside the listing
+ * (below 768px, and in an explorer narrower than 40rem): `picker` (a disclosure listing every folder as a link,
  * indented by depth) or `hidden` (the breadcrumb alone says where you are).
  */
 export type ExplorerTreePhone = "picker" | "hidden";
@@ -192,14 +195,24 @@ export type ExplorerTree = {
   footer?: Html;
   /** The panel's share of the width, in percent. @default 24 */
   initial?: number;
-  /** The narrowest the folder panel can be dragged, in percent. @default 16 */
+  /**
+   * The narrowest the folder panel can be dragged, in percent. It is never
+   * narrower than `--explorer-tree-min` (14rem) either way.
+   * @default 16
+   */
   min?: number;
   /** The widest the folder panel can be dragged, in percent. @default 40 */
   max?: number;
   /** Remember a dragged width under this `localStorage` key. */
   storageKey?: string;
-  /** Below 768px. @default "picker" */
+  /** Where there is no room for the panel: below 768px, and in an explorer narrower than 40rem. @default "picker" */
   phone?: ExplorerTreePhone;
+  /**
+   * A search box above the folders that filters them as you type (`Tree`'s
+   * `search`). The folder picker has none.
+   * @default false
+   */
+  search?: boolean | TreeSearch;
 };
 
 /**
@@ -236,7 +249,7 @@ export type ExplorerProps<T extends ExplorerItem> = {
    * swaps the explorer and updates the address. Without it no heading sorts.
    */
   buildSortHref?: (key: string, dir: "asc" | "desc") => string;
-  /** A folder panel beside the listing (hidden below 768px). Leave it out for none. */
+  /** A folder panel beside the listing, where there is room for it (see {@link ExplorerTreePhone}). Leave it out for none. */
   tree?: ExplorerTree;
   /** Where the listing is, as a breadcrumb at the start of its top row. Leave it out for none. */
   path?: BreadcrumbItem[];
@@ -309,6 +322,8 @@ export type ExplorerProps<T extends ExplorerItem> = {
   labels?: Partial<ExplorerLabels>;
   /** Words of the underlying `DataTable` (the bulk bar's count, "Select all"). */
   tableLabels?: Partial<DataTableLabels>;
+  /** Words of the folder panel's `Tree` (its search box, a lazy branch). */
+  treeLabels?: Partial<TreeLabels>;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
@@ -350,7 +365,7 @@ function flatten(nodes: TreeNode[], depth = 0, out: { node: TreeNode; depth: num
 }
 
 /**
- * The folder panel on a phone: a `<details>` whose summary names the
+ * The folder panel where there is no room for it: a `<details>` whose summary names the
  * current folder and whose list is every node as a link, indented by depth
  * (five levels, deeper ones stay at the fifth), the current one marked.
  * Links and a native disclosure, so it works without script.
@@ -644,7 +659,13 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
         storageKey: tree.storageKey,
         labels: { separator: l.resize },
         start: html`<div class="explorer__nav">${
-          Tree({ id: `${props.id}-tree`, ariaLabel: l.folders, items: tree.nodes })
+          Tree({
+            id: `${props.id}-tree`,
+            ariaLabel: l.folders,
+            items: tree.nodes,
+            search: tree.search,
+            labels: { search: l.searchFolders, ...props.treeLabels },
+          })
         }${tree.footer ? html`<div class="explorer__nav-footer">${tree.footer}</div>` : ""}</div>`,
         end: listing,
       })

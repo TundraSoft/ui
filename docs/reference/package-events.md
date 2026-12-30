@@ -15,6 +15,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `combobox:creating` |  | `text`, `data`, `done`, `fail` | on the root when the create form is saved; can be cancelled — then call `done({ value, label, lead })` or `fail(message)` yourself. | `components/combobox/combobox.js` |
 | `combobox:pick` |  | `value`, `label`, `created` | on the root when a single field takes an option, also the one it had. | `components/combobox/combobox.js` |
 | `command:run` | yes | `label`, `value`, `href` | on the picked item, before its link is followed and the palette closes | `components/command/command.js` |
+| `compare-table:group` |  | `group`, `collapsed` | on a group's <tbody> when it folds or unfolds; `group` counts the table's groups from 0 | `components/compare-table/compare-table.js` |
 | `consent:change` |  | `state`, `key`, `purpose` | on the banner after a choice; `state` is "granted" or "denied". With purposes once for each answer given, `purpose` naming it; without, there is no `purpose` | `components/consent/consent.js` |
 | `context-menu:close` |  | `trigger` | on the menu when it closes, as its exit animation starts | `components/context-menu/context-menu.js` |
 | `context-menu:open` |  | `trigger` | on the menu when it opens; `trigger` is the element it opened on | `components/context-menu/context-menu.js` |
@@ -56,6 +57,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `monthpicker:change` |  | `value`, `valueEnd` | on the root when a month or year is picked; `valueEnd` is there for a range only | `components/monthpicker/monthpicker.js` |
 | `navbar:close` |  | `trigger`, `panel` | on the link's button when its panel closes | `components/navbar/navbar.js` |
 | `navbar:open` |  | `trigger`, `panel` | on the link's button when its panel opens | `components/navbar/navbar.js` |
+| `number:step` |  | `value` | on the field, once a run of stepper presses that changed it has settled, or a scrub has ended | `components/number-input/number-input.js` |
 | `otp:complete` |  | `value` | on the root when every cell is filled, before `autoSubmit` submits | `components/otp/otp.js` |
 | `popover:close` |  | `trigger` | on the root when its panel closes, as its exit animation starts | `components/popover/popover.js` |
 | `popover:open` |  | `trigger` | on the root when its panel opens. One the server rendered open fires nothing until it closes | `components/popover/popover.js` |
@@ -91,7 +93,8 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `undo:restore` |  |  | on the form when Undo brings the row back | `components/toast/toast.js` |
 | `unlock:open` | yes | `next` | on the frame when the opening has played, before `next` is loaded | `components/unlock/unlock.js` |
 | `unlock:state` |  | `state` | on the frame at each state it enters | `components/unlock/unlock.js` |
-| `validate:check` |  |  | on the box that speaks for a `min` group, for form.js to look at the group again | `components/choice/choice.js` |
+| `validate:check` |  |  | on the box that speaks for a counted group, for form.js to look at the group again | `components/choice/choice.js` |
+| `validate:check` |  |  | on the native input, once reported, when a change of the field in `data-contrast-with` changed its answer; form.js looks again | `components/color-picker/color-picker.js` |
 | `validate:check` |  | `message` | on the field when a save failed; form.js shows the message | `components/inline-edit/inline-edit.js` |
 
 ## Events a page sends

@@ -502,6 +502,47 @@ html:not(.js) .datepicker__clear {
   @mixin field-clear;
 }
 
+/* ------------------------------------------------- a group's fold button */
+/* The title of a group of table rows, as the button that folds them. The
+   chevron points down over open rows and to the line's end when folded.
+   Without scripting nothing folds, and the button reads as a label. */
+.data-table__group-toggle,
+.compare-table__group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:is(.data-table__group-toggle, .compare-table__group-toggle) > svg {
+  flex: none;
+  transition: transform var(--transition-base);
+}
+
+:is(.data-table__group-toggle, .compare-table__group-toggle)[aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] :is(.data-table__group-toggle, .compare-table__group-toggle)[aria-expanded="false"] > svg {
+  transform: rotate(90deg);
+}
+
+@media (scripting: none) {
+  .data-table__group-toggle,
+  .compare-table__group-toggle {
+    cursor: default;
+  }
+
+  :is(.data-table__group-toggle, .compare-table__group-toggle) > svg {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------- press area on a touch screen */
 /* On a touch screen a small control keeps its look and gets a 44px target
    (the large control height): an empty ::before centred on it takes the

@@ -540,7 +540,13 @@ export type EditorProps = {
    * bar, passed on as their `labels`.
    */
   selectLabels?: Partial<SelectLabels>;
-  /** The textarea's visible lines. @default 8 */
+  /**
+   * The textarea's visible lines: the Markdown source, and the HTML view of
+   * html mode. What the formatted surface and the preview show sets their
+   * own height, from `--editor-min-height` (8rem) up; with
+   * `--editor-max-height` set, on the editor or around it, every view stops
+   * there and scrolls inside. @default 8
+   */
   rows?: number;
   /** Cannot be edited, and is left out of the submit. */
   disabled?: boolean;

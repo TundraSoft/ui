@@ -50,7 +50,7 @@ the site's navigation belongs in `Menu` / `Sidebar`.
 | `badgeTone` | `BadgeTone` |  | `"neutral"` | The tone of a text or number `badge`; an `Html` one keeps its own. |
 | `meta` | `string \| Html` |  |  | Small muted text at the end of the row — a time, a size. |
 | `actions` | `Html` |  |  | Controls at the row's end, beside a whole-row link or button (`href` or `action`): a `Button`, a `Dropdown`, a `CopyButton`. The row then renders as a stretched link: the label is the `<a>` (or `<button>`) and its hit area covers the whole row, hover included, while the actions sit above it and take their own clicks. Nothing interactive is nested inside the link. |
-| `attrs` | `Attrs` |  |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. |
+| `attrs` | `Attrs` |  |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. A `data-filter-*` mark (`data-filter-item`) goes on the `<li>` of any row, so a filter hides the whole row and not only what is in it. |
 | `dismissible` | `boolean` |  |  | This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. |
 | `dismissAction` | `string` |  |  | Where this row's dismissal is posted (a dismissible row): its × is a real submit, and the reply replaces the row (`#<rowId>`). |
 | `rowId` | `string` |  |  | The `<li>`'s id — needed with `dismissAction`. |
@@ -251,4 +251,4 @@ ListGroup({
 
 Classes defined by `components/list-group/list-group.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.list-group`, `.list-group--flush`, `.list-group--lg`, `.list-group--numbered`, `.list-group--sm`, `.list-group__actions`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__item--stretched`, `.list-group__label`, `.list-group__link`, `.list-group__meta`, `.list-group__text`, `.swipe-row`, `.swipe-row__content`
+`.card__body--flush`, `.card__footer`, `.card__header`, `.list-group`, `.list-group--flush`, `.list-group--lg`, `.list-group--numbered`, `.list-group--sm`, `.list-group__actions`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__item--stretched`, `.list-group__label`, `.list-group__link`, `.list-group__meta`, `.list-group__text`, `.swipe-row`, `.swipe-row__content`

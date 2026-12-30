@@ -29,12 +29,23 @@
  * DataTable's detail row): it is never matched or counted, nothing inside
  * it is an item, and it is hidden whenever that item is. A row marked
  * `data-filter-skip` (a DataTable section's heading or subtotal) is no
- * item at all: never matched, counted or hidden.
+ * item at all: never matched or counted, and never hidden by itself.
  *
  * A `[data-filter-group]` wrapper inside the scope (an FAQ section with
- * its heading, a card grid's category) is hidden while none of the items
- * inside it is visible, and shown again as soon as one is. A group holding
- * no item at all is left alone. Groups change nothing in the count.
+ * its heading, a card grid's category, the <tbody> of a DataTable section
+ * with its heading and subtotal) is hidden while none of the items inside
+ * it matches, and shown again as soon as one does. Where nothing wraps the
+ * group, its heading is marked `data-filter-heading` (the heading rows of
+ * a DataTable with `rowGroup` alone): it is no item, and it goes the same
+ * way with the items after it, up to the next such heading. A group
+ * holding no item at all is left alone. Groups change nothing in the count.
+ *
+ * A folded DataTable section stays folded: its rows are matched and counted
+ * like any other, so while one matches its heading (and subtotal) shows,
+ * and unfolding it shows the rows that match.
+ *
+ * Once a scope has been filtered, what a swap brings into it (a sorted
+ * table, a pushed row) is filtered the same way as it lands.
  *
  * After every pass the scope fires `filter:applied` (bubbling,
  * `detail: { visible, total }`) — a DataTable unticks the rows it hid.
@@ -43,7 +54,9 @@
  * scope's `[data-filter-empty]` text when nothing is left. The words are
  * the scope's `data-label-results-one` / `data-label-results-other`
  * (`{n}` is the count); English is only the fallback for hand-written
- * markup.
+ * markup. `uiFilter.say(scope, count, empty)` says the same for a component
+ * that filters its own items (a Tree's search); `empty` is its "nothing
+ * found" element, and `uiFilter.hush(scope)` drops a count still waiting.
  *
  * @event filter:applied { visible, total }: on the scope after its items were
  *   filtered
@@ -73,10 +86,11 @@
   }
 
   function getItems(scope) {
-    const table = scope.querySelector("table");
+    const section = scope.matches("tbody");
+    const table = section ? scope : scope.querySelector("table");
     if (table) {
-      return [...table.querySelectorAll("tbody tr")].filter((row) =>
-        !row.closest("[data-filter-follow]") && !row.hasAttribute("data-filter-skip")
+      return [...table.querySelectorAll(section ? "tr" : "tbody tr")].filter((row) =>
+        !row.closest("[data-filter-follow]") && !row.matches("[data-filter-skip], [data-filter-heading]")
       );
     }
     // An item inside another (a marked card in a CardGrid's marked cell) is part of that one.
@@ -129,12 +143,11 @@
   }
 
   const sayTimers = new WeakMap();
-  function say(scope, visible) {
+  function say(scope, visible, empty = scope.querySelector("[data-filter-empty]")) {
     clearTimeout(sayTimers.get(scope));
     sayTimers.set(
       scope,
       setTimeout(() => {
-        const empty = scope.querySelector("[data-filter-empty]");
         const words = visible === 0 && empty?.textContent.trim()
           ? empty.textContent.trim()
           : visible === 1
@@ -147,7 +160,11 @@
     );
   }
 
+  /** The scopes that have been filtered: what lands in one later is filtered too. */
+  const filtered = new WeakSet();
+
   function applyFilters(scope, announce = false) {
+    filtered.add(scope);
     const searchInput = scope.querySelector("[data-table-search]:not([data-filter-col])");
     const term = (searchInput?.value || "").trim().toLowerCase();
     const filters = [...scope.querySelectorAll("[data-table-filter]:not([data-filter-col])")]
@@ -181,6 +198,19 @@
     scope.querySelectorAll("[data-filter-group]").forEach((group) => {
       const inside = getItems(group);
       if (inside.length) group.hidden = !inside.some((item) => !item.hidden);
+    });
+    // A heading with nothing around its group: the items up to the next one.
+    const all = new Set(items);
+    scope.querySelectorAll("[data-filter-heading]").forEach((heading) => {
+      const after = [];
+      for (
+        let next = heading.nextElementSibling;
+        next && !next.hasAttribute("data-filter-heading");
+        next = next.nextElementSibling
+      ) {
+        if (all.has(next)) after.push(next);
+      }
+      if (after.length) heading.hidden = after.every((item) => item.hidden);
     });
 
     const empty = scope.querySelector("[data-filter-empty]");
@@ -216,5 +246,14 @@
   }
 
   globalThis.uiInit.ready(() => applyPreset(document));
-  document.addEventListener("rapid:swapped", (event) => applyPreset(event.target));
+  document.addEventListener("rapid:swapped", (event) => {
+    applyPreset(event.target);
+    const scope = event.target.parentElement?.closest("[data-filter-scope]");
+    if (scope && filtered.has(scope)) applyFilters(scope);
+  });
+
+  /** Takes back a count not announced yet: the search it was for is over. */
+  const hush = (scope) => clearTimeout(sayTimers.get(scope));
+
+  globalThis.uiFilter = { say, hush };
 })();

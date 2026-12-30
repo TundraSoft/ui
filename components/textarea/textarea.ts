@@ -23,7 +23,10 @@ export type TextareaProps = {
   value?: string;
   /** Hint text while it is empty; not a replacement for a label. */
   placeholder?: string;
-  /** Visible lines of text (native `rows`). */
+  /**
+   * Visible lines of text (native `rows`). Without it the box has room for
+   * a few; with `autosize` the text sets the height instead.
+   */
   rows?: number;
   /** Cannot be used, and is left out of the submit. */
   disabled?: boolean;

@@ -188,16 +188,19 @@ SidebarLayout({
 - Up to `max` (5) tabs fit, More included. The rest wait behind More, in a bottom `Sheet` (`moreId`, default
   `tab-bar-more`), with `moreStart` above the list and `moreEnd` under it. More is marked current when the current page
   is behind it. `more: false` keeps every item on the bar.
+- A `Menu` of pages can go in `moreStart` or `moreEnd`; its rows line up with the list's. The bar cannot see into it, so
+  say what it holds: `moreActive: true` when the current page is in there (More is marked current) and `moreAlert: true`
+  when something in there needs attention (More gets the dot).
 - An item without an `href` is a button that does what its `attrs` say. Behind More it closes the sheet first.
 - `badge` is a count at the icon's corner (`badgeTone: "danger"` is solid red); a number above 99 reads "99+". `alert`
   is a dot. More carries the dot while an item behind it has a danger badge or an `alert`, and a screen reader hears
   "More, needs attention" (`labels.alert`). `alert: false` keeps a danger badge from doing that.
 - Labels show under the icons; `showLabels: false` leaves the icons, whose names screen readers still hear.
 
-`RailLayout`'s items and `tabBar` take the same `badge`, `alert`, `attrs`, `moreStart` and `moreEnd`. Both bars pad for
-the home indicator (add `viewport-fit=cover` to the viewport meta), publish `--layout-tabbar-height` so a save bar, a
-toast or a consent banner stays clear of them, and are left off paper. Without a script every item is on the bar, which
-scrolls sideways.
+`RailLayout`'s items and `tabBar` take the same `badge`, `alert`, `attrs`, `moreStart`, `moreEnd`, `moreActive` and
+`moreAlert`. Both bars pad for the home indicator (add `viewport-fit=cover` to the viewport meta), publish
+`--layout-tabbar-height` so a save bar, a toast or a consent banner stays clear of them, and are left off paper. Without
+a script every item is on the bar, which scrolls sideways.
 
 ---
 

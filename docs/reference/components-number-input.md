@@ -155,3 +155,9 @@ Classes defined by `components/number-input/number-input.css` — structural, to
 `components/number-input/number-input.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
 Attributes it reads or writes: `data-number-decimals`, `data-number-group`, `data-number-input`, `data-number-scrub`, `data-number-scrub-handle`, `data-number-snap`, `data-number-step`, `data-number-step-by`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `number:step` |  | `value` | on the field, once a run of stepper presses that changed it has settled, or a scrub has ended |

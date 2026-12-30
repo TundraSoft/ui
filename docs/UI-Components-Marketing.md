@@ -210,6 +210,28 @@ column and scrolls sideways with the feature column pinned, for a spec sheet who
 on a ground of its own (a card), give the pinned cells that ground: `--compare-table-ground`. `headingLevel` makes each
 group title a heading too (inside its row-group header), so a reader moving by headings finds the groups.
 
+A table too long to read in one go can fold. `collapsible: true` makes every group title a button with the number of its
+rows beside it, and a group that says `collapsed: true` starts folded:
+
+```ts
+CompareTable({
+  id: "plans",
+  caption: "What each plan includes",
+  plans: [{ name: "Free" }, { name: "Team", recommended: true }],
+  groups: [
+    { title: "Links", features: [{ label: "Custom domains", values: [false, "5"] }] },
+    { title: "Security", collapsed: true, features: [{ label: "Audit log", values: [false, true] }] },
+  ],
+  collapsible: true,
+});
+```
+
+A folded group is folded in the first paint, before the script has run. Folding and the phone's plan tabs do not affect
+each other, and nothing is stored: a reload shows the groups as the server rendered them. A group without a `title`
+cannot fold. With scripting off, and on paper, every group is open. Each change fires `compare-table:group` on the
+group's `<tbody>` (`detail: { group, collapsed }`, `group` counted from 0). A screen reader hears the count as "3
+features"; the words are `labels.count` and `labels.countOne`.
+
 A logo cloud draws every logo at one height (`--logo-cloud-height`), from an image (`src`, `alt`, and the artwork's own
 `width` / `height`, so its box is reserved; `loading="lazy" decoding="async"`) or an inline `svg`, optionally linked. It
 is a grid (`columns`: two on a phone, three from 576px, `columns` from 992px) or, with `marquee`, one endlessly

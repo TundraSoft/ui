@@ -15,12 +15,14 @@ SplitPane(props: SplitPaneProps): Html
 ```
 
 Two panes with a draggable divider. The start pane's share is the
-`--split-start` custom property, which split-pane.js sets from the
-`data-split-initial` attribute, a stored value, a pointer drag, the
-arrow keys (±2%), Home/End, or Enter or a double-click (reset). The divider is a
-`role="separator"` with `aria-valuenow`. Below 768px the panes stack and
-the divider hides unless `keep`. Without the script there is no divider
-and the panes share the box equally.
+`--split-start` custom property. The stylesheet reads it from
+`data-split-initial`, so the first paint already has it; split-pane.js
+changes it for a stored value, a pointer drag, the arrow keys (±2%),
+Home/End, or Enter or a double-click (reset). `--split-min-start` is the
+first pane's least width. The divider is a `role="separator"` with
+`aria-valuenow`. Below 768px the panes stack and the divider hides unless
+`keep`. Without the script there is no divider and the panes keep their
+`initial` share.
 
 ## Types
 
@@ -48,10 +50,10 @@ Side by side (`horizontal`, the divider is vertical) or stacked (`vertical`).
 | `start` | `Html` | yes |  | The first pane (left / top). |
 | `end` | `Html` | yes |  | The second pane (right / bottom). |
 | `orientation` | `SplitPaneOrientation` |  | `"horizontal"` | Side by side or one above the other, see [`SplitPaneOrientation`](#splitpaneorientation). |
-| `initial` | `number` |  | `50` | Start pane's share, in percent. |
-| `min` | `number` |  | `20` | Smallest start share, in percent. |
+| `initial` | `number` |  | `50` | Start pane's share, a whole percent (a fraction is rounded), kept between `min` and `max`. |
+| `min` | `number` |  | `20` | Smallest start share, in percent. For a least width whatever the box measures, set `--split-min-start` (a length) in your own CSS: the pane never gets narrower, and the divider says the share it really has. |
 | `max` | `number` |  | `80` | Largest start share, in percent. |
-| `storageKey` | `string` |  |  | Persist the position in localStorage under this key. Without it the position lasts for the page. |
+| `storageKey` | `string` |  |  | Persist the position in localStorage under this key. Without it the position lasts for the page. Only the script can read a stored position, so a page that has one paints at `initial` first and then moves to it. |
 | `labels` | `Partial<SplitPaneLabels>` |  |  | Built-in text; see `SplitPaneLabels`. |
 | `keep` | `boolean` |  |  | Keep the panes side by side on a phone (by default they stack below 768px). |
 | `padded` | `boolean` |  |  | Pad both panes (content that is not already a card or a list). |

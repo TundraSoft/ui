@@ -20,7 +20,11 @@
  * - checkboxes and switches: the value of each one that is checked;
  * - a select (a kit Select's native control fires `change` on a pick):
  *   its value, or every selected value of a multiple select;
- * - any other field: its text.
+ * - any other field: its text;
+ * - a Combobox, a tag field: what is picked. Name it by its field name
+ *   (`[name=team]`, its hidden inputs), not by its id, the box that is
+ *   typed in;
+ * - a Repeater: its number of rows, `[name=<name>-count]`.
  *
  * Without `data-show-value` a `data-show-when` panel shows while the
  * control holds anything at all: a checked box or switch, a checked radio,
@@ -31,9 +35,10 @@
  * script disabled, so a control disabled by the page stays disabled): a
  * hidden field is neither validated nor submitted. Panels are applied on
  * load, in markup that arrives later (a swap), on every `input` and
- * `change`, and after a form reset. Nothing is announced: the panel
- * appears next to the control that was just changed. Without the script
- * every panel shows.
+ * `change`, on `combobox:change` and `repeater:change` (every panel then: the
+ * control one followed may be the token or the row that just went), and after
+ * a form reset. Nothing is announced: the panel appears next to the control
+ * that was just changed. Without the script every panel shows.
  */
 (() => {
   const WHEN = "data-show-when";
@@ -114,10 +119,16 @@
       if ([...document.querySelectorAll(PANEL)].some((p) => follows(p, target))) applyAll();
     });
   }
-  // After a reset, once the browser has put the values back.
+  // Tokens and rows come and go with their inputs, so nothing here can tell
+  // whose control it was: every panel is looked at again.
+  for (const type of ["combobox:change", "repeater:change"]) document.addEventListener(type, () => applyAll());
+  // After a reset, once the browser has put the values back, and the scripts
+  // that wait for that too (uiReset) their tokens and rows.
   document.addEventListener("reset", (event) =>
     setTimeout(() => {
-      if (!event.defaultPrevented) applyAll();
+      setTimeout(() => {
+        if (!event.defaultPrevented) applyAll();
+      }, 0);
     }, 0));
 
   let pending = false;

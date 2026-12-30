@@ -14,8 +14,10 @@
  * present, each (debounced) keystroke swaps the server's CommandList
  * fragment into the list. Otherwise the rendered items are filtered
  * client-side on each label and its `data-command-keywords` — non-matches
- * and empty groups hidden, the count (a polite status) updated, the
- * first hit made active. The count is worded by the root's
+ * and empty groups hidden. Either way the count (a polite status) then says
+ * how many results the list holds and the first one is made active; a search
+ * that failed or was overtaken by a newer one leaves the count alone. The
+ * count is worded by the root's
  * data-label-results-one and data-label-results-other (Command({ labels
  * })); the English here is for hand-written markup.
  *
@@ -74,14 +76,10 @@
     if (!input || !list) return;
     const q = input.value.trim().toLowerCase();
 
-    let visible = 0;
     root.querySelectorAll(OPTION).forEach((o) => {
       const words = `${labelOf(o)} ${o.getAttribute("data-command-keywords") ?? ""}`.toLowerCase();
-      const hit = !q || words.includes(q);
-      o.hidden = !hit;
-      if (hit) visible++;
+      o.hidden = !!q && !words.includes(q);
     });
-    clearActive(root);
 
     root.querySelectorAll(".command__group").forEach((group) => {
       let el = group.nextElementSibling;
@@ -95,6 +93,13 @@
       }
       group.hidden = !any;
     });
+    settle(root);
+  }
+
+  /** The list holds the answer, from here or the server: the count, the "No matches." note, the first result active. */
+  function settle(root) {
+    const visible = options(root).length;
+    clearActive(root);
 
     const count = root.querySelector(".command__count");
     if (count) {
@@ -105,7 +110,7 @@
     }
 
     // Rendered by CommandList, hidden while there are results.
-    const empty = list.querySelector(".command__empty");
+    const empty = root.querySelector(".command__list .command__empty");
     if (empty) empty.hidden = visible > 0;
     if (visible) setActive(root, 0);
   }
@@ -117,8 +122,9 @@
       target: input?.getAttribute("data-command-target"),
       text: input?.value ?? "",
     }, (ok) => {
-      clearActive(root);
-      if (ok !== false && options(root).length) setActive(root, 0);
+      // Superseded by a newer keystroke, or failed: the list still answers an older text.
+      if (ok === false) clearActive(root);
+      else settle(root);
     });
     if (!remote) filterLocal(root);
   }

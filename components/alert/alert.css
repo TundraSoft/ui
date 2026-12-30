@@ -34,6 +34,18 @@
   text-wrap-style: pretty;
 }
 
+/* A text link in the message, in the message's own colour: the accent of a
+   link on the page has no contrast to promise on a tone's ground. */
+:where(.alert__title, .alert__text) :is(a:not([class]), .link) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
 /* Renders straight from RapidFormError.fields — one <li> per field. */
 .alert__list {
   margin-top: var(--space-1);
@@ -54,6 +66,11 @@
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);
   opacity: 0.85;
+}
+
+/* The form around a × that posts (dismissAction) takes no part in the row. */
+.alert__dismiss {
+  display: contents;
 }
 
 /* The × in the alert's own text colour (each variant's *-soft-text, which

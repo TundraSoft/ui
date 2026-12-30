@@ -165,6 +165,11 @@ tokens:
 }
 ```
 
+**A heatmap has one hue.** Its shades say the values, so every row takes `--apx-series-1` (the accent), whatever the
+other five are. For a hue per row, give it real colours: `options: { colors: ["#0f766e", "#b45309", "#7c3aed"] }`, one
+per row. `var()` does not work there, because the engine mixes the shades itself and cannot read one. A
+`plotOptions.heatmap.colorScale` in `options` colours by range instead, as before.
+
 Override any of them in a theme (globally, or on `.chart`) to retune charts alone. `chart.js` sets the engine's
 `theme.mode` from `data-theme` / `prefers-color-scheme`, injects `--font-family-base`, calls `refreshTokens()` and
 re-renders when either changes, and destroys an instance whose element leaves the DOM. Tooltips and menus are restyled

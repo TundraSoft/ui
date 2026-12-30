@@ -1,11 +1,18 @@
 /*
  * Split pane: two panes and a separator. --split-start (percent) is the
- * start pane's share; split-pane.js writes it from data-split-initial,
- * storage, a drag or the keyboard. Both panes stay min-size 0 so content
- * scrolls inside them instead of pushing the divider.
+ * start pane's share. It starts as the number in data-split-initial, read
+ * by the rules below, so the first paint is right and a page without the
+ * script keeps the share; split-pane.js writes it for a stored share, a
+ * drag or the keyboard. --split-min-start is the least width (stacked: the
+ * least height) of the start pane, whatever its share. Every split pane
+ * declares all of these itself, so one inside another inherits none.
+ * Both panes shrink below their content, which scrolls inside them.
  */
 .split-pane {
-  --split-start: 50%;
+  --split-tens: 50%;
+  --split-units: 0%;
+  --split-start: calc(var(--split-tens) + var(--split-units));
+  --split-min-start: 0px;
   --split-height: 24rem;
   display: flex;
   width: 100%;
@@ -14,6 +21,88 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   overflow: hidden;
+}
+
+/* data-split-initial, a whole percent, read digit by digit: the first is
+   the tens, the last the units. One digit alone and 100 are said outright. */
+.split-pane[data-split-initial^="1"] {
+  --split-tens: 10%;
+}
+
+.split-pane[data-split-initial^="2"] {
+  --split-tens: 20%;
+}
+
+.split-pane[data-split-initial^="3"] {
+  --split-tens: 30%;
+}
+
+.split-pane[data-split-initial^="4"] {
+  --split-tens: 40%;
+}
+
+.split-pane[data-split-initial^="5"] {
+  --split-tens: 50%;
+}
+
+.split-pane[data-split-initial^="6"] {
+  --split-tens: 60%;
+}
+
+.split-pane[data-split-initial^="7"] {
+  --split-tens: 70%;
+}
+
+.split-pane[data-split-initial^="8"] {
+  --split-tens: 80%;
+}
+
+.split-pane[data-split-initial^="9"] {
+  --split-tens: 90%;
+}
+
+.split-pane[data-split-initial$="1"] {
+  --split-units: 1%;
+}
+
+.split-pane[data-split-initial$="2"] {
+  --split-units: 2%;
+}
+
+.split-pane[data-split-initial$="3"] {
+  --split-units: 3%;
+}
+
+.split-pane[data-split-initial$="4"] {
+  --split-units: 4%;
+}
+
+.split-pane[data-split-initial$="5"] {
+  --split-units: 5%;
+}
+
+.split-pane[data-split-initial$="6"] {
+  --split-units: 6%;
+}
+
+.split-pane[data-split-initial$="7"] {
+  --split-units: 7%;
+}
+
+.split-pane[data-split-initial$="8"] {
+  --split-units: 8%;
+}
+
+.split-pane[data-split-initial$="9"] {
+  --split-units: 9%;
+}
+
+.split-pane:is([data-split-initial="0"], [data-split-initial="1"], [data-split-initial="2"], [data-split-initial="3"], [data-split-initial="4"], [data-split-initial="5"], [data-split-initial="6"], [data-split-initial="7"], [data-split-initial="8"], [data-split-initial="9"]) {
+  --split-tens: 0%;
+}
+
+.split-pane[data-split-initial="100"] {
+  --split-tens: 100%;
 }
 
 .split-pane--horizontal {
@@ -38,6 +127,14 @@
 
 .split-pane__pane--start {
   flex: 0 0 var(--split-start);
+}
+
+.split-pane--horizontal > .split-pane__pane--start {
+  min-width: var(--split-min-start);
+}
+
+.split-pane--vertical > .split-pane__pane--start {
+  min-height: var(--split-min-start);
 }
 
 .split-pane__pane--end {
@@ -146,6 +243,7 @@
 
   .split-pane--horizontal:not(.split-pane--keep) > .split-pane__pane {
     flex: 0 0 auto;
+    min-width: 0;
     overflow: visible;
   }
 

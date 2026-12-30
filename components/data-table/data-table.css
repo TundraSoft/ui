@@ -1108,6 +1108,12 @@ th[aria-sort] .data-table__sort {
     border-inline-end: none;
   }
 
+  /* The title's weight is for the name: a quieter second line under it
+     keeps the regular one. */
+  .data-table--cards .data-table__row > :is(:first-child, .data-table__select + *, .data-table__expand + *) :is(.text-muted, .text-subtle, .explorer__sub, small):where(:not(.text-medium, .text-semibold, .text-bold)) {
+    font-weight: var(--font-weight-normal);
+  }
+
   .data-table--cards tr.data-table__row > :first-child:not(.data-table__select)::before,
   .data-table--cards .data-table__row > td.data-table__select + :is(td, th:where(.data-table__row-header))::before {
     content: none;
@@ -1787,35 +1793,14 @@ th[aria-sort] .data-table__sort {
   color: var(--color-text-muted);
 }
 
-/* The fold button: the whole label is the target, the chevron turns. */
+/* The fold button (its look is in styles/shared.css): the whole label is
+   the target. */
 .data-table__group-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   min-height: var(--space-5);
   margin-block: calc(-1 * var(--space-1));
   margin-inline-start: calc(-1 * var(--space-1));
   padding: var(--space-1);
-  border: 0;
   border-radius: var(--radius-sm);
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.data-table__group-toggle svg {
-  flex: none;
-  transition: transform var(--transition-base);
-}
-
-.data-table__group-toggle[aria-expanded="false"] svg {
-  transform: rotate(-90deg);
-}
-
-[dir="rtl"] .data-table__group-toggle[aria-expanded="false"] svg {
-  transform: rotate(90deg);
 }
 
 /* A folded section shows its heading and its subtotal. */
@@ -1828,19 +1813,11 @@ th[aria-sort] .data-table__sort {
   animation: ui-fade-in var(--duration-enter) var(--ease-out);
 }
 
-/* Without the script nothing folds: every group shows, the button is a label. */
+/* Without the script nothing folds: every group shows. */
 @media (scripting: none) {
   .data-table__section[data-collapsed] > .data-table__row,
   .data-table__section[data-collapsed] > .data-table__detail {
     display: table-row;
-  }
-
-  .data-table__group-toggle {
-    cursor: default;
-  }
-
-  .data-table__group-toggle svg {
-    display: none;
   }
 }
 
@@ -1924,6 +1901,47 @@ th[aria-sort] .data-table__sort {
   min-inline-size: 6ch;
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+/* Longer figures: the column's longest, in characters (the template counts them). */
+.data-table__chart-value--7 {
+  min-inline-size: 7ch;
+}
+
+.data-table__chart-value--8 {
+  min-inline-size: 8ch;
+}
+
+.data-table__chart-value--9 {
+  min-inline-size: 9ch;
+}
+
+.data-table__chart-value--10 {
+  min-inline-size: 10ch;
+}
+
+.data-table__chart-value--11 {
+  min-inline-size: 11ch;
+}
+
+.data-table__chart-value--12 {
+  min-inline-size: 12ch;
+}
+
+.data-table__chart-value--13 {
+  min-inline-size: 13ch;
+}
+
+.data-table__chart-value--14 {
+  min-inline-size: 14ch;
+}
+
+.data-table__chart-value--15 {
+  min-inline-size: 15ch;
+}
+
+.data-table__chart-value--16 {
+  min-inline-size: 16ch;
 }
 
 /* Bars grow from the inline start, and a series reads from it. */

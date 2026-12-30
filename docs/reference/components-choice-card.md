@@ -111,6 +111,8 @@ Cards per row from 768px, written as the other grids' columns are.
 | `requiredMessage` | `string` |  |  | Radios: the text shown when `required` fails, instead of the browser's wording. |
 | `min` | `number` |  |  | Checkboxes: at least this many must be ticked, as `ChoiceGroup`'s `min`: one message for the group, under the cards. The legend is marked as `required` marks it. It needs the script, so the server checks it too. |
 | `minMessage` | `string` |  |  | Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. |
+| `max` | `number` |  |  | Checkboxes: at most this many may be ticked, as `ChoiceGroup`'s `max`: a card past it can still be ticked, and the message under the cards says so. It needs the script, so the server checks it too. |
+| `maxMessage` | `string` |  |  | Text shown when `max` fails, instead of `labels.max`; `{n}` is the number. |
 | `labels` | `Partial<ChoiceGroupLabels>` |  |  | Built-in text, any subset replaced (see [`ChoiceGroupLabels`](components-choice.md#choicegrouplabels)). |
 | `invalid` | `boolean` |  |  | The invalid state without a message of its own (a FormField around it shows it): every card in the danger frame. |
 | `describedBy` | `string` |  |  | Id(s) of text that describes the group (a FormField's help or error), before its own error and hint. |

@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { choiceMinAttrs } from "../../shared/choice-min.ts";
+import { choiceCountAttrs } from "../../shared/choice-count.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
@@ -177,6 +177,14 @@ export type ChoiceCardGroupProps = {
   min?: number;
   /** Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. */
   minMessage?: string;
+  /**
+   * Checkboxes: at most this many may be ticked, as `ChoiceGroup`'s `max`:
+   * a card past it can still be ticked, and the message under the cards
+   * says so. It needs the script, so the server checks it too.
+   */
+  max?: number;
+  /** Text shown when `max` fails, instead of `labels.max`; `{n}` is the number. */
+  maxMessage?: string;
   /** Built-in text, any subset replaced (see {@link ChoiceGroupLabels}). */
   labels?: Partial<ChoiceGroupLabels>;
   /** The invalid state without a message of its own (a FormField around it shows it): every card in the danger frame. */
@@ -206,7 +214,7 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
     : new Set(typeof props.value === "string" ? [props.value] : props.value);
   const columns = props.columns ?? "1";
   const l = resolveLabels(CHOICE_GROUP_LABELS, props.labels);
-  const min = radio ? {} : choiceMinAttrs(props.min, props.minMessage ?? (props.min === 1 ? l.minOne : l.min));
+  const count = radio ? {} : choiceCountAttrs(props, l);
   const root: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     role: radio ? "radiogroup" : undefined,
@@ -218,7 +226,7 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
     disabled: props.disabled ? "" : undefined,
     // form.js: moving between the cards is not leaving the field.
     "data-validate-group": "",
-    ...min,
+    ...count,
   });
 
   // The error comes first in the markup (and is drawn under the cards):
@@ -228,7 +236,7 @@ export function ChoiceCardGroup(props: ChoiceCardGroupProps): Html {
     <fieldset${classAttrs("choice-card-group", root, columns !== "1" && `choice-card-group--cols-${columns}`)}>
       ${props.label &&
         html`<legend class="choice-card-group__legend">${props.label}${
-          (props.required || "data-choice-min" in min) &&
+          (props.required || count["data-choice-min"]) &&
           html`<span class="form-field__required" aria-hidden="true">*</span>`
         }</legend>`}
       <div

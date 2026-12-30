@@ -155,7 +155,9 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * the reply takes the posted value of that field as its text. Several
  * templates may answer one URL: one with `data-demo-match="<field>=<value>"`
  * answers a post whose field has that value, the one without answers the
- * rest. A template's `data-demo-status` is the reply's status: outside
+ * rest. One with `data-demo-query` answers its URL with anything added to the
+ * query, and `data-demo-match` and `[data-demo-field]` read that query: a
+ * field that asks while someone types. A template's `data-demo-status` is the reply's status: outside
  * 2xx it swaps only when the form lists it in `data-swap-status`, as
  * the runtime does, and otherwise ends in `rapid:error`. With
  * `data-demo-transition` on the `[data-demo-runtime]` element the DOM
@@ -266,13 +268,17 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     if (!url || !target) return Promise.resolve(false);
     const mode = (opts && opts.swap) || "replace";
     const method = ((opts && opts.method) || "GET").toUpperCase();
-    const posted = opts && opts.data;
+    let posted = opts && opts.data;
     const transition = Boolean(target.closest("[data-demo-transition]")) &&
       typeof document.startViewTransition === "function";
     let template = null;
     let matched = null;
     document.querySelectorAll("template[data-demo-fragment]").forEach((t) => {
-      if (t.getAttribute("data-demo-fragment") !== url) return;
+      const own = t.getAttribute("data-demo-fragment");
+      if (own !== url) {
+        if (!t.hasAttribute("data-demo-query") || !url.startsWith(own + "&")) return;
+        posted = new URLSearchParams(url.slice(url.indexOf("?")));
+      }
       const match = t.getAttribute("data-demo-match");
       if (match === null) template = t;
       else if (!matched && posted) {

@@ -102,8 +102,8 @@ invoices table with bulk actions, an upload with progress — in both rAPId and 
   snapping.
 - [LiquidGauge](./UI-Components-Data.md#rollingnumber-liquidgauge): A meter drawn as a vessel of rolling liquid.
 - [UptimeBar](./UI-Components-Data.md#uptimebar): One bar per day for a status page, incident days marked.
-- [ActivityHeatmap](./UI-Components-Data.md#activityheatmap): A year of daily counts as a grid of squares, walked with
-  the arrow keys.
+- [ActivityHeatmap](./UI-Components-Data.md#activityheatmap): A year of daily counts, or the hours of a week, as a grid
+  of squares walked with the arrow keys.
 - [DescriptionList](./UI-Components-Data.md#descriptionlist-calendar): Term/value pairs, stacked or inline, for detail
   panels.
 - [Timeline](./UI-Components-Data.md#timeline-empty-skeleton-progress): Events in order, with status, tone and icons.

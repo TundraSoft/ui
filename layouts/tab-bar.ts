@@ -62,6 +62,8 @@ type TabBarConfig = {
   moreId: string;
   moreStart?: Html;
   moreEnd?: Html;
+  moreActive?: boolean;
+  moreAlert?: boolean;
   labels: TabBarWords;
 };
 
@@ -93,8 +95,8 @@ export function tabBar(block: "layout__rail" | "layout__tabbar", config: TabBarC
   const hasMore = config.more && (slots || items.length > max);
   const kept = hasMore ? Math.min(items.length, max - 1) : items.length;
   const overflow = items.slice(kept);
-  const current = overflow.some((item) => item.active);
-  const attention = overflow.some(alerts);
+  const current = config.moreActive === true || overflow.some((item) => item.active);
+  const attention = config.moreAlert === true || overflow.some(alerts);
 
   const tab = (item: TabBarItem, extra: boolean) => {
     const { class: added, ...attrs } = item.attrs ?? {};

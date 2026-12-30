@@ -16,7 +16,34 @@ name stops working in the release that renames it.
 
 ---
 
-## 0.42 to the next release
+## 0.43 to the next release
+
+Nothing is renamed. These look or behave differently without a change of yours:
+
+- **Status colours on a dark band** (`[data-ground="inverse"]`): badges, alerts and timeline markers take a tint of the
+  band, with text made for it, where they kept the page's pale ground. A theme that sets a band's soft colours itself
+  should look at them again.
+- **Textareas**: `rows` sets the height. One or two rows are shorter than the old fixed 96px, more than three are
+  taller, and the text starts 8px from the top. Without `rows` the box is as tall as before.
+- **`Editor`**: the Markdown source shows its 8 default rows (it stopped at 96px). The formatted surface grows with its
+  text; `--editor-max-height` stops it and makes it scroll.
+- **Links in an `Alert`** wear the message's own colour, underlined.
+- **Heatmap charts** draw every row in one colour, from pale to full. `colors` or `colorScale` in `options` still win.
+- **`Explorer`**: the folder panel is at least 14rem wide (`--explorer-tree-min`), and an explorer narrower than 40rem
+  shows the folder picker instead, whatever the screen's width.
+- **`SplitPane`**: `initial` is rounded to a whole percent and kept within the minimum sizes. A press on the divider
+  that moves nothing no longer fires `split-pane:change`.
+- **`DataTable`**: a total or subtotal hides with its column (`hide-sm`, `hide-md`, …), and in a phone card the second
+  line of the title is regular weight. A search now hides a group's heading once it has hidden every row under it.
+- **`ListGroup`**: a `data-filter-*` attribute in an item's `attrs` goes on the `<li>`, not on the link or button in it.
+  A selector of yours that looked for it on the link needs the `<li>`.
+- **`Empty` with `variant: "inline"`**: on a narrow row the actions go under the words.
+- **Types**: `InputProps` and `ActivityHeatmapProps` are unions now. A wrapper that spreads `Omit<InputProps, …>` into
+  `Input` may need `InputNeedsTarget &` in front of it; one around the heatmap, `ActivityHeatmapDays &`.
+
+---
+
+## 0.42 to 0.43
 
 Nothing is renamed. One thing looks different without a change of yours:
 

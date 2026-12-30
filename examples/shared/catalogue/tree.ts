@@ -52,6 +52,13 @@ const files: TreeNode[] = [
   { label: "README.md", icon: file, href: "#readme" },
 ];
 
+/** Five levels, each with a count. */
+const deep: TreeNode[] = ["Workspace:1240", "Marketing:140", "Creative assets:24", "Summer campaign:5", "Posters:3"]
+  .reduceRight<TreeNode[]>((children, item) => {
+    const [label, badge] = item.split(":") as [string, string];
+    return [{ label, badge, icon: folder, href: "#", expanded: children.length > 0, children }];
+  }, []);
+
 const checklist: TreeNode[] = [
   {
     label: "Onboarding",
@@ -157,6 +164,21 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               items: [{ label: "2025", icon: folder, href: "#" }, { label: "2024", icon: folder, href: "#" }],
             })}</template></div>
         `,
+      ),
+      caseOf(
+        "search — keeps what matches and what is above it, opens the branches that hold a match and puts them back once the box is empty; ↓ goes to the first match (#cat-tree-search)",
+        Tree({
+          id: "cat-tree-search",
+          ariaLabel: "Project files",
+          items: files,
+          search: { placeholder: "Search files…", ariaLabel: "Search project files" },
+        }),
+      ),
+      caseOf(
+        "a narrow tree five levels deep — a count is never cut and the name ends in an ellipsis before it (#cat-tree-narrow)",
+        html`<div class="cat-tree-narrow">${
+          Tree({ id: "cat-tree-narrow", ariaLabel: "Workspace", items: deep })
+        }</div>`,
       ),
     ],
   };

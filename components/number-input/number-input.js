@@ -18,6 +18,15 @@
  * is left, shows exactly that many places (19.5 → 19.50).
  * With `data-number-scrub` a horizontal drag on the field's label or unit
  * changes the value (one step per N pixels, Shift for ten).
+ *
+ * A run of stepper presses (a held one, or several in a row) ends in one
+ * `number:step`: 400 ms after its last change, never while a stepper is
+ * pressed. A scrub ends in one as it is let go. The arrow keys and typing
+ * fire none, and typing in the field calls off the one a press left waiting.
+ * It is what autosubmit.js submits on.
+ *
+ * @event number:step { value }: on the field, once a run of stepper presses
+ *   that changed it has settled, or a scrub has ended
  */
 (() => {
   const fieldOf = (root) => root.querySelector(".number-input__field");
@@ -80,6 +89,22 @@
     return n.toFixed(Math.max(decimals(s), Number.isNaN(v) ? 0 : decimals(v)));
   }
 
+  /* A run of presses: the fields it changed, told once it has settled. */
+  const SETTLE = 400;
+  const run = { fields: new Set(), timer: 0, pressed: false };
+  function settleRun() {
+    clearTimeout(run.timer);
+    if (!run.pressed && run.fields.size) run.timer = setTimeout(settled, SETTLE);
+  }
+  function settled() {
+    const fields = [...run.fields];
+    run.fields.clear();
+    for (const field of fields) {
+      if (!field.isConnected) continue;
+      field.dispatchEvent(new CustomEvent("number:step", { bubbles: true, detail: { value: field.value } }));
+    }
+  }
+
   function step(root, dir, times = 1) {
     const field = fieldOf(root);
     if (!field || field.disabled || field.readOnly) return;
@@ -97,10 +122,17 @@
       }
     } else field.value = next(field, dir === "up" ? 1 : -1, times);
     pad(field);
-    if (field.value === before) return;
+    if (field.value === before) return false;
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.dispatchEvent(new Event("change", { bubbles: true }));
     bounds(root);
+    return true;
+  }
+
+  /** A step taken with a stepper. */
+  function press(root, dir) {
+    if (step(root, dir)) run.fields.add(fieldOf(root));
+    settleRun();
   }
 
   // The keyboard steps the same way the buttons do (the browser's own
@@ -112,6 +144,7 @@
     const key = KEYS[event.key];
     if (!key || snaps(root) && key[1] === 1) return;
     event.preventDefault();
+    run.fields.delete(event.target);
     step(root, key[0], key[1]);
   });
 
@@ -160,9 +193,11 @@
     if (!root) return;
     const dir = button.getAttribute("data-number-step");
     stopRepeat();
+    run.pressed = true;
+    clearTimeout(run.timer);
     repeat = {
       delay: setTimeout(() => {
-        repeat.tick = setInterval(() => step(root, dir), 60);
+        repeat.tick = setInterval(() => press(root, dir), 60);
       }, 400),
       tick: null,
     };
@@ -173,20 +208,31 @@
     }, true)
   );
 
+  // Let go, wherever that is: a stepper left with the button down still is.
+  for (const name of ["pointerup", "pointercancel"]) {
+    document.addEventListener(name, () => {
+      if (!run.pressed) return;
+      run.pressed = false;
+      settleRun();
+    }, true);
+  }
+
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-number-step]");
     if (!button) return;
     const root = button.closest("[data-number-input]");
     if (!root) return;
     event.preventDefault();
-    step(root, button.getAttribute("data-number-step"));
+    press(root, button.getAttribute("data-number-step"));
     // Focus in the field would open a phone's keyboard over the page on every tap.
     if (!globalThis.uiPointer.touch(event)) fieldOf(root)?.focus({ preventScroll: true });
   });
 
   document.addEventListener("input", (event) => {
     const root = rootOf(event);
-    if (root) bounds(root);
+    if (!root) return;
+    if (event.isTrusted) run.fields.delete(event.target); // typed: Enter submits that
+    bounds(root);
   });
 
   document.addEventListener("focusin", (event) => {
@@ -266,7 +312,11 @@
     const { root, field, moved, start } = scrub;
     root.classList.remove("number-input--scrubbing");
     document.documentElement.classList.remove("ui-scrubbing");
-    if (moved && Number(field.value) !== start) field.dispatchEvent(new Event("change", { bubbles: true }));
+    if (moved && Number(field.value) !== start) {
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+      run.fields.add(field);
+      settled();
+    }
     const done = scrub;
     scrub = null;
     // The click that follows a drag must not move focus into the field.
@@ -292,6 +342,7 @@
   globalThis.uiReset("[data-number-input]", (root) => {
     const field = fieldOf(root);
     if (!field) return;
+    run.fields.delete(field);
     delete field.dataset.numberRaw;
     field.type = "number";
     field.value = field.defaultValue;

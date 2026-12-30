@@ -12,7 +12,13 @@ import { exit } from "@tundralibs/compat/runtime";
 import postcss from "postcss";
 import { Button } from "../../components/button/button.ts";
 import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
-import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
+import {
+  DataTable,
+  DataTableCellEditor,
+  type DataTableProps,
+  DataTableRows,
+  RowActions,
+} from "../../components/data-table/data-table.ts";
 import { DatePicker, formatWeek, isoWeek, weekDates } from "../../components/datepicker/datepicker.ts";
 import { formatMonth, MonthPicker, YearPicker } from "../../components/monthpicker/monthpicker.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
@@ -1934,7 +1940,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
     return h.toString(16);
   };
-  const legacy = out(DataTable<Row>({
+  const marked = out(DataTable<Row>({
     id: "t",
     title: "Legacy",
     responsive: "cards",
@@ -1956,6 +1962,12 @@ function doubledAttributes(markup: string, name: string): string[] {
     rowActions: (r) => html`<a href="/t/${r.id}">Open</a>`,
     footer: html`<span>3 rows</span>`,
   }));
+  // A group heading says so to the page's filter, whoever filters: nothing else about it changed.
+  const legacy = marked.replaceAll(
+    '<tr class="data-table__group" data-filter-heading>',
+    '<tr class="data-table__group">',
+  );
+  check(legacy !== marked, "DataTable: a rowGroup heading is not marked for filter.js");
   // Decision 2: with cards and a sortable column there is a "Sort by" before the table, and nothing else is new but
   // the span around a sortable column's name (it stays readable where the sort link is hidden).
   const unsorted = legacy.replace(/<div class="data-table__sort-by"[\s\S]*?(?=<table class="data-table__table")/, "")
@@ -2282,7 +2294,8 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(doubledAttributes(grid, "class").length === 0, "DataTable with sections doubles a class attribute");
   check(count(grid, '<tbody class="data-table__section"') === 2, "DataTable: one <tbody> per group");
   check(
-    /<tbody class="data-table__section" id="g-group-1" data-group="Two &amp; co" data-collapsed="">/.test(grid) &&
+    /<tbody class="data-table__section" id="g-group-1" data-group="Two &amp; co" data-collapsed="" data-filter-group="">/
+      .test(grid) &&
       /aria-expanded="false" aria-controls="g-group-1" data-group-toggle/.test(grid) &&
       /aria-expanded="true" aria-controls="g-group-0" data-group-toggle/.test(grid),
     "DataTable: a folded group's section and its toggle do not agree",
@@ -2887,7 +2900,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     await translated(
       "ChoiceGroup",
       CHOICE_GROUP_LABELS,
-      out(html`${[1, 2].map((min) => ChoiceGroup({ min, items: [], labels: l }))}`),
+      out(html`${[1, 2].map((min) => ChoiceGroup({ min, max: 3, items: [], labels: l }))}`),
       { script: "components/choice/choice.js" },
     );
   }
@@ -3036,6 +3049,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       clearable: true,
       required: true,
       presets: ["#000000"],
+      contrastWith: "#1",
+      minContrast: 3,
       labels: marked(COLOR_PICKER_LABELS),
     })),
     {
@@ -3796,6 +3811,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         out(
           html`${ActivityHeatmap({ id: "h", title: "1", days: year, weeks: 60, labels: hl })}${
             ActivityHeatmap({ id: "h1", title: "1", days: [{ date: "2026-01-01", count: 1 }], weeks: 1, labels: hl })
+          }${
+            ActivityHeatmap({
+              id: "h2",
+              title: "1",
+              hours: [{ weekday: 1, hour: 0, count: 1 }, { weekday: 2, hour: 0, count: 2 }],
+              labels: hl,
+            })
           }`,
         ),
       );
@@ -4041,7 +4063,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         id: "c",
         caption: "1",
         plans: [{ name: "2", recommended: true }, { name: "3" }, { name: "4" }],
-        groups: [{ features: [{ label: "5", hint: "6", values: [true, false, "7"] }] }],
+        groups: [
+          { title: "8", features: [{ label: "5", hint: "6", values: [true, false, "7"] }] },
+          { title: "9", features: [{ label: "10", values: [] }, { label: "11", values: [] }] },
+        ],
+        collapsible: true,
         labels: marked(COMPARE_TABLE_LABELS),
       })),
     );
@@ -4104,12 +4130,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           id: "x",
           ariaLabel: "X",
           items: [row],
-          tree: { nodes: [{ label: "A" }] },
+          tree: { nodes: [{ label: "A" }], search: true },
           search: true,
           actions: () => ({ menu: [{ label: "B", href: "#" }] }),
           labels: marked(EXPLORER_LABELS),
+          treeLabels: { searchPlaceholder: "1", searchClear: "1", empty: "1" },
         })),
-        { own: false },
+        { own: false, script: "shared/js/filter.js" },
       );
     }
 
@@ -4425,6 +4452,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { Transfer, TRANSFER_LABELS } = await import("../../components/transfer/transfer.ts");
   const { Wizard, WIZARD_LABELS } = await import("../../components/wizard/wizard.ts");
   const { DOCS_LAYOUT_LABELS, DocsLayout } = await import("../../layouts/docs/docs.ts");
+  const { Tree: LabelledTree, TREE_LABELS } = await import("../../components/tree/tree.ts");
   const { RAIL_LAYOUT_LABELS, RailLayout } = await import("../../layouts/rail/rail.ts");
   const { SIDEBAR_LAYOUT_LABELS, SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
   const { createErrorTemplate, createErrorTemplates, ERROR_LABELS, ErrorTemplate } = await import(
@@ -4748,6 +4776,15 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       toc: html`<a href="#1">1</a>`,
       labels,
     }), { readers: ["shared/js/toggle.js"] });
+  labelled(
+    "Tree",
+    TREE_LABELS,
+    (labels) =>
+      LabelledTree({ id: "t", ariaLabel: "«1»", items: [{ label: "«2»", action: "/a" }], search: true, labels }),
+    {
+      readers: ["components/tree/tree.js", "shared/js/filter.js"],
+    },
+  );
   labelled("RailLayout", RAIL_LAYOUT_LABELS, (labels) =>
     RailLayout({
       items: Array.from(
@@ -7137,7 +7174,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
     // A size ceiling, so growth is a decision rather than a drift. When a
     // feature needs the room, raise it deliberately in the same change.
-    const CSS_BUNDLE_CEILING = 616_448; // bytes: the first 1 KB step above twenty options and the page-palette rules (613,176) plus room for fixes
+    const CSS_BUNDLE_CEILING = 624_640; // bytes: the second 1 KB step above soft status grounds on a contrast band, a heatmap of hours and comparison groups that fold (623,053)
     const bytes = new TextEncoder().encode(bundleCss).length;
     check(
       bytes <= CSS_BUNDLE_CEILING,
@@ -11041,6 +11078,96 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 }
 
 /* ---------------------------------------------------------------------------
+ * asksControls: the markup of a Select's groups, an Alert whose x posts, a
+ * ColorPicker measured against another colour and an Inbox without its
+ * "mark as read" buttons. examples/tests/catalogue/asks-controls.ts drives
+ * them in Chrome.
+ * ------------------------------------------------------------------------- */
+{
+  // asksControls
+  const { Select } = await import("../../components/select/select.ts");
+  const { Alert } = await import("../../components/alert/alert.ts");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { Inbox, InboxItem } = await import("../../components/inbox/inbox.ts");
+  const out = (value: unknown) => String(render(value as never)).replace(/\s+/g, " ").replace(/> </g, "><");
+  const nasty = '"><b>x';
+
+  // The array's order stays; a group that comes back starts a new heading.
+  const groups = out(Select({
+    id: "s",
+    name: "s",
+    value: "d",
+    options: [
+      { value: "a", label: "A" },
+      { value: "b", label: "B", group: nasty },
+      { value: "c", label: "C", group: nasty },
+      { value: "d", label: "D", group: "Two" },
+      { value: "e", label: "E", group: nasty },
+    ],
+  }));
+  check(
+    (groups.match(/<optgroup label="&quot;&gt;&lt;b&gt;x">/g) ?? []).length === 2 &&
+      (groups.match(/<optgroup label="Two"><option value="d" selected/g) ?? []).length === 1 &&
+      (groups.match(/class="combobox__group"/g) ?? []).length === 3 && !groups.includes("<b>x"),
+    `Select group: an optgroup and a heading for each run of a group, escaped (${groups})`,
+  );
+  check(
+    !/optgroup|combobox__group/.test(out(Select({ name: "s", options: [{ value: "a", label: "A" }] }))),
+    "Select: no group, no mark",
+  );
+
+  const posts = out(Alert({
+    id: "n",
+    body: "x",
+    dismissAction: `/off?${nasty}`,
+    csrfToken: "t",
+    csrfField: "f",
+    storageKey: "k",
+  }));
+  check(
+    posts.includes('data-dismissible=""') && posts.includes('data-alert-key="k"') &&
+      /<form method="post" class="alert__dismiss" action="\/off\?&quot;&gt;&lt;b&gt;x" data-action="[^"]+" data-target="#n" data-swap="outer"><input type="hidden" name="f" value="t"><button type="submit" class="alert__close" data-dismiss/
+        .test(posts),
+    `Alert dismissAction: a one-button POST form (${posts})`,
+  );
+  check(
+    !out(Alert({ body: "x", dismissAction: "/off", dismissible: false })).includes("<form") &&
+      !out(Alert({ body: "x", dismissAction: "/off" })).includes("data-target") &&
+      out(Alert({ body: "x", dismissible: true })).includes('<button type="button" class="alert__close"'),
+    "Alert dismissAction: dismissible: false wins, no id means no target, and a plain x stays a button",
+  );
+
+  const plain = out(ColorPicker({ id: "c", name: "c" }));
+  const against = out(ColorPicker({ id: "c", name: "c", contrastWith: nasty, minContrast: 4.5 }));
+  check(
+    !/contrast-with|min-contrast|low-contrast|validate-group/.test(plain) &&
+      against.includes('data-contrast-with="&quot;&gt;&lt;b&gt;x"') && against.includes('data-min-contrast="4.5"') &&
+      against.includes("data-validate-group"),
+    `ColorPicker contrastWith, minContrast: only when asked, escaped (${against.slice(0, 700)})`,
+  );
+
+  const item = { id: "1", href: "#", text: "x", time: "now", unread: true };
+  const bare = out(Inbox({
+    id: "i",
+    items: [{ ...item, markRead: false }],
+    markAll: false,
+    markAllAction: "/all",
+    action: "/{id}",
+  }));
+  check(
+    !bare.includes("<form") && !bare.includes("inbox__all") && !bare.includes("inbox__read") &&
+      bare.includes("inbox__dot"),
+    `Inbox markAll: false, markRead: false: a button is left (${bare})`,
+  );
+  check(
+    out(Inbox({ id: "i", items: [item] })) ===
+        out(Inbox({ id: "i", items: [{ ...item, markRead: true }], markAll: true })) &&
+      out(InboxItem(item)).includes("inbox__read-button"),
+    "Inbox: both buttons are there unless they are turned off",
+  );
+}
+
+/* ---------------------------------------------------------------------------
  * catalogueFiles: the catalogue suite's own files (examples/tests/catalogue/).
  * A block nobody registers never runs and nothing says so, and one file for
  * everything is what the split undid.
@@ -11071,6 +11198,289 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     }
   }
   check(blocks > 0 && blocks === named.size, `${dir}: ${blocks} blocks exported, ${named.size} registered`);
+}
+
+/* Grouped tables, totals and bars: the markup the filter, the widths and the bars' line hang on. */
+{
+  type Row = { id: string; team: string; n: number };
+  const row = (id: string, team: string, n: number): Row => ({ id, team, n });
+  const props: DataTableProps<Row> = {
+    id: "asks",
+    columns: [
+      { key: "id", label: "Id" },
+      { key: "team", label: "Team", headAttrs: { class: "mine hide-md" }, cellAttrs: { class: "hide-md hide-lg-up" } },
+      { key: "n", label: "N", chart: { type: "bar" } },
+    ],
+    rows: [row("1", "A", 5), row("2", "B", 1234567)],
+    rowKey: (r) => r.id,
+    rowGroup: (r) => r.team,
+    totals: { team: "2" },
+  };
+  const plain = render(DataTable(props));
+  check(
+    plain.match(/<tr class="data-table__group" data-filter-heading>/g)?.length === 2,
+    "DataTable: a rowGroup heading is not marked data-filter-heading",
+  );
+  const sections = render(DataTable({ ...props, groups: { count: true } }));
+  check(
+    sections.match(/<tbody class="data-table__section"[^>]* data-filter-group/g)?.length === 2 &&
+      !sections.includes("data-filter-heading"),
+    "DataTable: a section is not marked data-filter-group",
+  );
+  const foot = plain.slice(plain.indexOf("<tfoot>"));
+  check(
+    /<td class="hide-md hide-lg-up"[^>]*>2<\/td>/.test(foot) && !foot.includes("mine"),
+    `DataTable: a total does not take its column's hide classes, and only those (${foot.slice(0, 300)})`,
+  );
+  const widths = (markup: Html) =>
+    [...render(markup).matchAll(/class="data-table__chart-value([^"]*)"/g)].map((m) => m[1]);
+  const wide = " data-table__chart-value--9";
+  check(
+    widths(DataTable(props)).join() === `${wide},${wide}`,
+    "DataTable: a bar's figure is not as wide as the longest",
+  );
+  check(
+    widths(DataTable({ ...props, rows: props.rows.slice(0, 1) })).join() === "",
+    "DataTable: a column of short figures carries a width class",
+  );
+  // A pushed row: with the page's rows it lines up with them; alone it knows only itself.
+  const one = [row("3", "A", 7)];
+  check(
+    widths(DataTableRows(props, one)).join() === wide &&
+      widths(DataTableRows({ ...props, rows: one }, one)).join() === "",
+    "DataTableRows: a pushed row's figure is not as wide as the page's longest",
+  );
+}
+
+{
+  // asksExplorer
+  const { SplitPane } = await import("../../components/split-pane/split-pane.ts");
+  const { Tree } = await import("../../components/tree/tree.ts");
+  const { RailLayout } = await import("../../layouts/rail/rail.ts");
+  const { SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
+  const text = html`x`;
+
+  // split-pane.css reads the share digit by digit: a whole percent inside the limits, which is what is announced.
+  for (const [initial, want] of [[33.4, 33], [5, 20], [95, 80], [undefined, 50]] as const) {
+    const split = out(SplitPane({ id: "s", initial, start: text, end: text }));
+    check(
+      split.includes(`data-split-initial="${want}"`) && split.includes(`aria-valuenow="${want}"`),
+      `SplitPane: initial ${initial} is written as ${want} (${split})`,
+    );
+  }
+
+  // A tree without `search` has no wrapper; with it the tree itself is the same.
+  const items = [{ label: "A", expanded: true, children: [{ label: "a" }] }];
+  const plain = out(Tree({ id: "t", ariaLabel: "T", items })).trim();
+  const searched = out(Tree({ id: "t", ariaLabel: "T", items, search: true }));
+  check(plain.startsWith("<ul") && plain.endsWith("</ul>"), `Tree: a wrapper without search (${plain})`);
+  check(
+    searched.includes(plain) && /<input[^>]*\bform="t-search-scope"/.test(searched) &&
+      searched.includes('id="t-box"') && /<input[^>]*aria-label="Search the tree"/.test(searched),
+    `Tree: search changes the tree, or its box belongs to a form around it (${searched})`,
+  );
+  const worded = out(
+    Tree({ id: "t", ariaLabel: "T", items, search: { placeholder: "Find…", ariaLabel: "Find a page" } }),
+  );
+  check(
+    worded.includes('placeholder="Find…"') && worded.includes('aria-label="Find a page"'),
+    `Tree: search's own words (${worded})`,
+  );
+
+  // What `items` cannot say about the pages in More's slots.
+  const pages = ["a", "b", "c"].map((label) => ({ label, href: `#${label}`, icon: "link" as const }));
+  type More = { moreActive?: boolean; moreAlert?: boolean };
+  const bars: Record<string, (more: More) => string> = {
+    SidebarLayout: (more) =>
+      out(
+        SidebarLayout({
+          sidebar: text,
+          sidebarId: "s",
+          content: text,
+          tabBar: { items: pages, moreEnd: text, ...more },
+        }),
+      ),
+    RailLayout: (more) => out(RailLayout({ items: pages, content: text, tabBar: { moreEnd: text, ...more } })),
+  };
+  for (const [name, bar] of Object.entries(bars)) {
+    check(!/is-current|needs attention/.test(bar({})), `${name}: More is marked with nothing behind it`);
+    const active = bar({ moreActive: true });
+    check(
+      active.includes("is-current") && !active.includes("needs attention"),
+      `${name}: moreActive marks More as current`,
+    );
+    const alert = bar({ moreAlert: true });
+    check(
+      alert.includes('aria-label="More, needs attention"') && !alert.includes("is-current"),
+      `${name}: moreAlert puts the dot on More`,
+    );
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * asksForms: the markup of Input({ action }) and of a group's `max`.
+ * ------------------------------------------------------------------------- */
+{
+  const { Input, FloatingInput } = await import("../../components/input/input.ts");
+  const { Checkbox, ChoiceGroup } = await import("../../components/choice/choice.ts");
+  const { ChoiceCardGroup } = await import("../../components/choice-card/choice-card.ts");
+  const out = (markup: Html) => render(markup);
+  const ask = { action: '/a?k="1"', target: "#t" };
+  for (const type of ["text", "search", "email", "url", "tel", "number"]) {
+    const field = out(Input({ id: "f", name: "f", type, ...ask, delay: 500 }));
+    check(
+      (field.match(/data-input-action="\/a\?k=&quot;1&quot;"/g) ?? []).length === 1 &&
+        field.includes('data-input-target="#t"') && field.includes('data-input-delay="500"') &&
+        !field.includes("data-action"),
+      `Input ${type}: action, target and delay once, never the runtime's own attribute (${field})`,
+    );
+  }
+  check(
+    out(FloatingInput({ id: "f", name: "f", label: "F", ...ask })).includes("data-input-action"),
+    "FloatingInput: passes the action on",
+  );
+  for (const type of ["password", "date", "file", "color"]) {
+    check(!out(Input({ id: "f", name: "f", type, ...ask })).includes("data-input-"), `Input ${type}: no action`);
+  }
+  // @ts-expect-error an action needs a target
+  check(!out(Input({ name: "f", action: "/a" })).includes("data-input-"), "Input action without a target: nothing");
+  check(!out(Input({ name: "f" })).includes("data-input-"), "Input without an action: nothing of it");
+
+  const items = [Checkbox({ name: "a", value: "1", label: "1" })];
+  const max = out(ChoiceGroup({ max: 3, items }));
+  check(
+    max.includes('data-choice-max="3"') && max.includes('data-label-max="Pick no more than 3."') &&
+      max.includes("data-validate-group") && !max.includes("data-choice-min") && !max.includes("data-label-min"),
+    `ChoiceGroup max: alone, with its message (${max})`,
+  );
+  check(!out(ChoiceGroup({ max: 0, items })).includes("data-choice"), "ChoiceGroup max 0: no rule");
+  const cards = [{ value: "1", label: "1" }];
+  const card = out(
+    ChoiceCardGroup({ id: "c", type: "checkbox", name: "c", label: "C", max: 2, maxMessage: "{n}!", items: cards }),
+  );
+  check(
+    card.includes('data-label-max="2!"') && !/<legend[^>]*>[^<]*\*|required/.test(card),
+    `ChoiceCardGroup max: its own words, and not marked required (${card})`,
+  );
+  check(
+    !out(ChoiceCardGroup({ id: "c", type: "radio", name: "c", label: "C", max: 1, items: cards })).includes(
+      "data-choice",
+    ),
+    "ChoiceCardGroup max: radios ignore it",
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * asksHeatmap: the markup of a week of hours, and that a grid of days is what it was.
+ * ------------------------------------------------------------------------- */
+{
+  const { ActivityHeatmap } = await import("../../components/activity-heatmap/activity-heatmap.ts");
+  type Hour = { weekday: number; hour: number; count: number };
+  const hours = (list: Hour[], more = {}) => render(ActivityHeatmap({ id: "h", title: "T", hours: list, ...more }));
+  const cells = (markup: string) =>
+    [...markup.matchAll(
+      /<li class="heatmap__day heatmap__day--l(\d)" tabindex="(-?\d)"><span class="sr-only">([^<]*)</g,
+    )]
+      .map(([, level, tab, name]) => ({ level, tab, name }));
+
+  const week = hours([
+    { weekday: 3, hour: 14, count: 1200 },
+    { weekday: 3, hour: 14, count: 34 },
+    { weekday: 7, hour: 23, count: 1 },
+    { weekday: 0, hour: 22, count: 700 },
+    { weekday: 5, hour: 5, count: -4 },
+    ...[-1, 8, 1.5, NaN].map((weekday) => ({ weekday, hour: 0, count: 9999 })),
+    ...[-1, 24, 1.5, NaN].map((hour) => ({ weekday: 1, hour, count: 9999 })),
+  ]);
+  const list = cells(week);
+  const said = (i: number) => `${list[i]?.level} ${list[i]?.name}`;
+  check(
+    list.length === 168 && said(0) === "0 No contributions on Monday at 00:00" &&
+      said(24) === "0 No contributions on Tuesday at 00:00" &&
+      said(62) === "4 1,234 contributions on Wednesday at 14:00" &&
+      said(101) === "0 No contributions on Friday at 05:00" &&
+      said(166) === "3 700 contributions on Sunday at 22:00" && said(167) === "1 1 contribution on Sunday at 23:00",
+    `ActivityHeatmap hours: day by day, repeats added up, 0 and 7 both Sunday, names and levels (${
+      [0, 24, 62, 101, 166, 167].map(said).join(" · ")
+    })`,
+  );
+  check(
+    list.filter((c) => c.level !== "0").length === 3 && week.includes(">1,935 contributions</span>"),
+    "ActivityHeatmap hours: a cell outside the week is left out, of the grid and of the sum",
+  );
+  check(
+    list.findIndex((c) => c.tab === "0") === 62 && list.filter((c) => c.tab === "0").length === 1 &&
+      cells(hours([])).findIndex((c) => c.tab === "0") === 0,
+    "ActivityHeatmap hours: the Tab stop is the busiest hour, the first when nothing happened",
+  );
+  check(
+    week.includes('data-heatmap="hours"') && !week.includes("style=") &&
+      /heatmap__hours" aria-hidden="true"><span>00:00<\/span><span>06:00<\/span><span>12:00<\/span><span>18:00<\/span></
+        .test(week),
+    "ActivityHeatmap hours: a caption every six hours",
+  );
+  const sunday = hours([{ weekday: 0, hour: 1, count: 2 }], { weekStart: "sunday" });
+  check(
+    cells(sunday)[1].name === "2 contributions on Sunday at 01:00" &&
+      sunday.includes("<span>Sun</span><span>Mon</span>"),
+    "ActivityHeatmap hours: weekStart sunday puts Sunday's row first",
+  );
+
+  const day = { id: "h", title: "T" };
+  const days = [{ date: "2026-03-04", count: 12 }, { date: "2026-03-05", count: 1 }];
+  // @ts-expect-error the counts are days or hours, not both
+  ActivityHeatmap({ ...day, days, hours: [] });
+  // @ts-expect-error weeks belongs to days
+  ActivityHeatmap({ ...day, hours: [], weeks: 2 });
+  // @ts-expect-error one of the two is needed
+  (() => ActivityHeatmap(day));
+
+  const pinned = render(ActivityHeatmap({ ...day, days, weeks: 20 })) +
+    render(
+      ActivityHeatmap({ ...day, days, end: "2026-03-07", weeks: 2, weekStart: "sunday", levels: [1, 5], idle: "I" }),
+    );
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pinned));
+  const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  check(
+    hash === "219a6cf2dc7f3830293e40f284815138dc0bc57e67a15658403f95fa96d5108d",
+    `ActivityHeatmap: a grid of days renders the bytes it did before hours came (${hash})`,
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * CompareTable({ collapsible }): the markup of groups that fold.
+ * ------------------------------------------------------------------------- */
+{
+  const { CompareTable } = await import("../../components/compare-table/compare-table.ts");
+  const features = [{ label: "A", values: [true, false] }];
+  const table = (more: Partial<Parameters<typeof CompareTable>[0]> = {}) =>
+    render(CompareTable({
+      id: "c",
+      caption: "C",
+      plans: [{ name: "P" }, { name: "Q", recommended: true }],
+      groups: [{ title: "G", features }, { title: "H", collapsed: true, features }, { collapsed: true, features }],
+      headingLevel: 3,
+      ...more,
+    }));
+  const plain = table();
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(plain)));
+  const hash = [...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  check(hash === "8eebc37fcd8f635d", `CompareTable without collapsible: the markup changed (${hash})`);
+  check(table({ collapsible: false }) === plain, "CompareTable collapsible: false is not the plain table");
+  const folds = table({ collapsible: true });
+  const bodies = folds.match(/<tbody[^>]*>/g) ?? [];
+  check(
+    bodies.length === 3 && bodies[0].includes('id="c-group-1"') && !bodies[0].includes("data-collapsed") &&
+      bodies[1].includes('id="c-group-2"') && bodies[1].includes("data-collapsed") &&
+      bodies[2] === '<tbody class="compare-table__body">',
+    `CompareTable collapsible: which groups fold (${bodies.join(" ")})`,
+  );
+  check(
+    (folds.match(/<th scope="rowgroup"[^>]*><h3[^>]*>\s*<button type="button"/g) ?? []).length === 2 &&
+      /aria-expanded="true" aria-controls="c-group-1"/.test(folds) &&
+      /aria-expanded="false" aria-controls="c-group-2"/.test(folds),
+    `CompareTable collapsible: a button in each heading (${folds})`,
+  );
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

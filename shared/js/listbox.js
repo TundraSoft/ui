@@ -15,10 +15,13 @@
  *       be picked (`aria-disabled` ones are passed over). A list stops at
  *       its ends: -1 when there is none further, and the active one stays.
  *   uiListbox.reveal(scroller, option, inset)
- *   uiListbox.search(key, { action, target, text }, done)
+ *   uiListbox.search(key, { action, target, text, name, delay, asked }, done)
  *     Debounced `rapid.swap(action?q=<text>, target)`; `done(ok)` runs once
  *     the reply landed (ok is false when a newer keystroke superseded it or
- *     the request failed). Returns false without the runtime.
+ *     the request failed). Returns false without the runtime. `name` is the
+ *     parameter's name (`q`; it takes the place of one the action has) and
+ *     `delay` the pause it waits for in ms (150); `asked()` runs as the
+ *     request leaves. A field that is no listbox asks this way too (input.js).
  *   uiListbox.cancel(key)                   drop a search still waiting
  */
 (() => {
@@ -59,16 +62,27 @@
     return -1;
   }
 
+  /** `action` with `name` set to `value`, in place of what its own query says of it. */
+  function withParam(action, name, value) {
+    const at = action.indexOf("?");
+    const path = at < 0 ? action : action.slice(0, at);
+    const kept = at < 0
+      ? []
+      : action.slice(at + 1).split("&").filter((pair) => pair && !new URLSearchParams(pair).has(name));
+    return `${path}?${[...kept, `${encodeURIComponent(name)}=${encodeURIComponent(value)}`].join("&")}`;
+  }
+
   const timers = new WeakMap();
-  function search(key, { action, target, text }, done) {
+  function search(key, { action, target, text, name = "q", delay = 150, asked }, done) {
     if (!action || !target || !globalThis.rapid?.swap) return false;
     clearTimeout(timers.get(key));
     timers.set(
       key,
       setTimeout(() => {
-        const url = `${action}${action.includes("?") ? "&" : "?"}q=${encodeURIComponent(text.trim())}`;
+        asked?.();
+        const url = withParam(action, name, text.trim());
         Promise.resolve(globalThis.rapid.swap(url, target)).then(done, () => done(false));
-      }, 150),
+      }, delay),
     );
     return true;
   }

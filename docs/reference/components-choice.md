@@ -88,6 +88,7 @@ The words a group of checkboxes has of its own: a `ChoiceGroup`'s, and a `Choice
 | --- | --- | --- | --- | --- |
 | `min` | `string` | yes | `"Pick at least {n}."` | Reported while fewer than `min` boxes are ticked, unless `minMessage` words it; `{n}` is the number. |
 | `minOne` | `string` | yes | `"Pick at least one."` | The same when `min` is 1. |
+| `max` | `string` | yes | `"Pick no more than {n}."` | Reported while more than `max` boxes are ticked, unless `maxMessage` words it; `{n}` is the number. |
 
 ### `ChoiceGroupProps`
 
@@ -101,6 +102,8 @@ The words a group of checkboxes has of its own: a `ChoiceGroup`'s, and a `Choice
 | `inline` | `boolean` |  |  | Side by side, wrapping, instead of stacked. |
 | `min` | `number` |  |  | Checkboxes: at least this many must be ticked. The browser refuses the submit, and in a `Form({ validate })` the message stands once, under the group, until enough are ticked. A disabled box does not count, and when fewer than `min` can be ticked all of those are asked for. HTML has no such rule, so it needs the script: the server checks it too. |
 | `minMessage` | `string` |  |  | Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. |
+| `max` | `number` |  |  | Checkboxes: at most this many may be ticked. The boxes past it can still be ticked: the message says so, in the same place and at the same moments as `min`'s, until enough are unticked. A disabled box does not count. It needs the script, so the server checks it too. |
+| `maxMessage` | `string` |  |  | Text shown when `max` fails, instead of `labels.max`; `{n}` is the number. |
 | `labels` | `Partial<ChoiceGroupLabels>` |  |  | Built-in text, any subset replaced (see [`ChoiceGroupLabels`](#choicegrouplabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
@@ -245,11 +248,11 @@ Classes defined by `components/choice/choice.css` — structural, token-driven; 
 
 `components/choice/choice.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-choice-min`, `data-choice-parent`, `data-choice-reports`, `data-indeterminate`, `data-label-min`, `data-validate-skip`.
+Attributes it reads or writes: `data-choice-max`, `data-choice-min`, `data-choice-parent`, `data-choice-reports`, `data-indeterminate`, `data-label-max`, `data-label-min`, `data-validate-skip`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
 | `choice:change` |  | `checked`, `count`, `total` | on a select-all checkbox when it or one of its boxes changes |
-| `validate:check` |  |  | on the box that speaks for a `min` group, for form.js to look at the group again |
+| `validate:check` |  |  | on the box that speaks for a counted group, for form.js to look at the group again |

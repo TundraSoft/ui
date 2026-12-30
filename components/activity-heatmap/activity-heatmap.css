@@ -3,6 +3,10 @@
  * then column by column (grid-auto-flow: column), so the markup is just the
  * days in order. Knobs: --heatmap-cell, --heatmap-gap, --heatmap-color
  * (the hue the levels are mixed from; default the accent).
+ *
+ * .heatmap--hours is a week of hours: a row per day, filled along the row.
+ * Its 24 columns share the width there is, so --heatmap-cell is the height
+ * of a row, and a cell is at most twice as wide as that.
  */
 .heatmap {
   --heatmap-cell: var(--space-3);
@@ -55,22 +59,32 @@
 }
 
 .heatmap__months,
+.heatmap__hours,
 .heatmap__weekdays {
   font-size: var(--font-size-2xs);
   line-height: 1;
   color: var(--color-text-subtle);
 }
 
-.heatmap__months {
+.heatmap__months,
+.heatmap__hours {
   grid-column: 2;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: var(--heatmap-cell);
   gap: var(--heatmap-gap);
 
   & > span {
     white-space: nowrap;
   }
+}
+
+.heatmap__months {
+  grid-auto-flow: column;
+  grid-auto-columns: var(--heatmap-cell);
+}
+
+/* One caption per six columns: the gaps are the grid's own, so each starts where its column does. */
+.heatmap__hours {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .heatmap__weekdays {
@@ -140,6 +154,40 @@
   .heatmap__day:hover {
     outline: var(--border-width) solid var(--color-text);
     outline-offset: var(--border-width);
+  }
+}
+
+.heatmap--hours {
+  --heatmap-cell: var(--space-4);
+
+  /* The grid always fits: no scroll box, and no scroll origin at the end. */
+  & .heatmap__scroll {
+    display: block;
+    overflow: visible;
+  }
+
+  & .heatmap__frame {
+    grid-template-columns: auto minmax(0, calc(var(--heatmap-cell) * 48 + var(--heatmap-gap) * 23));
+    justify-content: start; /* past the cap the room left over is after the grid, not in the captions' column */
+  }
+
+  /* Nothing scrolls under the captions, and each row has room for its own. */
+  & .heatmap__weekdays {
+    position: static;
+    background: none;
+
+    & > span {
+      visibility: visible;
+    }
+  }
+
+  & .heatmap__grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+  }
+
+  & .heatmap__day {
+    width: auto;
   }
 }
 

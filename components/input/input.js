@@ -27,6 +27,16 @@
  * kept after the same characters; `data-mask-raw` submits the raw value
  * through a hidden input the script adds. See the "masks" section.
  *
+ * Asking the server while someone types ([data-input-action] +
+ * [data-input-target], Input({ action, target })): `rapid.swap()` of the
+ * action with the value under the field's name (`q` without one) into the
+ * target, once `data-input-delay` ms (300) pass without another edit. An
+ * emptied field asks too. Not for a value it asked about last, not while an
+ * input method composes, never for a password, and not at all without
+ * rAPId's runtime. A submit of the form calls off a request that still
+ * waits; a reset asks about the value it puts back, at once, so the answer
+ * on the page is about the value in the field.
+ *
  * Counter ([data-counter] + [data-counter-for=id]): "n / max", warning
  * from 90%. Clear ([data-input-clear-button]): empties the control and
  * fires `input` so filters follow. Autosize ([data-autosize]): where
@@ -44,7 +54,7 @@
 (() => {
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
-  const { uiPointer, uiInit, uiCard } = globalThis;
+  const { uiPointer, uiInit, uiCard, uiListbox } = globalThis;
 
   /* ----------------------------------------------------- password */
   // The most common passwords: one of them is "too weak" whatever else it has.
@@ -372,6 +382,65 @@
     if (root.hasAttribute("data-input-expand-open") || expandField(root)?.value) setExpanded(root, true);
   });
 
+  /* ----------------------------------------- asking while typing */
+  // `data-input-action`, not the runtime's `data-action`: a click on the
+  // field would swap then.
+  const ASKS = "[data-input-action][data-input-target]";
+  const asked = new WeakMap(); // field → the value it asked about last
+  const warned = new WeakSet();
+
+  /** The field itself, or the hidden one a mask keeps the raw value and the name in. */
+  function askedAs(input) {
+    const raw = input.nextElementSibling;
+    return raw?.matches("[data-mask-value]") ? raw : input;
+  }
+  function ask(input, delay = Number(input.getAttribute("data-input-delay") ?? 300)) {
+    if (input.type === "password" || input.closest("[data-password]")) return;
+    const field = askedAs(input);
+    const text = field.value.trim();
+    if (text === asked.get(input)) {
+      uiListbox.cancel(input);
+      return;
+    }
+    const target = input.getAttribute("data-input-target");
+    const sent = uiListbox.search(input, {
+      action: input.getAttribute("data-input-action"),
+      target,
+      text,
+      name: field.name || "q",
+      delay,
+      asked: () => asked.set(input, text),
+    }, (ok) => {
+      // Refused or lost, not overtaken: the same value may be asked about again.
+      if (ok === false && asked.get(input) === text) asked.set(input, null);
+    });
+    if (sent && !warned.has(input) && globalThis.uiFind(target)?.contains(input)) {
+      warned.add(input);
+      console.warn(
+        `@tundralibs/ui: data-input-target="${target}" holds the field that asks; the reply will replace it while someone types.`,
+        input,
+      );
+    }
+  }
+  document.addEventListener("input", (event) => {
+    const input = event.target;
+    if (!input?.matches?.(ASKS)) return;
+    // Half a word: the request for what stood before it is out of date too.
+    if (event.isComposing) uiListbox.cancel(input);
+    else ask(input);
+  });
+  document.addEventListener("compositionstart", (event) => {
+    if (event.target?.matches?.(ASKS)) uiListbox.cancel(event.target);
+  });
+  document.addEventListener("compositionend", (event) => {
+    if (event.target?.matches?.(ASKS)) ask(event.target);
+  });
+  // Capture, after form.js: a submit it refused never gets here, and the
+  // request still goes.
+  document.addEventListener("submit", (event) => {
+    for (const control of event.target.elements ?? []) if (control.matches(ASKS)) uiListbox.cancel(control);
+  }, true);
+
   /* ----------------------------------------------------- autosize */
   // `field-sizing: content` covers the no-JS case; with JS the height is
   // set from scrollHeight regardless (a `rows` attribute otherwise wins in
@@ -671,8 +740,12 @@
     if (control.hasAttribute("data-autosize")) autosize(control);
   });
 
+  uiReset(ASKS, (input) => ask(input, 0));
+
   uiInit("[data-mask]", prepareMask);
   uiInit(SPLIT, (input) => takeWhole(input, false));
+  // The page was rendered for the value the field starts with.
+  uiInit(ASKS, (input) => asked.set(input, askedAs(input).value.trim()));
   uiInit("[data-password] .password__input", (input) => {
     if (input.value) updateStrength(input);
   });

@@ -31,6 +31,7 @@ import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
+import { editorCases, formCases, inputCases, textareaCases } from "./catalogue/form.ts";
 import { fieldControls } from "./catalogue/form-field.ts";
 import { cases as editorLiveCases } from "./catalogue/editor-live.ts";
 import { Empty } from "../../components/empty/empty.ts";
@@ -782,6 +783,33 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             dismissible: true,
             storageKey: "cat-alert-exports",
           }),
+        ),
+        c(
+          "dismissAction — the × posts, so the alert is closed for good on every device; it leaves at once and comes back if the request fails (#cat-alert-post)",
+          html`<div data-demo-runtime>${
+            Alert({
+              id: "cat-alert-post",
+              tone: "accent",
+              title: "Exports have a new home",
+              body: "Find them under Reports.",
+              dismissAction: routes.dismissAlert,
+              csrfToken: routes.csrfToken,
+            })
+          }<template data-demo-fragment="${routes.dismissAlert}" data-demo-delay="300"></template></div>`,
+        ),
+        c(
+          "a text link in the title or the body — the message's own colour, underlined, on every tone (#cat-alert-links)",
+          html`
+            <div class="stack stack--sm" id="cat-alert-links">${alertTones.map((tone) =>
+              Alert({
+                tone,
+                role: "note",
+                body: html`
+                  Two domains need a new record. <a href="#cat-alert-links">Open the DNS guide</a>
+                `,
+              })
+            )}</div>
+          `,
         ),
         c("FormErrorAlert (RapidFormError)", FormErrorAlert(formError)),
         c(
@@ -1558,6 +1586,47 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   Button({ label: "Reset", type: "reset", variant: "ghost" })
                 }`,
               })}
+            `,
+          }),
+        ),
+        c(
+          "ChoiceGroup max — at most so many: a box past it can be ticked, and the message says what to do; min = max asks for exactly that many (#cat-ch-max)",
+          Form({
+            id: "cat-ch-max",
+            action: "?topics",
+            method: "get",
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-ch-max-topics",
+                label: "Topics",
+                required: true,
+                help: "One or two, so the list stays short.",
+                control: ({ id, labelledBy }) =>
+                  ChoiceGroup({
+                    id,
+                    labelledBy,
+                    inline: true,
+                    min: 1,
+                    max: 2,
+                    items: ["Design", "Research", "Hiring", "Finance"].map((topic) =>
+                      Checkbox({ id: `cat-ch-max-${topic}`, name: "topics", value: topic, label: topic })
+                    ),
+                  }),
+              })}${FormFieldset({
+                id: "cat-ch-max-days",
+                legend: "Office days",
+                content: ChoiceGroup({
+                  min: 2,
+                  max: 2,
+                  minMessage: "Pick two days.",
+                  maxMessage: "Pick only two days.",
+                  inline: true,
+                  items: ["Tuesday", "Wednesday", "Thursday"].map((day) =>
+                    Checkbox({ name: "office", value: day, label: day })
+                  ),
+                }),
+              })}${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
             `,
           }),
         ),
@@ -3561,6 +3630,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         ...editorLiveCases(routes),
+        ...editorCases(),
       ],
     },
     {
@@ -4332,6 +4402,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           }),
         ),
+        ...formCases(),
       ],
     },
     {
@@ -4958,6 +5029,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             maskPlaceholderChar: "_",
           }),
         ),
+        ...inputCases(routes),
       ],
     },
     {
@@ -6046,6 +6118,25 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           ),
         ),
         c(
+          "group — options under headings, `<optgroup>`s in the native control; the search hides a heading with nothing under it (#cat-sel-group)",
+          Select({
+            id: "cat-sel-group",
+            name: "region",
+            placeholder: "Pick a region",
+            options: [
+              { value: "auto", label: "Nearest to visitors" },
+              { value: "fra", label: "Frankfurt", group: "Europe" },
+              { value: "lhr", label: "London", group: "Europe" },
+              { value: "waw", label: "Warsaw", group: "Europe", disabled: true },
+              { value: "bom", label: "Mumbai", group: "Asia" },
+              { value: "sin", label: "Singapore", group: "Asia" },
+              { value: "gru", label: "São Paulo", group: "Americas" },
+              { value: "iad", label: "Virginia", group: "Americas" },
+            ],
+            attrs: { "aria-label": "Region" },
+          }),
+        ),
+        c(
           "searchable: false — typing on the field jumps to the first option starting with it",
           Select({
             id: "cat-sel-plain",
@@ -6691,6 +6782,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             Textarea({ value: "bad", invalid: true, attrs: { "aria-label": "Invalid textarea" } }),
           ),
         ),
+        ...textareaCases(),
       ],
     },
     {
@@ -7289,7 +7381,10 @@ export const catalogueCss =
 .cat-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
 @media (pointer: coarse) { .cat-row { row-gap: var(--space-4); } } /* room for the small buttons' press areas */
 .cat-narrow { max-width: 320px; }
+.cat-ed-capped { --editor-max-height: 14rem; }
 .cat-icon-tone { display: inline-flex; align-items: center; gap: var(--space-1); }
+.cat-tree-narrow { width: 14rem; }
+.cat-explorer-narrow { max-width: 34rem; }
 .cat-sidebar-frame { display: flex; height: 34rem; padding-inline-end: var(--space-6); }
 .cat-room { padding-bottom: 9rem; }
 .cat-mockup { display: block; width: 10rem; aspect-ratio: 9 / 16; border-radius: var(--radius-xl); border: 10px solid var(--color-border-strong, var(--color-border)); background: var(--color-surface); }

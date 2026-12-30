@@ -50,6 +50,15 @@ export type SelectOption = {
   value: string;
   /** The text shown in the list and, once picked, in the closed field. */
   label: string;
+  /**
+   * A heading the option sits under, as in `ComboboxOption.group`: an
+   * `<optgroup>` of the native select, a line above the options in the
+   * list. The options keep the array's order and a new heading starts
+   * whenever the group changes, so keep a group's options together. An
+   * option without a group goes before the first group: after one it would
+   * read as part of it.
+   */
+  group?: string;
   /** Shown in the list but cannot be picked. */
   disabled?: boolean;
   /**
@@ -120,8 +129,9 @@ export type SelectProps = {
    * unnamed and belongs to no form, so it never submits and never stops
    * Enter in a sibling field from submitting. A number is a threshold: the
    * box is rendered only when the list holds at least that many options
-   * (`searchable: 12`), so a two-option select stays plain while a long
-   * one can be searched, from one call site or one wrapper. @default true
+   * (`searchable: 12`; group headings are not counted), so a two-option
+   * select stays plain while a long one can be searched, from one call
+   * site or one wrapper. @default true
    */
   searchable?: boolean | number;
   /**
@@ -138,6 +148,18 @@ export type SelectProps = {
   /** Extra attributes on the native `<select>` (the control that submits); a `class` merges. */
   attrs?: Attrs;
 };
+
+/** The options in order, split where the group changes: one `<optgroup>` each, or bare options. */
+function groupRuns(options: SelectOption[]): { group?: string; options: SelectOption[] }[] {
+  const runs: { group?: string; options: SelectOption[] }[] = [];
+  for (const option of options) {
+    const group = option.group || undefined;
+    const last = runs[runs.length - 1];
+    if (last && last.group === group) last.options.push(option);
+    else runs.push({ group, options: [option] });
+  }
+  return runs;
+}
 
 /**
  * A single-choice select that looks and behaves like the Combobox (same
@@ -209,7 +231,7 @@ export function Select(props: SelectProps): Html {
         : ""
     }>${props.placeholder}</option>`
     : "";
-  const options = props.options.map((option) =>
+  const nativeOption = (option: SelectOption) =>
     html`
       <option value="${option.value}" ${option.value === props.value
         ? html`
@@ -220,7 +242,9 @@ export function Select(props: SelectProps): Html {
           disabled
         `
         : ""}>${option.label}</option>
-    `
+    `;
+  const options = groupRuns(props.options).map(({ group, options }) =>
+    group ? html`<optgroup label="${group}">${options.map(nativeOption)}</optgroup>` : options.map(nativeOption)
   );
 
   const hasLeads = props.options.some((o) => o.lead);

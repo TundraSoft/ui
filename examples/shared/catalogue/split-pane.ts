@@ -66,6 +66,22 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           )}
         `,
       ),
+      caseOf(
+        "one split inside another, each with its own share: 24 beside, 65 above; both are right at the first paint, before the script (#cat-split-outer, #cat-split-inner)",
+        SplitPane({
+          id: "cat-split-outer",
+          initial: 24,
+          keep: true,
+          start: html`<p>24%</p>`,
+          end: SplitPane({
+            id: "cat-split-inner",
+            orientation: "vertical",
+            initial: 65,
+            start: html`<p>65%</p>`,
+            end: html`<p>35%</p>`,
+          }),
+        }),
+      ),
     ],
   };
 }

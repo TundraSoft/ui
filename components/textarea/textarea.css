@@ -1,10 +1,11 @@
+/* What it shares with every field of several lines (no fixed height, its
+   padding, the drag handle) is in input.css. `rows` is its height; dragged
+   smaller, it stops at a line. */
 .textarea {
-  resize: vertical;
-  min-height: 6rem;
+  min-height: var(--control-height-md);
 }
 
-/* A size is a type size here: the box keeps its rows. */
-.textarea.input--sm,
-.textarea.input--lg {
-  height: auto;
+/* None given: a few lines of room. */
+.textarea:where(:not([rows])) {
+  min-height: 6rem;
 }

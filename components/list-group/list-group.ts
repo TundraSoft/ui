@@ -1,5 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { iconOf } from "../../shared/icons.ts";
 import type { IconSlot } from "../../shared/vocabulary.ts";
@@ -45,7 +45,12 @@ export type ListGroupItem = {
    * is nested inside the link.
    */
   actions?: Html;
-  /** Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. */
+  /**
+   * Extra attributes on the row's link/button (or the `<li>` for a plain
+   * row). With `actions`, on the label's link/button. A `data-filter-*`
+   * mark (`data-filter-item`) goes on the `<li>` of any row, so a filter
+   * hides the whole row and not only what is in it.
+   */
   attrs?: Attrs;
   /** This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. */
   dismissible?: boolean;
@@ -120,7 +125,17 @@ function stretched(item: ListGroupItem, cls: string, state: Attrs): Html {
   `;
 }
 
-function row(item: ListGroupItem, list: ListGroupProps): Html {
+/** The attributes for the row's own element, and its `data-filter-*` marks for the `<li>`. */
+function splitAttrs(attrs: Attrs = {}): { own: Attrs; marks: Attrs } {
+  const own: Attrs = {};
+  const marks: Attrs = {};
+  for (const [name, value] of Object.entries(attrs)) (name.startsWith("data-filter-") ? marks : own)[name] = value;
+  return { own, marks };
+}
+
+function row(given: ListGroupItem, list: ListGroupProps): Html {
+  const { own, marks } = splitAttrs(given.attrs);
+  const item = { ...given, attrs: own };
   const body = html`
     ${item.icon && html`<span class="list-group__icon" aria-hidden="true">${iconOf(item.icon, 16)}</span>`}<span
       class="list-group__body"><span class="list-group__label">${item.label}</span>${item.text &&
@@ -156,6 +171,7 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
       : html`<div${classAttrs(cls, mergeAttrs(item.attrs, state))}>${body}</div>`;
     return SwipeRow({
       id: item.rowId,
+      attrs: marks,
       content,
       item: typeof item.label === "string" ? item.label : undefined,
       focusable: !item.href && !item.action,
@@ -165,10 +181,11 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
       labels: list.labels,
     });
   }
-  if (withActions) return html`<li>${stretched(item, cls, state)}</li>`;
+  const li = renderAttrs(marks);
+  if (withActions) return html`<li${li}>${stretched(item, cls, state)}</li>`;
   if (item.href) {
     return html`
-      <li>
+      <li${li}>
         <a${classAttrs(
           cls,
           mergeAttrs(item.attrs, { ...state, href: item.disabled ? undefined : item.href }),
@@ -176,11 +193,11 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
     `;
   }
   if (item.action) {
-    return html`<li><button type="button"${
+    return html`<li${li}><button type="button"${
       classAttrs(cls, mergeAttrs(item.attrs, { ...state, disabled: item.disabled ? "" : undefined }))
     }>${body}</button></li>`;
   }
-  return html`<li${classAttrs(cls, mergeAttrs(item.attrs, state))}>${body}</li>`;
+  return html`<li${classAttrs(cls, mergeAttrs(given.attrs, state))}>${body}</li>`;
 }
 
 /**
