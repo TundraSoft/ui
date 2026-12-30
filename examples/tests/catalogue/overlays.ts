@@ -3,7 +3,7 @@
  * What opens over the page or speaks up: dialogs, sheets, menus, toasts, the inbox, sign-in and locking.
  */
 import type { Page } from "puppeteer-core";
-import { axePass, browser, check, fail, fileOf, pause, r3At, root } from "./harness.ts";
+import { axePass, browser, check, fail, fileOf, pause, r3At, root, scrolled } from "./harness.ts";
 
 /**
  * Round 4: the notification Inbox (components/inbox). Open and close the
@@ -1331,6 +1331,7 @@ export async function review3F(group: string): Promise<void> {
           : el.querySelector("a[href], button") ?? (el.setAttribute("tabindex", "0"), el);
         (at as HTMLElement).focus();
       });
+      await scrolled(q);
       await q.keyboard.down("Shift");
       await q.keyboard.press("F10");
       await q.keyboard.up("Shift");
@@ -1960,6 +1961,7 @@ export async function decidedOverlays(group: string): Promise<void> {
     await record(p, "context-menu");
     const card = "#cat-ctx-card";
     await p.$eval(card, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await scrolled(p);
     const name = await p.$eval(card, (el) => el.textContent!.trim().split("\n")[0]);
     await p.click(card, { button: "right" });
     await expect(p, "context menu: right-click", `open context-menu ${name} null`);
