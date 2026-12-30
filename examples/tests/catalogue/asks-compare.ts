@@ -176,6 +176,12 @@ async function phones(): Promise<void> {
     }),
     { width: 330 },
   );
+  // A wide font, so the check does not depend on the machine's own.
+  await two.evaluate(() => {
+    for (const name of ["base", "display"]) {
+      document.documentElement.style.setProperty(`--font-family-${name}`, "Verdana, 'DejaVu Sans', sans-serif");
+    }
+  });
   const lines = await two.$eval("#ask .compare-table__group-label", (el) => {
     const range = document.createRange();
     range.selectNodeContents(el.firstChild!);

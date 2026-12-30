@@ -285,9 +285,15 @@
   padding-block-start: var(--space-6);
 }
 
-/* The chevron takes room a phone's narrow column needs for a long word. */
+/* The chevron takes room a phone's narrow column needs for a long word, in
+   a wide font too. */
 @media screen and (max-width: 575.98px) {
+  .compare-table--collapsible {
+    --compare-table-feature-width: 44%;
+  }
+
   .compare-table__group-toggle {
+    gap: var(--space-1);
     font-size: var(--font-size-base);
   }
 }
