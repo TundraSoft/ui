@@ -448,7 +448,11 @@ export type DataTableGroups<T> = {
    * with `responsive: "cards"` under the page's sticky header).
    */
   sticky?: boolean;
-  /** The group's row count beside its label (`labels.groupCountOne` / `groupCountOther`). */
+  /**
+   * The group's row count beside its label (`labels.groupCountOne` /
+   * `groupCountOther`). While a filter on the page hides rows, it counts
+   * the ones left.
+   */
   count?: boolean;
   /**
    * A subtotal row closing each group, `labels.subtotal` in its first
@@ -1686,11 +1690,11 @@ function renderTable<T extends Record<string, unknown>>(
   const sectionHtml = (run: Run, n: number): Html => {
     const id = `${props.id}-group-${n}`;
     const folded = Boolean(groups?.collapsible && groups.collapsed?.(run.key, run.rows));
-    const count = !groups?.count
-      ? ""
-      : html`<span class="data-table__group-count">${
-        run.rows.length === 1 ? L.groupCountOne : fillLabel(L.groupCountOther, { n: fmtCount(run.rows.length) })
-      }</span>`;
+    const count = !groups?.count ? "" : html`<span class="data-table__group-count" data-group-count${
+      // What data-table.js writes as a page filter hides rows.
+      renderAttrs(labelAttrs({ countOne: L.groupCountOne, countOther: L.groupCountOther }))}>${
+      run.rows.length === 1 ? L.groupCountOne : fillLabel(L.groupCountOther, { n: fmtCount(run.rows.length) })
+    }</span>`;
     const label = html`<span class="data-table__group-label">${run.group ?? ""}</span>${count}`;
     const title = groups?.collapsible
       ? html`

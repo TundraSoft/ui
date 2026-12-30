@@ -21,6 +21,7 @@ export async function asksControls(group: string): Promise<void> {
   if (group === "forms") {
     await selectGroups();
     await colourAgainst();
+    await swatchEdges();
   }
   if (group === "feedback") {
     await alertPosts();
@@ -402,6 +403,46 @@ async function colourAgainst() {
     })`,
   );
   await guarded.close();
+}
+
+/** A swatch in the colour of the page it is on still has an edge, painted over the colour. */
+async function swatchEdges() {
+  for (const [theme, value] of [["light", "#ffffff"], ["dark", "#000000"]]) {
+    const p = await bare(
+      ColorPicker({ id: "c", name: "c", ariaLabel: "Ink", value, presets: [value, "#3366cc"] }),
+    );
+    await p.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+    }, theme);
+    await p.click(".color-picker__trigger");
+    await pause(500);
+    for (const selector of [".color-picker__swatch", ".color-picker__preset"]) {
+      const shot = await (await p.waitForSelector(selector))!.screenshot({ encoding: "base64" });
+      const ratio = await p.evaluate(async (shot) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${shot}`;
+        await img.decode();
+        const canvas = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+        const context = canvas.getContext("2d")!;
+        context.drawImage(img, 0, 0);
+        const light = (x: number) => {
+          const [r, g, b] = [...context.getImageData(x, img.height >> 1, 1, 1).data].map((c) =>
+            c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4
+          );
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const middle = light(img.width >> 1);
+        return Math.max(
+          ...[0, 1, 2].map(light).map((l) => (Math.max(l, middle) + 0.05) / (Math.min(l, middle) + 0.05)),
+        );
+      }, shot);
+      check(
+        ratio >= 3,
+        `color-picker: ${selector} ${value}, ${theme}: its edge is ${ratio.toFixed(2)}:1 on the colour`,
+      );
+    }
+    await p.close();
+  }
 }
 
 /** The × that posts: gone as the request leaves, back when it fails, and nothing left behind in either case. */

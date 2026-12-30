@@ -91,16 +91,19 @@
 .color-picker__swatch {
   border-radius: var(--radius-sm);
   background: var(--color-picker-checker);
-  box-shadow: inset 0 0 0 1px rgb(var(--shadow-color) / 0.15);
   position: relative;
   overflow: hidden;
 }
 
+/* The edge is drawn with the colour, not under it: a white swatch shows on a
+   light page and a black one on a dark page. */
 .color-picker__swatch::after {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background: var(--color-picker-color, transparent);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-border-control);
 }
 
 /* `clearable`, with no colour: an empty swatch, not a transparent one. */
@@ -285,7 +288,6 @@
   border: none;
   border-radius: var(--radius-sm);
   background: var(--color-picker-checker);
-  box-shadow: inset 0 0 0 1px rgb(var(--shadow-color) / 0.15);
   cursor: pointer;
   position: relative;
   overflow: hidden;
@@ -296,7 +298,9 @@
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background: var(--color-picker-preset, transparent);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-border-control);
 }
 
 /* Real pointers only: a tap leaves :hover behind on a touch screen. */
