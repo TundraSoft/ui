@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.1](https://github.com/TundraSoft/ui/compare/v0.44.0...v0.44.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* one frame for too many ticked cards, an edge on every colour swatch, group counts that follow a search ([#193](https://github.com/TundraSoft/ui/issues/193)) ([ef0c6d1](https://github.com/TundraSoft/ui/commit/ef0c6d17c51bea09664018311491636681338834))
+
 ## [0.44.0](https://github.com/TundraSoft/ui/compare/v0.43.0...v0.44.0) (2026-12-30)
 
 
