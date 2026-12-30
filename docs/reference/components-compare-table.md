@@ -25,7 +25,8 @@ The plan header stays under the sticky page header while the rows
 scroll. Where more than two plans cannot fit, the table either shows
 one plan at a time (`narrow: "switch"` — radios and sibling selectors,
 no script) or scrolls sideways with the feature column pinned
-(`narrow: "scroll"`). There is no script either way.
+(`narrow: "scroll"`). Neither needs a script; groups that fold
+(`collapsible`) do, and are all open without it.
 
 ## Types
 
@@ -81,6 +82,7 @@ Rows under one heading row. Without a `title` the rows carry no heading.
 | --- | --- | --- | --- | --- |
 | `title` | `string \| Html` |  |  | The heading row over the group's features; without it the rows have none. |
 | `features` | `CompareFeature[]` | yes |  | The group's rows, in order. |
+| `collapsed` | `boolean` |  | `false` | Render the group folded, only its title showing (with `collapsible`; a group without a `title` cannot fold). |
 
 ### `CompareTableLabels`
 
@@ -94,6 +96,8 @@ The component's built-in text.
 | `recommended` | `string` | yes | `"Recommended"` | The ribbon on a recommended plan. |
 | `show` | `string` | yes | `"Show the {plan} plan"` | The name of a plan's tab in the phone switcher; `{plan}` is the plan's name. |
 | `hint` | `string` | yes | `"About {feature}"` | The name of a feature's help button; `{feature}` is the feature's label. |
+| `count` | `string` | yes | `"{n} features"` | `collapsible`: what a screen reader hears for a group's count; `{n}` is the number. |
+| `countOne` | `string` | yes | `"{n} feature"` | The same for a group of one row. |
 
 ### `CompareTableHeadingLevel`
 
@@ -109,7 +113,7 @@ The heading level of the group titles, when they should be headings.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `string` | yes |  | Names the plan tabs' radio group and every hint (`<id>-plan-<n>`, `<id>-hint-<group>-<row>`). |
+| `id` | `string` | yes |  | Names the plan tabs' radio group and every hint (`<id>-plan-<n>`, `<id>-hint-<group>-<row>`), and the groups that fold (`<id>-group-<n>`). |
 | `caption` | `string` | yes |  | The table's accessible name (a visually hidden `<caption>`). |
 | `plans` | `ComparePlan[]` | yes |  | The columns. The phone switcher handles up to six; a table of more scrolls sideways instead. |
 | `groups` | `CompareGroup[]` | yes |  | The feature rows, in groups, each a `<tbody>`. |
@@ -117,6 +121,7 @@ The heading level of the group titles, when they should be headings.
 | `selected` | `number` |  | the recommended plan, else the first | The plan the phone switcher starts on, from 0. |
 | `stickyHeader` | `boolean` |  | `true` | Keep the plan header (and the phone's plan tabs) under the sticky page header while the rows scroll: `--compare-table-sticky-top`, `--scroll-padding-top` by default. |
 | `headingLevel` | `CompareTableHeadingLevel` |  |  | Make each group title a heading of this level too (inside its row header cell), so a reader moving by headings finds the groups — one below the title the table sits under. Without it a group title is a row-group header only. |
+| `collapsible` | `boolean` |  | `false` | Groups that fold: each group's title becomes a button that shows and hides its rows, with the number of rows beside it. A group starts open unless it says `collapsed`. For a table too long to read in one go. The plan shown on a phone and the folded groups do not affect each other. Needs the script: with scripting off, and on paper, every group is open. Fires `compare-table:group` (`detail: { group, collapsed }`, `group` counted from 0). |
 | `labels` | `Partial<CompareTableLabels>` |  |  | Built-in text, any subset replaced (see [`CompareTableLabels`](#comparetablelabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and `id` wins over `attrs.id`. |
 
@@ -419,4 +424,16 @@ CompareTable({
 
 Classes defined by `components/compare-table/compare-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--sm`, `.compare-table`, `.compare-table--plans-1`, `.compare-table--plans-2`, `.compare-table--plans-4`, `.compare-table--plans-5`, `.compare-table--plans-6`, `.compare-table--scroll`, `.compare-table--static`, `.compare-table--switch`, `.compare-table__action`, `.compare-table__amount`, `.compare-table__badge`, `.compare-table__cell`, `.compare-table__cell--recommended`, `.compare-table__corner`, `.compare-table__feature`, `.compare-table__group`, `.compare-table__group-heading`, `.compare-table__group-title`, `.compare-table__head`, `.compare-table__hint`, `.compare-table__link`, `.compare-table__mark`, `.compare-table__mark--no`, `.compare-table__mark--yes`, `.compare-table__name`, `.compare-table__period`, `.compare-table__pick`, `.compare-table__plan`, `.compare-table__plan--recommended`, `.compare-table__price`, `.compare-table__scroll`, `.compare-table__tab`, `.compare-table__tab-label`, `.compare-table__table`
+`.btn`, `.btn--sm`, `.compare-table`, `.compare-table--collapsible`, `.compare-table--plans-1`, `.compare-table--plans-2`, `.compare-table--plans-4`, `.compare-table--plans-5`, `.compare-table--plans-6`, `.compare-table--scroll`, `.compare-table--static`, `.compare-table--switch`, `.compare-table__action`, `.compare-table__amount`, `.compare-table__badge`, `.compare-table__body`, `.compare-table__cell`, `.compare-table__cell--recommended`, `.compare-table__corner`, `.compare-table__feature`, `.compare-table__group`, `.compare-table__group-count`, `.compare-table__group-heading`, `.compare-table__group-label`, `.compare-table__group-title`, `.compare-table__group-toggle`, `.compare-table__head`, `.compare-table__hint`, `.compare-table__link`, `.compare-table__mark`, `.compare-table__mark--no`, `.compare-table__mark--yes`, `.compare-table__name`, `.compare-table__period`, `.compare-table__pick`, `.compare-table__plan`, `.compare-table__plan--recommended`, `.compare-table__price`, `.compare-table__row`, `.compare-table__scroll`, `.compare-table__tab`, `.compare-table__tab-label`, `.compare-table__table`
+
+## Behaviour
+
+`components/compare-table/compare-table.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
+
+Attributes it reads or writes: `data-collapsed`, `data-compare-group-toggle`.
+
+Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
+
+| Event | Can be cancelled | `detail` | When |
+| --- | --- | --- | --- |
+| `compare-table:group` |  | `group`, `collapsed` | on a group's <tbody> when it folds or unfolds; `group` counts the table's groups from 0 |

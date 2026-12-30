@@ -51,7 +51,31 @@ Input({ name: "title", maxLength: 60, counter: true }); // "12 / 60" under the f
 Input({ type: "search", name: "q" }); // a clear button, on by default (clearable: false)
 Input({ type: "search", name: "q", expand: { key: "/" } }); // a button until used; "/" opens it from anywhere
 Input({ name: "handle", validateAction: "/fragments/check-handle" }); // asks the server on blur ("taken")
+Input({ name: "slug", action: "/fragments/address", target: "#address" }); // asks while someone types
 ```
+
+**Asking the server while someone types**: with `action` and `target`, a text field (`text`, `search`, `email`, `url`,
+`tel`, `number`) GETs `<action>?<name>=<value>` through `rapid.swap()` once the typing pauses for `delay` ms (300), and
+rAPId swaps the fragment it answers with into `target`. A query the action already has is kept, a field without a name
+sends `q`, and an emptied field asks too, so the answer can go.
+
+```ts
+html`${
+  FormField({
+    id: "slug",
+    label: "Page address",
+    control: (a) => Input({ ...a, name: "slug", action: "/fragments/address?kind=page", target: "#slug-reply" }),
+  })
+}<p id="slug-reply" aria-live="polite"></p>`;
+```
+
+- The target must not hold the field: the swap would take it away while someone types (the console warns once). Make it
+  a live region (`aria-live="polite"`) when its text matters, since nothing else announces it.
+- The value travels in the address, so it ends up in logs: not for anything secret. A password field never asks.
+- Nothing is asked for a value that did not change, or while an input method composes a word. A submit calls off a
+  request that still waits; a reset asks about the value it puts back. Without rAPId's runtime nothing happens.
+- It shows an answer and never blocks the form. `validateAction` is the other one: it posts the value when the field is
+  left and its reply is the field's error. One field can have both.
 
 Country codes take a `flag`, and `SelectOption` takes a `lead` — any `Html` shown before the label in the list and
 beside the value in the closed field. **The library ships no flag artwork**: flags are multicolour, heavy, and they
@@ -157,8 +181,9 @@ Textarea({ id: "memo", name: "memo", maxLength: 280, counter: true, autosize: tr
 Textarea({ id: "reply", name: "reply", autosize: true, maxRows: 6, size: "sm" }); // grows to six lines, then scrolls
 ```
 
-An autosizing box is never shorter than an input of its `size`; `maxRows` (or `--textarea-autosize-max`) caps it and
-past the cap it scrolls. `describedBy` joins the counter's id in `aria-describedby`.
+`rows` is the box's height; without it the box has room for a few lines, and a drag on its corner stops at one. An
+autosizing box is never shorter than an input of its `size`; `maxRows` (or `--textarea-autosize-max`) caps it and past
+the cap it scrolls. `describedBy` joins the counter's id in `aria-describedby`.
 
 See also: [Validation](#validation).
 
@@ -193,6 +218,10 @@ NumberInput({ id: "opacity", name: "opacity", value: 80, min: 0, max: 100, unit:
 left or right to change the value, like a design tool, one step per `scrub` pixels (`true` is 4) and ten steps with
 Shift held. It never starts on touch, where a drag scrolls the page. Typing, the steppers and the arrow keys still work,
 so a keyboard or screen reader user loses nothing; without the script the label is a plain label.
+
+`number:step` (`detail.value`) fires on the field once a run of stepper presses has settled (400 ms after the last,
+never while one is held) and as a drag ends. In a `Form({ autosubmit })` that is what submits: five presses are one
+submit. Typing and the arrow keys fire none; Enter submits those.
 
 See also: [Validation](#validation).
 
@@ -346,6 +375,11 @@ styles. Both modes show a status bar with word and character counts (text past `
 `labels.tooLong`) and drop or paste an image to `uploadAction` (a multipart `file`, answered with the URL as text) with
 a placeholder while it uploads. Sanitise on the server; the initial HTML value is trusted.
 
+The rich-text surface and the preview are as tall as what they hold, from `--editor-min-height` (8rem) up; `rows` (8) is
+the height of the Markdown source and of the HTML view. Set `--editor-max-height` on the editor or anything around it
+and each view stops there and scrolls inside, which keeps the toolbar beside a long document. The Split view has its own
+height (`--editor-split-height`), and fullscreen fills the screen.
+
 In a `FormField`, the html editor is a field like the others: the label names the surface and a click on it focuses the
 surface (label-control.js, through `data-field-control`), `describedBy` lands on the surface, and `required` is reported
 on it — its hidden textarea is a `data-validate-proxy` for the surface, so both `Form({ validate })` and a plain form
@@ -480,6 +514,11 @@ name and is what submits — and what a no-JS page shows. Give it an `id` or `na
 field's props (`control: (a) => Select({ ...a, name, options })`): `describedBy` goes on the button and the native
 select as `aria-describedby`, and `labelledBy` names both (`aria-labelledby`): a page without the script shows the
 native select, which the label's `for` does not reach.
+
+`group` puts an option under a heading, as in a Combobox: `{ value: "fra", label: "Frankfurt", group: "Europe" }`. The
+native select gets a real `<optgroup>`. Options keep the array's order and a new heading starts whenever the group
+changes, so keep a group's options together and put the ones without a group first. The search hides a heading with
+nothing left under it, and `searchable: 12` counts options only.
 
 A page script that changes the native control itself — sets its `value` or `disabled`, or **refills its `<option>`s** (a
 list that depends on another field) — dispatches `select:refresh` on it afterwards. The closed field shows the label for
@@ -692,8 +731,8 @@ the arrow keys move through a radio set and Space toggles a checkbox with no scr
 invalid are sibling rules off the input, and the corner mark changes shape as well as colour. The group is a
 `<fieldset>` with a `<legend>`, `columns` 1 to 4 (stacked on a phone, two per row from 576px) and a `hint` or `error`
 wired with `aria-describedby`; an `error` frames every card for as long as the message is there. A required radio set in
-a `Form({ validate })` gets one message for the whole set. A checkbox group takes `min` and `minMessage`, as a
-[ChoiceGroup](#switch-choice-segmented-slider) does.
+a `Form({ validate })` gets one message for the whole set. A checkbox group takes `min` and `max` (and their messages),
+as a [ChoiceGroup](#switch-choice-segmented-slider) does.
 
 See also: [Validation](#validation).
 
@@ -822,6 +861,10 @@ a plain form the browser reports it on the first box. The message is `minMessage
 {n}.") or `labels.minOne` ("Pick at least one."). A disabled box does not count, so a group with fewer live boxes than
 `min` asks for those, and one with none asks for nothing. choice.js does the check, so the server must check it too.
 
+**At most so many**: `max` works the same way, alone or with `min` (`min: 2, max: 2` asks for exactly two), with
+`maxMessage`, else `labels.max` ("Pick no more than {n}."). No box is refused a tick: past the limit the message says
+what to do, and unticking enough clears it. Radios ignore both.
+
 Both are drawn by the kit rather than the browser (`appearance: none` on the native input, which still submits and still
 takes the keyboard). A switch's thumb squashes wider while it is pressed (`--switch-thumb-press-width`) and slides over
 when let go. A checkbox's tick, or its dash when indeterminate, is an SVG stroke that draws itself in when the box is
@@ -880,6 +923,18 @@ With `required` too, an emptied field is reported ("Pick a colour.": `requiredMe
 `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()` and `hsl()`. Anything else stays as typed: once the field is left it
 turns invalid, a line says which formats it reads (`messages.invalid`, else `labels.invalid`, `{formats}` filled in),
 and the form does not submit until it holds a colour again.
+
+The contrast readout measures against the page's surface, which changes with the theme. `contrastWith` names what the
+colour will really stand on: a hex colour, or the field that holds the other one (a `ColorPicker` or a plain input),
+which it then follows. `minContrast` refuses a colour under that ratio like any other wrong value, in words
+(`labels.lowContrast`: "Contrast is 2.10:1. It needs at least 4.5:1."). Two pickers may name each other; each reports
+its own. The check runs in the browser, so the server must make it too.
+
+```ts
+ColorPicker({ id: "label", name: "label", ariaLabel: "Label", contrastWith: "#ffffff" }); // printed on white paper
+ColorPicker({ id: "text", name: "text", ariaLabel: "Text", contrastWith: "#ground", minContrast: 4.5 });
+ColorPicker({ id: "ground", name: "ground", ariaLabel: "Ground", value: "#fef3c7", contrastWith: "#text" });
+```
 
 ```ts
 Rating({ id: "score", name: "score", ariaLabel: "Your rating", effect: "pop" }); // pop | sweep | spark | liquid
@@ -1159,11 +1214,13 @@ ${Switch({ id: "remind", name: "remind", label: "Send a reminder" })}
 ```
 
 Radios count their checked value, checkboxes and switches the value of each checked box, a select its value — a kit
-Select fires `change` on its native control, so follow `#<select id>-native`. A hidden panel is `hidden` and every
-control in it is disabled while it is, so it is neither validated nor posted (a control the page disabled itself stays
-disabled). Panels are applied on load, in swapped markup, on every change and after a reset; nothing is announced, since
-the panel appears beside the control that was changed. Without the script every panel shows and posts, so the server
-ignores the fields that do not apply.
+Select fires `change` on its native control, so follow `#<select id>-native`. Follow a `Combobox` or a tag field by its
+name (`[name=team]`, what is picked), not by its id, which is the box that is typed in, and a `Repeater` by its number
+of rows: `data-show-unless="[name=<name>-count]" data-show-value="0"` shows a panel while there is a row. A hidden panel
+is `hidden` and every control in it is disabled while it is, so it is neither validated nor posted (a control the page
+disabled itself stays disabled). Panels are applied on load, in swapped markup, on every change and after a reset;
+nothing is announced, since the panel appears beside the control that was changed. Without the script every panel shows
+and posts, so the server ignores the fields that do not apply.
 
 `data-show-unless` is the mirror: the panel shows while the control does **not** hold one of the `data-show-value`s, or,
 without values, while it holds nothing. A panel with both attributes shows when both agree; `data-show-value` then
@@ -1337,15 +1394,16 @@ A control the browser cannot check by itself reports through the same slot, on t
   be cleared. [Masked inputs](#masked-inputs-input-mask-): an impossible time, or a value that stops short of its mask.
 - [Password](#password-input-type-password-): `strengthMin` and `match`. [CardFields](#cardfields): the number, expiry
   and CVC formats.
-- A [ChoiceGroup](#switch-choice-segmented-slider) or [ChoiceCardGroup](#choicecard-choicecardgroup) with `min`: too few
-  boxes ticked, once, under the group.
+- A [ChoiceGroup](#switch-choice-segmented-slider) or [ChoiceCardGroup](#choicecard-choicecardgroup) with `min` or
+  `max`: too few or too many boxes ticked, once, under the group.
 - [Dropzone](#dropzone) and [FileInput](#fileinput): a file of the wrong type or too large.
 - [Editor](#editor): `required`, and text past `maxLength`. [Otp](#otp): `required`, on the first cell.
 
 ### Asking the server about one field
 
 `validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the field's
-error, pinned until the value changes. The route's side of it is in [rAPId integration](./UI-Rapid.md#forms).
+error, pinned until the value changes. To show an answer while someone still types, without refusing anything, use
+[`action`](#input). The route's side of it is in [rAPId integration](./UI-Rapid.md#forms).
 
 ### Errors from the server
 

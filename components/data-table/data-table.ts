@@ -350,7 +350,9 @@ export type DataTableColumn<T> = {
   render?: (row: T) => Html | string;
   /**
    * Extra attributes on this column's header cell (`data-*`, `title`…);
-   * a `class` merges with the cell's own.
+   * a `class` merges with the cell's own. A column hidden at some widths
+   * carries its `hide-md` (or another `hide-*`) here and in `cellAttrs`; a
+   * totals or subtotal row follows it.
    */
   headAttrs?: Attrs;
   /**
@@ -609,7 +611,9 @@ export type DataTableProps<T> = {
    * none, a column with none an empty cell. Numbers are grouped. It sits
    * under the last row (sticky at the bottom of a capped box); on a phone
    * with `responsive: "cards"` it is a line of label–value pairs under the
-   * cards. Group subtotals are `groups.subtotal`.
+   * cards. A column hidden at some widths by a `hide-*` class in its
+   * `headAttrs` (or a fixed `cellAttrs`) hides its total with it. Group
+   * subtotals are `groups.subtotal`.
    */
   totals?: DataTableSubtotal;
   /**
@@ -1082,6 +1086,7 @@ function chartHtml<T extends Record<string, unknown>>(
   col: DataTableColumn<T>,
   row: T,
   columnMax: number,
+  columnChars: number,
   labels: DataTableLabels,
 ): Html {
   const chart = col.chart!;
@@ -1109,13 +1114,31 @@ function chartHtml<T extends Record<string, unknown>>(
   }
   const v = typeof value === "number" ? value : num(value[0]);
   const max = chart.max ?? columnMax;
+  // Six characters is the class's own width; longer ones have a class each, up to 16.
+  const valueClass = cx(
+    "data-table__chart-value",
+    columnChars > 6 && `data-table__chart-value--${Math.min(columnChars, 16)}`,
+  );
   const share = max > 0 ? Math.min(100, Math.max(0, (v / max) * 100)) : 0;
   return html`
     <span
       class="data-table__chart data-table__chart--bar"><svg class="data-table__chart-svg" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="data-table__chart-track" width="100" height="10"></rect><rect class="data-table__chart-fill" width="${svgLength(
         share,
-      )}" height="10"></rect></svg><span class="data-table__chart-value">${format(v)}</span></span>
+      )}" height="10"></rect></svg><span class="${valueClass}">${format(v)}</span></span>
   `;
+}
+
+const HIDE_CLASS = /^hide-(?:sm|md|lg)(?:-up)?$/;
+
+/**
+ * The classes that hide a column at some widths, from its `headAttrs` and
+ * fixed `cellAttrs`: a totals or subtotal cell takes them too, or every
+ * figure after it would stand under the wrong heading.
+ */
+function hideClasses<T>(col: DataTableColumn<T>): string {
+  const cells = typeof col.cellAttrs === "function" ? undefined : col.cellAttrs;
+  const names = `${col.headAttrs?.class ?? ""} ${cells?.class ?? ""}`.split(/\s+/);
+  return cx(...new Set(names.filter((name) => HIDE_CLASS.test(name))));
 }
 
 /** A key as it may appear in an id: no whitespace. */
@@ -1349,8 +1372,8 @@ export function DataTable<T extends Record<string, unknown>>(
  * fragment to answer a pushed row's `live.action` with, or any swap that
  * puts rows into an existing table. Pass the props the table renders with
  * (its `rows` too: which columns show, whether rows have a selection or a
- * detail cell, how long a full bar is, are worked out from them). No group
- * headings or subtotals are drawn.
+ * detail cell, how long a full bar is and how much room its figure takes,
+ * are worked out from them). No group headings or subtotals are drawn.
  */
 export function DataTableRows<T extends Record<string, unknown>>(
   props: DataTableProps<T>,
@@ -1529,9 +1552,22 @@ function renderTable<T extends Record<string, unknown>>(
       }),
     );
   });
+  // And its longest figure, as printed: every figure takes that width, so the bars start on one line.
+  const chartChars = props.columns.map((col) => {
+    if (col.chart?.type !== "bar") return 0;
+    const format = col.chart.format ?? fmtCount;
+    return Math.max(
+      0,
+      ...[...props.rows, ...(only ?? [])].map((row) => {
+        const value = chartValue(col, row);
+        return format(typeof value === "number" ? value : num(value[0])).length;
+      }),
+    );
+  });
   const cellHtml = (col: DataTableColumn<T>, row: T, i: number, href?: string): Html => {
     if (col.chart) {
-      return cellOf(col, row, cards, colAttrs[i], chartHtml(col, row, chartMax[i], L), "data-table__cell--chart");
+      const drawn = chartHtml(col, row, chartMax[i], chartChars[i], L);
+      return cellOf(col, row, cards, colAttrs[i], drawn, "data-table__cell--chart");
     }
     if (col.edit && (col.edit.editable?.(row) ?? true)) {
       return cellOf(col, row, cards, colAttrs[i], DataTableCellEditor(props, col.key, row), "data-table__cell--edit");
@@ -1601,7 +1637,7 @@ function renderTable<T extends Record<string, unknown>>(
     const groupKey = group === undefined ? undefined : typeof group === "string" ? group : render(group);
     const heading = group !== undefined && (index === 0 || groupKey !== lastGroup)
       ? html`
-        <tr class="data-table__group">
+        <tr class="data-table__group" data-filter-heading>
           <th scope="colgroup" colspan="${String(span)}">${group}</th>
         </tr>
       `
@@ -1634,6 +1670,7 @@ function renderTable<T extends Record<string, unknown>>(
           col.pinned && "data-table__cell--pinned",
           col.mono && "data-table__mono",
           col.numeric && "data-table__num",
+          hideClasses(col),
         );
         if (value === undefined && i === 0) {
           return html`<th${
@@ -1671,7 +1708,12 @@ function renderTable<T extends Record<string, unknown>>(
     const subtotal = groups?.subtotal;
     const values = typeof subtotal === "function" ? subtotal(run.rows, run.key) : subtotal?.[run.key];
     return html`<tbody${
-      classAttrs("data-table__section", { id, "data-group": run.key, "data-collapsed": folded ? "" : undefined })
+      classAttrs("data-table__section", {
+        id,
+        "data-group": run.key,
+        "data-collapsed": folded ? "" : undefined,
+        "data-filter-group": "",
+      })
     }>${heading}${run.rows.map((row) => rowHtml(row, ""))}${values ? subtotalRow(values) : ""}</tbody>`;
   };
   const bodies = sectioned

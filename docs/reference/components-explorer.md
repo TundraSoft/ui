@@ -51,6 +51,7 @@ The words an `Explorer` prints of its own.
 | `search` | `string` | yes | `"Search"` | Accessible name of the search box. |
 | `searchPlaceholder` | `string` | yes | `"Search…"` | Placeholder of the search box. |
 | `folders` | `string` | yes | `"Folders"` | Accessible name of the folder panel's tree. |
+| `searchFolders` | `string` | yes | `"Search folders"` | Accessible name of the folder panel's search box (`tree.search`). |
 | `resize` | `string` | yes | `"Resize the folder panel"` | Accessible name of the folder panel's divider. |
 | `actions` | `string` | yes | `"Actions for {name}"` | Accessible name of a row's ⋮ menu; `{name}` is the row's label. |
 | `noMatches` | `string` | yes | `"No matches."` | Shown when a client-side search matches nothing. |
@@ -72,8 +73,8 @@ How the listing is laid out: rows of columns, or tiles.
 
 ### `ExplorerTreePhone`
 
-What the folder panel becomes below 768px, where there is no room beside
-the listing: `picker` (a disclosure listing every folder as a link,
+What the folder panel becomes where there is no room beside the listing
+(below 768px, and in an explorer narrower than 40rem): `picker` (a disclosure listing every folder as a link,
 indented by depth) or `hidden` (the breadcrumb alone says where you are).
 
 - `"picker"`
@@ -170,10 +171,11 @@ a phone and the right-click menu still have it.
 | `nodes` | `TreeNode[]` | yes |  | The folders. Mark the open one `active`; give a node a `badge` for a count or a lock. |
 | `footer` | `Html` |  |  | Under the tree: a "New folder" link, a usage meter, a plan limit, Trash. |
 | `initial` | `number` |  | `24` | The panel's share of the width, in percent. |
-| `min` | `number` |  | `16` | The narrowest the folder panel can be dragged, in percent. |
+| `min` | `number` |  | `16` | The narrowest the folder panel can be dragged, in percent. It is never narrower than `--explorer-tree-min` (14rem) either way. |
 | `max` | `number` |  | `40` | The widest the folder panel can be dragged, in percent. |
 | `storageKey` | `string` |  |  | Remember a dragged width under this `localStorage` key. |
-| `phone` | `ExplorerTreePhone` |  | `"picker"` | Below 768px. |
+| `phone` | `ExplorerTreePhone` |  | `"picker"` | Where there is no room for the panel: below 768px, and in an explorer narrower than 40rem. |
+| `search` | `boolean \| TreeSearch` |  | `false` | A search box above the folders that filters them as you type (`Tree`'s `search`). The folder picker has none. |
 
 ### `ExplorerSearch`
 
@@ -199,7 +201,7 @@ and pushes the URL.
 | `name` | `{ label?: string; sortable?: boolean }` |  |  | The name column: its heading and whether it sorts. |
 | `sort` | `{ key: string; dir: "asc" \| "desc" }` |  |  | The current sort, and the URL of each sort (a server sort, like `DataTable`). |
 | `buildSortHref` | `(key: string, dir: "asc" \| "desc") => string` |  |  | The URL that sorts by a column: each sortable heading becomes a link that swaps the explorer and updates the address. Without it no heading sorts. |
-| `tree` | `ExplorerTree` |  |  | A folder panel beside the listing (hidden below 768px). Leave it out for none. |
+| `tree` | `ExplorerTree` |  |  | A folder panel beside the listing, where there is room for it (see [`ExplorerTreePhone`](#explorertreephone)). Leave it out for none. |
 | `path` | `BreadcrumbItem[]` |  |  | Where the listing is, as a breadcrumb at the start of its top row. Leave it out for none. |
 | `search` | `boolean \| ExplorerSearch` |  |  | `true` filters the rows on the page as you type; an object is a server search. Leave it out for none. |
 | `view` | `ExplorerView` |  | `"list"` | The view it renders in. |
@@ -227,6 +229,7 @@ and pushes the URL.
 | `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
 | `labels` | `Partial<ExplorerLabels>` |  |  | Replaces any of the explorer's own words (see `ExplorerLabels`); the table's words are `tableLabels`. |
 | `tableLabels` | `Partial<DataTableLabels>` |  |  | Words of the underlying `DataTable` (the bulk bar's count, "Select all"). |
+| `treeLabels` | `Partial<TreeLabels>` |  |  | Words of the folder panel's `Tree` (its search box, a lazy branch). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
@@ -799,10 +802,10 @@ Explorer<Link>({
 
 Classes defined by `components/explorer/explorer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table`, `.data-table--cards`, `.data-table--selectable`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__sort`, `.data-table__sort-by`, `.data-table__sort-name`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--icons`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__name-cell`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
+`.data-table`, `.data-table--cards`, `.data-table--selectable`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__sort`, `.data-table__sort-by`, `.data-table__sort-name`, `.data-table__table`, `.data-table__toolbar`, `.dropdown__panel`, `.explorer`, `.explorer--flat`, `.explorer--icons`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__name-cell`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.popover__panel`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
 
 ## Behaviour
 
 `components/explorer/explorer.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action-strip-item`, `data-action-strip-more`, `data-explorer`, `data-explorer-context`, `data-explorer-view`, `data-row-actions`, `data-row-key`, `data-table`, `data-view`.
+Attributes it reads or writes: `data-action-strip-item`, `data-action-strip-more`, `data-explorer`, `data-explorer-contained`, `data-explorer-context`, `data-explorer-view`, `data-row-actions`, `data-row-key`, `data-table`, `data-view`.

@@ -161,4 +161,4 @@ Classes defined by `components/collapsible/collapsible.css` — structural, toke
 
 `components/collapsible/collapsible.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-accordion-group`, `data-collapsible-name`.
+Attributes it reads or writes: `data-collapsible-name`.

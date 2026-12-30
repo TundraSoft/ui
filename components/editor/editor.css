@@ -162,13 +162,22 @@
   border-radius: 0;
   box-shadow: none;
   outline: none;
-  resize: vertical;
 }
 
-.editor__surface {
-  min-height: 8rem;
+/* The surface and the preview are as tall as what they hold, from
+   --editor-min-height up. With --editor-max-height they, and the source,
+   stop there and scroll inside. Both can be set on any ancestor. */
+.editor__surface,
+.editor__preview {
+  min-height: var(--editor-min-height, 8rem);
   padding: var(--space-3);
   overflow: auto;
+}
+
+.editor__source,
+.editor__surface,
+.editor__preview {
+  max-height: var(--editor-max-height, none);
 }
 
 .editor__surface:empty::before {
@@ -272,11 +281,6 @@
 .editor__surface img {
   max-width: 100%;
   border-radius: var(--radius-sm);
-}
-
-.editor__preview {
-  min-height: 8rem;
-  padding: var(--space-3);
 }
 
 /* Contextual table tools (html mode), shown while the caret is in a cell. */
@@ -471,8 +475,10 @@
 .editor--fullscreen .editor__source,
 .editor--fullscreen .editor__surface,
 .editor--fullscreen .editor__preview {
-  flex: 1 1 auto;
+  /* From nothing up: a long text must not squeeze the toolbar. */
+  flex: 1 1 0;
   min-height: 0;
+  max-height: none;
   resize: none;
 }
 
@@ -592,6 +598,7 @@ html:not(.js) .editor__table-tools {
   position: relative;
   block-size: 100%;
   min-height: 0;
+  max-height: none;
   overflow: hidden;
   resize: none;
 }

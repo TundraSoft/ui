@@ -260,7 +260,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
     name: "explorer",
     cases: [
       caseOf(
-        "everything: folder panel (badges, a footer slot), breadcrumb, search on the page, selection with a bulk bar, quick actions, ⋮ menu, right-click (on a phone a folder picker of links, five levels deep — tree.phone: picker) (#cat-explorer-files)",
+        "everything: folder panel (a search box, badges, a footer slot), breadcrumb, search on the page, selection with a bulk bar, quick actions, ⋮ menu, right-click (on a phone a folder picker of links, five levels deep — tree.phone: picker) (#cat-explorer-files)",
         Explorer<Doc>({
           id: "cat-explorer-files",
           csrfToken: routes.csrfToken,
@@ -272,6 +272,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           buildSortHref: (key, dir) => `?sort=${key}&dir=${dir}`,
           tree: {
             nodes: folderTree,
+            search: true,
             footer: Button({
               label: "New folder",
               variant: "ghost",
@@ -361,6 +362,21 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           wrap: "word",
           actions: linkActions,
         }),
+      ),
+      caseOf(
+        "in a narrow place on a wide screen, below 40rem of its own width: the folder picker instead of the panel, as on a phone (#cat-explorer-narrow)",
+        html`<div class="cat-explorer-narrow">${
+          Explorer<Doc>({
+            id: "cat-explorer-narrow",
+            csrfToken: routes.csrfToken,
+            ariaLabel: "Files beside a sidebar",
+            items: docs.slice(0, 4),
+            tree: { nodes: folderTree },
+            path: [{ label: "Workspace", href: "#" }, { label: "Marketing", href: "#" }, { label: "Campaigns 2026" }],
+            search: true,
+            actions: docActions,
+          })
+        }</div>`,
       ),
       caseOf(
         "nothing around it: no folder panel, no breadcrumb, no search, no switch (switcher: false); the name as a plain label that breaks anywhere when it must (wrap: anywhere, the default)",

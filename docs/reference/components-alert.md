@@ -24,7 +24,8 @@ Alert(props: AlertProps): Html
 ```
 
 A message in the page: what happened, or what needs attention, in one of six
-tones, with an icon, actions and an optional dismiss button.
+tones, with an icon, actions and an optional dismiss button. A plain
+link in the title or the body takes the message's own colour, underlined.
 
 ### `FormErrorAlert`
 
@@ -70,8 +71,11 @@ The words an `Alert` prints of its own.
 | `aside` | `Html` |  |  | Beside the body, at the alert's end: a badge ("3 days left"), a link ("Write to support"), a control. Sits before the dismiss button. |
 | `bodyAttrs` | `Attrs` |  |  | Attributes on the `.alert__body` element (a class merges) — a layout hook for rich bodies. |
 | `textTag` | `"div" \| "p"` |  | `"div"` | The element `body` renders in: `"p"` for prose. |
-| `dismissible` | `boolean` |  | `false` | A × that removes it. |
-| `storageKey` | `string` |  |  | With `dismissible`: remember the dismissal in this browser under this key, so it stays gone on later visits — localStorage `ui-alert:<key>`, plus a cookie `ui-alert-<key>=1` a server can read to leave it out of the page altogether ([`alertDismissed`](#alertdismissed)), which also spares the jump when shared/js/dismiss.js removes it after load. Change the key to show a new notice to people who dismissed the last one. |
+| `dismissible` | `boolean` |  | `false`, true with `dismissAction` | A × that removes it. |
+| `dismissAction` | `string` |  |  | Where the dismissal is posted, for an alert closed for good on every device: the × becomes a submit button in a one-button POST form. Without the script the page posts and the route redirects back; with rAPId the alert leaves at once and comes back if the request fails. Answer the swap with an empty HTML reply (it replaces the alert, given an `id`), and leave the alert out of later pages. It renders a `<form>`, so such an alert goes before or after a form, never inside one (HTML has no nested forms). |
+| `csrfToken` | `string` |  |  | The CSRF token for the `dismissAction` form. |
+| `csrfField` | `string` |  | `"_csrf"` | The form field rAPId's `csrf()` middleware reads. |
+| `storageKey` | `string` |  |  | With `dismissible`: remember the dismissal in this browser under this key, so it stays gone on later visits — localStorage `ui-alert:<key>`, plus a cookie `ui-alert-<key>=1` a server can read to leave it out of the page altogether ([`alertDismissed`](#alertdismissed)), which also spares the jump when shared/js/dismiss.js removes it after load. Change the key to show a new notice to people who dismissed the last one. With `dismissAction` too, a request that fails forgets it again. |
 | `labels` | `Partial<AlertLabels>` |  |  | Built-in text, any subset replaced (see [`AlertLabels`](#alertlabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
@@ -152,4 +156,4 @@ FormErrorAlert({
 
 Classes defined by `components/alert/alert.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.alert`, `.alert--accent`, `.alert--danger`, `.alert--info`, `.alert--success`, `.alert--warning`, `.alert__actions`, `.alert__aside`, `.alert__body`, `.alert__close`, `.alert__field`, `.alert__field-name`, `.alert__icon`, `.alert__list`, `.alert__text`, `.alert__title`, `.form-errors__link`, `.form-errors__list`, `.form-errors__name`
+`.alert`, `.alert--accent`, `.alert--danger`, `.alert--info`, `.alert--success`, `.alert--warning`, `.alert__actions`, `.alert__aside`, `.alert__body`, `.alert__close`, `.alert__dismiss`, `.alert__field`, `.alert__field-name`, `.alert__icon`, `.alert__list`, `.alert__text`, `.alert__title`, `.form-errors__link`, `.form-errors__list`, `.form-errors__name`, `.link`

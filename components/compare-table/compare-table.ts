@@ -3,6 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { fillLabel, resolveLabels } from "../../shared/labels.ts";
+import { Count } from "../badge/badge.ts";
 import { InfoTip } from "../tooltip/tooltip.ts";
 
 /**
@@ -54,6 +55,11 @@ export type CompareGroup = {
   title?: string | Html;
   /** The group's rows, in order. */
   features: CompareFeature[];
+  /**
+   * Render the group folded, only its title showing (with `collapsible`; a
+   * group without a `title` cannot fold). @default false
+   */
+  collapsed?: boolean;
 };
 
 /** The component's built-in text. */
@@ -70,6 +76,10 @@ export type CompareTableLabels = {
   show: string;
   /** The name of a feature's help button; `{feature}` is the feature's label. @default "About {feature}" */
   hint: string;
+  /** `collapsible`: what a screen reader hears for a group's count; `{n}` is the number. @default "{n} features" */
+  count: string;
+  /** The same for a group of one row. @default "{n} feature" */
+  countOne: string;
 };
 
 /** English defaults of {@link CompareTableLabels}. */
@@ -80,13 +90,18 @@ export const COMPARE_TABLE_LABELS: CompareTableLabels = {
   recommended: "Recommended",
   show: "Show the {plan} plan",
   hint: "About {feature}",
+  count: "{n} features",
+  countOne: "{n} feature",
 };
 
 /** The heading level of the group titles, when they should be headings. */
 export type CompareTableHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type CompareTableProps = {
-  /** Names the plan tabs' radio group and every hint (`<id>-plan-<n>`, `<id>-hint-<group>-<row>`). */
+  /**
+   * Names the plan tabs' radio group and every hint (`<id>-plan-<n>`,
+   * `<id>-hint-<group>-<row>`), and the groups that fold (`<id>-group-<n>`).
+   */
   id: string;
   /** The table's accessible name (a visually hidden `<caption>`). */
   caption: string;
@@ -121,6 +136,16 @@ export type CompareTableProps = {
    * row-group header only.
    */
   headingLevel?: CompareTableHeadingLevel;
+  /**
+   * Groups that fold: each group's title becomes a button that shows and
+   * hides its rows, with the number of rows beside it. A group starts open
+   * unless it says `collapsed`. For a table too long to read in one go. The
+   * plan shown on a phone and the folded groups do not affect each other.
+   * Needs the script: with scripting off, and on paper, every group is open.
+   * Fires `compare-table:group` (`detail: { group, collapsed }`, `group`
+   * counted from 0). @default false
+   */
+  collapsible?: boolean;
   /** Built-in text, any subset replaced (see {@link CompareTableLabels}). */
   labels?: Partial<CompareTableLabels>;
   /** Extra attributes on the root; a `class` merges, and `id` wins over `attrs.id`. */
@@ -162,7 +187,8 @@ function mark(value: CompareValue | undefined, labels: CompareTableLabels): Html
  * scroll. Where more than two plans cannot fit, the table either shows
  * one plan at a time (`narrow: "switch"` — radios and sibling selectors,
  * no script) or scrolls sideways with the feature column pinned
- * (`narrow: "scroll"`). There is no script either way.
+ * (`narrow: "scroll"`). Neither needs a script; groups that fold
+ * (`collapsible`) do, and are all open without it.
  */
 export function CompareTable(props: CompareTableProps): Html {
   const labels = resolveLabels(COMPARE_TABLE_LABELS, props.labels);
@@ -233,14 +259,43 @@ export function CompareTable(props: CompareTableProps): Html {
   // each plan: no colspan, so the row has exactly the columns every other
   // row has — the recommended column's tint runs through it, and the
   // phone switcher (which hides plan cells) never leaves a phantom column.
+  //
+  // `collapsible`: the title is a button, and the <tbody> it folds carries
+  // `data-collapsed`, which the stylesheet reads.
+  const folds = (group: CompareGroup) => props.collapsible === true && Boolean(group.title);
+  const groupId = (g: number) => `${props.id}-group-${g + 1}`;
+  const groupTitle = (group: CompareGroup, g: number): string | Html => {
+    if (!folds(group)) return group.title ?? "";
+    const n = group.features.length;
+    const count = Count({
+      value: html`<span aria-hidden="true">${String(n)}</span><span class="sr-only">${
+        fillLabel(n === 1 ? labels.countOne : labels.count, { n })
+      }</span>`,
+      attrs: { class: "compare-table__group-count" },
+    });
+    const label = html`<span class="compare-table__group-label">${group.title} ${count}</span>`;
+    return html`
+      <button type="button" class="compare-table__group-toggle"
+        ${renderAttrs({
+          "aria-expanded": group.collapsed ? "false" : "true",
+          "aria-controls": groupId(g),
+          "data-compare-group-toggle": "",
+        })}>${Icon("chevronDown", { size: 14 })}${label}</button>
+    `;
+  };
   const body = props.groups.map((group, g) =>
-    html`<tbody class="compare-table__body">${
+    html`<tbody${
+      classAttrs(
+        "compare-table__body",
+        folds(group) ? { id: groupId(g), "data-collapsed": group.collapsed ? "" : undefined } : {},
+      )
+    }>${
       group.title &&
       html`
         <tr
           class="compare-table__group"><th scope="rowgroup" class="compare-table__group-title">${groupHeading(
             props.headingLevel,
-            group.title,
+            groupTitle(group, g),
           )}</th>${plans.map((p, i) =>
             html`<td class="${
               cx("compare-table__cell", p.recommended && "compare-table__cell--recommended")
@@ -257,6 +312,7 @@ export function CompareTable(props: CompareTableProps): Html {
     scrolls && "compare-table--scroll",
     plans.length > 4 && "compare-table--many",
     props.stickyHeader === false && "compare-table--static",
+    props.collapsible && "compare-table--collapsible",
   );
   // A sideways-scrolling box is a region a keyboard can reach and scroll.
   const scrollAttrs = renderAttrs(

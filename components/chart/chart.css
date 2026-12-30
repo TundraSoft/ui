@@ -27,6 +27,17 @@
   color: var(--color-text);
 }
 
+/* A heatmap says its values in shades, so every row takes one hue: the
+   first series colour. Real colours in `options.colors` give each row its
+   own again. */
+.chart[data-chart-type="heatmap"] {
+  --apx-series-2: var(--apx-series-1);
+  --apx-series-3: var(--apx-series-1);
+  --apx-series-4: var(--apx-series-1);
+  --apx-series-5: var(--apx-series-1);
+  --apx-series-6: var(--apx-series-1);
+}
+
 /* Chart() renders this zero-width float with the chart's height as an SVG
    attribute: the box is that tall before the engine draws, and stays at
    least that tall after (the canvas flows over it). */

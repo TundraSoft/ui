@@ -1,12 +1,17 @@
 /*
- * Split pane: `[data-split-pane]` sets its `--split-start` custom property
- * (CSSOM, a percent) from `data-split-initial`, or the value stored under
- * `data-split-storage` in localStorage; `[data-split-separator]` changes
- * it by pointer drag (pointer capture), ← → / ↑ ↓ (2% a step, Shift 10%),
- * Home / End (min / max), and Enter or a double-click (back to the
- * initial share).
- * `aria-valuenow` follows; a `split-pane:change` event (`detail.value`) fires on
- * the root when the share changes.
+ * Split pane: the stylesheet gives `[data-split-pane]` the share in
+ * `data-split-initial` (a percent, kept between `data-split-min` and
+ * `data-split-max`); this writes `--split-start` (CSSOM) for the value
+ * stored under `data-split-storage` in localStorage, and
+ * `[data-split-separator]` changes it by pointer drag (pointer capture),
+ * ← → / ↑ ↓ (2% a step, Shift 10%), Home / End (min / max), and Enter or a
+ * double-click (back to the initial share).
+ *
+ * `aria-valuenow` is the share the first pane really has: where
+ * `--split-min-start` (its least width) holds it wider than the share
+ * asked for, that one, and `aria-valuemin` says the same. Both follow the
+ * box when it is resized. The share asked for is what is stored, so the
+ * pane is back to it once there is room.
  *
  * @event split-pane:change { value }: on the root when a person has moved the
  *   divider; the first pane's size in percent
@@ -43,25 +48,58 @@
     }
   }
 
+  const isVertical = (root) => root.classList.contains("split-pane--vertical");
+
+  /** The first pane's least size (`--split-min-start`), as a share of the box. */
+  function least(root) {
+    const pane = root.querySelector(":scope > .split-pane__pane--start");
+    const size = isVertical(root) ? root.clientHeight : root.clientWidth;
+    if (!pane || !size) return 0;
+    const css = getComputedStyle(pane)[isVertical(root) ? "minHeight" : "minWidth"];
+    const n = parseFloat(css) || 0;
+    return Math.min(100, css.endsWith("%") ? n : (n / size) * 100);
+  }
+
+  /** The share asked for: what was last written, else the initial one. */
+  const asked = (root) => {
+    const written = parseFloat(root.style.getPropertyValue("--split-start"));
+    return clamp(root, Number.isFinite(written) ? written : initial(root));
+  };
+  /** The share the first pane has. */
+  const current = (root) => Math.max(least(root), asked(root));
+
+  /** Tells the divider's value and limits as they are now. */
+  function say(root) {
+    const sep = root.querySelector(":scope > [data-split-separator]");
+    if (!sep) return;
+    const floor = least(root);
+    const values = {
+      "aria-valuenow": Math.max(floor, asked(root)),
+      "aria-valuemin": Math.max(floor, min(root)),
+      "aria-valuemax": Math.max(floor, max(root)),
+    };
+    for (const [name, value] of Object.entries(values)) sep.setAttribute(name, String(Math.round(value)));
+  }
+
   function set(root, value, persist) {
     value = clamp(root, value);
     root.style.setProperty("--split-start", `${value}%`);
-    root.querySelector("[data-split-separator]")?.setAttribute("aria-valuenow", String(Math.round(value)));
+    say(root);
     if (persist) {
       store(root, value);
-      root.dispatchEvent(new CustomEvent("split-pane:change", { bubbles: true, detail: { value } }));
+      root.dispatchEvent(new CustomEvent("split-pane:change", { bubbles: true, detail: { value: current(root) } }));
     }
   }
 
-  const current = (root) => parseFloat(root.style.getPropertyValue("--split-start")) || initial(root);
+  // Attributes only, so a resize it reports never causes another.
+  const resized = new ResizeObserver((entries) => entries.forEach(({ target }) => say(target)));
 
   function init(root) {
     if (root.hasAttribute("data-split-ready")) return;
     root.setAttribute("data-split-ready", "");
     set(root, stored(root) ?? initial(root), false);
+    resized.observe(root);
   }
-
-  const isVertical = (root) => root.classList.contains("split-pane--vertical");
 
   document.addEventListener("pointerdown", (event) => {
     const sep = event.target.closest?.("[data-split-separator]");
@@ -75,8 +113,10 @@
     const vertical = isVertical(root);
     const rtl = getComputedStyle(root).direction === "rtl";
     const box = root.getBoundingClientRect();
+    let moved = false;
     const move = (e) => {
       if (e.pointerId !== event.pointerId) return;
+      moved = true;
       let pct;
       if (vertical) pct = ((e.clientY - box.top) / box.height) * 100;
       else {
@@ -92,7 +132,7 @@
       sep.removeEventListener("pointercancel", up);
       sep.classList.remove("is-dragging");
       root.classList.remove("is-dragging");
-      set(root, current(root), true);
+      if (moved) set(root, asked(root), true);
     };
     sep.addEventListener("pointermove", move);
     sep.addEventListener("pointerup", up);

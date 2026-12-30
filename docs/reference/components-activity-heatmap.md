@@ -14,15 +14,21 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/activity-
 ActivityHeatmap(props: ActivityHeatmapProps): Html
 ```
 
-A year (or any number of weeks) of daily counts as a grid of squares,
-one column per week, rendered by the server: no chart engine. Five
-levels painted from the accent colour, a "Less … More" legend, month
-captions over the columns, weekday captions down the side and the total
-above. Every day is a list item named in words ("12 contributions on 4
-March 2026"); the grid is one Tab stop and the arrow keys walk it (←/→ a
-week, ↑/↓ a day, Home/End the first and last day), with the hovered or
-focused day's words in the detail line (activity-heatmap.js). On a
-narrow screen the grid scrolls sideways and starts at the newest week.
+Counts over time as a grid of squares, rendered by the server: no chart
+engine. `days` draws a year (or any number of weeks) of daily counts, one
+column per week, with month captions over the columns. `hours` draws the
+hours of a week, one row per day and 24 columns, for "when does it
+happen".
+
+Five levels are painted from the accent colour, with a "Less … More"
+legend, weekday captions down the side and the total above. Every square
+is a list item named in words ("12 contributions on 4 March 2026", "12
+contributions on Monday at 14:00"), and the hovered or focused one's
+words show in the detail line (activity-heatmap.js). The grid is one Tab
+stop, and Home and End go to its first and last square. Over days ←/→
+move a week and ↑/↓ a day; over hours ←/→ move an hour and ↑/↓ a day,
+from the busiest hour. On a narrow screen a grid of days scrolls sideways
+and starts at the newest week; one of hours fits.
 
 ## Types
 
@@ -35,14 +41,19 @@ The text `ActivityHeatmap` prints of its own.
 | `day` | `string` | yes | `"{count} contributions on {date}"` | A day's accessible name: `{count}` and `{date}` (from `date`). |
 | `dayOne` | `string` | yes | `"{count} contribution on {date}"` | A day with a count of one. |
 | `dayNone` | `string` | yes | `"No contributions on {date}"` | A day with nothing on it. |
+| `hour` | `string` | yes | `"{count} contributions on {weekday} at {time}"` | An hour's accessible name: `{count}`, `{weekday}` (from `weekdayNames`) and `{time}` (from `hours`). |
+| `hourOne` | `string` | yes | `"{count} contribution on {weekday} at {time}"` | An hour with a count of one. |
+| `hourNone` | `string` | yes | `"No contributions on {weekday} at {time}"` | An hour with nothing on it. |
 | `date` | `string` | yes | `"{day} {month} {year}"` | A date in a day's name: `{day}`, `{month}` (from `months`), `{year}`. |
-| `summary` | `string` | yes | `"{count} contributions"` | The line beside the title: `{count}` is the sum over the days shown. |
+| `summary` | `string` | yes | `"{count} contributions"` | The line beside the title: `{count}` is the sum over the days or hours shown. |
 | `summaryOne` | `string` | yes | `"{count} contribution"` | The same when the sum is one. |
 | `less` | `string` | yes | `"Less"` | The legend's low end. |
 | `more` | `string` | yes | `"More"` | The legend's high end. |
 | `months` | `readonly string[]` | yes | `MONTH_NAMES` | The twelve month names, January first, for the days' names. |
 | `monthsShort` | `readonly string[]` | yes | `MONTH_NAMES_SHORT` | The twelve short month names over the columns. |
-| `weekdays` | `readonly string[]` | yes | `"Mon"` … "Sun" | The seven row captions, Monday first (`weekStart` reorders them; every other one shows). |
+| `weekdays` | `readonly string[]` | yes | `"Mon"` … "Sun" | The seven row captions, Monday first (`weekStart` reorders them; over days every other one shows). |
+| `weekdayNames` | `readonly string[]` | yes | `"Monday"` … "Sunday" | The seven weekday names in full, Monday first, for the hours' names. |
+| `hours` | `readonly string[]` | yes | `"00:00"` … "23:00" | The 24 hours of a day, midnight first ("12 am", "1 am", …): in the hours' names, and every sixth over the columns. |
 
 ### `ActivityDay`
 
@@ -53,27 +64,65 @@ One day's count. Days missing from the list count as zero.
 | `date` | `string` | yes |  | ISO date, `YYYY-MM-DD`. |
 | `count` | `number` | yes |  | How many things happened that day; a negative number counts as zero. |
 
+### `ActivityHour`
+
+The count of one hour of the week. Hours missing from the list count as zero.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `weekday` | `number` | yes |  | 1 is Monday and 7 is Sunday. 0 is Sunday too, so the number `Date#getDay()` gives works as it is. |
+| `hour` | `number` | yes |  | 0 to 23. |
+| `count` | `number` | yes |  | How many things happened in that hour; a negative number counts as zero. |
+
 ### `ActivityHeatmapWeekStart`
 
-Which day begins each column.
+Which day begins each week: the top of a column of days, or the first row of hours.
 
 - `"monday"`
 - `"sunday"`
 
+### `ActivityHeatmapDays`
+
+What `ActivityHeatmap` takes to draw weeks of days.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `days` | `ActivityDay[]` | yes |  | The counts, in any order. A date given twice adds up. |
+| `end` | `string` |  | the latest date in `days` | The last day shown (ISO), at the bottom of the newest column. Never read from the clock, so a page renders the same bytes every day. |
+| `weeks` | `number` |  | `53` | How many week columns. |
+| `hours` | `undefined` |  |  | Not with `days`. |
+
+### `ActivityHeatmapHours`
+
+What `ActivityHeatmap` takes to draw the hours of a week.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `hours` | `ActivityHour[]` | yes |  | The counts of a week's hours, in any order: seven rows of 24 cells. An hour given twice adds up, and one outside the ranges of `ActivityHour` is left out. The hours are drawn as given: move them into the reader's time zone before you count them. |
+| `days` | `undefined` |  |  | Not with `hours`. |
+| `end` | `undefined` |  |  | Only with `days`. |
+| `weeks` | `undefined` |  |  | Only with `days`. |
+
+### `ActivityHeatmapCounts`
+
+The counts: `days` or `hours`, one of the two.
+
+- `ActivityHeatmapDays`
+- `ActivityHeatmapHours`
+
 ### `ActivityHeatmapProps`
+
+Extends `ActivityHeatmapCounts`.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes |  | Required: the title is `<id>-title`, the detail line `<id>-detail`. |
-| `days` | `ActivityDay[]` | yes |  | The counts, in any order. A date given twice adds up. |
-| `end` | `string` |  | the latest date in `days` | The last day shown (ISO), at the bottom of the newest column. Never read from the clock, so a page renders the same bytes every day. |
-| `weeks` | `number` |  | `53` | How many week columns. |
 | `levels` | `number[]` |  | `1` and a quarter, half and three quarters of the highest count shown | The lowest count of each coloured level, ascending (up to four): `[1, 4, 8, 13]` paints 1–3 the lightest and 13+ the darkest. Zero is always the empty level. |
 | `title` | `string` | yes |  | The visible title above the grid ("Contributions"), which also names it. |
 | `ariaLabel` | `string` |  |  | The grid's accessible name, when the title is not enough. |
 | `summary` | `string \| Html` |  | `labels.summary` with the sum | Beside the title. |
-| `idle` | `string` |  |  | What the detail line says while no day is hovered or focused. |
-| `weekStart` | `ActivityHeatmapWeekStart` |  | `"monday"` | The first day of each column. |
+| `idle` | `string` |  |  | What the detail line says while no day or hour is hovered or focused. |
+| `weekStart` | `ActivityHeatmapWeekStart` |  | `"monday"` | The first day of each week: the top of a column of days, the first row of hours. |
 | `entrance` | `boolean` |  | `true` | `false` keeps the squares still: a grid below the fold does not grow in when it comes into view (`data-heatmap-still`). |
 | `labels` | `Partial<ActivityHeatmapLabels>` |  |  | Built-in text; see `ActivityHeatmapLabels`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges, and the component's own attributes win. |
@@ -1621,11 +1670,581 @@ ActivityHeatmap({
 </div>
 ```
 
+### The hours of a week
+
+Pass `hours` instead of `days` for a row per weekday and a column per hour. Count in the reader's time zone: the component draws the hours as they come. `labels.hours` holds the 24 names of an hour, here with am and pm.
+
+```ts
+ActivityHeatmap({
+  id: "clicks-by-hour",
+  title: "Clicks by hour",
+  hours: [
+    { weekday: 1, hour: 9, count: 12 },
+    { weekday: 1, hour: 14, count: 41 },
+    { weekday: 5, hour: 17, count: 1 },
+    { weekday: 7, hour: 20, count: 6 },
+  ],
+  labels: {
+    hour: "{count} clicks on {weekday} at {time}",
+    hourOne: "{count} click on {weekday} at {time}",
+    hourNone: "No clicks on {weekday} at {time}",
+    summary: "{count} clicks",
+    hours: Array.from({ length: 24 }, (_, h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`),
+  },
+})
+```
+
+```html
+<div class="heatmap heatmap--hours" id="clicks-by-hour" data-heatmap="hours">
+  <div class="heatmap__head">
+    <span class="heatmap__title" id="clicks-by-hour-title">Clicks by hour</span>
+    <span class="heatmap__summary">60 clicks</span>
+  </div>
+  <div class="heatmap__scroll">
+    <div class="heatmap__frame">
+      <div class="heatmap__hours" aria-hidden="true">
+        <span>12 am</span>
+        <span>6 am</span>
+        <span>12 pm</span>
+        <span>6 pm</span>
+      </div>
+      <div class="heatmap__weekdays" aria-hidden="true">
+        <span>Mon</span>
+        <span>Tue</span>
+        <span>Wed</span>
+        <span>Thu</span>
+        <span>Fri</span>
+        <span>Sat</span>
+        <span>Sun</span>
+      </div>
+      <ol class="heatmap__grid" aria-labelledby="clicks-by-hour-title">
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 12 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 1 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 2 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 3 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 4 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 5 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 6 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 7 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 8 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l2" tabindex="-1">
+          <span class="sr-only">12 clicks on Monday at 9 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 10 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 11 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 12 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 1 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l4" tabindex="0">
+          <span class="sr-only">41 clicks on Monday at 2 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 3 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 4 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 5 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 6 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 7 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 8 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 9 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 10 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Monday at 11 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 12 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 1 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 2 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 3 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 4 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 5 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 6 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 7 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 8 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 9 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 10 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 11 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 12 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 1 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 2 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 3 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 4 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 5 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 6 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 7 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 8 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 9 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 10 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Tuesday at 11 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 12 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 1 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 2 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 3 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 4 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 5 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 6 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 7 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 8 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 9 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 10 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 11 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 12 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 1 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 2 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 3 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 4 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 5 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 6 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 7 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 8 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 9 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 10 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Wednesday at 11 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 12 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 1 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 2 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 3 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 4 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 5 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 6 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 7 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 8 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 9 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 10 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 11 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 12 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 1 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 2 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 3 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 4 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 5 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 6 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 7 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 8 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 9 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 10 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Thursday at 11 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 12 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 1 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 2 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 3 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 4 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 5 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 6 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 7 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 8 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 9 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 10 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 11 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 12 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 1 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 2 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 3 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 4 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l1" tabindex="-1">
+          <span class="sr-only">1 click on Friday at 5 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 6 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 7 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 8 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 9 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 10 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Friday at 11 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 12 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 1 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 2 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 3 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 4 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 5 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 6 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 7 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 8 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 9 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 10 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 11 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 12 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 1 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 2 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 3 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 4 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 5 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 6 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 7 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 8 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 9 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 10 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Saturday at 11 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 12 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 1 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 2 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 3 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 4 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 5 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 6 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 7 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 8 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 9 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 10 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 11 am</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 12 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 1 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 2 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 3 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 4 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 5 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 6 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 7 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l1" tabindex="-1">
+          <span class="sr-only">6 clicks on Sunday at 8 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 9 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 10 pm</span>
+        </li>
+        <li class="heatmap__day heatmap__day--l0" tabindex="-1">
+          <span class="sr-only">No clicks on Sunday at 11 pm</span>
+        </li>
+      </ol>
+    </div>
+  </div>
+  <div class="heatmap__foot">
+    <p class="heatmap__detail" id="clicks-by-hour-detail" aria-hidden="true" data-heatmap-detail></p>
+    <div class="heatmap__legend" aria-hidden="true">
+      <span>Less</span>
+      <span class="heatmap__swatch heatmap__day--l0"></span>
+      <span class="heatmap__swatch heatmap__day--l1"></span>
+      <span class="heatmap__swatch heatmap__day--l2"></span>
+      <span class="heatmap__swatch heatmap__day--l3"></span>
+      <span class="heatmap__swatch heatmap__day--l4"></span>
+      <span>More</span>
+    </div>
+  </div>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/activity-heatmap/activity-heatmap.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.heatmap`, `.heatmap--rise`, `.heatmap--sunday`, `.heatmap__day`, `.heatmap__day--l0`, `.heatmap__day--l1`, `.heatmap__day--l2`, `.heatmap__day--l3`, `.heatmap__day--l4`, `.heatmap__detail`, `.heatmap__foot`, `.heatmap__frame`, `.heatmap__grid`, `.heatmap__head`, `.heatmap__legend`, `.heatmap__months`, `.heatmap__scroll`, `.heatmap__summary`, `.heatmap__swatch`, `.heatmap__title`, `.heatmap__weekdays`, `.is-in`
+`.heatmap`, `.heatmap--hours`, `.heatmap--rise`, `.heatmap--sunday`, `.heatmap__day`, `.heatmap__day--l0`, `.heatmap__day--l1`, `.heatmap__day--l2`, `.heatmap__day--l3`, `.heatmap__day--l4`, `.heatmap__detail`, `.heatmap__foot`, `.heatmap__frame`, `.heatmap__grid`, `.heatmap__head`, `.heatmap__hours`, `.heatmap__legend`, `.heatmap__months`, `.heatmap__scroll`, `.heatmap__summary`, `.heatmap__swatch`, `.heatmap__title`, `.heatmap__weekdays`, `.is-in`
 
 ## Behaviour
 

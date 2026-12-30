@@ -102,6 +102,7 @@ One notification, as the page knows it (what `Inbox({ items })` takes).
 | `time` | `string` | yes |  | When, as shown ("2 min ago"). |
 | `datetime` | `string` |  |  | The same moment, machine-readable (`<time datetime>`). |
 | `unread` | `boolean` |  |  | Not read yet: bold, a dot, "Unread" for a screen reader, and a mark-as-read button. |
+| `markRead` | `boolean` |  | `true` | The mark-as-read button of an unread row. `false` leaves it out, for a notification that is read by opening it. |
 | `avatar` | `Html` |  |  | Before the text: an `Avatar` of who did it. |
 | `icon` | `IconSlot` |  |  | Before the text, when there is no person: an icon name or markup, drawn in a disc. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the row; a `class` merges. |
@@ -129,6 +130,7 @@ Extends `InboxEntry`.
 | `itemAction` | `string` |  |  | With `channel`: the route that renders one pushed notification as an `InboxItem`. `{key}` is that key of the push's data, URL-encoded (`"/notifications/{id}"`); rAPId fetches it, so nothing from the push reaches the page as markup. |
 | `action` | `string` |  |  | The mark-as-read route (POST, `{id}` replaced); see `InboxItemProps.action`. |
 | `markAllAction` | `string` |  |  | The mark-all-read route (POST). With rAPId the reply replaces the list's rows (`data-target="#<id>-feed-list"`): answer with every row, read. Without an action the button needs the script and fires `inbox:read` with `all: true`. |
+| `markAll` | `boolean` |  | `true` | The "Mark all as read" button in the head. `false` leaves it out (`markAllAction` is then unused), for a list whose items are done one by one. The rows' own buttons are `InboxEntry.markRead`. |
 | `csrfToken` | `string` |  |  | The CSRF token for every form. |
 | `csrfField` | `string` |  | `"_csrf"` | The CSRF field's name. |
 | `panel` | `InboxPanel` |  | `"popover"` | Whether the inbox opens from a bell or sits in the page, see [`InboxPanel`](#inboxpanel). |

@@ -174,6 +174,12 @@ it a `region`), else `labels.region`; while it fits it is no stop at all. A spli
 `role="separator"` grip: pointer drag, arrow keys (Shift for bigger steps), Home/End, double-click or Enter to reset,
 the share remembered per `storageKey`; it stacks below 768px unless `keep`.
 
+The first paint already has the `initial` share (a whole percent, which the stylesheet reads from `data-split-initial`),
+and a page without the script keeps it. A share kept under a `storageKey` is only known to the script, so such a page
+paints at `initial` first and then moves. Set `--split-min-start` on the split pane for a least width of the first pane
+(its least height when vertical), such as `.my-split { --split-min-start: 14rem; }`: a drag and the keys stop there, and
+the divider's `aria-valuenow` is the share the pane really has.
+
 ---
 
 ## Page sections
@@ -213,9 +219,12 @@ the summary is for heading navigation only: the row reads in the surrounding tex
 set the size on the container if a row should be larger. A row's `id` is on its root, so `/faq#plans` lands on it (and
 Chromium opens a closed row for a fragment inside it, even without the script); with the script, a hash naming a row (or
 anything inside one) opens it on arrival — before first paint, with no transition — and on hashchange, closing the rest
-of its accordion. `headingLevel` (2–6, default 3; on an Accordion for every row) fits the row's heading to the page's
-outline without changing its size, `meta` puts a count, a badge or a short value between the title and the mark, and
-`Accordion({ multiple: true })` drops the shared name so any number of rows stay open.
+of its accordion. A `Form({ validate })` that refuses a submit does the same for the field it takes the person to: every
+closed row around it opens first (so does any plain `<details>`), and so for a link of its error summary. A row inside
+another row's content is not part of that row's accordion. `headingLevel` (2–6, default 3; on an Accordion for every
+row) fits the row's heading to the page's outline without changing its size, `meta` puts a count, a badge or a short
+value between the title and the mark, and `Accordion({ multiple: true })` drops the shared name so any number of rows
+stay open.
 
 A wizard marks the current step `aria-current="step"`, a done one with a check and an `error` one with a "!", each state
 also in words for a screen reader. A done or error step with `href` is a link back to its page; the current and coming

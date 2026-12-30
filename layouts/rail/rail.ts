@@ -55,6 +55,18 @@ export type RailTabBar = {
   moreStart?: Html;
   /** Under the list in the "More" sheet: plan use, help, sign out. */
   moreEnd?: Html;
+  /**
+   * The current page is in `moreStart` or `moreEnd` (a `Menu` of pages):
+   * marks "More" as current, as an `active` item behind it does by itself.
+   * @default false
+   */
+  moreActive?: boolean;
+  /**
+   * Something in `moreStart` or `moreEnd` asks for attention: puts the dot
+   * on "More", as an item with an `alert` behind it does by itself.
+   * @default false
+   */
+  moreAlert?: boolean;
 };
 
 export type RailLayoutProps = {
@@ -116,6 +128,8 @@ export function RailLayout(props: RailLayoutProps): Html {
     moreId: bar?.moreId ?? "rail-more",
     moreStart: bar?.moreStart,
     moreEnd: bar?.moreEnd,
+    moreActive: bar?.moreActive,
+    moreAlert: bar?.moreAlert,
     labels: l,
   });
   const main = html`<main class="layout__content" id="${props.contentId ?? "main-content"}">${props.content}</main>`;

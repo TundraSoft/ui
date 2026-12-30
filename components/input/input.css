@@ -72,7 +72,9 @@
   font-size: var(--font-size-lg);
 }
 
-/* textarea is the one control without a fixed height */
+/* A field of several lines, the one without a fixed height: a textarea, the
+   editor's surface, and any other field that asks for it by the class. */
+.textarea,
 .input--multiline {
   height: auto;
   padding-block: var(--space-2);
@@ -132,6 +134,12 @@
   height: var(--control-height-lg);
   padding-top: var(--space-4);
   padding-bottom: 0;
+}
+
+/* Several lines: the first one is where a one-line field has its own. */
+.input-float :is(.textarea, .input--multiline) {
+  height: auto;
+  padding-block: calc(var(--space-4) + 2px) var(--space-2);
 }
 
 /* Centred on the control's line, not the wrapper's box: a password field's
@@ -283,6 +291,11 @@
 
 .input-group > .input--lg {
   height: calc(var(--control-height-lg) - 2 * var(--border-width));
+}
+
+/* Several lines keep their own height in a group too. */
+.input-group > :is(.textarea, .input--multiline) {
+  height: auto;
 }
 
 .input-group .select {
@@ -627,23 +640,30 @@ html.js .input-expand:not(.is-open) .input-expand__toggle:hover:where(:not(:disa
 }
 
 /* Autosizing textarea: native where supported, scrollHeight via input.js
-   elsewhere. Never shorter than a plain input; `maxRows` (input.js) or
-   --textarea-autosize-max caps it, and past the cap it scrolls. */
+   elsewhere. With one line in it, as tall as a plain input of its size;
+   `maxRows` (input.js) or --textarea-autosize-max caps it, and past the cap
+   it scrolls. */
+.textarea--autosize {
+  --textarea-line-box: var(--control-height-md);
+
+  padding-block: calc((var(--textarea-line-box) - 2 * var(--border-width) - 1em * var(--line-height-base)) / 2);
+}
+
 .input.textarea--autosize {
   field-sizing: content;
   height: auto;
-  min-height: var(--control-height-md);
+  min-height: var(--textarea-line-box);
   max-height: var(--textarea-autosize-max, none);
   resize: none;
   overflow: hidden;
 }
 
-.input.textarea--autosize.input--sm {
-  min-height: var(--control-height-sm);
+.textarea--autosize.input--sm {
+  --textarea-line-box: var(--control-height-sm);
 }
 
-.input.textarea--autosize.input--lg {
-  min-height: var(--control-height-lg);
+.textarea--autosize.input--lg {
+  --textarea-line-box: var(--control-height-lg);
 }
 
 .input.textarea--autosize[data-autosize-capped] {

@@ -5,10 +5,12 @@
  * picker (a range once both ends are picked; a date or a time typed into
  * its parts once focus leaves the picker, not per keystroke — "1" on the
  * way to "14" is not a choice), a Combobox that holds one value (a pick,
- * its ×, or its text emptied) — but never on typing: a text or search box
- * submits on Enter, as forms do. The browser stops doing that in a form
- * with no submit button as soon as it holds two text boxes, and a date is
- * three, so Enter is answered here in such a form. `requestSubmit()` goes
+ * its ×, or its text emptied), a NumberInput's − / + or a drag on its label
+ * (once, when a run of presses has settled: `number:step`) — but never on
+ * typing: a text, number or search box submits on Enter, as forms do. The
+ * browser stops doing that in a form with no submit button as soon as it
+ * holds two text boxes, and a date is three, so Enter is answered here in
+ * such a form. `requestSubmit()` goes
  * through the whole submit path, so form.js validation, a data-confirm and
  * the rAPId runtime (a form[data-action] is swapped, not navigated) all
  * see a normal submit.
@@ -16,8 +18,22 @@
 (() => {
   const TYPED = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
 
+  // Number fields changed since their form was last submitted: a run of
+  // presses that settles after the form went out some other way sends nothing.
+  const unsent = new WeakSet();
+  document.addEventListener("number:step", (event) => {
+    const field = event.target;
+    const form = field.form;
+    if (!form?.matches("[data-autosubmit]") || field.closest("[data-autosubmit-skip]")) return;
+    if (unsent.has(field)) form.requestSubmit();
+  });
+  document.addEventListener("submit", (event) => {
+    for (const control of event.target.elements ?? []) unsent.delete(control);
+  }, true);
+
   document.addEventListener("change", (event) => {
     const control = event.target;
+    if (control?.closest?.("[data-number-input]")) unsent.add(control);
     const form = control?.closest?.("form[data-autosubmit]");
     if (!form || control.form !== form) return;
     if (control.tagName === "TEXTAREA" || (control.tagName === "INPUT" && TYPED.has(control.type))) return;

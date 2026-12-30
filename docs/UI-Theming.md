@@ -89,10 +89,11 @@ in the two blocks described above.
   `--color-info`.
 - Status on an inverse ground: `--color-success-on-inverse`, `--color-warning-on-inverse`, `--color-danger-on-inverse`,
   `--color-info-on-inverse`. Inside a `[data-ground="inverse"]` band (the inverse Hero, Section and SiteFooter, the
-  AuthLayout narrative) the status colours take these, and a status fill takes the band's ground as its text, so an
-  error message or a danger button keeps 4.5:1 there. The defaults are light tones (the band is dark in light mode) and
-  dark tones in the two dark blocks. A theme whose inverse ground is not near-black (light mode) or near-white (dark
-  mode) sets its own and checks them against that ground.
+  AuthLayout narrative) the status colours take these, the `-soft` grounds become a tint of them in the band with them
+  as the `-soft-text`, and a status fill takes the band's ground as its text, so an error message or a danger button
+  keeps 4.5:1 there. The defaults are light tones (the band is dark in light mode) and dark tones in the two dark
+  blocks. A theme whose inverse ground is not near-black (light mode) or near-white (dark mode) sets its own and checks
+  them against that ground.
 - The attribute works on any element that paints `var(--color-surface)`; around it, `:root` holds the page's values, so
   a Navbar, a layout header or a Sidebar (`attrs: { "data-ground": "inverse" }`) needs no band. What floats over the
   page from inside it (a dropdown, popover, picker or list panel, a context menu, a rail's flyout, a modal, a sheet, a
@@ -260,9 +261,9 @@ Anything the base does not cover you build yourself, three rules apart:
    overrides nothing by accident and everything on purpose.
 2. Reuse the shared behaviours instead of re-solving them: `[data-toggle="#id"]` / `[data-toggle-class]` for show/hide,
    `[data-dismiss]` for close buttons, `[data-theme-toggle]` / `[data-theme-set]`, the filter scope
-   (`[data-filter-scope]`, `[data-table-search]`, `[data-table-filter]`, `[data-filter-item]`, `[data-filter-group]`),
-   `[data-view-target]`, `[data-show-when]` / `[data-show-unless]` for parts of a form shown by another control's value,
-   `[data-print-page]` for a print button.
+   (`[data-filter-scope]`, `[data-table-search]`, `[data-table-filter]`, `[data-filter-item]`, `[data-filter-group]`,
+   `[data-filter-heading]`), `[data-view-target]`, `[data-show-when]` / `[data-show-unless]` for parts of a form shown
+   by another control's value, `[data-print-page]` for a print button.
 3. For rAPId, write templates the same way the base does — `html` / `template()` from `@tundralibs/rapid/ui`, `raw()`
    never on caller data — and compose base components inside them. Every base component is a plain exported function you
    can wrap.

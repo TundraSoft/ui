@@ -421,7 +421,9 @@
   --focus-ring-color: var(--inverse-accent);
   /* Status colours: the page's would be about 3:1 on the band. Each takes
      its on-inverse tone, a fill made of it takes the ground as its text,
-     and the soft tones (badges, alerts) keep their own ground. */
+     and the soft tones (badges, alerts, a timeline's markers) are a tint of
+     it in the ground: the page's soft ground under a mark or a text made
+     for the band left neither readable. */
   --color-success: var(--color-success-on-inverse);
   --color-warning: var(--color-warning-on-inverse);
   --color-danger: var(--color-danger-on-inverse);
@@ -431,6 +433,14 @@
   --color-warning-contrast: var(--inverse-ground);
   --color-danger-contrast: var(--inverse-ground);
   --color-info-contrast: var(--inverse-ground);
+  --color-success-soft: var(--inverse-ground);
+  --color-warning-soft: var(--inverse-ground);
+  --color-danger-soft: var(--inverse-ground);
+  --color-info-soft: var(--inverse-ground);
+  --color-success-soft-text: var(--color-success-on-inverse);
+  --color-warning-soft-text: var(--color-warning-on-inverse);
+  --color-danger-soft-text: var(--color-danger-on-inverse);
+  --color-info-soft-text: var(--color-info-on-inverse);
   color: var(--color-text);
 
   @supports (color: color-mix(in oklab, red, blue)) {
@@ -447,6 +457,10 @@
     --color-primary-strong: color-mix(in oklab, var(--inverse-ink) 86%, var(--inverse-ground));
     --color-accent-strong: color-mix(in oklab, var(--inverse-accent) 86%, var(--inverse-ink));
     --color-danger-strong: color-mix(in oklab, var(--color-danger-on-inverse) 86%, var(--inverse-ink));
+    --color-success-soft: color-mix(in oklab, var(--color-success-on-inverse) 18%, var(--inverse-ground));
+    --color-warning-soft: color-mix(in oklab, var(--color-warning-on-inverse) 18%, var(--inverse-ground));
+    --color-danger-soft: color-mix(in oklab, var(--color-danger-on-inverse) 18%, var(--inverse-ground));
+    --color-info-soft: color-mix(in oklab, var(--color-info-on-inverse) 18%, var(--inverse-ground));
     /* Secondary: a mid step between ink and ground with the ink as its text. 35% keeps that text at
        4.5:1 or better on the palettes measured (6.2:1 on the default pair); hover steps towards the
        ground, as primary's does. Only inside @supports: outside it the borders above read
@@ -499,6 +513,14 @@
   --page-warning-contrast: var(--color-warning-contrast);
   --page-danger-contrast: var(--color-danger-contrast);
   --page-info-contrast: var(--color-info-contrast);
+  --page-success-soft: var(--color-success-soft);
+  --page-success-soft-text: var(--color-success-soft-text);
+  --page-warning-soft: var(--color-warning-soft);
+  --page-warning-soft-text: var(--color-warning-soft-text);
+  --page-danger-soft: var(--color-danger-soft);
+  --page-danger-soft-text: var(--color-danger-soft-text);
+  --page-info-soft: var(--color-info-soft);
+  --page-info-soft-text: var(--color-info-soft-text);
   --page-hover: var(--color-hover);
   --page-icon-tile: var(--color-icon-tile);
   --page-ring: var(--ring-color);
@@ -537,6 +559,14 @@
   --color-warning-contrast: var(--page-warning-contrast);
   --color-danger-contrast: var(--page-danger-contrast);
   --color-info-contrast: var(--page-info-contrast);
+  --color-success-soft: var(--page-success-soft);
+  --color-success-soft-text: var(--page-success-soft-text);
+  --color-warning-soft: var(--page-warning-soft);
+  --color-warning-soft-text: var(--page-warning-soft-text);
+  --color-danger-soft: var(--page-danger-soft);
+  --color-danger-soft-text: var(--page-danger-soft-text);
+  --color-info-soft: var(--page-info-soft);
+  --color-info-soft-text: var(--page-info-soft-text);
   --color-hover: var(--page-hover);
   --color-icon-tile: var(--page-icon-tile);
   --ring-color: var(--page-ring);

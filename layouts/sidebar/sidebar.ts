@@ -64,6 +64,18 @@ export type SidebarTabBar = {
   moreStart?: Html;
   /** Under the list in the "More" sheet: plan use, help, sign out. */
   moreEnd?: Html;
+  /**
+   * The current page is in `moreStart` or `moreEnd` (a `Menu` of pages):
+   * marks "More" as current, as an `active` item behind it does by itself.
+   * @default false
+   */
+  moreActive?: boolean;
+  /**
+   * Something in `moreStart` or `moreEnd` asks for attention: puts the dot
+   * on "More", as an item with an `alert` behind it does by itself.
+   * @default false
+   */
+  moreAlert?: boolean;
   /** Keep the header's drawer button on a phone too, for an app whose bar does not hold every page. @default false */
   menuButton?: boolean;
 };
@@ -142,6 +154,8 @@ export function SidebarLayout(props: SidebarLayoutProps): Html {
     moreId: bar.moreId ?? "tab-bar-more",
     moreStart: bar.moreStart,
     moreEnd: bar.moreEnd,
+    moreActive: bar.moreActive,
+    moreAlert: bar.moreAlert,
     labels: l,
   });
 

@@ -88,6 +88,24 @@ const widen = (g: CompareGroup): CompareGroup => ({
   features: g.features.map((f) => ({ ...f, values: [...f.values, f.values[3]] })),
 });
 
+/** Five groups, all folded but the first. */
+const folding: CompareGroup[] = [
+  ...groups.map((g, i) => ({ ...g, collapsed: i > 0 })),
+  {
+    title: "Integrations",
+    collapsed: true,
+    features: [{ label: "Webhooks", values: [false, true, true, true] }],
+  },
+  {
+    title: "Support",
+    collapsed: true,
+    features: [
+      { label: "Email", values: [true, true, true, true] },
+      { label: "Phone", values: [false, false, false, true] },
+    ],
+  },
+];
+
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "compare-table",
@@ -138,6 +156,28 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           plans: five,
           groups: groups.map(widen),
           selected: 0,
+        }),
+      ),
+      caseOf(
+        "collapsible · headingLevel 3 — groups that fold, each title a button with its number of rows; the first starts open, the rest say collapsed; on a phone the plan tabs stay one switch for the whole table (#cat-compare-folds)",
+        CompareTable({
+          id: "cat-compare-folds",
+          caption: "What each plan includes, group by group",
+          plans,
+          groups: folding,
+          collapsible: true,
+          headingLevel: 3,
+        }),
+      ),
+      caseOf(
+        "collapsible · narrow scroll — the folded titles stay pinned with the feature column (#cat-compare-folds-scroll)",
+        CompareTable({
+          id: "cat-compare-folds-scroll",
+          caption: "What each plan includes, side by side, group by group",
+          plans,
+          groups: folding,
+          collapsible: true,
+          narrow: "scroll",
         }),
       ),
     ],

@@ -25,6 +25,10 @@ export type ColorPickerLabels = {
   value: string;
   /** Tooltip of the contrast ratio. @default "Contrast against the page surface" */
   contrast: string;
+  /** The same with `contrastWith`; `{colour}` is the other colour as it is written. @default "Contrast against {colour}" */
+  contrastWith: string;
+  /** Reported while the colour is under `minContrast`; `{ratio}` is its contrast, `{min}` what it needs. @default "Contrast is {ratio}:1. It needs at least {min}:1." */
+  lowContrast: string;
   /** Accessible name of the group of preset swatches. @default "Presets" */
   presets: string;
   /** Shown in the field while no colour is picked (`clearable`). @default "Pick a colour" */
@@ -46,6 +50,8 @@ export const COLOR_PICKER_LABELS: ColorPickerLabels = {
   alpha: "Alpha",
   value: "Colour value",
   contrast: "Contrast against the page surface",
+  contrastWith: "Contrast against {colour}",
+  lowContrast: "Contrast is {ratio}:1. It needs at least {min}:1.",
   presets: "Presets",
   placeholder: "Pick a colour",
   clear: "Clear colour",
@@ -153,6 +159,26 @@ export type ColorPickerProps = {
   requiredMessage?: string;
   /** This field's own wording for its other rule; see {@link ColorPickerMessages}. */
   messages?: ColorPickerMessages;
+  /**
+   * What the contrast ratio is measured against, instead of the page's
+   * surface (which follows the theme): a hex colour (`"#ffffff"` for what
+   * is printed on white), or a selector of the field that holds the other
+   * colour (`"#card-text"`), a ColorPicker's `id` or a plain input's. The
+   * ratio follows that field as it changes, and shows nothing while the
+   * field holds no colour. An id that reads as a hex colour (`#add`) is
+   * taken as one: write `[id="add"]`. A translucent colour is laid over
+   * the other one first, and a translucent other colour over white.
+   */
+  contrastWith?: string;
+  /**
+   * The lowest contrast ratio accepted (4.5 for body text, 3 for large
+   * text). A colour under it is refused like any other wrong value: a
+   * custom validity, reported by the validator or by a plain form, worded
+   * by `labels.lowContrast`. Use it with `contrastWith`; without it the
+   * page's surface decides, which changes with the theme. This is
+   * feedback in the browser: the server must check the colour too.
+   */
+  minContrast?: number;
   /** The trigger's height and type, as `Input({ size })`. @default "md" */
   size?: InputSize;
   /** Extra attributes on the root; a `class` merges. */
@@ -163,7 +189,7 @@ export type ColorPickerProps = {
  * A colour picker: a field with the colour's swatch and value that opens a panel with a
  * saturation/brightness square, a hue slider, an alpha slider when asked
  * for, a text field in the chosen `format`, the contrast ratio of the
- * colour against the page surface, and preset swatches. The form control
+ * colour against the page surface (or `contrastWith`), and preset swatches. The form control
  * is a native `<input type="color">` with `name` — what a no-JS page
  * shows and posts — kept in step by color-picker.js (`change` fires on
  * it; `color-picker:change` with `{ hex, rgb, hsl, alpha, value }` fires on
@@ -182,6 +208,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
   const labelledBy = props.ariaLabel ? undefined : props.labelledBy;
   const scope = `${id}-search-scope`;
   const mayLack = clearable && props.required;
+  const refusable = mayLack || props.minContrast !== undefined;
   const root = classAttrs(
     "color-picker",
     mergeAttrs(props.attrs, {
@@ -194,11 +221,15 @@ export function ColorPicker(props: ColorPickerProps): Html {
       "data-color-picker-clearable": clearable ? "" : undefined,
       "data-color-picker-required": mayLack ? "" : undefined,
       // Leaving the field, not moving between its trigger and its panel, is its blur.
-      "data-validate-group": mayLack ? "" : undefined,
+      "data-validate-group": refusable ? "" : undefined,
+      "data-contrast-with": props.contrastWith,
+      "data-min-contrast": props.minContrast === undefined ? undefined : String(props.minContrast),
       ...labelAttrs({
         areaValue: l.areaValue,
         placeholder: clearable ? l.placeholder : undefined,
         required: mayLack ? l.required : undefined,
+        contrastWith: props.contrastWith === undefined ? undefined : l.contrastWith,
+        lowContrast: props.minContrast === undefined ? undefined : l.lowContrast,
       }),
     }),
     props.inline && "color-picker--inline",

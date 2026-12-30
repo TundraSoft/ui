@@ -40,5 +40,28 @@ export const usage: Record<string, UsageExample[]> = {
           },
         }),
     },
+    {
+      title: "The hours of a week",
+      note:
+        "Pass `hours` instead of `days` for a row per weekday and a column per hour. Count in the reader's time zone: the component draws the hours as they come. `labels.hours` holds the 24 names of an hour, here with am and pm.",
+      render: () =>
+        ActivityHeatmap({
+          id: "clicks-by-hour",
+          title: "Clicks by hour",
+          hours: [
+            { weekday: 1, hour: 9, count: 12 },
+            { weekday: 1, hour: 14, count: 41 },
+            { weekday: 5, hour: 17, count: 1 },
+            { weekday: 7, hour: 20, count: 6 },
+          ],
+          labels: {
+            hour: "{count} clicks on {weekday} at {time}",
+            hourOne: "{count} click on {weekday} at {time}",
+            hourNone: "No clicks on {weekday} at {time}",
+            summary: "{count} clicks",
+            hours: Array.from({ length: 24 }, (_, h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`),
+          },
+        }),
+    },
   ],
 };

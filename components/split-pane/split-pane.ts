@@ -26,13 +26,23 @@ export type SplitPaneProps = {
   end: Html;
   /** Side by side or one above the other, see {@link SplitPaneOrientation}. @default "horizontal" */
   orientation?: SplitPaneOrientation;
-  /** Start pane's share, in percent. @default 50 */
+  /** Start pane's share, a whole percent (a fraction is rounded), kept between `min` and `max`. @default 50 */
   initial?: number;
-  /** Smallest start share, in percent. @default 20 */
+  /**
+   * Smallest start share, in percent. For a least width whatever the box
+   * measures, set `--split-min-start` (a length) in your own CSS: the pane
+   * never gets narrower, and the divider says the share it really has.
+   * @default 20
+   */
   min?: number;
   /** Largest start share, in percent. @default 80 */
   max?: number;
-  /** Persist the position in localStorage under this key. Without it the position lasts for the page. */
+  /**
+   * Persist the position in localStorage under this key. Without it the
+   * position lasts for the page. Only the script can read a stored
+   * position, so a page that has one paints at `initial` first and then
+   * moves to it.
+   */
   storageKey?: string;
   /** Built-in text; see `SplitPaneLabels`. */
   labels?: Partial<SplitPaneLabels>;
@@ -46,19 +56,22 @@ export type SplitPaneProps = {
 
 /**
  * Two panes with a draggable divider. The start pane's share is the
- * `--split-start` custom property, which split-pane.js sets from the
- * `data-split-initial` attribute, a stored value, a pointer drag, the
- * arrow keys (±2%), Home/End, or Enter or a double-click (reset). The divider is a
- * `role="separator"` with `aria-valuenow`. Below 768px the panes stack and
- * the divider hides unless `keep`. Without the script there is no divider
- * and the panes share the box equally.
+ * `--split-start` custom property. The stylesheet reads it from
+ * `data-split-initial`, so the first paint already has it; split-pane.js
+ * changes it for a stored value, a pointer drag, the arrow keys (±2%),
+ * Home/End, or Enter or a double-click (reset). `--split-min-start` is the
+ * first pane's least width. The divider is a `role="separator"` with
+ * `aria-valuenow`. Below 768px the panes stack and the divider hides unless
+ * `keep`. Without the script there is no divider and the panes keep their
+ * `initial` share.
  */
 export function SplitPane(props: SplitPaneProps): Html {
   const l = resolveLabels(SPLIT_PANE_LABELS, props.labels, { separator: props.ariaLabel });
   const orientation = props.orientation ?? "horizontal";
-  const initial = props.initial ?? 50;
   const min = props.min ?? 20;
   const max = props.max ?? 80;
+  // A whole percent inside the limits: what split-pane.css can read.
+  const initial = Math.round(Math.min(max, Math.max(min, props.initial ?? 50)));
   return html`
     <div${classAttrs(
       "split-pane",

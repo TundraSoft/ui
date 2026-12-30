@@ -20,14 +20,9 @@
 (() => {
   const ROW = "details.collapsible";
 
+  const { uiDetails } = globalThis; // shared/js/details.js: a row opened or closed at once
+
   const panelOf = (row) => row.querySelector(":scope > .collapsible__panel");
-  const groupOf = (row) => row.closest("[data-accordion-group]");
-  /** The other open rows of the row's own accordion. */
-  const siblings = (row) => {
-    const group = groupOf(row);
-    if (!group) return [];
-    return [...group.querySelectorAll(`${ROW}[open]`)].filter((other) => other !== row && groupOf(other) === group);
-  };
 
   /** Moves native exclusivity into the script, so a closing row can animate. */
   function adopt() {
@@ -75,13 +70,6 @@
     timer = setTimeout(finish, 600);
   }
 
-  /** Opens or closes a row at once: no transition, nothing left animating. */
-  function setNow(row, on) {
-    row.classList.remove("is-closing");
-    panelOf(row)?.classList.remove("is-collapsed", "is-animating");
-    row.open = on;
-  }
-
   document.addEventListener("click", (event) => {
     const summary = event.target.closest?.("summary.collapsible__trigger");
     const row = summary?.parentElement;
@@ -91,8 +79,8 @@
     const control = event.target.closest("a, button, input, select, textarea, label");
     if (control && summary.contains(control)) return;
     event.preventDefault();
-    const open = !row.open || row.classList.contains("is-closing");
-    if (open) siblings(row).forEach((other) => setOpen(other, false));
+    const open = uiDetails.shut(row);
+    if (open) uiDetails.siblings(row).forEach((other) => setOpen(other, false));
     setOpen(row, open);
   });
 
@@ -100,9 +88,9 @@
   // native `name` before adopt ran) still closes the rest of its group.
   document.addEventListener("toggle", (event) => {
     const row = event.target;
-    if (!row.matches?.(ROW) || !row.open || row.classList.contains("is-closing")) return;
-    siblings(row).forEach((other) => {
-      if (!other.classList.contains("is-closing")) setNow(other, false);
+    if (!row.matches?.(ROW) || uiDetails.shut(row)) return;
+    uiDetails.siblings(row).forEach((other) => {
+      if (!other.classList.contains("is-closing")) uiDetails.close(other);
     });
   }, true);
 
@@ -116,15 +104,9 @@
     if (!target) return;
     // A target inside a closed row's panel could not be scrolled to; a row
     // itself is always visible, so the browser's own scroll stands.
-    let hidden = false;
-    for (let row = target.closest(ROW); row; row = row.parentElement?.closest(ROW)) {
-      const shut = !row.open || row.classList.contains("is-closing");
-      if (shut && panelOf(row)?.contains(target)) hidden = true;
-      siblings(row).forEach((other) => {
-        if (!other.contains(target)) setNow(other, false);
-      });
-      if (shut) setNow(row, true);
-    }
+    const hidden = uiDetails.reveal(target);
+    const row = target.closest(ROW); // the target itself, or its heading's
+    if (row) uiDetails.open(row);
     if (hidden) target.scrollIntoView({ block: "start", behavior: "instant" });
   }
 

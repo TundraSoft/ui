@@ -14,8 +14,37 @@
  * - With `actionsDisplay: "icons"` on a page with an ActionSheet, the ⋮ of a
  *   tile or a phone card opens that sheet with the menu's items, as the same
  *   strip does in a DataTable. A right-click still opens the menu itself.
+ * - An explorer with a folder panel is a size container. In a browser that
+ *   makes one a stacking context (older ones do) it is marked
+ *   `data-explorer-contained`, and explorer.css lifts it while a menu is
+ *   open inside it.
  */
 (() => {
+  // Measured once: does a size container hold a fixed box inside it?
+  let contains;
+  function containerHolds() {
+    const box = document.createElement("div");
+    const held = document.createElement("span");
+    const at = (el, top) => {
+      for (const [k, v] of [["position", "fixed"], ["top", top], ["left", "0"], ["visibility", "hidden"]]) {
+        el.style.setProperty(k, v);
+      }
+    };
+    at(box, "10px");
+    at(held, "0");
+    box.style.setProperty("container-type", "inline-size");
+    box.append(held);
+    document.body.append(box);
+    const holds = held.getBoundingClientRect().top > 5;
+    box.remove();
+    return holds;
+  }
+
+  globalThis.uiInit("[data-explorer]:not(.explorer--flat)", (root) => {
+    contains ??= containerHolds();
+    root.toggleAttribute("data-explorer-contained", contains);
+  });
+
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-explorer-view]");
     const root = button?.closest("[data-explorer]");
@@ -77,7 +106,7 @@
     if (row && openMenu(row)) event.preventDefault();
   });
 
-  // The phone folder picker is a native <details>; the script only closes
+  // The folder picker is a native <details>; the script only closes
   // it on a click outside or on Escape (uiLayer: focus back on its summary,
   // and a dialog around it stays open).
   document.addEventListener("click", (event) => {

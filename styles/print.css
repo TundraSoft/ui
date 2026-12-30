@@ -104,7 +104,9 @@
   .diff__scroll,
   .live-feed--scroll .live-feed__list,
   .kanban__list,
-  .chat {
+  .chat,
+  .editor__surface,
+  .editor__preview {
     max-height: none;
     overflow: visible;
   }

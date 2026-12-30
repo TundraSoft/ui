@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { choiceMinAttrs } from "../../shared/choice-min.ts";
+import { choiceCountAttrs } from "../../shared/choice-count.ts";
 import { cx } from "../../shared/classnames.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { nameAttrs } from "../form-field/form-field.ts";
@@ -159,10 +159,16 @@ export type ChoiceGroupLabels = {
   min: string;
   /** The same when `min` is 1. @default "Pick at least one." */
   minOne: string;
+  /** Reported while more than `max` boxes are ticked, unless `maxMessage` words it; `{n}` is the number. @default "Pick no more than {n}." */
+  max: string;
 };
 
 /** English defaults of {@link ChoiceGroupLabels}. */
-export const CHOICE_GROUP_LABELS: ChoiceGroupLabels = { min: "Pick at least {n}.", minOne: "Pick at least one." };
+export const CHOICE_GROUP_LABELS: ChoiceGroupLabels = {
+  min: "Pick at least {n}.",
+  minOne: "Pick at least one.",
+  max: "Pick no more than {n}.",
+};
 
 export type ChoiceGroupProps = {
   /** The group's id; a visible `label` is `<id>-label`. */
@@ -187,6 +193,15 @@ export type ChoiceGroupProps = {
   min?: number;
   /** Text shown when `min` fails, instead of `labels.min` or `labels.minOne`; `{n}` is the number. */
   minMessage?: string;
+  /**
+   * Checkboxes: at most this many may be ticked. The boxes past it can
+   * still be ticked: the message says so, in the same place and at the
+   * same moments as `min`'s, until enough are unticked. A disabled box does
+   * not count. It needs the script, so the server checks it too.
+   */
+  max?: number;
+  /** Text shown when `max` fails, instead of `labels.max`; `{n}` is the number. */
+  maxMessage?: string;
   /** Built-in text, any subset replaced (see {@link ChoiceGroupLabels}). */
   labels?: Partial<ChoiceGroupLabels>;
   /** Extra attributes on the root; a `class` merges. */
@@ -218,7 +233,7 @@ export function ChoiceGroup(props: ChoiceGroupProps): Html {
       id: props.id,
       role: Object.keys(name).length ? "group" : undefined,
       ...name,
-      ...choiceMinAttrs(props.min, props.minMessage ?? (props.min === 1 ? l.minOne : l.min)),
+      ...choiceCountAttrs(props, l),
     }),
     props.inline && "choice-group--inline",
   );

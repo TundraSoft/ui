@@ -1,9 +1,10 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, iconOf } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import type { IconSlot, Tone } from "../../shared/vocabulary.ts";
+import { CsrfField } from "../form/form.ts";
 
 export type AlertTone = Tone;
 
@@ -68,15 +69,31 @@ export type AlertProps = {
   bodyAttrs?: Attrs;
   /** The element `body` renders in: `"p"` for prose. @default "div" */
   textTag?: "div" | "p";
-  /** A × that removes it. @default false */
+  /** A × that removes it. @default false, true with `dismissAction` */
   dismissible?: boolean;
+  /**
+   * Where the dismissal is posted, for an alert closed for good on every
+   * device: the × becomes a submit button in a one-button POST form.
+   * Without the script the page posts and the route redirects back; with
+   * rAPId the alert leaves at once and comes back if the request fails.
+   * Answer the swap with an empty HTML reply (it replaces the alert, given
+   * an `id`), and leave the alert out of later pages. It renders a
+   * `<form>`, so such an alert goes before or after a form, never inside
+   * one (HTML has no nested forms).
+   */
+  dismissAction?: string;
+  /** The CSRF token for the `dismissAction` form. */
+  csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
   /**
    * With `dismissible`: remember the dismissal in this browser under this
    * key, so it stays gone on later visits — localStorage `ui-alert:<key>`,
    * plus a cookie `ui-alert-<key>=1` a server can read to leave it out of
    * the page altogether ({@link alertDismissed}), which also spares the
    * jump when shared/js/dismiss.js removes it after load. Change the key to show a new
-   * notice to people who dismissed the last one.
+   * notice to people who dismissed the last one. With `dismissAction` too,
+   * a request that fails forgets it again.
    */
   storageKey?: string;
   /** Built-in text, any subset replaced (see {@link AlertLabels}). */
@@ -111,7 +128,8 @@ function defaultIcon(tone: AlertTone): Html | undefined {
 
 /**
  * A message in the page: what happened, or what needs attention, in one of six
- * tones, with an icon, actions and an optional dismiss button.
+ * tones, with an icon, actions and an optional dismiss button. A plain
+ * link in the title or the body takes the message's own colour, underlined.
  */
 export function Alert(props: AlertProps): Html {
   const l = resolveLabels(ALERT_LABELS, props.labels);
@@ -120,12 +138,26 @@ export function Alert(props: AlertProps): Html {
   const icon = props.icon === false ? undefined : props.icon ? iconOf(props.icon, 17) : defaultIcon(tone);
   const role = props.role ?? (tone === "warning" || tone === "danger" ? "alert" : "status");
 
+  const dismissible = props.dismissible ?? props.dismissAction !== undefined;
+
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     role: role === "none" ? undefined : role,
-    "data-dismissible": props.dismissible ? "" : undefined,
-    "data-alert-key": props.dismissible ? props.storageKey : undefined,
+    "data-dismissible": dismissible ? "" : undefined,
+    "data-alert-key": dismissible ? props.storageKey : undefined,
   });
+  const close = (type: "button" | "submit") =>
+    html`<button type="${type}" class="alert__close" data-dismiss aria-label="${l.dismiss}">${
+      Icon("x", { size: 16 })
+    }</button>`;
+  const dismiss = props.dismissAction === undefined ? close("button") : html`
+    <form method="post" class="alert__dismiss" ${renderAttrs({
+      action: props.dismissAction,
+      "data-action": props.dismissAction,
+      "data-target": props.id ? `#${props.id}` : undefined,
+      "data-swap": props.id ? "outer" : undefined,
+    })}>${CsrfField({ token: props.csrfToken, name: props.csrfField })}${close("submit")}</form>
+  `;
 
   const items = props.items?.map((item) => html`<li>${item}</li>`) ?? [];
   const fields = Object.entries(props.fields ?? {}).map(([name, message]) =>
@@ -142,12 +174,7 @@ export function Alert(props: AlertProps): Html {
       : html`<div class="alert__text">${props.body}</div>`)
   }${list}${props.actions && html`<div class="alert__actions">${props.actions}</div>`}</div>${
     props.aside && html`<div class="alert__aside">${props.aside}</div>`
-  }${
-    props.dismissible &&
-    html`<button type="button" class="alert__close" data-dismiss aria-label="${l.dismiss}">${
-      Icon("x", { size: 16 })
-    }</button>`
-  }</div>`;
+  }${dismissible && dismiss}</div>`;
 }
 
 /** How `FormErrorAlert` names and links each field. */

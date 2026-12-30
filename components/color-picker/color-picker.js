@@ -31,9 +31,20 @@
  * square, a preset, a reset) ends it; an emptied field goes back to its
  * colour, or clears a `clearable` one.
  *
+ * Contrast: the ratio is measured against the panel's own surface, or
+ * against `data-contrast-with`: a colour, else a selector of the field that
+ * holds one (another picker, any input), followed through its `input` and
+ * `change` (and a swap that replaces it). While that field holds no colour
+ * there is no ratio. A colour under `data-min-contrast` is the native
+ * input's custom validity, worded by `data-label-low-contrast` ({ratio},
+ * {min}); the ratio's tooltip is `data-label-contrast-with` ({colour}).
+ * Following only measures again, so two pickers may name each other.
+ *
  * @event color-picker:change { hex, rgb, hsl, alpha, value }: on the root for
  *   every colour, while a slider is dragged too; once cleared `alpha` is null
  *   and the rest are ""
+ * @event validate:check: on the native input, once reported, when a change of
+ *   the field in `data-contrast-with` changed its answer; form.js looks again
  */
 (() => {
   const state = new WeakMap();
@@ -174,9 +185,30 @@
     return 0.2126 * f(R) + 0.7152 * f(G) + 0.0722 * f(B);
   }
 
-  function contrast(root, R, G, B, a) {
-    const surface = parse(getComputedStyle(root.querySelector(".color-picker__panel") ?? root).backgroundColor) ??
-      { r: 255, g: 255, b: 255 };
+  /** The field `data-contrast-with` names: the picker it belongs to, or the input itself. */
+  function followed(root) {
+    const by = root.getAttribute("data-contrast-with");
+    if (!by || parse(by)) return null;
+    const el = globalThis.uiFind(by);
+    return el?.closest("[data-color-picker]") ?? el;
+  }
+
+  /** What the colour is measured against: { r, g, b, text }, or null while the other field holds no colour. */
+  function ground(root) {
+    const by = root.getAttribute("data-contrast-with");
+    if (!by) {
+      return parse(getComputedStyle(root.querySelector(".color-picker__panel") ?? root).backgroundColor) ??
+        { r: 255, g: 255, b: 255 };
+    }
+    const other = followed(root);
+    const text = other ? other.getAttribute("data-color") ?? other.value : by;
+    const c = parse(text);
+    if (!c) return null;
+    const over = (n) => n * c.a + 255 * (1 - c.a);
+    return { r: over(c.r), g: over(c.g), b: over(c.b), text };
+  }
+
+  function contrast(surface, R, G, B, a) {
     // Composite a translucent colour over the surface first.
     const cr = R * a + surface.r * (1 - a);
     const cg = G * a + surface.g * (1 - a);
@@ -217,18 +249,13 @@
       text.classList.toggle("color-picker__text--placeholder", st.empty && !st.bad);
     }
     showClear(root, !st.empty);
-    const ratio = root.querySelector("[data-color-picker-contrast]");
-    if (ratio) {
-      const c = contrast(root, f.R, f.G, f.B, f.a);
-      ratio.textContent = `${c.toFixed(2)}:1`;
-      ratio.setAttribute("data-pass", c >= 4.5 ? "aa" : c >= 3 ? "large" : "fail");
-    }
+    root.setAttribute("data-color", value);
+    measure(root, f);
     root.querySelectorAll("[data-color-picker-preset]").forEach((btn) => {
       const p = parse(btn.getAttribute("data-color"));
       const same = !st.empty && p && r(p.r) === r(f.R) && r(p.g) === r(f.G) && r(p.b) === r(f.B);
       btn.setAttribute("aria-pressed", same ? "true" : "false");
     });
-    root.setAttribute("data-color", value);
     validity(root);
     const native = root.querySelector(".color-picker__native");
     const hidden = root.querySelector("[data-color-picker-value]");
@@ -257,9 +284,49 @@
         }),
       );
     }
+    follow(root);
   }
 
-  /** Text that is no colour holds the form back, and so does no colour in a field that must have one. */
+  /** The contrast ratio, and whether it is under `data-min-contrast`. */
+  function measure(root, f = formats(state.get(root))) {
+    const st = state.get(root);
+    const surface = ground(root);
+    const min = Number(root.getAttribute("data-min-contrast")) || 0;
+    const c = surface && contrast(surface, f.R, f.G, f.B, f.a);
+    const low = !!c && !st.empty && c < min;
+    // Rounded down when refused: 4.498 must not read as the 4.5 it misses.
+    const shown = c ? (low ? Math.floor(c * 100) / 100 : c).toFixed(2) : "";
+    st.low = low ? shown : "";
+    const ratio = root.querySelector("[data-color-picker-contrast]");
+    if (!ratio) return;
+    ratio.textContent = c ? `${shown}:1` : "";
+    if (c) ratio.setAttribute("data-pass", low ? "fail" : c >= 4.5 ? "aa" : c >= 3 || min ? "large" : "fail");
+    else ratio.removeAttribute("data-pass");
+    if (root.hasAttribute("data-contrast-with")) {
+      const words = root.getAttribute("data-label-contrast-with") || "Contrast against {colour}";
+      ratio.title = surface ? fill(words, { colour: surface.text }) : "";
+    }
+  }
+
+  /** `source` (every field, without one) changed: the pickers measured against it measure again. */
+  function follow(source) {
+    document.querySelectorAll("[data-contrast-with]").forEach((root) => {
+      if (root === source || !state.has(root)) return;
+      const other = followed(root);
+      if (!other || (source && other !== source)) return;
+      const was = state.get(root).low;
+      measure(root);
+      if (state.get(root).low === was) return;
+      validity(root);
+      // Reported already: the message follows. Not a `change`, this field was not edited.
+      const native = root.querySelector(".color-picker__native");
+      if (native?.dataset.touched !== undefined) {
+        native.dispatchEvent(new CustomEvent("validate:check", { bubbles: true }));
+      }
+    });
+  }
+
+  /** Text that is no colour holds the form back, and so does no colour in a field that must have one, or one too close to `data-contrast-with`. */
   function validity(root) {
     const st = state.get(root);
     const native = root.querySelector(".color-picker__native");
@@ -267,6 +334,11 @@
       ? errorOf(root)?.textContent.trim() || "This is not a colour."
       : st.empty && root.hasAttribute("data-color-picker-required")
       ? native?.getAttribute("data-msg-required") || root.getAttribute("data-label-required") || "Pick a colour."
+      : st.low
+      ? fill(root.getAttribute("data-label-low-contrast") || "Contrast is {ratio}:1. It needs at least {min}:1.", {
+        ratio: st.low,
+        min: root.getAttribute("data-min-contrast"),
+      })
       : "";
     native?.setCustomValidity(words);
   }
@@ -409,6 +481,7 @@
       text: valid && text,
       empty: clearable && !text,
       bad: "", // typed text that is no colour
+      low: "", // the contrast ratio, when it is under `data-min-contrast`
     };
     state.set(root, st);
     rendered.set(root, { ...st });
@@ -623,6 +696,14 @@
   });
 
   globalThis.uiInit("[data-color-picker]", setup);
+
+  // A plain field a picker is measured against, edited or swapped in.
+  for (const type of ["input", "change"]) {
+    document.addEventListener(type, (event) => {
+      if (!emitting && !rootOf(event.target)) follow(event.target);
+    });
+  }
+  document.addEventListener("rapid:swapped", () => follow());
   // The contrast ratio follows the theme.
   new MutationObserver(() => {
     document.querySelectorAll("[data-color-picker]").forEach((root) => {

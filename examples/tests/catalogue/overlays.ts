@@ -556,7 +556,13 @@ export async function uiReviewFeedback(group: string): Promise<void> {
   await block("alert × contrast and persistent dismissal", async () => {
     const p = await open("alert");
     const r = await p.evaluate(() => {
-      const parse = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      // Painted, not read: a mixed ground computes to oklab().
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const parse = (c: string) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
       const lum = ([r, g, b]: number[]) => {
         const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
         return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);

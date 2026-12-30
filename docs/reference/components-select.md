@@ -58,6 +58,7 @@ bar), which it passes on to the `ComboboxList` it renders.
 | --- | --- | --- | --- | --- |
 | `value` | `string` | yes |  | What the form posts when this option is picked. |
 | `label` | `string` | yes |  | The text shown in the list and, once picked, in the closed field. |
+| `group` | `string` |  |  | A heading the option sits under, as in `ComboboxOption.group`: an `<optgroup>` of the native select, a line above the options in the list. The options keep the array's order and a new heading starts whenever the group changes, so keep a group's options together. An option without a group goes before the first group: after one it would read as part of it. |
 | `disabled` | `boolean` |  |  | Shown in the list but cannot be picked. |
 | `lead` | `Html` |  |  | Rendered before the label in the list, and beside the value in the closed field — a flag, an avatar, a colour swatch, a brand mark. The library ships no flag artwork; pass your own (see `CountryCode.flag`). |
 | `tone` | `Tone` |  |  | A dot in this tone before the label, in the list and beside the closed value (see `ComboboxOption.tone`). |
@@ -80,7 +81,7 @@ bar), which it passes on to the `ComboboxList` it renders.
 | `invalid` | `boolean` |  |  | Paint the error state (a server-side `RapidFormError` for this field): the danger frame and `aria-invalid`. |
 | `size` | `InputSize` |  | `"md"` | Control height and type size, matching `Input({ size })`. |
 | `fit` | `boolean` |  |  | Drop the 12rem minimum width (`--select-min-width`) so the Select takes whatever its container gives it: two Selects side by side in a narrow grid cell share the cell instead of overflowing it. Setting `--select-min-width` on any ancestor does the same for every Select inside. |
-| `searchable` | `boolean \| number` |  | `true` | A search box at the top of the open list that filters the options as you type (and typing on the closed field starts a search). It is unnamed and belongs to no form, so it never submits and never stops Enter in a sibling field from submitting. A number is a threshold: the box is rendered only when the list holds at least that many options (`searchable: 12`), so a two-option select stays plain while a long one can be searched, from one call site or one wrapper. |
+| `searchable` | `boolean \| number` |  | `true` | A search box at the top of the open list that filters the options as you type (and typing on the closed field starts a search). It is unnamed and belongs to no form, so it never submits and never stops Enter in a sibling field from submitting. A number is a threshold: the box is rendered only when the list holds at least that many options (`searchable: 12`; group headings are not counted), so a two-option select stays plain while a long one can be searched, from one call site or one wrapper. |
 | `clearable` | `boolean` |  | `false` | A × in the field while it holds a value: it empties the field (back to the `placeholder`, which a clearable Select should have) and fires `change` on the native control. Not shown while `required` is unmet or the field is disabled. |
 | `labels` | `Partial<SelectLabels>` |  |  | Built-in text; see `SelectLabels`. |
 | `extraClass` | `string` |  |  | Extra classes on the native `<select>`. |

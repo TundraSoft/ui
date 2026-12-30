@@ -23,7 +23,8 @@ expand, and walks the tree from the keyboard (Arrow keys, Home/End,
 Enter/Space, type-ahead). Ids derive from `id` and the index path —
 stable across renders and swaps. Two events bubble from an item:
 `tree:select` (`detail: { id, href }`) and `tree:toggle` (`detail: { id,
-expanded }`).
+expanded }`). `search` puts a box above it that filters the items as you
+type.
 
 ### `TreeBranch`
 
@@ -69,6 +70,21 @@ The words a `Tree` prints of its own.
 | --- | --- | --- | --- | --- |
 | `loading` | `string` | yes | `"Loading…"` | In a lazy branch while its children load. |
 | `failed` | `string` | yes | `"Could not load this folder. Close it and open it again to retry."` | In a lazy branch whose children could not be loaded. |
+| `search` | `string` | yes | `"Search the tree"` | `search`: accessible name of the box. |
+| `searchPlaceholder` | `string` | yes | `"Search…"` | `search`: placeholder of the box. |
+| `searchClear` | `string` | yes | `"Clear search"` | `search`: accessible name of the × that empties the box. |
+| `empty` | `string` | yes | `"No matches."` | `search`: shown, and announced, when nothing matches. |
+| `resultsOne` | `string` | yes | `"1 result"` | `search`: announced when one item matches. |
+| `resultsOther` | `string` | yes | `"{n} results"` | `search`: the same for any other count; `{n}` is the number. |
+
+### `TreeSearch`
+
+The words of one tree's search box, when they differ from its `labels`.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `placeholder` | `string` |  | `labels.searchPlaceholder` | Placeholder of the box. |
+| `ariaLabel` | `string` |  | `labels.search` | Accessible name of the box. |
 
 ### `TreeProps`
 
@@ -78,6 +94,7 @@ The words a `Tree` prints of its own.
 | `ariaLabel` | `string` | yes |  | Accessible name of the tree. |
 | `items` | `TreeNode[]` | yes |  | The top level; a node's `children` nest. |
 | `size` | `TreeSize` |  | `"sm"` | Row height. |
+| `search` | `boolean \| TreeSearch` |  | `false` | A search box above the tree (script only). It keeps the items whose own text holds what was typed, in any case, and the items above them; branches with a match open for the search and go back to how they were once the box is empty. An item that matches keeps what is under it. A lazy branch (`action`) that was never opened is not searched, so give a large tree a server search instead. An object words the box. The tree then sits in a `<div id="<id>-box">`: that is what a swap replaces. |
 | `labels` | `Partial<TreeLabels>` |  |  | Built-in text, any subset replaced (see [`TreeLabels`](#treelabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root `<ul>`; a `class` merges. |
 
@@ -198,13 +215,13 @@ Tree({
 
 Classes defined by `components/tree/tree.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.tree`, `.tree--lg`, `.tree--md`, `.tree__badge`, `.tree__group`, `.tree__group--lazy`, `.tree__icon`, `.tree__item`, `.tree__item--disabled`, `.tree__item--parent`, `.tree__label`, `.tree__link`, `.tree__row`, `.tree__spacer`, `.tree__status`, `.tree__text`, `.tree__toggle`
+`.js`, `.tree`, `.tree--lg`, `.tree--md`, `.tree-search`, `.tree-search__box`, `.tree-search__empty`, `.tree__badge`, `.tree__group`, `.tree__group--lazy`, `.tree__icon`, `.tree__item`, `.tree__item--disabled`, `.tree__item--parent`, `.tree__label`, `.tree__link`, `.tree__row`, `.tree__spacer`, `.tree__status`, `.tree__text`, `.tree__toggle`
 
 ## Behaviour
 
 `components/tree/tree.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-label-failed`, `data-tree`, `data-tree-action`, `data-tree-expanded`, `data-tree-loading`, `data-tree-ready`, `data-tree-toggle`.
+Attributes it reads or writes: `data-label-failed`, `data-label-results-one`, `data-tree`, `data-tree-action`, `data-tree-expanded`, `data-tree-loading`, `data-tree-ready`, `data-tree-search`, `data-tree-search-empty`, `data-tree-search-input`, `data-tree-toggle`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

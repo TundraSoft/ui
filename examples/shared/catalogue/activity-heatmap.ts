@@ -1,5 +1,9 @@
 /** Catalogue cases for components/activity-heatmap — see examples/shared/catalogue.ts. */
-import { type ActivityDay, ActivityHeatmap } from "../../../components/activity-heatmap/activity-heatmap.ts";
+import {
+  type ActivityDay,
+  ActivityHeatmap,
+  type ActivityHour,
+} from "../../../components/activity-heatmap/activity-heatmap.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
@@ -21,6 +25,23 @@ export const activityDays = (end: string, count: number, seed = 7, scale = 14): 
     const value = r < 0.28 * (2 - busy) ? 0 : Math.round(rand() * scale * busy + (r > 0.93 ? scale : 0));
     return { date: date.toISOString().slice(0, 10), count: value };
   });
+};
+
+/**
+ * A week of made-up clicks by the hour, the same every build: office hours busy with a dip at lunch, evenings lighter,
+ * nights nearly quiet. `sunday` is the number Sunday goes by: 7, or 0 as `Date#getDay()` has it.
+ */
+export const activityHours = (sunday: 0 | 7 = 7, seed = 5, scale = 60): ActivityHour[] => {
+  let state = seed;
+  const rand = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  const busy = (hour: number) => hour < 6 ? 0.02 : hour < 9 ? 0.3 : hour === 13 ? 0.6 : hour < 18 ? 1 : 0.35;
+  return [1, 2, 3, 4, 5, 6, sunday].flatMap((weekday, day) =>
+    Array.from({ length: 24 }, (_, hour) => ({
+      weekday,
+      hour,
+      count: Math.round(scale * busy(hour) * (day > 4 ? 0.3 : 1) * (0.5 + rand() / 2)),
+    }))
+  );
 };
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
@@ -76,6 +97,32 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           end: "2026-12-18",
           weeks: 12,
           entrance: false,
+        }),
+      ),
+      caseOf(
+        "hours — a week of 24-hour rows as wide as its room; one Tab stop on the busiest hour, ←/→ an hour, ↑/↓ a day (#cat-heatmap-hours)",
+        ActivityHeatmap({
+          id: "cat-heatmap-hours",
+          title: "Clicks by hour",
+          hours: activityHours(),
+          idle: "Hover or focus an hour for its count",
+          labels: {
+            hour: "{count} clicks on {weekday} at {time}",
+            hourOne: "{count} click on {weekday} at {time}",
+            hourNone: "No clicks on {weekday} at {time}",
+            summary: "{count} clicks",
+          },
+        }),
+      ),
+      caseOf(
+        "hours, weekStart sunday · Sunday sent as 0 · levels [1, 10, 25, 40] · the hours named am and pm (#cat-heatmap-hours-12)",
+        ActivityHeatmap({
+          id: "cat-heatmap-hours-12",
+          title: "Sign-ins by hour",
+          hours: activityHours(0, 23, 50),
+          weekStart: "sunday",
+          levels: [1, 10, 25, 40],
+          labels: { hours: Array.from({ length: 24 }, (_, h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`) },
         }),
       ),
     ],

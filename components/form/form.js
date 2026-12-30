@@ -12,9 +12,11 @@
  * then on every keystroke while it shows an error; on submit every field
  * is checked, the submit is stopped before the rAPId runtime sees it
  * (capture phase — the runtime's own listener is registered first), and
- * the first invalid field gets focus. Messages: data-msg-<rule> on the
- * control (Input({ messages })), else data-msg, else the browser's
- * localized text. A server-rendered error is left alone until the user
+ * the first invalid field gets focus (every closed `<details>` around it,
+ * a Collapsible's or an Accordion's row included, opens first, and so for
+ * a link of the error summary: shared/js/details.js). Messages:
+ * data-msg-<rule> on the control (Input({ messages })), else data-msg, else
+ * the browser's localized text. A server-rendered error is left alone until the user
  * edits that field. A press outside the field blurs it first: a message
  * that came or went at once would move the button being pressed from under
  * the pointer and lose the click, so while a pointer is down the check
@@ -100,7 +102,7 @@
 
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
-  const { uiFind, uiMotion, uiPicker, uiInit, uiNet, uiRequests, uiLive, uiFocus, uiUnsaved } = globalThis;
+  const { uiFind, uiMotion, uiPicker, uiInit, uiNet, uiRequests, uiLive, uiFocus, uiUnsaved, uiDetails } = globalThis;
   const formOf = (el) => el.closest?.("form[data-validate]");
   /** The element a control names as its stand-in, shown or not. */
   const standIn = (control) => uiFind(control.getAttribute?.("data-validate-proxy"));
@@ -112,7 +114,10 @@
   /** The first control of the form the browser would refuse. */
   const firstInvalid = (control) =>
     Array.from(control.form?.elements ?? []).find((el) => el.willValidate && !el.validity.valid);
-  const shown = (el) => el.type === "checkbox" || el.type === "radio" || el.offsetParent !== null;
+  // A field in a closed <details> counts as shown: some engines give it no
+  // box, and it would go out unchecked.
+  const shown = (el) =>
+    el.type === "checkbox" || el.type === "radio" || el.offsetParent !== null || uiDetails.waits(el);
   const visible = (control) => shown(proxyOf(control) ?? control);
   /**
    * An open combobox list or calendar: a press on an option (or a day)
@@ -123,6 +128,13 @@
     !to &&
     !!(el.closest?.(".combobox.is-open") || el.closest?.("[data-validate-group]")?.querySelector(".combobox.is-open") ||
       el.closest?.("[data-datepicker]")?.querySelector(".datepicker__panel:not([hidden])"));
+
+  /** Take the person to a field, out of any closed `<details>` around it. */
+  function goTo(el) {
+    uiDetails.reveal(el);
+    el.scrollIntoView({ block: "center" });
+    el.focus();
+  }
 
   /** Apply the rules the browser cannot express, then read the outcome. */
   function message(control) {
@@ -156,10 +168,10 @@
    */
   // A radio set is one answer: its radios share one slot, keyed by the name
   // (each checks itself on submit; the pick that answers clears them all).
-  // A group of checkboxes that asks for a number of them is one answer too,
+  // A group of checkboxes that counts them (min, max) is one answer too,
   // the group's: the box that speaks for it (choice.js) reports as the group.
   const groupOf = (control) =>
-    control.hasAttribute("data-choice-reports") ? control.closest("[data-choice-min]") : null;
+    control.hasAttribute("data-choice-reports") ? control.closest("[data-choice-min], [data-choice-max]") : null;
   const keyOf = (control) =>
     (control.type === "radio" && control.name) || groupOf(control)?.id || (standIn(control) ?? control).id ||
     control.id || control.name || "";
@@ -395,7 +407,9 @@
   // edited, so a guarded form stays clean.
   document.addEventListener("validate:check", (event) => {
     const control = event.target;
-    if (!control?.matches?.(CONTROLS) || !formOf(control)) return;
+    if (!control?.matches?.(CONTROLS)) return;
+    // In a plain form only a stand-in's report, once made, is kept current.
+    if (!formOf(control) && !(proxyOf(control) && control.dataset.validated)) return;
     control.dataset.touched = "";
     const text = event.detail?.message;
     // Reset or put back meanwhile: the message is about a value that is gone.
@@ -420,8 +434,7 @@
     // that is also invalid is left to the browser (it focuses the first
     // report it was not stopped from making).
     if (firstInvalid(control) === control) {
-      proxy.scrollIntoView({ block: "center" });
-      proxy.focus();
+      goTo(proxy);
       uiMotion.shake(proxy);
     }
   }, true);
@@ -670,9 +683,9 @@
     }
     event.preventDefault();
     event.stopImmediatePropagation();
+    uiDetails.reveal(first); // before the stand-in is asked for: a closed row hides both
     const focusable = proxyOf(first) ?? first;
-    focusable.scrollIntoView({ block: "center" });
-    focusable.focus();
+    goTo(focusable);
     // The refused field shakes once, so the "no" is felt where the eye is.
     uiMotion.shake(focusable);
   }, true);
@@ -823,12 +836,12 @@
     const banner = link.closest("[data-form-errors]");
     const item = link.closest("[data-field]");
     const scope = banner.closest("form") ?? document;
-    const control = (item && controlNamed(scope, item.getAttribute("data-field"))) ??
-      uiFind(link.getAttribute("href"));
-    if (!control) return;
+    const find = () =>
+      (item && controlNamed(scope, item.getAttribute("data-field"))) ?? uiFind(link.getAttribute("href"));
+    if (!find()) return;
     event.preventDefault();
-    control.scrollIntoView({ block: "center" });
-    control.focus();
+    uiDetails.reveal(find());
+    goTo(find()); // asked again: in a closed row a picker has no part that takes focus
   });
 
   uiInit("form[data-validate]", (form) => form.setAttribute("novalidate", ""));

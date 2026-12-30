@@ -51,8 +51,30 @@ the next control on the page; `data-dismiss-return="<selector>"` on the alert (o
 A dismissible alert with `storageKey` stays dismissed in that browser: shared/js/dismiss.js records it in localStorage
 and in a `ui-alert-<key>=1` cookie, and removes the alert when it arrives again. Read the cookie on the server with
 `alertDismissed(cookieHeader, key)` and leave the alert out, so the page never jumps. `Banner({ storageKey })` works the
-same way (`bannerDismissed`). An alert's `tone` is the kit's set (`accent` for news that is not a status, with no icon
-of its own). Its role follows the tone: `alert` (interrupts) for warning and danger, `status` for the rest.
+same way (`bannerDismissed`).
+
+That is one browser. For an alert closed for good on every device, pass `dismissAction` (and an `id`, `csrfToken`): the
+× becomes the button of a small POST form. Without the script the page posts and the route redirects back. With rAPId
+the alert leaves at once and comes back if the request fails. Answer the swap with an empty HTML reply (status 200, not
+204: the runtime takes a reply that is not HTML for an error), and leave the alert out of later pages. With `storageKey`
+too, this browser remembers it as well, unless the request fails. The alert holds a form of its own, so it goes before
+or after a form, never inside one.
+
+```ts
+Alert({
+  id: "exports",
+  tone: "accent",
+  body: "Exports moved to Reports.",
+  dismissAction: "/notices/exports/dismiss",
+  csrfToken,
+});
+```
+
+A plain link in the title or the body takes the message's own colour, underlined, so it reads on every tone:
+`` body: html`Add the record. <a href="/docs/dns">Open the guide</a>` ``.
+
+An alert's `tone` is the kit's set (`accent` for news that is not a status, with no icon of its own). Its role follows
+the tone: `alert` (interrupts) for warning and danger, `status` for the rest.
 
 **Notices from a rAPId route need no toast markup.** A reply that carries a notice (the runtime's `rapid:notice`, `kind`
 `success`, `info`, `warning` or `error`) shows as a toast in the page's region, in that kind's tone (`error` is
@@ -340,7 +362,9 @@ script the tabs filter in place. A mark-as-read form fires `inbox:read` (cancela
 rAPId's runtime the row turns read as soon as the request leaves: in the Unread view it folds away and focus moves to
 the next row (or to the empty state), and if the request fails it comes back. The route answers with the row, read
 (`data-target` is the row, `data-swap="outer"`). The mark-all route answers with every row, read; the reply replaces the
-list. Without `action` / `markAllAction` the buttons need the script, and `inbox:read` is the whole contract.
+list. `markAll: false` leaves "Mark all as read" out, and `markRead: false` on an entry leaves that row's button out,
+for notifications that are read by opening them. Without `action` / `markAllAction` the buttons need the script, and
+`inbox:read` is the whole contract.
 
 With `channel`, the rows sit in a `LiveFeed`. A push names a notification, rAPId fetches `itemAction` (one `InboxItem`
 the server renders, so nothing in the push reaches the page as markup), the row opens its place at the top and glows,

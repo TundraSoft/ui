@@ -107,7 +107,7 @@ export type InputExpand = {
   key: string;
 };
 
-export type InputProps = {
+export type InputProps = InputNeedsTarget & {
   /** The control's id: a label's `for`, and what its parts' ids derive from. */
   id?: string;
   /** The form field it submits as. */
@@ -213,6 +213,36 @@ export type InputProps = {
    * server catches it on submit.
    */
   validateAction?: string;
+  /**
+   * Ask the server while someone types: once they pause (`delay`), the
+   * page GETs this URL with the value added under the field's `name` (`q`
+   * without one) and rAPId swaps the fragment it answers with into
+   * `target`. For a hint, a preview or a result list beside the field:
+   * "that address is free", the matches so far. An emptied field asks too,
+   * so what was said about the old value can go.
+   *
+   * For the native text types (`text`, `search`, `email`, `url`, `tel`,
+   * `number`); a password never asks, and the types that render a picker
+   * ignore it. A composite field (`domains`, `countries`, `scheme`) sends
+   * the part that is typed. The value is in the address, so it reaches
+   * logs: not for anything secret. Nothing is asked for a value that did
+   * not change or while an input method composes, and a submit calls off a
+   * request that still waits; a form reset asks about the value it puts
+   * back. Without rAPId's runtime nothing happens.
+   *
+   * It does not make the field invalid. To refuse a value ("taken") when
+   * the field is left, use `validateAction`; the two can be on one field.
+   */
+  action?: string;
+  /**
+   * With `action`, which needs it: the selector of the element the answer
+   * goes into. Not one that holds the field itself, which would go with the
+   * swap. When its text matters to someone who cannot see it, make it a
+   * live region (`aria-live="polite"`).
+   */
+  target?: string;
+  /** With `action`: how long the typing must pause before it asks, in ms. @default 300 */
+  delay?: number;
   /** With `maxLength`: a live "12 / 280" counter under the control (turns warning near the limit). Needs an `id` or `name`. */
   counter?: boolean;
   /** Text or an icon inside the field's frame before the value (`$`), an `InputGroup` without the ceremony. */
@@ -338,6 +368,9 @@ export type InputProps = {
   attrs?: Attrs;
 };
 
+/** An `action` has somewhere to put its answer: `Input({ action })` without a `target` is a type error. */
+export type InputNeedsTarget = { action?: undefined } | { action: string; target: string };
+
 /** Messages the client-side validator shows instead of the browser's, per rule. */
 export type ValidationMessages = {
   /** Wrong shape for the type (email, url, number). */
@@ -437,8 +470,16 @@ export function joinIds(...lists: (string | undefined)[]): string | undefined {
 /** No capital first letter and no spell check: an address or a revealed password is not prose. */
 const VERBATIM: Attrs = { autocapitalize: "none", spellcheck: "false" };
 
+/** What input.js asks the server with while someone types. */
+const askAttrs = (p: Partial<InputProps>): Attrs =>
+  p.action && p.target && p.type !== "password"
+    ? { "data-input-action": p.action, "data-input-target": p.target, "data-input-delay": attr(p.delay) }
+    : {};
+
 /** The control's describedby: the prop, the caller's attribute, and the counter's id. */
-const describedByOf = (p: InputProps): string | undefined =>
+const describedByOf = (
+  p: Pick<InputProps, "id" | "name" | "describedBy" | "attrs" | "counter" | "maxLength">,
+): string | undefined =>
   joinIds(
     p.describedBy,
     p.attrs?.["aria-describedby"],
@@ -475,6 +516,7 @@ function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAtt
     inputmode: p.inputmode ?? p.attrs?.inputmode ?? extraAttrs.inputmode,
     "data-match": p.match,
     "data-validate-action": p.validateAction,
+    ...askAttrs(p),
     "data-counter": p.counter && p.maxLength ? "" : undefined,
     "aria-invalid": p.invalid ? "true" : undefined,
     "aria-describedby": describedByOf(p),
@@ -730,7 +772,7 @@ function NumberField(props: InputProps): Html {
     placeholder: props.placeholder,
     unit: typeof props.suffix === "string" ? props.suffix : undefined,
     autocomplete: props.autocomplete,
-    inputAttrs: props.attrs,
+    inputAttrs: mergeAttrs(props.attrs, askAttrs(props)),
   });
 }
 

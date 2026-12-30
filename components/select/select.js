@@ -106,15 +106,20 @@
   document.addEventListener("change", (event) => {
     if (event.target.matches?.(NATIVE)) mirror(event.target);
   });
-  /** The native control's options as the list should show them (the placeholder left out). */
+  /**
+   * The native control's options as the list should show them (the
+   * placeholder left out). An option outside any optgroup that follows one
+   * is under its heading in the list, which has no line to end a group with.
+   */
   function nativeRows(native, placeholder) {
     const rows = [];
+    let group;
     for (const el of native.children) {
-      const group = el.tagName === "OPTGROUP" ? el.label : undefined;
-      const opts = group === undefined ? [el] : [...el.children];
-      for (const o of opts) {
+      const grouped = el.tagName === "OPTGROUP";
+      if (grouped && el.label.trim()) group = el.label.trim();
+      for (const o of grouped ? el.children : [el]) {
         if (o.tagName !== "OPTION") continue;
-        if (placeholder && o.value === "" && o.disabled && !rows.length && group === undefined) continue;
+        if (placeholder && o.value === "" && o.disabled && !rows.length && !grouped) continue;
         rows.push({ value: o.value, label: o.label || o.textContent.trim(), disabled: o.disabled, group });
       }
     }

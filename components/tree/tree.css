@@ -13,9 +13,10 @@
   padding: 0;
 }
 
+/* A level's indent gives way in a narrow tree, so a deep name keeps room. */
 .tree__group {
-  margin-inline-start: var(--space-4);
-  padding-inline-start: var(--space-2);
+  margin-inline-start: min(var(--space-4), 5%);
+  padding-inline-start: min(var(--space-2), 3%);
   border-inline-start: var(--border-width) solid var(--color-border-subtle);
   animation: ui-fade-in var(--duration-fast) var(--ease-out);
 }
@@ -145,7 +146,7 @@
 }
 
 .tree__text {
-  min-width: 6ch;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -155,10 +156,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  /* The badge gives way before the name does (a long "7 here · 40 in all"
-     crushed the folder's name to one letter). */
-  flex: 0 1 auto;
-  min-width: 0;
+  /* A short one (a count, up to five digits' width) is never cut: the name
+     beside it ends in an ellipsis first. A long one ("7 here · 40 in all")
+     leaves the name its icon and about six letters. */
+  flex: 0 0 auto;
+  max-width: max(100% - 4.5rem, 5ch + var(--space-2));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -169,19 +171,61 @@
   color: var(--color-text-subtle);
 }
 
+/* Text alone ends in an ellipsis, which a flex box cannot draw. In a rule of
+   its own: without :has() a long badge is just cut off. */
+.tree__badge:not(:has(*)) {
+  display: block;
+}
+
 /* The selected row's tint is darker than the page: subtle text drops under
    4.5:1 there, so the badge takes the muted step. */
 .tree__item:where([aria-selected="true"]) > .tree__row .tree__badge {
   color: var(--color-text-muted);
 }
 
-/* Without the script every branch stays open and the chevrons are inert. */
-html:not(.js) .tree__toggle {
-  display: none;
+/* The search box above a tree (`search`): the kit's search Input, as wide as
+   the tree. */
+.tree-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-html:not(.js) .tree__item--parent > .tree__row {
-  padding-inline-start: var(--space-2);
+/* Until the script runs the box keeps its room, so the tree does not move
+   when it shows; with scripting off `.js-only` takes it away. */
+.tree-search__box {
+  visibility: hidden;
+}
+
+.js .tree-search__box {
+  visibility: visible;
+}
+
+.tree-search__empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Without scripting every branch stays open and the chevrons are inert. */
+@media (scripting: none) {
+  .tree__toggle {
+    display: none;
+  }
+
+  .tree__item--parent > .tree__row {
+    padding-inline-start: var(--space-2);
+  }
+}
+
+/* A branch rendered closed is closed from the first paint: the script, which
+   hides it, comes later and would move what is under it. */
+@media (scripting: enabled) {
+  .tree__item[aria-expanded="false"] > .tree__group {
+    display: none;
+  }
 }
 
 /* A lazy branch's loading / failed line. Without the script it cannot

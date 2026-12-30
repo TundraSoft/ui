@@ -52,6 +52,41 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
+        "contrastWith + minContrast — a card's two colours: each is measured against the other, and the text is refused under 4.5:1 (#cat-cp-text, #cat-cp-ground)",
+        html`<form>${
+          caseRow(
+            FormField({
+              id: "cat-cp-text",
+              label: "Card text",
+              control: (a) =>
+                ColorPicker({
+                  ...a,
+                  name: "card_text",
+                  value: "#1f2937",
+                  contrastWith: "#cat-cp-ground",
+                  minContrast: 4.5,
+                }),
+            }),
+            FormField({
+              id: "cat-cp-ground",
+              label: "Card ground",
+              control: (a) =>
+                ColorPicker({ ...a, name: "card_ground", value: "#fef3c7", contrastWith: "#cat-cp-text", presets }),
+            }),
+          )
+        }</form>`,
+      ),
+      caseOf(
+        "contrastWith a colour — what is printed on white is measured on white, day and night (#cat-cp-print)",
+        ColorPicker({
+          id: "cat-cp-print",
+          name: "print",
+          value: "#b45309",
+          contrastWith: "#ffffff",
+          ariaLabel: "Print colour",
+        }),
+      ),
+      caseOf(
         "disabled",
         html`
           ${ColorPicker({ id: "cat-cp-disabled", name: "frozen", value: "#ef4444", disabled: true })}

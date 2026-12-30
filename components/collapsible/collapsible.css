@@ -71,6 +71,7 @@
 .collapsible__panel {
   display: grid;
   grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr); /* a wide table scrolls in it, instead of widening the row */
   transition: grid-template-rows var(--duration-base) var(--ease-out);
 }
 

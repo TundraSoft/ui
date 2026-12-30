@@ -53,6 +53,7 @@ import { emailFrom, telFrom, urlFrom } from "../../shared/compose.ts";
 import { Icon } from "../../shared/icons.ts";
 import { APEXCHARTS } from "../../components/chart/chart.ts";
 import { layoutIndex, type LayoutName, layoutNames, layoutSamples } from "../shared/layout-samples.ts";
+import { addressReply } from "../shared/catalogue/form.ts";
 import { catalogue, catalogueCss, type CatalogueGroup, catalogueGroups, catalogueHtml } from "../shared/catalogue.ts";
 import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts";
 import { inboxChannels, inboxPushedItem, inboxReadItem, inboxReadRows } from "../shared/catalogue/inbox.ts";
@@ -281,6 +282,7 @@ const appRoutes = (period: PeriodState, csrfToken?: string): DemoRoutes => {
     autosave: "/fragments/autosave",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
     checkHandle: "/fragments/check-handle",
+    address: "/fragments/address?kind=page",
     invite: "/forms/invite",
     unlock: "/fragments/unlock",
     lock: "/fragments/lock",
@@ -298,6 +300,7 @@ const appRoutes = (period: PeriodState, csrfToken?: string): DemoRoutes => {
     fail: "/errors/boom",
     deleteFile: (id) => `/fragments/files/delete?id=${encodeURIComponent(id)}`,
     dismissNote: (id) => `/fragments/notes/dismiss?id=${encodeURIComponent(id)}`,
+    dismissAlert: "/fragments/alerts/dismiss",
     kanbanMove: KANBAN_MOVE,
     inboxItem: (inbox) => `/fragments/inbox/item?inbox=${encodeURIComponent(inbox)}&id={id}`,
     inboxRead: (inbox) => `/fragments/inbox/read?inbox=${encodeURIComponent(inbox)}&id={id}`,
@@ -1220,10 +1223,17 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
         ? { content: { inbox: inboxQuery(ctx).inbox } }
         : { content: { inbox: inboxQuery(ctx).inbox }, redirect: "/components/feedback" },
   );
-  // An undoable delete (Toast undoAttrs) and a dismissed row (SwipeRow
-  // action): the swap's reply is nothing, so the row's outer swap removes
-  // it; without the runtime the post comes back to the page.
-  for (const [path, back] of [["/fragments/files/delete", "feedback"], ["/fragments/notes/dismiss", "navigation"]]) {
+  // An undoable delete (Toast undoAttrs), a dismissed row (SwipeRow
+  // action) and a dismissed alert (Alert dismissAction): the swap's reply
+  // is nothing, so the row's outer swap removes it; without the runtime
+  // the post comes back to the page.
+  for (
+    const [path, back] of [
+      ["/fragments/files/delete", "feedback"],
+      ["/fragments/alerts/dismiss", "feedback"],
+      ["/fragments/notes/dismiss", "navigation"],
+    ]
+  ) {
     app.post(
       path,
       { template: { render: Static("Removed", html``), prefer: "html" as const } },
@@ -1277,6 +1287,14 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     return {
       content: { message: ["admin", "root", "ada"].includes(handle) ? `"${handle}" is taken — try another.` : "" },
     };
+  });
+  // Input.action: asked while someone types, answers a line of text for the
+  // target. The kind the field's action carries has to arrive too.
+  app.get("/fragments/address", { template: AddressFragment }, (ctx) => {
+    const query = new URL(ctx.url).searchParams;
+    const slug = query.get("slug") ?? "";
+    const taken = query.get("kind") !== "page" || ["admin", "help"].includes(slug.toLowerCase());
+    return { content: { slug, state: !slug ? "empty" : taken ? "taken" : "free" } };
   });
   // The invite form: composite fields post their parts; the server joins them.
   app.post("/forms/invite", { template: { render: InviteFragment, prefer: "html" as const } }, async (ctx) => {
@@ -1486,6 +1504,10 @@ const GridRowFragment = template<{ key: string; bump: number; log: boolean }>(
 );
 
 const CheckHandleFragment = template<{ message: string }>((d) => html`${d.message}`, "CheckHandleFragment");
+const AddressFragment = template<{ slug: string; state: "empty" | "free" | "taken" }>(
+  (d) => addressReply(d.slug, d.state),
+  "AddressFragment",
+);
 const InviteFragment = template<{ email: string; phone: string; website: string }>(
   (d, view) => inviteForm(appRoutes({ start: "2026-09-14", end: "2026-09-22" }, view.csrfToken), d),
   "InviteFragment",

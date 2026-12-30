@@ -17,7 +17,7 @@ ColorPicker(props: ColorPickerProps): Html
 A colour picker: a field with the colour's swatch and value that opens a panel with a
 saturation/brightness square, a hue slider, an alpha slider when asked
 for, a text field in the chosen `format`, the contrast ratio of the
-colour against the page surface, and preset swatches. The form control
+colour against the page surface (or `contrastWith`), and preset swatches. The form control
 is a native `<input type="color">` with `name` — what a no-JS page
 shows and posts — kept in step by color-picker.js (`change` fires on
 it; `color-picker:change` with `{ hex, rgb, hsl, alpha, value }` fires on
@@ -49,6 +49,8 @@ The words a `ColorPicker` prints of its own (all of them for screen readers and 
 | `alpha` | `string` | yes | `"Alpha"` | Label of the alpha slider. |
 | `value` | `string` | yes | `"Colour value"` | Accessible name of the text field. |
 | `contrast` | `string` | yes | `"Contrast against the page surface"` | Tooltip of the contrast ratio. |
+| `contrastWith` | `string` | yes | `"Contrast against {colour}"` | The same with `contrastWith`; `{colour}` is the other colour as it is written. |
+| `lowContrast` | `string` | yes | `"Contrast is {ratio}:1. It needs at least {min}:1."` | Reported while the colour is under `minContrast`; `{ratio}` is its contrast, `{min}` what it needs. |
 | `presets` | `string` | yes | `"Presets"` | Accessible name of the group of preset swatches. |
 | `placeholder` | `string` | yes | `"Pick a colour"` | Shown in the field while no colour is picked (`clearable`). |
 | `clear` | `string` | yes | `"Clear colour"` | Accessible name of the × that empties the field (`clearable`). |
@@ -85,6 +87,8 @@ A `ColorPicker`'s own wording for what it reports, over the defaults in its `lab
 | `required` | `boolean` |  |  | A colour must be given. Only a `clearable` field can be without one: the validator (and a plain form's own check) then reports on the trigger; any other colour field always holds a colour. |
 | `requiredMessage` | `string` |  | `labels.required` | This field's wording while it is `required` and holds no colour. |
 | `messages` | `ColorPickerMessages` |  |  | This field's own wording for its other rule; see [`ColorPickerMessages`](#colorpickermessages). |
+| `contrastWith` | `string` |  |  | What the contrast ratio is measured against, instead of the page's surface (which follows the theme): a hex colour (`"#ffffff"` for what is printed on white), or a selector of the field that holds the other colour (`"#card-text"`), a ColorPicker's `id` or a plain input's. The ratio follows that field as it changes, and shows nothing while the field holds no colour. An id that reads as a hex colour (`#add`) is taken as one: write `[id="add"]`. A translucent colour is laid over the other one first, and a translucent other colour over white. |
+| `minContrast` | `number` |  |  | The lowest contrast ratio accepted (4.5 for body text, 3 for large text). A colour under it is refused like any other wrong value: a custom validity, reported by the validator or by a plain form, worded by `labels.lowContrast`. Use it with `contrastWith`; without it the page's surface decides, which changes with the theme. This is feedback in the browser: the server must check the colour too. |
 | `size` | `InputSize` |  | `"md"` | The trigger's height and type, as `Input({ size })`. |
 | `attrs` | `Attrs` |  |  | Extra attributes on the root; a `class` merges. |
 
@@ -324,10 +328,11 @@ Classes defined by `components/color-picker/color-picker.css` and, for the looks
 
 `components/color-picker/color-picker.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-clear`, `data-color-picker-clearable`, `data-color-picker-contrast`, `data-color-picker-error`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-required`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-format`, `data-label-area-value`, `data-label-placeholder`, `data-label-required`, `data-msg-required`, `data-pass`, `data-theme`, `data-theme-default`.
+Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-clear`, `data-color-picker-clearable`, `data-color-picker-contrast`, `data-color-picker-error`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-required`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-contrast-with`, `data-format`, `data-label-area-value`, `data-label-contrast-with`, `data-label-low-contrast`, `data-label-placeholder`, `data-label-required`, `data-min-contrast`, `data-msg-required`, `data-pass`, `data-theme`, `data-theme-default`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 
 | Event | Can be cancelled | `detail` | When |
 | --- | --- | --- | --- |
 | `color-picker:change` |  | `hex`, `rgb`, `hsl`, `alpha`, `value` | on the root for every colour, while a slider is dragged too; once cleared `alpha` is null and the rest are "" |
+| `validate:check` |  |  | on the native input, once reported, when a change of the field in `data-contrast-with` changed its answer; form.js looks again |

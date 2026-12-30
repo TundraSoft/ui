@@ -56,7 +56,7 @@
 
 /* Inline: sits inside a table or list region that came back empty. */
 .empty--inline {
-  flex-direction: row;
+  flex-flow: row wrap;
   gap: var(--space-3);
   padding: var(--space-4);
   border-style: dashed;
@@ -79,7 +79,8 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  flex: 1 1 auto;
+  /* Room for a line of words beside the 30px icon, never less: the actions go under them first. */
+  flex: 1 1 min(12rem, 100% - 30px - var(--space-3));
   min-width: 0;
 }
 

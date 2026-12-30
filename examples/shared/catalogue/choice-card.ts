@@ -178,7 +178,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
-        "min / minMessage — at least two cards; one message under them, and every card that can be picked framed (#cat-cc-min)",
+        "min / minMessage and max — two cards at least, three at most; one message under them, and every card that can be picked framed (#cat-cc-min)",
         Form({
           id: "cat-cc-min",
           action: "?channels",
@@ -193,10 +193,12 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               columns: "3",
               min: 2,
               minMessage: "Pick {n} channels or more, so an alert always gets through.",
+              max: 3,
               items: [
                 { value: "email", label: "Email", description: "Within a minute." },
                 { value: "sms", label: "Text message", description: "Charged per message." },
                 { value: "call", label: "Phone call", description: "For urgent alerts." },
+                { value: "chat", label: "Chat", description: "In a channel you name." },
               ],
             })}${FormActions({ content: Button({ label: "Continue", type: "submit" }) })}
           `,
