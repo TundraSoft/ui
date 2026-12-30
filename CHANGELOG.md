@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.0](https://github.com/TundraSoft/ui/compare/v0.43.0...v0.44.0) (2026-12-30)
+
+
+### Features
+
+* folding comparison groups, a heatmap of hours, folder search, and downstream fixes ([#191](https://github.com/TundraSoft/ui/issues/191)) ([be4eead](https://github.com/TundraSoft/ui/commit/be4eead0f2097a0bc494766ddf26bfa3fd439833))
+
 ## [0.43.0](https://github.com/TundraSoft/ui/compare/v0.42.0...v0.43.0) (2026-12-29)
 
 
