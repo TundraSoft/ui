@@ -144,6 +144,39 @@ async function groupedFilter(): Promise<void> {
   await p.close();
 }
 
+/** A group's count follows the filter, in the table's own words. */
+async function groupCounts(): Promise<void> {
+  const own = { groupCountOne: "1 person", groupCountOther: "{n} people" };
+  for (const [labels, one, two] of [[undefined, "1 row", "2 rows"], [own, "1 person", "2 people"]] as const) {
+    const grouped = table({
+      labels,
+      rowGroup: (r) => r.team,
+      groups: { count: true, collapsible: true, collapsed: (team) => team === "Support" },
+    });
+    const p = await bare(
+      html`<div data-filter-scope><input data-table-search aria-label="Search">${grouped}</div>`,
+    );
+    const counts = () =>
+      p.$$eval(
+        ".data-table__group-count",
+        (els) => els.filter((el) => el.getClientRects().length).map((el) => el.textContent!.trim()).join(),
+      );
+    const said = [await counts()];
+    for (const text of ["cleo", "e", ""]) {
+      await p.click("[data-table-search]", { count: 3 });
+      await p.keyboard.press("Backspace");
+      if (text) await p.keyboard.type(text);
+      said.push(await counts());
+    }
+    // "e" is in Ben, in Cleo and Dev, and in the plans Free and Team of the first two.
+    check(
+      said.join(" | ") === [`${two},${two}`, one, `${two},${two}`, `${two},${two}`].join(" | "),
+      `asks: a group's count under a filter (${said.join(" | ")})`,
+    );
+    await p.close();
+  }
+}
+
 async function totalsByWidth(): Promise<void> {
   const hide = (cls: string) => ({ headAttrs: { class: cls }, cellAttrs: { class: cls } });
   const columns: DataTableColumn<Row>[] = [
@@ -634,6 +667,7 @@ async function heatmap(): Promise<void> {
 export async function asksTables(group: string): Promise<void> {
   if (group === "data") {
     await groupedFilter();
+    await groupCounts();
     await totalsByWidth();
     await bars();
     await cardTitles();

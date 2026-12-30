@@ -187,9 +187,9 @@
   @mixin focus-ring var(--ring-offset);
 }
 
-/* Too few ticked (ChoiceGroup({ min })): one box carries the state, every
-   box that could be ticked shows it. */
-[data-choice-min]:has([data-choice-reports][aria-invalid="true"]) .choice__input[type="checkbox"]:not(:disabled, :focus-visible) {
+/* Too few or too many ticked (ChoiceGroup({ min, max })): one box carries
+   the state, every box that could be ticked shows it. */
+:is([data-choice-min], [data-choice-max]):has([data-choice-reports][aria-invalid="true"]) .choice__input[type="checkbox"]:not(:disabled, :focus-visible) {
   outline: var(--border-width) solid var(--color-danger);
   outline-offset: var(--border-width);
 }

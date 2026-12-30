@@ -315,7 +315,7 @@ markup).
 | `collapsible` | `boolean` |  |  | A button in each heading (`aria-expanded`, `aria-controls` naming the section) folds and unfolds the group's rows; data-table.js remembers what is folded per table id and re-applies it after a GET swap, and fires `data-table:group` (`detail: { group, collapsed }`). On a page without the script every group shows. |
 | `collapsed` | `(group: string, rows: readonly T[]) => boolean` |  |  | The groups the server renders folded (`collapsible`). |
 | `sticky` | `boolean` |  |  | The heading of the group being read sticks under the column header while its rows scroll past (in a capped box, `maxHeight`; on a phone with `responsive: "cards"` under the page's sticky header). |
-| `count` | `boolean` |  |  | The group's row count beside its label (`labels.groupCountOne` / `groupCountOther`). |
+| `count` | `boolean` |  |  | The group's row count beside its label (`labels.groupCountOne` / `groupCountOther`). While a filter on the page hides rows, it counts the ones left. |
 | `subtotal` | `((rows: readonly T[], group: string) => DataTableSubtotal) \| Readonly<Record<string, DataTableSubtotal>>` |  |  | A subtotal row closing each group, `labels.subtotal` in its first column: values by column key — worked out from the group's rows, or given per group key. A folded group keeps its subtotal in view; on a phone (`responsive: "cards"`) it sits under the heading, above the cards. |
 
 ### `DataTableLiveInsert`
@@ -1670,7 +1670,7 @@ return DataTable<Link>({
             <button type="button" class="data-table__group-toggle" aria-expanded="true" aria-controls="links-group-0" data-group-toggle>
               <svg width="14" height="14" …>…</svg>
               <span class="data-table__group-label">Marketing</span>
-              <span class="data-table__group-count">2 rows</span>
+              <span class="data-table__group-count" data-group-count data-label-count-one="1 row" data-label-count-other="{n} rows">2 rows</span>
             </button>
           </th>
         </tr>
@@ -1716,7 +1716,7 @@ return DataTable<Link>({
             <button type="button" class="data-table__group-toggle" aria-expanded="true" aria-controls="links-group-1" data-group-toggle>
               <svg width="14" height="14" …>…</svg>
               <span class="data-table__group-label">Product</span>
-              <span class="data-table__group-count">1 row</span>
+              <span class="data-table__group-count" data-group-count data-label-count-one="1 row" data-label-count-other="{n} rows">1 row</span>
             </button>
           </th>
         </tr>
@@ -1885,7 +1885,7 @@ Classes defined by `components/data-table/data-table.css` — structural, token-
 
 `components/data-table/data-table.js` ships in `ui.js` (delegated on `document`, set up again for markup a swap brings).
 
-Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-toggle`, `data-growing`, `data-inline-edit`, `data-inline-edit-open`, `data-label-all-selected`, `data-label-clear-selection`, `data-label-count-one`, `data-label-count-other`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-label-select-all`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-grow`, `data-row-growing`, `data-row-key`, `data-row-link`, `data-select-all`, `data-select-row`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-error`, `data-table-error-template`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-retry`, `data-table-sort-by`, `data-table-sort-link`, `data-table-view-width`, `data-total`.
+Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-count`, `data-group-toggle`, `data-growing`, `data-inline-edit`, `data-inline-edit-open`, `data-label-all-selected`, `data-label-clear-selection`, `data-label-count-one`, `data-label-count-other`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-label-select-all`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-grow`, `data-row-growing`, `data-row-key`, `data-row-link`, `data-select-all`, `data-select-row`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-error`, `data-table-error-template`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-retry`, `data-table-sort-by`, `data-table-sort-link`, `data-table-view-width`, `data-total`.
 
 Events it fires (all bubble; `preventDefault()` on one that can be cancelled stops what comes next):
 

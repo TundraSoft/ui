@@ -23,8 +23,10 @@
  * [data-bulk-count] (`{n}` = the number), which the template writes
  * whenever they are not the English kept here for hand-written markup;
  * the offer's from `data-label-select-all`, `data-label-all-selected` and
- * `data-label-clear-selection` on its button. Nothing else here writes
- * text.
+ * `data-label-clear-selection` on its button. A group's count
+ * ([data-group-count]) is written the same way, from its own
+ * `data-label-count-one` / `data-label-count-other`, as a page filter
+ * hides rows. Nothing else here writes text.
  *
  * `DataTable.pinEnd`: see fitPinned.
  *
@@ -173,7 +175,19 @@
     });
   }
 
+  /** `groups.count`: a heading counts the rows a filter left, folded or not. */
+  function countGroups(table) {
+    own(table, "[data-group-count]").forEach((count) => {
+      const said = text(
+        count,
+        count.closest("tbody").querySelectorAll(":scope > .data-table__row:not([hidden])").length,
+      );
+      if (count.textContent !== said) count.textContent = said;
+    });
+  }
+
   function refresh(table) {
+    countGroups(table);
     const bar = table.querySelector("[data-bulk-bar]");
     const rows = boxes(table);
     const checked = boxes(table, true).filter((box) => box.checked).length;

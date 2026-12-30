@@ -217,11 +217,18 @@
     var(--shadow-sm);
 }
 
-/* Too few picked (ChoiceCardGroup({ min })): one card's input carries the
-   state (choice.js), every card that could be picked shows it. */
-[data-choice-min]:has([data-choice-reports][aria-invalid="true"]) .choice-card__input:not(:disabled) + .choice-card__box {
+/* Too few or too many picked (ChoiceCardGroup({ min, max })): one card's
+   input carries the state (choice.js), every card that could be picked
+   shows it, a picked one with the ring in the same colour. */
+:is([data-choice-min], [data-choice-max]):has([data-choice-reports][aria-invalid="true"]) .choice-card__input:not(:disabled) + .choice-card__box {
   border-color: var(--color-danger);
   border-style: dashed;
+}
+
+:is([data-choice-min], [data-choice-max]):has([data-choice-reports][aria-invalid="true"]) .choice-card__input:checked:not(:disabled) + .choice-card__box {
+  box-shadow:
+    0 0 0 var(--border-width) var(--color-danger),
+    var(--shadow-sm);
 }
 
 /* A message form.js puts under a card that stands alone. */

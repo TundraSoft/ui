@@ -549,6 +549,19 @@ async function atMost() {
   };
   await p.click("#go");
   check(await said() === "Pick at least 2. Only 1.", `max: a submit words each side (${await said()})`);
+  // Too many: every card in one colour, border and ring, though one input carries the state.
+  await pause(400);
+  const frames = await p.evaluate(() => {
+    const danger = document.body.appendChild(document.createElement("i"));
+    danger.style.color = "var(--color-danger)";
+    const red = getComputedStyle(danger).color;
+    danger.remove();
+    return [...document.querySelectorAll("#cards .choice-card__box")].map((el) => {
+      const s = getComputedStyle(el);
+      return `${s.borderStyle} ${s.borderColor === red} ${s.boxShadow.startsWith(red)}`;
+    }).join();
+  });
+  check(frames === "dashed true true,dashed true true", `max: the frames of a refused group's cards (${frames})`);
   const focused = await p.evaluate(() => document.activeElement?.id);
   check(focused === "t-a", `max: focus goes to the first group's first box (${focused})`);
   for (const id of ["a", "b"]) await p.click(`#t-${id}`);

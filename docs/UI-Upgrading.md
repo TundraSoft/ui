@@ -16,7 +16,19 @@ name stops working in the release that renames it.
 
 ---
 
-## 0.43 to the next release
+## 0.44 to the next release
+
+Nothing is renamed. These look or behave differently without a change of yours:
+
+- **`ColorPicker`**: the swatch and the presets have an edge in the control border colour, so white shows on a light
+  page and black on a dark one.
+- **`ChoiceGroup` and `ChoiceCardGroup` with `max`**: once too many are ticked, every box or card shows the error, as
+  `min` does, and a ticked card's ring takes its colour.
+- **`DataTable` with `groups.count`**: while a filter on the page hides rows, a group's count is the rows left.
+
+---
+
+## 0.43 to 0.44
 
 Nothing is renamed. These look or behave differently without a change of yours:
 
