@@ -41,6 +41,17 @@ export const check = (cond: unknown, s: string) => {
 // "closed" check after a close never races the panel on its way out.
 export const pause = (ms = 260) => new Promise((r) => setTimeout(r, ms));
 /**
+ * Two painted frames: a scroll the page has made has sent its event by then. Before opening something that closes on
+ * a scroll (a ContextMenu), or on a busy machine the event comes late and closes it at once.
+ */
+export const scrolled = (page: Page) =>
+  page.evaluate(() =>
+    new Promise<void>((r) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => r()));
+      setTimeout(r, 1000);
+    })
+  );
+/**
  * A real click on an element that is where it will stay: a smooth scroll still running puts the click on a
  * neighbour, or takes the element under the sticky header after it was centred. Three looks in a row, each after a
  * painted frame, must find it in one place and on top there; until then it is centred again.
