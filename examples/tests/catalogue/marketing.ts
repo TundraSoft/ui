@@ -2069,7 +2069,11 @@ export async function review3G(group: string): Promise<void> {
     const first = await counter();
     const words = await said(p);
     await p.keyboard.press("Escape");
-    await pause(200);
+    // It fades out for 150ms before it closes, longer on a busy machine: wait for the event, not for a time.
+    await p.waitForFunction(
+      () => (window as unknown as { r3Heard: string[] }).r3Heard.some((e) => e.startsWith("lightbox:close")),
+      { timeout: 5000 },
+    ).catch(() => {});
     check(link === "dialog", "lightbox: the link does not say it opens a dialog");
     check(last === "6 / 6" && first === "1 / 6", `lightbox: Home/End (${last}, ${first})`);
     check(/^Image 6 of 6: .* \| Image 1 of 6: /.test(words), `lightbox: steps announced (${words})`);
