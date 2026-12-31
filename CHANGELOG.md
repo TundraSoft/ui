@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.1](https://github.com/TundraSoft/ui/compare/v0.45.0...v0.45.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **reveal:** CountUp never opens below its start on a busy page ([#199](https://github.com/TundraSoft/ui/issues/199)) ([8f98e85](https://github.com/TundraSoft/ui/commit/8f98e85e4b4e048f940348a2eb010a5c8e7ea192))
+
 ## [0.45.0](https://github.com/TundraSoft/ui/compare/v0.44.1...v0.45.0) (2026-12-30)
 
 
