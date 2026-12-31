@@ -1833,6 +1833,54 @@ export async function uiReviewMarketing(group: string): Promise<void> {
     await p.close();
   });
 
+  // On a busy page a frame is stamped a little before the script that asked for it ran. Every frame here is
+  // stamped 60 ms early: a count never opens below its start, and decoded text never opens nearly readable.
+  await block("early frames", async () => {
+    const early = async (name: string) => {
+      const p = await browser.newPage();
+      await p.setViewport({ width: 1280, height: 800 });
+      await p.evaluateOnNewDocument(() => {
+        const ask = globalThis.requestAnimationFrame.bind(globalThis);
+        globalThis.requestAnimationFrame = (run) => ask((now) => run(now - 60));
+      });
+      await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+      return p;
+    };
+    const [reveal, effects] = await Promise.all([early("reveal"), early("effects")]);
+    const shown = await reveal.evaluate(async () => {
+      const el = document.getElementById("cat-count-up-int")!;
+      const seen: string[] = [];
+      new MutationObserver(() => seen.push((el.querySelector("[aria-hidden]") ?? el).textContent!.trim()))
+        .observe(el, { childList: true, characterData: true, subtree: true });
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      for (let i = 0; i < 60 && el.hasAttribute("data-counting"); i++) await new Promise((d) => setTimeout(d, 50));
+      return seen;
+    });
+    check(
+      shown.length > 3 && shown.at(-1) === "1,840" && shown.every((t) => /^\d/.test(t)),
+      `marketing: CountUp opens below its start on an early frame (${shown.slice(0, 6).join(" → ")} … ${shown.at(-1)})`,
+    );
+    const settled = await effects.evaluate(async () => {
+      const el = document.querySelector<HTMLElement>("#cat-fx-decode h3")!;
+      const seen: number[] = [];
+      new MutationObserver(() => {
+        const done = el.querySelector(".effect-decode__show > :first-child");
+        if (done) seen.push(done.textContent!.length);
+      }).observe(el, { childList: true, characterData: true, subtree: true });
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      for (let i = 0; i < 60 && !(seen.length && !el.classList.contains("is-decoding")); i++) {
+        await new Promise((d) => setTimeout(d, 50));
+      }
+      return seen;
+    });
+    check(
+      settled.length > 3 && settled.every((n, i) => !i || n >= settled[i - 1]),
+      `marketing: decode shows letters before it settles them, on an early frame (${settled.slice(0, 8).join(", ")})`,
+    );
+    await reveal.close();
+    await effects.close();
+  });
+
   // FeatureGrid: a linked item answers the pointer.
   await block("feature grid hover", async () => {
     const p = await open("feature-grid", 1280);
