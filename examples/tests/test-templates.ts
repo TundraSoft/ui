@@ -5201,9 +5201,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   }
 
   // The Node and Bun lockfiles are complete: every package has an integrity
-  // hash, and no JSR package has a guessed tarball URL. A lockfile written
-  // with --package-lock-only / --lockfile-only has both faults, and a frozen
-  // install in CI then 404s on npm.jsr.io.
+  // hash. The address says nothing: JSR's registry lists and serves both
+  // `/~/11/@jsr/x/1.0.0.tgz` and `/@jsr/x/-/x-1.0.0.tgz`.
   if (await pathExists("package-lock.json")) {
     const lock = JSON.parse(await readTextFile("package-lock.json")) as {
       packages: Record<string, { link?: boolean; integrity?: string }>;
@@ -5216,12 +5215,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   }
   if (await pathExists("bun.lock")) {
     const lock = await readTextFile("bun.lock");
-    const guessed = lock.match(/"https:\/\/npm\.jsr\.io\/@jsr\/[^"]+\/-\/[^"]+"/g) ?? [];
     const unhashed = lock.match(/\}, ""\]/g) ?? [];
-    check(
-      guessed.length === 0 && unhashed.length === 0,
-      `bun.lock: ${guessed.length} guessed JSR tarball URL(s), ${unhashed.length} package(s) without integrity`,
-    );
+    check(unhashed.length === 0, `bun.lock: ${unhashed.length} package(s) without integrity`);
   }
 
   // Playwright's browser builds belong to one playwright-core version: the
