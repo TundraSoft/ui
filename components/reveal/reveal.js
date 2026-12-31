@@ -307,7 +307,8 @@
     const start = performance.now();
     const tick = (now) => {
       if (counts.get(el) !== c) return; // finished early (printing)
-      const t = Math.min(1, (now - start) / c.ms);
+      // A frame can be stamped before the count began: never below its start.
+      const t = Math.max(0, Math.min(1, (now - start) / c.ms));
       const eased = 1 - Math.pow(1 - t, 3);
       if (t < 1) {
         c.shown.textContent = c.fmt(c.from + (c.to - c.from) * eased);

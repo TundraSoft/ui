@@ -545,7 +545,8 @@
     el.classList.add("is-decoding");
     const start = performance.now();
     const tick = (now) => {
-      const settled = Math.floor((now - start) / PER);
+      // A frame can be stamped before the run began: never below no letters.
+      const settled = Math.max(0, Math.floor((now - start) / PER));
       if (settled >= text.length || !el.isConnected) {
         el.replaceChildren(...run.nodes);
         el.classList.remove("is-decoding");
