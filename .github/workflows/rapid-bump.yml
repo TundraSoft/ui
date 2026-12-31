@@ -67,8 +67,8 @@ jobs:
           deno fmt deno.json package.json
           deno task check
           # Full installs, not --package-lock-only / --lockfile-only: those
-          # skip the JSR packages' manifests, so the lockfiles get guessed
-          # tarball URLs (404 on npm.jsr.io) and no integrity hashes.
+          # have written lockfiles without integrity hashes, and a full
+          # install also proves that every package downloads.
           npm install --no-audit --no-fund
           bun install
           git --no-pager diff --stat
