@@ -722,7 +722,7 @@
       "tarball": "https://npm.jsr.io/~/11/@jsr/tundralibs__radrouter/1.3.4.tgz"
     },
     "@jsr/tundralibs__rapid@0.22.2": {
-      "integrity": "sha512-nuOQjNQtQW7J/1/9tB2/HoXIxRqkXr3cAnDU4AoTAlZC8ZotTdA8wggY+SGAbq12rrQHa1SrIhpeCFG4a+LxTA==",
+      "integrity": "sha512-kK/RoqVQp9xZZPuC3GR5NmsHiq+6aw4wjcgJoNeM6714X724XJnbPjXQOTJnTzxa0U6PCd9DmbA6PcWlNaUS1Q==",
       "dependencies": [
         "@jsr/tundralibs__ambient",
         "@jsr/tundralibs__compat",
