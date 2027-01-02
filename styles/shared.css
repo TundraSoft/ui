@@ -891,3 +891,22 @@ html.is-dragging {
   text-align: left;
   unicode-bidi: isolate;
 }
+
+/* ------------------------------------------------------------ long words */
+/* A pasted address or a name with no space breaks inside the box instead of
+   widening the page. break-word, not anywhere: the text keeps its longest
+   word as its smallest width, so nothing beside it squeezes it to letters. */
+.alert__title,
+.alert__text,
+.alert__list,
+.collapsible__heading,
+.collapsible__inner,
+.timeline__body,
+.toast__body,
+.empty__title,
+.empty__text,
+.form-field__label,
+.form-field__help,
+.form-field__error {
+  overflow-wrap: break-word;
+}

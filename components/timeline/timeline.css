@@ -51,6 +51,7 @@
 .timeline__body {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 1px;
   padding-bottom: var(--space-4);
 }

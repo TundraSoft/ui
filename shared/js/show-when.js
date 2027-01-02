@@ -37,7 +37,9 @@
  * load, in markup that arrives later (a swap), on every `input` and
  * `change`, on `combobox:change` and `repeater:change` (every panel then: the
  * control one followed may be the token or the row that just went), and after
- * a form reset. Nothing is announced: the panel appears next to the control
+ * a form reset. A panel may follow a control inside another panel, before or
+ * after it in the page: the panels are gone over again until none changes.
+ * Nothing is announced: the panel appears next to the control
  * that was just changed. Without the script every panel shows.
  */
 (() => {
@@ -85,8 +87,9 @@
       (!panel.hasAttribute(UNLESS) || !holds(UNLESS, when ? [] : wanted));
   }
 
-  /** Disable what a shut panel holds; give back what this script took. */
+  /** Disable what a shut panel holds; give back what this script took. Says whether a control changed. */
   function syncControls(root) {
+    let changed = false;
     root.querySelectorAll(`${PANEL} :is(${CONTROL})`).forEach((c) => {
       const shut = !!c.closest(`${PANEL}[hidden]`);
       if (shut && !c.disabled) {
@@ -96,18 +99,28 @@
         c.disabled = false;
         c.removeAttribute(MARK);
       } else return;
+      changed = true;
       // A kit Select repaints its button from the native control.
       if (c.matches("select.select__native")) c.dispatchEvent(new Event("select:refresh", { bubbles: true }));
     });
+    return changed;
   }
 
-  /** Every panel in `root`, outer ones first (a panel inside a shut one reads its control as empty). */
+  /**
+   * Every panel in `root`, outer ones first (a panel inside a shut one reads
+   * its control as empty), again while a pass switched a control: a panel
+   * already passed may follow it. Panels that follow each other in a ring
+   * never settle, so there are at most as many passes as panels, and one.
+   */
   function applyAll(root = document) {
     const panels = [...root.querySelectorAll(PANEL)];
     if (root.matches?.(PANEL)) panels.unshift(root);
-    for (const panel of panels) {
-      panel.hidden = !applies(panel);
-      syncControls(panel);
+    for (let pass = 0, again = true; again && pass <= panels.length; pass++) {
+      again = false;
+      for (const panel of panels) {
+        panel.hidden = !applies(panel);
+        if (syncControls(panel)) again = true;
+      }
     }
   }
 

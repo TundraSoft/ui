@@ -10,6 +10,12 @@
   --combobox-frame: var(--ring-color);
 }
 
+/* Its own label stands as far from the field as a FormField's does. */
+.combobox > .form-field__label {
+  display: block;
+  margin-block-end: var(--space-1);
+}
+
 /* While its list is open the whole control steps above its neighbours (a
    later field, a sticky bar) — the list is inside it. */
 .combobox.is-open {

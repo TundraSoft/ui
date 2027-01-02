@@ -80,6 +80,7 @@
 }
 
 .collapsible__inner {
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   padding: var(--space-4);
@@ -144,9 +145,12 @@
 }
 
 /* Collapsible({ meta }): a count, a badge, a short value between the title
-   and the mark — quieter than the title, never squeezed by it. */
+   and the mark — quieter than the title, never squeezed by it, and never
+   the whole row. */
 .collapsible__meta {
   flex: 0 0 auto;
+  max-width: 70%;
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);

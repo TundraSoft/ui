@@ -6,6 +6,7 @@
  */
 import { type Html, html } from "@tundralibs/rapid/ui";
 import type { Page } from "puppeteer-core";
+import { Alert, FormErrorAlert } from "../../../components/alert/alert.ts";
 import { Button } from "../../../components/button/button.ts";
 import { ChatComposer } from "../../../components/chat/chat.ts";
 import { ChoiceCardGroup } from "../../../components/choice-card/choice-card.ts";
@@ -13,6 +14,8 @@ import { Checkbox, ChoiceGroup } from "../../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../../components/collapsible/collapsible.ts";
 import { Combobox } from "../../../components/combobox/combobox.ts";
 import { Editor } from "../../../components/editor/editor.ts";
+import { Empty } from "../../../components/empty/empty.ts";
+import { FileInput } from "../../../components/file-input/file-input.ts";
 import { Form } from "../../../components/form/form.ts";
 import { FormField } from "../../../components/form-field/form-field.ts";
 import { InlineEdit } from "../../../components/inline-edit/inline-edit.ts";
@@ -21,6 +24,8 @@ import { NumberInput } from "../../../components/number-input/number-input.ts";
 import { Repeater } from "../../../components/repeater/repeater.ts";
 import { Select } from "../../../components/select/select.ts";
 import { Textarea } from "../../../components/textarea/textarea.ts";
+import { Timeline } from "../../../components/timeline/timeline.ts";
+import { Toast } from "../../../components/toast/toast.ts";
 import { bare, check, go, openPage, pause, steadyClick } from "./harness.ts";
 
 export async function asksForms(group: string): Promise<void> {
@@ -28,6 +33,10 @@ export async function asksForms(group: string): Promise<void> {
     await refusedInClosedRow();
     await steppersSubmit();
     await panelsFollowTokens();
+    await panelsSettle();
+    await pickerLabelGap();
+    await wholePictures();
+    await longWords();
     await asksWhileTyping();
     await askedInTheDemo();
     await atMost();
@@ -342,6 +351,176 @@ async function panelsFollowTokens() {
     (await shown()).startsWith("any"),
     `data-show-when: a reset that restores the token shows its panel (${await shown()})`,
   );
+  await p.close();
+}
+
+/**
+ * A panel that follows a control further down the page, which sits in a panel that follows one further down still. A
+ * pick sends two events (`input`, `change`), so only a chain of three shows a single pass.
+ */
+async function panelsSettle() {
+  const held = (name: string) => Input({ id: name, name, value: "mail", attrs: { "aria-label": name } });
+  const p = await bare(Form({
+    id: "f",
+    action: "#",
+    method: "get",
+    content: html`
+      <div id="words" data-show-when="[name=source]">Source is set</div><div id="none"
+        data-show-unless="[name=source]">Nothing is set</div><div id="middle"
+        data-show-when="[name=medium]">${held(
+          "source",
+        )}</div><div id="last" data-show-when="#folder-native"
+        data-show-value="campaign">${held("medium")}</div>${Select(
+          {
+            id: "folder",
+            name: "folder",
+            searchable: false,
+            value: "plain",
+            attrs: { "aria-label": "Folder" },
+            options: [{ value: "plain", label: "Plain" }, { value: "campaign", label: "Campaign" }],
+          },
+        )}
+    `,
+  }));
+  const shown = () =>
+    p.$$eval(
+      "#words, #none, #middle, #last",
+      (els) => els.filter((el) => el.checkVisibility()).map((el) => el.id).join(),
+    );
+  const is = async (want: string, what: string) => {
+    const got = await soon(shown, want);
+    check(got === want, `data-show-when: ${what} (${got}, not ${want})`);
+  };
+  const pick = async (label: string) => {
+    await p.click("#folder");
+    await p.waitForSelector("#folder-list [role=option]", { visible: true });
+    await p.$$eval("#folder-list [role=option]", (els, label) => {
+      (els.find((el) => el.textContent!.trim() === label) as HTMLElement).click();
+    }, label);
+  };
+  await is("none", "a panel above the one it follows is right on load");
+  await pick("Campaign");
+  await is("words,middle,last", "a pick opens a chain of panels from the last to the first");
+  await pick("Plain");
+  await is("none", "and shuts it again");
+  await p.close();
+
+  // Two panels that turn each other on and off never settle: the page must go on all the same.
+  const ring = await bare(html`<form><div data-show-when="[name=b]">${held("a")}</div><div
+      data-show-unless="[name=a]">${held("b")}</div><div id="after" data-show-when="[name=c]">After</div>${
+    held("c")
+  }</form>`);
+  check(await ring.$eval("#after", (el) => el.checkVisibility()), "data-show-when: panels in a ring stop the others");
+  await ring.close();
+}
+
+/** A Combobox's own label stands as far from the box as a FormField's. */
+async function pickerLabelGap() {
+  const options = [{ value: "a", label: "Alpha" }];
+  const p = await bare(html`
+    <div id="plain">${FormField({
+      id: "one",
+      label: "Folder",
+      control: Input({ id: "one", name: "one" }),
+    })}</div>
+    <div id="single">${Combobox({ id: "two", name: "two", label: "Owner", options })}</div>
+    <div id="multi">${Combobox({ id: "three", name: "three", label: "Tags", multi: true, options })}</div>
+    <div id="tags">${Combobox({ id: "four", name: "four", label: "Words", tags: true, multi: true, options })}</div>
+  `);
+  const [plain, ...own] = await p.evaluate(() =>
+    ["plain", "single", "multi", "tags"].map((id) => {
+      const root = document.getElementById(id)!;
+      const words = document.createRange();
+      words.selectNodeContents(root.querySelector("label")!);
+      const box = root.querySelector(".combobox__field, .input")!.getBoundingClientRect();
+      return box.top - words.getBoundingClientRect().bottom;
+    })
+  );
+  check(
+    own.every((gap) => Math.abs(gap - plain) < 0.6),
+    `Combobox: its label is ${own.join(", ")}px from the box, a FormField's ${plain}px`,
+  );
+  await p.close();
+}
+
+/** FileInput({ preview: "image" }) shows the whole picture, on a ground a theme can set; an avatar is cut to its disc. */
+async function wholePictures() {
+  const url = `data:image/svg+xml,${
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="80"><path d="M0 0h400v80H0z"/></svg>',
+    )
+  }`;
+  const p = await bare(
+    html`${
+      (["image", "avatar"] as const).map((preview) =>
+        FileInput({ id: preview, name: preview, preview, ariaLabel: preview, value: { name: "logo.svg", url } })
+      )
+    }`,
+  );
+  const look = () =>
+    p.$$eval(
+      ".file-input__image",
+      (els) => els.map((el) => `${getComputedStyle(el).objectFit} ${getComputedStyle(el).backgroundColor}`),
+    );
+  const [image, avatar] = await look();
+  check(image.startsWith("contain"), `FileInput: an image preview is cut (${image})`);
+  check(avatar.startsWith("cover"), `FileInput: an avatar no longer fills its disc (${avatar})`);
+  check(!image.endsWith("rgba(0, 0, 0, 0)"), "FileInput: an image preview has no ground of its own");
+  await p.addStyleTag({ content: ":root { --file-input-preview-ground: rgb(1, 2, 3) }" });
+  check((await look())[0] === "contain rgb(1, 2, 3)", "FileInput: --file-input-preview-ground is not read");
+  await p.close();
+}
+
+/** One word longer than the page (a pasted address) breaks inside its box: the page never scrolls sideways. */
+async function longWords() {
+  const word = "x".repeat(3000);
+  const control = Input({ id: "c", name: "c" });
+  const cases: Record<string, Html> = {
+    "Alert title": Alert({ title: word, body: "Text" }),
+    "Alert body": Alert({ title: "Title", body: word }),
+    "Alert items": Alert({ title: "Title", items: [word] }),
+    "Alert fields": Alert({ title: "Title", fields: { name: word } }),
+    "Alert field name": Alert({ title: "Title", fields: { [word]: "Text" } }),
+    "FormErrorAlert message": FormErrorAlert({ message: word, fields: {} }),
+    "FormErrorAlert fields": FormErrorAlert({ message: "Fix these", fields: { c: word } }),
+    "Collapsible title": Collapsible({ id: "row", title: word, content: html`Text` }),
+    "Collapsible meta": Collapsible({ id: "row", title: "Title", meta: word, content: html`Text` }),
+    "Collapsible content": Collapsible({ id: "row", title: "Title", content: html`<p>${word}</p>`, open: true }),
+    "Timeline title": Timeline({ items: [{ title: word }] }),
+    "Timeline meta": Timeline({ items: [{ title: "Title", meta: word }] }),
+    "Timeline text": Timeline({ items: [{ title: "Title", text: word }] }),
+    "Toast body": Toast({ body: word }),
+    "Toast meta": Toast({ body: "Text", meta: word }),
+    "Empty title": Empty({ title: word }),
+    "Empty text": Empty({ title: "Title", text: word }),
+    "Empty inline": Empty({ title: word, text: word, variant: "inline" }),
+    "FormField label": FormField({ id: "c", label: word, control }),
+    "FormField help": FormField({ id: "c", label: "Label", help: word, control }),
+    "FormField error": FormField({ id: "c", label: "Label", error: word, control }),
+  };
+  const p = await bare(
+    html`${Object.entries(cases).map(([name, markup]) => html`<div data-long="${name}" hidden>${markup}</div>`)}`,
+  );
+  for (const width of [1280, 375]) {
+    await p.setViewport({ width, height: 800 });
+    const wide = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-long]")].filter((el) => {
+        el.hidden = false;
+        const over = document.documentElement.scrollWidth > document.documentElement.clientWidth;
+        el.hidden = true;
+        return over;
+      }).map((el) => el.dataset.long)
+    );
+    check(!wide.length, `a long word widens the page at ${width}px: ${wide.join(", ")}`);
+  }
+  // Beside a long message the field's name stays in one piece.
+  const lines = await p.$eval('[data-long="Alert fields"]', (el) => {
+    (el as HTMLElement).hidden = false;
+    const name = document.createRange();
+    name.selectNodeContents(el.querySelector(".alert__field-name")!);
+    return name.getClientRects().length;
+  });
+  check(lines === 1, `Alert: a long message breaks the field's name over ${lines} lines`);
   await p.close();
 }
 

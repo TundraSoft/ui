@@ -218,6 +218,13 @@ html:not(.js) .file-input__clear {
   object-fit: cover;
 }
 
+/* A picture is shown whole (a wide logo cut to a square is its middle
+   letters), on a mid tone a dark and a light logo both show on. */
+.file-input--image .file-input__image {
+  object-fit: contain;
+  background: var(--file-input-preview-ground, var(--color-border-control));
+}
+
 .file-input__placeholder {
   display: inline-flex;
 }

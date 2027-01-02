@@ -292,7 +292,8 @@ a drop all reach the real input. `multiple`, `accept`, `capture`, `disabled` and
 and `size` the control height. A file over `maxSize` (bytes) or outside `accept` becomes a custom validity
 (`labels.tooLarge`, `labels.wrongType`) that `Form({ validate })` reports and a plain form refuses.
 `preview: "image" | "avatar"` shows the picked picture from an object URL, revoked when it is replaced, so a
-Content-Security-Policy needs `img-src blob:`.
+Content-Security-Policy needs `img-src blob:`. An `image` is shown whole, on a mid tone that dark and light logos both
+show on (`--file-input-preview-ground`); an `avatar` is cut to fill its disc.
 
 `value: { name, url? }` describes a file the server already holds. It is display only, because a file input can never be
 pre-filled, and it comes from your own store, never from the submitted values. Remove then posts `<name>-remove=1` (a
@@ -1220,7 +1221,8 @@ of rows: `data-show-unless="[name=<name>-count]" data-show-value="0"` shows a pa
 is `hidden` and every control in it is disabled while it is, so it is neither validated nor posted (a control the page
 disabled itself stays disabled). Panels are applied on load, in swapped markup, on every change and after a reset;
 nothing is announced, since the panel appears beside the control that was changed. Without the script every panel shows
-and posts, so the server ignores the fields that do not apply.
+and posts, so the server ignores the fields that do not apply. A panel may follow a control inside another panel, before
+or after it in the page.
 
 `data-show-unless` is the mirror: the panel shows while the control does **not** hold one of the `data-show-value`s, or,
 without values, while it holds nothing. A panel with both attributes shows when both agree; `data-show-value` then
