@@ -37,7 +37,10 @@
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
-  padding: var(--space-6);
+  /* How far the recommended plan stands out of its row, above and below. */
+  --pricing-raise: 0px;
+  margin-block: calc(-1 * var(--pricing-raise));
+  padding: calc(var(--space-6) + var(--pricing-raise)) var(--space-6);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -114,7 +117,9 @@
 
 .pricing__price {
   font-family: var(--font-family-display);
-  font-size: var(--font-size-4xl);
+  /* A price never breaks: with text enlarged on a phone it stops growing
+     before it is wider than its card. */
+  font-size: min(var(--font-size-4xl), 14vw);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-tighter);
   line-height: 1;
@@ -322,9 +327,9 @@
 }
 
 /* Plans side by side from 768px (four two by two, then four across from
-   992px). The recommended plan stands a little proud of its neighbours —
-   only where every plan shares one row: in a two-by-two grid the raise
-   would misalign the row. */
+   992px). The recommended plan stands a little proud of its neighbours,
+   above and below: the card grows, its parts stay on their rows. Only
+   where every plan shares one row. */
 @media screen and (min-width: 768px) {
   .pricing--2 .pricing__plans {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -340,7 +345,7 @@
 
   .pricing--2 .pricing__plan--recommended,
   .pricing--3 .pricing__plan--recommended {
-    translate: 0 calc(-1 * var(--space-2));
+    --pricing-raise: var(--space-2);
   }
 }
 
@@ -350,7 +355,7 @@
   }
 
   .pricing--4 .pricing__plan--recommended {
-    translate: 0 calc(-1 * var(--space-2));
+    --pricing-raise: var(--space-2);
   }
 }
 
@@ -371,7 +376,7 @@
     }
 
     .pricing__plan {
-      margin-block-end: var(--space-4);
+      margin-block-end: calc(var(--space-4) - var(--pricing-raise));
       display: grid;
       grid-template-rows: subgrid;
       grid-row: span 6;

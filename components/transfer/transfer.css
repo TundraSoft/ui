@@ -136,7 +136,7 @@
   width: 1.125rem;
   height: 1.125rem;
   border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-sm);
+  border-radius: min(var(--radius-sm), 34%); /* a tick box stays square, as in choice.css */
   background: var(--color-surface);
   color: var(--color-accent-contrast);
   transition: background-color var(--transition-fast), border-color var(--transition-fast);

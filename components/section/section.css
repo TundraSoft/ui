@@ -109,7 +109,6 @@
   font-size: var(--section-title-size-2);
   line-height: var(--line-height-tight);
   letter-spacing: var(--letter-spacing-tight);
-  overflow-wrap: break-word;
   text-wrap: balance;
 }
 
@@ -154,6 +153,10 @@ h6.section__title {
 
 .section--center .section__heading {
   align-items: center;
+}
+
+.section--center .section__lead {
+  text-wrap: balance;
 }
 
 .section--center .section__actions {

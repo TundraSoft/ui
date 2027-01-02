@@ -19,6 +19,13 @@
  * scrollbar; the end that hides more tabs fades (`data-more-start` /
  * `data-more-end`, shared/js/scroll.js), so a mouse user sees there is more.
  *
+ * `uiTabs.show(panel)` selects the tab of a panel, at once: a script about
+ * to take the person to something inside it (shared/js/details.js: a field
+ * the form refused). `uiTabs.tabOf(panel)` is that tab, null when it is
+ * disabled. A plain form the browser refuses over a field in a panel that
+ * is not shown has that tab selected first: the browser cannot point at a
+ * hidden field, and would block the submit without a word.
+ *
  * @event tabs:change { tab, panel }: on the tab when another panel is shown
  * @listens tabs:refresh: measures the indicator again after a tab's text
  *   changed
@@ -112,6 +119,34 @@
     place(tab.parentElement);
     if (changed) tab.dispatchEvent(new CustomEvent("tabs:change", { bubbles: true, detail: { tab, panel: shown } }));
   }
+
+  function tabOf(panel) {
+    const tab = [...(panel.closest(".tabs")?.querySelectorAll(":scope > .tabs__list > .tabs__tab") ?? [])]
+      .find((t) => t.getAttribute("aria-controls") === panel.id);
+    return tab && !disabled(tab) ? tab : null;
+  }
+  function show(panel) {
+    const tab = tabOf(panel);
+    if (!tab || !panel.hidden) return;
+    globalThis.uiClip.instant(tab.parentElement);
+    activate(tab, { still: true });
+  }
+  globalThis.uiTabs = { tabOf, show };
+
+  // `invalid` also comes of a script's own checkValidity(): only the first
+  // one of a submit being pressed moves the tabs.
+  let sending = null;
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("button, input");
+    if (!button?.form || !["submit", "image"].includes(button.type)) return;
+    sending = button.form;
+    setTimeout(() => (sending = null));
+  }, true);
+  document.addEventListener("invalid", (event) => {
+    if (!sending || event.target.form !== sending) return;
+    sending = null;
+    if (event.target.closest(".tabs__panel[hidden]")) globalThis.uiDetails.reveal(event.target);
+  }, true);
 
   /* ------------------------------------------------ sliding indicator */
   // The selected tab's box goes onto the list as custom properties (CSSOM,

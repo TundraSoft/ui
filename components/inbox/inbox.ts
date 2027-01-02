@@ -401,6 +401,7 @@ export function Inbox(props: InboxProps): Html {
       count: unread,
       max,
       href: props.href,
+      announce: false,
       labels: bellLabels,
       attrs: { class: "inbox__fallback" },
     })

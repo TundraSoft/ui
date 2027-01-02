@@ -13,8 +13,9 @@
  * is checked, the submit is stopped before the rAPId runtime sees it
  * (capture phase — the runtime's own listener is registered first), and
  * the first invalid field gets focus (every closed `<details>` around it,
- * a Collapsible's or an Accordion's row included, opens first, and so for
- * a link of the error summary: shared/js/details.js). Messages:
+ * a Collapsible's or an Accordion's row included, opens first, and the tab
+ * whose panel holds it is selected; so for a link of the error summary:
+ * shared/js/details.js). Messages:
  * data-msg-<rule> on the control (Input({ messages })), else data-msg, else
  * the browser's localized text. A server-rendered error is left alone until the user
  * edits that field. A press outside the field blurs it first: a message
@@ -114,8 +115,8 @@
   /** The first control of the form the browser would refuse. */
   const firstInvalid = (control) =>
     Array.from(control.form?.elements ?? []).find((el) => el.willValidate && !el.validity.valid);
-  // A field in a closed <details> counts as shown: some engines give it no
-  // box, and it would go out unchecked.
+  // A field in a closed <details> or a tab not selected counts as shown: it
+  // has no box there, and would go out unchecked.
   const shown = (el) =>
     el.type === "checkbox" || el.type === "radio" || el.offsetParent !== null || uiDetails.waits(el);
   const visible = (control) => shown(proxyOf(control) ?? control);

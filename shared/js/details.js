@@ -21,6 +21,10 @@
  *                               `el`, the outermost first; true when one of
  *                               them was shut. The page is laid out as it
  *                               will stay, so `el` can be scrolled to.
+ *
+ * To the last two a tab's panel is one more such box: `reveal` selects the
+ * tab (tabs.js, `uiTabs`). One whose tab is disabled is not: nobody can
+ * open it.
  */
 (() => {
   const ROW = "details.collapsible";
@@ -49,25 +53,35 @@
     if (isShut(details)) set(details, true);
   }
 
-  /** Every `<details>` with `el` in its content (its summary always shows), the outermost first. */
+  const BOX = "details, .tabs__panel";
+  const isPanel = (box) => box.matches(".tabs__panel");
+
+  /**
+   * Every box with `el` in its content, the outermost first: a `<details>` (its summary always shows) and the
+   * panel of a tab that can be selected.
+   */
   function around(el) {
     const out = [];
-    for (let at = el?.parentElement?.closest("details"); at; at = at.parentElement?.closest("details")) {
-      if (!at.querySelector(":scope > summary")?.contains(el)) out.unshift(at);
+    for (let at = el?.parentElement?.closest(BOX); at; at = at.parentElement?.closest(BOX)) {
+      if (isPanel(at) ? globalThis.uiTabs?.tabOf(at) : !at.querySelector(":scope > summary")?.contains(el)) {
+        out.unshift(at);
+      }
     }
     return out;
   }
   function reveal(el) {
     const boxes = around(el);
-    const hidden = boxes.some(isShut);
-    boxes.forEach(open);
+    const hidden = boxes.some((box) => isPanel(box) ? box.hidden : isShut(box));
+    boxes.forEach((box) => isPanel(box) ? globalThis.uiTabs.show(box) : open(box));
     return hidden;
   }
   function waits(el) {
-    const closed = around(el).filter((details) => !details.open);
-    // How an engine hides a closed one's content is its own; every other element says so itself.
+    const closed = around(el).filter((box) => isPanel(box) ? box.hidden : !box.open);
     for (let at = el; closed.length && at; at = at.parentElement) {
-      if (at.hidden || (!closed.includes(at.parentElement) && getComputedStyle(at).display === "none")) return false;
+      if (isPanel(at) && closed.includes(at)) continue;
+      // How an engine hides a closed one's content is its own; every other element says so itself.
+      const own = !closed.includes(at.parentElement) || isPanel(at.parentElement);
+      if (at.hidden || (own && getComputedStyle(at).display === "none")) return false;
     }
     return closed.length > 0;
   }

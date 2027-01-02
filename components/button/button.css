@@ -3,15 +3,22 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  height: var(--control-height-md);
-  padding-inline: var(--space-4);
+  /* As tall as the control, taller when the label needs a second line.
+     `max-content`, not `auto`: a row that stretches its items leaves it be. */
+  height: max-content;
+  min-height: var(--control-height-md);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-4);
   border: var(--border-width) solid var(--color-primary);
   border-radius: var(--radius-md);
   font-family: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  line-height: 1;
-  white-space: nowrap;
+  /* Whole pixels at every size, so the label sits level; not the headings'
+     --line-height-tight, which a theme sets closer than a wrapped label reads. */
+  line-height: calc(1em + 0.1875rem);
+  text-align: center;
+  overflow-wrap: break-word;
   flex-shrink: 0;
   background: var(--color-primary);
   color: var(--color-primary-contrast);
@@ -159,8 +166,8 @@
 .btn--sm,
 .btn-group--sm > .btn,
 .btn-group--sm > .dropdown > .btn {
-  height: var(--control-height-sm);
-  padding-inline: var(--space-3);
+  min-height: var(--control-height-sm);
+  padding: calc(var(--space-1) / 2) var(--space-3);
   font-size: var(--font-size-sm);
 }
 
@@ -171,14 +178,14 @@
 .btn--lg,
 .btn-group--lg > .btn,
 .btn-group--lg > .dropdown > .btn {
-  height: var(--control-height-lg);
+  min-height: var(--control-height-lg);
   padding-inline: var(--space-5);
   font-size: var(--font-size-base);
 }
 
 .btn--icon {
   width: var(--control-height-md);
-  padding-inline: 0;
+  padding: 0;
 }
 
 .btn--sm.btn--icon {
@@ -267,7 +274,7 @@
 .btn-group--sm > .btn--icon,
 .btn-group--sm > .dropdown > .btn--icon {
   width: var(--control-height-sm);
-  padding-inline: 0;
+  padding: 0;
 }
 
 .btn-group--lg > .btn--icon,

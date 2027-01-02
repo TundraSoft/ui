@@ -117,7 +117,9 @@
 .form-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--space-4);
+  /* Eleven column gaps are wider than a card on a phone with enlarged text.
+     3% is the whole gap from 36rem, where the columns begin to matter. */
+  gap: var(--space-4) min(var(--space-4), 3%);
   container-type: inline-size;
 }
 

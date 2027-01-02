@@ -41,11 +41,28 @@
     grid-column: span 6;
   }
 
-  /* Eleven 2rem gaps are 352px before any track has width — more than
-     a phone's column. Rows keep the large gap; the column gap falls
-     back to the default (cells are full width or two-up here anyway). */
+  /* Eleven 2rem gaps are 352px before any track has width, more than a
+     phone's column: the large gap keeps its rows and takes the default
+     between columns, and none takes more than 8% (enlarged text). */
+  .grid,
   .grid--gap-lg {
-    column-gap: var(--space-4);
+    column-gap: min(var(--space-4), 8%);
+  }
+
+  .grid--gap-sm {
+    column-gap: min(var(--space-2), 8%);
+  }
+
+  /* Enlarged text needs the whole row: two columns while each has 7rem,
+     one below that. Not with cells that span so many of twelve tracks on a
+     phone: Grid() marks those. (Never :has() here: the browser would ask it
+     again for everything a chart draws inside.) */
+  .grid--phone-2:not(.grid--phone-spans) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7rem, 40%)), 1fr));
+
+    & > * {
+      grid-column: auto;
+    }
   }
 }
 

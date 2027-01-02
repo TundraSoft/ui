@@ -56,8 +56,8 @@
     const n = Math.max(0, Math.trunc(value));
     const max = Number(root.dataset.max) || 99;
     root.dataset.unread = String(n);
-    const bell = root.querySelector("[data-bell]");
-    if (bell) globalThis.uiNotificationBell?.set(bell, n);
+    // With an `href` there are two: the one on screen and the link for a page without script.
+    root.querySelectorAll("[data-bell]").forEach((bell) => globalThis.uiNotificationBell?.set(bell, n));
     const number = root.querySelector("[data-inbox-count] [data-rolling-number]");
     if (number && n > 0) globalThis.uiRollingNumber?.set(number, Math.min(n, max));
     root.querySelectorAll("[data-inbox-more]").forEach((el) => {

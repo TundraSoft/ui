@@ -134,6 +134,10 @@
   text-align: center;
 }
 
+.hero--center .hero__lead {
+  text-wrap: balance;
+}
+
 .hero--center .hero__actions {
   justify-content: center;
 }
@@ -196,6 +200,10 @@
   .hero--split.hero--center .hero__body {
     align-items: flex-start;
     text-align: start;
+  }
+
+  .hero--split.hero--center .hero__lead {
+    text-wrap: pretty;
   }
 
   .hero--split.hero--center .hero__actions {

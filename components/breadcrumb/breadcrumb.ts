@@ -30,8 +30,8 @@ export type BreadcrumbProps = {
   ariaLabel?: string;
   /**
    * When the trail does not fit its container, fold the middle crumbs into
-   * a "…" disclosure listing them, keeping the first and the current page
-   * whole. A container query, no script: give the breadcrumb a width to
+   * a "…" disclosure listing them, and keep the trail on one line: a
+   * current page too long for it is cut with an ellipsis. A container query, no script: give the breadcrumb a width to
    * measure (it is a block; in a flex row, let it grow).
    */
   collapse?: boolean;
@@ -89,7 +89,7 @@ export function Breadcrumb(props: BreadcrumbProps): Html {
 
   return html`
     <nav ${classAttrs(
-      fold ? "breadcrumb-nav breadcrumb-nav--collapse" : "breadcrumb-nav",
+      props.collapse ? "breadcrumb-nav breadcrumb-nav--collapse" : "breadcrumb-nav",
       mergeAttrs(props.attrs, { "aria-label": l.nav }),
     )}>
       <ol class="breadcrumb">${items}</ol>

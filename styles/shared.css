@@ -441,6 +441,17 @@ html:not(.js) .datepicker__clear {
   display: none;
 }
 
+/* A box an open panel cannot paint out of (float.js, `lift`): a tilted or
+   morphing card, glass of the app's own. Above what follows it while the
+   panel is open, and still under a sticky header. */
+[data-float-lift] {
+  z-index: var(--z-dropdown);
+}
+
+[data-float-lift="static"] {
+  position: relative;
+}
+
 /* ---------------------------------------------------------- dialog shell */
 .modal__header,
 .sheet__header {
@@ -557,7 +568,7 @@ html:not(.js) .datepicker__clear {
     @mixin press-area calc(var(--space-1) + var(--border-width));
   }
 
-  :where(.alert__close, .banner__close, .toast__close, .modal__close, .sheet__close, .editor__upload-remove, .swipe-row__close, .swipe-row__toggle, .data-table__expand-toggle, .chip__remove, .code__copy > .btn, .datepicker__clear, .file-input__clear, .input-clear__button, .password__reveal, .dropzone__remove, .info-tip__button, .breadcrumb__more-button, .banner__action, .action-strip__more, .carousel__rotate, .logo-cloud__pause, .testimonial__source, .wizard__step-link, .select__clear, .combobox__create-open, .timepicker__clear, .datepicker__toggle, .timepicker__toggle, .explorer__view, .data-table__sort, .toast__action, .compare-table__action > .btn, .combobox__clear, .color-picker__clear, .data-table__group-toggle, .compare-table__link, .explorer__open, .editor__save-retry, .calendar__day-number, .number-input__step) {
+  :where(.alert__close, .banner__close, .toast__close, .modal__close, .sheet__close, .editor__upload-remove, .swipe-row__close, .swipe-row__toggle, .data-table__expand-toggle, .chip__remove, .code__copy > .btn, .datepicker__clear, .file-input__clear, .input-clear__button, .password__reveal, .dropzone__remove, .info-tip__button, .breadcrumb__more-button, .banner__action, .action-strip__more, .carousel__rotate, .logo-cloud__pause, .testimonial__source, .wizard__step-link, .select__clear, .combobox__create-open, .timepicker__clear, .datepicker__toggle, .timepicker__toggle, .explorer__view, .data-table__sort, .toast__action, .compare-table__action > .btn, .combobox__clear, .color-picker__clear, .data-table__group-toggle, .compare-table__link, .explorer__open, .editor__save-retry, .calendar__day-number, .number-input__step, .site-footer__brand > a) {
     @mixin press-area var(--control-height-lg-base);
   }
 
@@ -909,4 +920,17 @@ html.is-dragging {
 .form-field__help,
 .form-field__error {
   overflow-wrap: break-word;
+}
+
+/* A column that starts its children at the edge makes each as wide as its
+   longest word; `anywhere` keeps that word from counting. */
+.section__eyebrow,
+.section__title,
+.section__lead,
+.hero__eyebrow,
+.hero__title,
+.hero__lead,
+.feature-grid__title,
+.feature-grid__text {
+  overflow-wrap: anywhere;
 }

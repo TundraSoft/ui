@@ -214,4 +214,4 @@ SiteFooter({
 
 Classes defined by `components/site-footer/site-footer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.site-footer`, `.site-footer--inverse`, `.site-footer--sunken`, `.site-footer__bottom`, `.site-footer__brand`, `.site-footer__brand-column`, `.site-footer__columns`, `.site-footer__inner`, `.site-footer__link`, `.site-footer__links`, `.site-footer__newsletter`, `.site-footer__social`, `.site-footer__social-link`, `.site-footer__tagline`, `.site-footer__title`, `.site-footer__top`
+`.site-footer`, `.site-footer--inverse`, `.site-footer--sunken`, `.site-footer__bottom`, `.site-footer__brand`, `.site-footer__brand-column`, `.site-footer__columns`, `.site-footer__inner`, `.site-footer__legal`, `.site-footer__link`, `.site-footer__links`, `.site-footer__newsletter`, `.site-footer__social`, `.site-footer__social-link`, `.site-footer__tagline`, `.site-footer__title`, `.site-footer__top`

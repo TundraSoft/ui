@@ -54,6 +54,10 @@
   text-decoration: underline;
 }
 
+.consent__body a:hover {
+  color: var(--color-accent);
+}
+
 .consent__actions {
   display: flex;
   flex-shrink: 0;
@@ -109,6 +113,11 @@
     padding: var(--space-4);
   }
 
+  /* One under the other when their words do not fit beside each other. */
+  .consent__actions {
+    flex-wrap: wrap;
+  }
+
   .consent__actions > * {
     flex: 1 1 0;
   }
@@ -119,7 +128,6 @@
   }
 
   .consent--purposes .consent__actions {
-    flex-wrap: wrap;
     gap: var(--space-1) var(--space-2);
   }
 

@@ -23,6 +23,7 @@ import { Input, InputGroup } from "../../../components/input/input.ts";
 import { NumberInput } from "../../../components/number-input/number-input.ts";
 import { Repeater } from "../../../components/repeater/repeater.ts";
 import { Select } from "../../../components/select/select.ts";
+import { Tabs } from "../../../components/tabs/tabs.ts";
 import { Textarea } from "../../../components/textarea/textarea.ts";
 import { Timeline } from "../../../components/timeline/timeline.ts";
 import { Toast } from "../../../components/toast/toast.ts";
@@ -31,6 +32,7 @@ import { bare, check, go, openPage, pause, steadyClick } from "./harness.ts";
 export async function asksForms(group: string): Promise<void> {
   if (group === "forms") {
     await refusedInClosedRow();
+    await refusedInHiddenTab();
     await steppersSubmit();
     await panelsFollowTokens();
     await panelsSettle();
@@ -188,6 +190,85 @@ async function refusedInClosedRow() {
     `closed rows: a plain form's refused Select is opened and focused (${JSON.stringify(at)})`,
   );
   await plain.close();
+}
+
+/** A field in a tab that is not selected: an error link, a refused submit and a plain form all take the person there. */
+async function refusedInHiddenTab() {
+  const pick = Select({
+    id: "deep",
+    name: "deep",
+    required: true,
+    placeholder: "Pick",
+    options: [{ value: "a", label: "a" }],
+  });
+  const tabs = (last: Html, disabled = false) =>
+    html`${
+      Tabs({
+        id: "outer",
+        items: [
+          { id: "first", label: "First", content: html`<p>First</p>` },
+          {
+            id: "second",
+            label: "Second",
+            disabled,
+            content: Tabs({
+              id: "inner",
+              items: [
+                { id: "third", label: "Third", content: html`<p>Third</p>` },
+                { id: "fourth", label: "Fourth", content: last },
+              ],
+            }),
+          },
+        ],
+      })
+    }${submit}`;
+  const at = (p: Page) =>
+    p.evaluate(() => ({
+      focus: document.activeElement?.id,
+      tabs: [...document.querySelectorAll('.tabs__tab[aria-selected="true"]')].map((t) => t.textContent?.trim()).join(),
+      shown: !!document.getElementById("deep")?.getClientRects().length,
+    }));
+  const error = { message: "Not saved.", fields: { deep: "Wrong." } };
+  const text = () => field("deep");
+  const cases: [string, Html, string][] = [
+    ["an error link", Form({ id: "f", action: "#", error, content: tabs(text()) }), ".alert a"],
+    [
+      "an error link to a Select",
+      Form({ id: "f", action: "#", error, content: tabs(field("deep", pick)) }),
+      ".alert a",
+    ],
+    ["a checked form's submit", Form({ id: "f", action: "#", validate: true, content: tabs(text()) }), "#go"],
+    [
+      "a checked form's Select",
+      Form({ id: "f", action: "#", validate: true, content: tabs(field("deep", pick)) }),
+      "#go",
+    ],
+    ["a plain form's submit", html`<form id="f" action="#">${tabs(text())}</form>`, "#go"],
+    ["a plain form's Select", html`<form id="f" action="#">${tabs(field("deep", pick))}</form>`, "#go"],
+  ];
+  for (const [name, markup, press] of cases) {
+    const p = await bare(markup);
+    await countSubmits(p);
+    await p.click(press);
+    await pause();
+    const now = await at(p);
+    check(
+      now.focus === "deep" && now.shown && now.tabs === "Second,Fourth" && !(await sent(p)).length,
+      `hidden tab: ${name} does not take the person to the field (${JSON.stringify(now)})`,
+    );
+    await p.close();
+  }
+  // A script asking whether the form is complete moves nothing; a tab nobody can open holds no submit up.
+  const asked = await bare(html`<form id="f" action="#">${tabs(text())}</form>`);
+  await asked.evaluate(() => (document.getElementById("f") as HTMLFormElement).checkValidity());
+  check((await at(asked)).tabs === "First,Third", "hidden tab: checkValidity() changed the tab");
+  await asked.close();
+  const shut = await bare(Form({ id: "f", action: "#", validate: true, content: tabs(text(), true) }));
+  await countSubmits(shut);
+  await shut.click("#go");
+  await pause();
+  check((await sent(shut)).length === 1, "hidden tab: a disabled tab's field holds the submit up");
+  await shut.close();
 }
 
 /** A row inside another row is not in its accordion, and opening it leaves the outer one open. */

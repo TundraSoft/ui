@@ -75,8 +75,18 @@
     panel.style.setProperty("--navbar-panel-max-height", `${Math.max(room, MIN_HEIGHT)}px`);
   }
 
+  /** How far under its containing block the bar ends: every panel opens on that line. */
+  function drop(panel) {
+    const bar = panel.closest(".navbar");
+    const from = panel.offsetParent;
+    if (!bar || !from) return;
+    const foot = (el) => el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).borderBottomWidth);
+    panel.style.setProperty("--navbar-panel-drop", `${foot(bar) - foot(from)}px`);
+  }
+
   /** Keep a floating panel on screen: sideways through uiFloat.fit, and capped to the room below. */
   function fit(panel) {
+    drop(panel);
     globalThis.uiFloat.fit(panel);
     cap(panel);
   }
@@ -87,6 +97,7 @@
    * be needed.
    */
   function refit(panel) {
+    drop(panel);
     const box = panel.getBoundingClientRect();
     const shifted = panel.style.getPropertyValue("--float-shift-x");
     if (shifted || box.left < 0 || box.right > document.documentElement.clientWidth) globalThis.uiFloat.fit(panel);
@@ -96,6 +107,7 @@
   function unfit(panel) {
     globalThis.uiFloat.clear(panel);
     panel.style.removeProperty("--navbar-panel-max-height");
+    panel.style.removeProperty("--navbar-panel-drop");
   }
 
   function open(trigger, { hover = false } = {}) {

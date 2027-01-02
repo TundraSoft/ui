@@ -881,7 +881,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
   const css = await readTextFile("components/select/select.css");
   check(
-    /min-width: var\(--select-min-width, 12rem\)/.test(css) && !/--select-min-width:\s*12rem/.test(css) &&
+    /min-width: var\(--select-min-width, min\(12rem, 50vw\)\)/.test(css) && !/--select-min-width:\s*12rem/.test(css) &&
       /\.select--fit \{\s*min-width: 0;/.test(css),
     "Select: the 12rem floor must stay a knob ancestors can set, and .select--fit must drop it",
   );
@@ -7169,7 +7169,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
     // A size ceiling, so growth is a decision rather than a drift. When a
     // feature needs the room, raise it deliberately in the same change.
-    const CSS_BUNDLE_CEILING = 624_640; // bytes: the second 1 KB step above soft status grounds on a contrast band, a heatmap of hours and comparison groups that fold (623,053)
+    const CSS_BUNDLE_CEILING = 626_048; // bytes: room for labels and long words that wrap, menus that open on one line, enlarged text on a phone and panels over the next card (625,913)
     const bytes = new TextEncoder().encode(bundleCss).length;
     check(
       bytes <= CSS_BUNDLE_CEILING,
