@@ -434,6 +434,17 @@ async function behaviours(engine: EngineName, browser: Browser): Promise<void> {
       /<(strong|b)>smoke<\/(strong|b)>/.test(value) && !/style=/.test(value),
       `editor: bold did not reach the textarea as clean markup (${value.slice(0, 120)})`,
     );
+
+    // A tool of the page's own: each engine merges what insertHTML brings in with the text around it in its own way.
+    await page.click("#cat-ed-own-html-surface");
+    await page.keyboard.press("End");
+    await page.click('#cat-ed-own-html-editor [data-editor-tool="tip"]');
+    await page.keyboard.type("Bring a coat");
+    const own = await page.inputValue("#cat-ed-own-html");
+    check(
+      /^<p>Opening hours change in spring\.<\/p><blockquote data-kind="tip">Bring a coat<\/blockquote>/.test(own),
+      `editor: an own block lost its element or its caret (${own.slice(0, 160)})`,
+    );
   });
 
   await step("chart", async () => {

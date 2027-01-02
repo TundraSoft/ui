@@ -2222,6 +2222,30 @@ function doubledAttributes(markup: string, name: string): string[] {
       /<textarea[^>]*data-suggest-field/.test(md) && md.includes(`data-suggest=""`),
     "Editor: slash / emoji lists are not rendered as asked",
   );
+  // Tools of the page's own: in every preset, escaped, a divider per group; a `/` row's snippet beside the list.
+  const own = { id: "tip", label: 'Tip "1"', insert: '<b title="x">{selection}</b>\n' };
+  const tools = out(Editor({
+    id: "o",
+    name: "o",
+    toolbar: "minimal",
+    tools: [{ ...own, group: "a", attrs: { class: "mine", "data-sheet-open": "#s" } }, {
+      id: "m",
+      label: "M",
+      glyph: "m",
+      group: "b",
+    }],
+    slash: ["h2", own],
+  }));
+  const plain = out(Editor({ id: "o", name: "o", toolbar: "minimal" }));
+  const seps = (markup: string) => markup.split("editor__sep").length - 1;
+  check(
+    seps(tools) === seps(plain) + 2 && /class="editor__tool editor__tool--text mine"/.test(tools) &&
+      tools.includes('data-sheet-open="#s"') && !tools.includes('<b title="x">') && !tools.includes('Tip "1"') &&
+      tools.split("data-editor-insert=").length === 3 && /<template [^>]*data-editor-tool="tip"/.test(tools),
+    "Editor: tools of the page's own are not rendered as asked",
+  );
+  check(!plain.includes("data-editor-tool"), "Editor: an own tool in an editor that asked for none");
+
   const rich = out(Editor({ id: "r", name: "r", mode: "html", mentions: [], mentionAction: "/m" }));
   check(
     rich.includes('data-suggest-list="@"') && rich.includes('data-suggest-action="/m"') &&

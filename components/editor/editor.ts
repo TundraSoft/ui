@@ -381,6 +381,45 @@ export const editorSlashCommands: EditorSlashCommand[] = [
   "hr",
 ];
 
+/**
+ * A tool of your own: a toolbar button (`Editor({ tools })`), a row of the
+ * `/` list (`slash`), or both from one definition. With `insert` the
+ * editor writes the snippet itself; without it a press only fires
+ * `editor:tool`, for a picker of yours to answer with `editor:insert`.
+ */
+export type EditorCustomTool = {
+  /** Names it in `editor:tool`. Unique in this editor, and not a built-in command's name. */
+  id: string;
+  /** Its name: the button's accessible name and tooltip, and the text of its `/` row. */
+  label: string;
+  /** An icon of the kit's, or one of yours (`registerIcons`). */
+  icon?: IconName;
+  /** One or two characters in place of the icon. With neither, the button shows its `label`. */
+  glyph?: string;
+  /** Toolbar only: neighbours with the same group stand together, a line divides them from the next. */
+  group?: string;
+  /**
+   * What it writes at the caret, in the editor's own format: Markdown in
+   * markdown mode; in html mode HTML, trusted as `value` is. Every
+   * `{selection}` becomes the selected text, and the caret ends up there;
+   * without one the snippet replaces the selection. One undo step.
+   */
+  insert?: string;
+  /**
+   * Markdown only: the snippet stands on lines of its own, an empty line
+   * on each side. @default true for a snippet of several lines
+   */
+  block?: boolean;
+  /** `/` list only: a short note at the end of the row, what it writes, say. */
+  hint?: string;
+  /**
+   * Toolbar only: extra attributes on the button, `data-sheet-open="#media"`
+   * say; a `class` merges. A `/` row without `insert` presses the button
+   * that shares its `id`, so it opens the same picker.
+   */
+  attrs?: Attrs;
+};
+
 /** A person the `@` list offers. */
 export type EditorMention = {
   /** What the mention stores: `data-mention-id` in html mode, the `mention:` target in markdown. */
@@ -612,9 +651,16 @@ export type EditorProps = {
    * block, table, image, link, rule; the toolbar's own commands. Typing
    * filters it, ↑/↓ move, Enter or Tab runs one, Escape closes it and
    * keeps the text. `true` offers every {@link EditorSlashCommand}; a list
-   * offers those, in that order. Both modes. @default false
+   * offers those, in that order, and takes tools of your own among them
+   * (`[...editorSlashCommands, tip]`). Both modes. @default false
    */
-  slash?: boolean | EditorSlashCommand[];
+  slash?: boolean | (EditorSlashCommand | EditorCustomTool)[];
+  /**
+   * Buttons of your own after the toolbar's, in every preset and both
+   * modes (see {@link EditorCustomTool}). They look and move like the
+   * others, and rest with them in the HTML view.
+   */
+  tools?: EditorCustomTool[];
   /**
    * Mentions: `@` (at the start of a line or after a space) opens a list
    * of people at the caret. These are rendered into it and filtered as
@@ -781,24 +827,63 @@ function tool(t: Tool, disabled: boolean | undefined, l: EditorLabels): Html {
   `;
 }
 
+/** What editor.js reads of a tool of the page's own: its name and the snippet it writes. */
+const customData = (t: EditorCustomTool): Attrs => ({
+  "data-editor-tool": t.id,
+  "data-editor-insert": t.insert,
+  "data-editor-block": t.block === undefined ? undefined : String(t.block),
+});
+
+/** The page's own buttons, a line before each group. */
+function customTools(tools: EditorCustomTool[], disabled: boolean | undefined, first: boolean): Html[] {
+  return tools.flatMap((t, i) => {
+    const text = !t.icon && !t.glyph;
+    const divided = i === 0 ? !first : t.group !== tools[i - 1].group;
+    const button = html`
+      <button${classAttrs(
+        "editor__tool",
+        mergeAttrs({ title: t.label, ...t.attrs }, {
+          type: "button",
+          ...customData(t),
+          "aria-label": text ? undefined : t.label,
+          disabled: disabled ? "" : undefined,
+        }),
+        text && "editor__tool--text",
+      )}>${t.glyph
+        ? html`<span class="editor__glyph" aria-hidden="true">${t.glyph}</span>`
+        : t.icon
+        ? Icon(t.icon, { size: 15 })
+        : t.label}</button>
+    `;
+    return divided ? [html`<span class="editor__sep" aria-hidden="true"></span>`, button] : [button];
+  });
+}
+
 /** The `/`, `@` and `:` lists the props ask for, or nothing (the markup is then unchanged). */
 function suggestions(props: EditorProps, l: EditorLabels, mode: EditorMode): Html | undefined {
   const panels: Html[] = [];
   const lists = listLabels(props.selectLabels);
   if (props.slash) {
     const commands = props.slash === true ? editorSlashCommands : props.slash;
+    const lead = (icon?: IconName, glyph?: string) =>
+      glyph
+        ? html`<span class="editor__suggest-glyph" aria-hidden="true">${glyph}</span>`
+        : icon && Icon(icon, { size: 15 });
     const options: ComboboxOption[] = commands.map((cmd) => {
+      if (typeof cmd !== "string") {
+        return { value: cmd.id, label: cmd.label, meta: cmd.hint, lead: lead(cmd.icon, cmd.glyph) };
+      }
       const c = SLASH[cmd];
       return {
         value: cmd,
         label: l[c.label],
         // The Markdown each one writes, as a reminder of the shortcut (markdown mode).
         meta: mode === "markdown" ? c.hint : undefined,
-        lead: c.glyph
-          ? html`<span class="editor__suggest-glyph" aria-hidden="true">${c.glyph}</span>`
-          : Icon(c.icon, { size: 15 }),
+        lead: lead(c.icon, c.glyph),
       };
     });
+    // What a pick of the page's own writes: editor.js finds it by the row's value.
+    const own = commands.filter((cmd) => typeof cmd !== "string");
     panels.push(
       suggestPanel(
         `${props.id}-slash`,
@@ -806,6 +891,7 @@ function suggestions(props: EditorProps, l: EditorLabels, mode: EditorMode): Htm
         l.slashList,
         ComboboxList({ id: `${props.id}-slash`, options, labels: lists }),
       ),
+      ...own.map((t) => html`<template ${renderAttrs(customData(t))}></template>`),
     );
   }
   if (props.mentions || props.mentionAction) {
@@ -924,6 +1010,7 @@ export function Editor(props: EditorProps): Html {
     }
     toolbar.push(...tools.map((t) => tool(t, props.disabled, l)));
   }
+  toolbar.push(...customTools(props.tools ?? [], props.disabled, !toolbar.length));
   const sourceView = mode === "html" && Boolean(props.sourceView || props.sanitizeAction);
   const viewButton = (view: string, text: string, pressed: boolean) =>
     html`

@@ -8,6 +8,7 @@ import { actionCollapseRound4, downstreamAsks, staticDemoResults, uiReviewAction
 import { asksCompare } from "./asks-compare.ts";
 import { asksControls } from "./asks-controls.ts";
 import { asks038, auditAsks, designAsks, downstreamDesignFixes, issueAsks, playbookAsks } from "./asks.ts";
+import { asksEditor } from "./asks-editor.ts";
 import { asksTables } from "./asks-tables.ts";
 import { asksExplorer } from "./asks-explorer.ts";
 import { asksForms } from "./asks-forms.ts";
@@ -152,6 +153,7 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   optionsFrames,
   optionsForms,
   asksControls,
+  asksEditor,
   asksForms,
   optionsTables,
   asksTables,
