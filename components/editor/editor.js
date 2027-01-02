@@ -27,6 +27,14 @@
  * Events: `editor:upload` (`detail: { file, url }`) on the root after a
  * stored image was inserted.
  *
+ * Tools of the page's own: `[data-editor-tool="<id>"]`, a button in the
+ * toolbar or a <template> beside the `/` list, with the snippet it writes
+ * in `data-editor-insert` (`{selection}` is the selected text) and, in
+ * markdown, `data-editor-block="true|false"` for lines of its own. A press
+ * fires `editor:tool` first. A picker writes its choice back with
+ * `editor:insert`, sent to the root or anything in it: it goes where the
+ * caret was last, also from a dialog that is still open.
+ *
  * The Split view, the bubble toolbar, upload progress, autosave and other
  * people's cursors have their own section further down (see its header).
  *
@@ -43,6 +51,11 @@
  *   `status` is 0 for no answer
  * @event editor:caret { start, end }: on the root as the caret or selection
  *   moves, for an app that sends it to others (`cursors`)
+ * @event editor:tool (can be cancelled) { id, textarea, start, end }: on the
+ *   root when a tool of the page's own is used, before its snippet is written;
+ *   `start` and `end` are the selection, as in `editor:caret`
+ * @listens editor:insert { text, block }: sent to the editor to
+ *   write `text` at its last caret, as a tool's `insert` is
  */
 (() => {
   const SEL = "[data-editor]";
@@ -58,7 +71,7 @@
   const hit = (ev, selector) => ev.target instanceof Element ? ev.target.closest(selector) : null;
   // Shared scripts load before every component script (scripts/build-js.ts),
   // so these helpers are always there.
-  const { uiMotion, uiLayer, uiFloat, uiLive, uiSuggest, uiNet, uiKeys, uiReset, uiScroll } = globalThis;
+  const { uiDialog, uiMotion, uiLayer, uiFloat, uiLive, uiSuggest, uiNet, uiKeys, uiReset, uiScroll } = globalThis;
   /** Hide with the exit animation. */
   const hide = (el) =>
     uiMotion.exit(el, () => {
@@ -151,10 +164,17 @@
     replace(ta, s, e, pre + text + post, pre.length + selStart, pre.length + selEnd);
   }
 
-  /** Run a change as one undo step; the typing after it starts a new one. */
+  /** Run a change as one undo step; the typing after it starts a new one. A step inside a step is part of it. */
+  let stepping = false;
   function step(root, ta, fn) {
+    if (stepping) return fn();
     record(root, ta, true);
-    fn();
+    stepping = true;
+    try {
+      fn();
+    } finally {
+      stepping = false;
+    }
     history(root).at = 0;
   }
 
@@ -384,17 +404,19 @@
     if (on) root.setAttribute("data-editor-view", "source");
     else root.removeAttribute("data-editor-view");
     pressView(root, on ? "source" : "visual");
-    root.querySelectorAll(".editor__toolbar :is([data-editor-cmd], [data-editor-level])").forEach((tool) => {
-      // Remember what was already disabled, so leaving the view only frees the rest.
-      if (on) {
-        if (tool.disabled) tool.setAttribute("data-editor-was-disabled", "");
-        tool.disabled = true;
-      } else {
-        tool.disabled = tool.hasAttribute("data-editor-was-disabled");
-        tool.removeAttribute("data-editor-was-disabled");
-      }
-      if (tool.matches(".select__native")) tool.dispatchEvent(new CustomEvent("select:refresh", { bubbles: true }));
-    });
+    root.querySelectorAll(".editor__toolbar :is([data-editor-cmd], [data-editor-tool], [data-editor-level])").forEach(
+      (tool) => {
+        // Remember what was already disabled, so leaving the view only frees the rest.
+        if (on) {
+          if (tool.disabled) tool.setAttribute("data-editor-was-disabled", "");
+          tool.disabled = true;
+        } else {
+          tool.disabled = tool.hasAttribute("data-editor-was-disabled");
+          tool.removeAttribute("data-editor-was-disabled");
+        }
+        if (tool.matches(".select__native")) tool.dispatchEvent(new CustomEvent("select:refresh", { bubbles: true }));
+      },
+    );
     const bar = root.querySelector(".editor__toolbar");
     if (bar) rove(bar);
   }
@@ -803,6 +825,135 @@
     const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
     insertHtml(`<pre><code${cls}>${esc || "<br>"}</code></pre><p><br></p>`);
   }
+
+  /* --- tools of the page's own */
+  const SLOT = "{selection}";
+  /** Holds the caret's place in markup on its way in; taken out again once it is there. */
+  const MARK = "\u2060";
+  /** Markup that flows in a paragraph, or is one; anything else is a block of its own. */
+  const FLOWS = "a, b, br, code, em, i, img, input, kbd, mark, p, s, small, span, strong, sub, sup, u";
+
+  /** The selection in the surface: the live one, else the last it had before focus left; at the end without either. */
+  function rangeOf(root) {
+    const surface = surfaceOf(root);
+    if (within(root, "*")) return document.getSelection().getRangeAt(0).cloneRange();
+    const last = root._edRange;
+    if (last && surface.contains(last.startContainer) && surface.contains(last.endContainer)) return last.cloneRange();
+    const range = document.createRange();
+    range.selectNodeContents(surface.lastElementChild?.matches("p") ? surface.lastElementChild : surface);
+    range.collapse(false);
+    return range;
+  }
+
+  /** The selection as text offsets, in either mode. */
+  function offsets(root) {
+    const ta = sourceOf(root);
+    if (!isHtml(root) || inSource(root)) return [ta.selectionStart, ta.selectionEnd];
+    const surface = surfaceOf(root);
+    const range = rangeOf(root);
+    const start = textOffset(surface, range.startContainer, range.startOffset);
+    return [start, range.collapsed ? start : textOffset(surface, range.endContainer, range.endOffset)];
+  }
+
+  function insertText(root, text, block) {
+    const ta = sourceOf(root);
+    const s = ta.selectionStart;
+    const e = ta.selectionEnd;
+    const picked = ta.value.slice(s, e);
+    const out = text.split(SLOT).join(picked);
+    const at = text.indexOf(SLOT);
+    const sel = at < 0 ? [out.length, out.length] : [at, at + picked.length];
+    step(root, ta, () => {
+      if (block ?? text.includes("\n")) insertBlock(ta, out, ...sel);
+      else replace(ta, s, e, out, ...sel);
+    });
+  }
+
+  /** Take the placeholders out again. The caret goes to the first inside the snippet, else behind it. */
+  function unmark(surface, block) {
+    const marks = textNodes(surface).filter((node) => node.data.includes(MARK));
+    const at = block && marks.length > 2 ? 1 : marks.length - 1;
+    const sel = document.getSelection();
+    marks.forEach((node, i) => {
+      const offset = node.data.indexOf(MARK);
+      const box = node.parentElement;
+      node.deleteData(offset, 1);
+      if (i === at) sel.collapse(node, offset);
+      if (box.textContent || box.querySelector("img, input")) return;
+      // Nothing beside the block: its own paragraph goes, unless the text ends here.
+      if (block && box.matches("p") && (i === 0 || (i !== at && box.nextElementSibling))) box.remove();
+      else {
+        box.replaceChildren(document.createElement("br"));
+        if (i === at) sel.collapse(box, 0);
+      }
+    });
+  }
+
+  function insertMarkup(root, markup) {
+    const surface = surfaceOf(root);
+    const range = rangeOf(root);
+    const held = document.createElement("div");
+    held.append(range.cloneContents());
+    const [first, ...rest] = markup.split(SLOT);
+    let out = first + (rest.length ? held.innerHTML + MARK + rest.join(held.innerHTML) : "");
+    // The browser merges the first and the last block of what comes in with
+    // the text around it, and a block of the page's own would lose its
+    // element there: a paragraph on each side takes the merging.
+    const parts = [...new DOMParser().parseFromString(out, "text/html").body.children];
+    const block = parts.some((el) => !el.matches(FLOWS));
+    if (block) out = `<p>${MARK}</p>${out}<p>${MARK}</p>`;
+
+    surface.focus({ preventScroll: true });
+    const sel = document.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    insertHtml(out);
+    unmark(surface, block);
+    sync(root);
+  }
+
+  /** Write a snippet where the caret is, or was last. */
+  function insertSnippet(root, text, block) {
+    if (!editable(root)) return;
+    // Nothing behind an open dialog takes text or focus: a picker's choice waits until it has closed.
+    const dialog = uiDialog.top();
+    if (dialog && !dialog.contains(root)) {
+      dialog.addEventListener("close", () => insertSnippet(root, text, block), { once: true });
+      return;
+    }
+    if (isHtml(root) && !inSource(root)) insertMarkup(root, text);
+    else insertText(root, text, block);
+    reflect(root);
+  }
+
+  /** A tool of the page's own, pressed or picked: the page hears of it, then its snippet is written. */
+  function useTool(root, tool) {
+    if (isHtml(root)) root._edRange = rangeOf(root);
+    const [start, end] = offsets(root);
+    const detail = { id: tool.getAttribute("data-editor-tool"), textarea: sourceOf(root), start, end };
+    const go = root.dispatchEvent(new CustomEvent("editor:tool", { bubbles: true, cancelable: true, detail }));
+    const text = tool.getAttribute("data-editor-insert");
+    const block = tool.getAttribute("data-editor-block");
+    if (go && text !== null) insertSnippet(root, text, block === null ? undefined : block === "true");
+  }
+
+  /** The `/` list's entry for a tool of the page's own, if `id` is one. */
+  const ownTool = (root, id) => root.querySelector(`template[data-editor-tool="${CSS.escape(id)}"]`);
+
+  /** It writes its snippet, or presses the button that shares its name (which may open a picker). */
+  function pickTool(root, entry) {
+    const id = CSS.escape(entry.getAttribute("data-editor-tool"));
+    const button = root.querySelector(`.editor__toolbar [data-editor-tool="${id}"]:enabled`);
+    if (button && !entry.hasAttribute("data-editor-insert")) button.click();
+    else useTool(root, entry);
+  }
+
+  // Capture: an event sent without `bubbles` arrives too.
+  document.addEventListener("editor:insert", (ev) => {
+    const root = rootOf(ev.target);
+    const { text, block } = ev.detail ?? {};
+    if (root && typeof text === "string") insertSnippet(root, text, block);
+  }, true);
 
   function execute(root, cmd, arg) {
     const surface = surfaceOf(root);
@@ -1349,12 +1500,14 @@
   function suggestMarkdown(root, ta, d) {
     if (d.trigger === "/") {
       const cmd = d.value;
+      const own = ownTool(root, cmd);
       step(root, ta, () => {
         replace(ta, d.start, d.end, "", 0, 0);
-        if (SLASH_PREFIX[cmd]) linePrefix(ta, SLASH_PREFIX[cmd]);
+        if (own) pickTool(root, own);
+        else if (SLASH_PREFIX[cmd]) linePrefix(ta, SLASH_PREFIX[cmd]);
         else if (!DIALOG_CMDS.has(cmd)) command(root, ta, cmd);
       });
-      if (DIALOG_CMDS.has(cmd)) openDialog(root, cmd, null);
+      if (!own && DIALOG_CMDS.has(cmd)) openDialog(root, cmd, null);
       reflect(root);
       return;
     }
@@ -1375,7 +1528,11 @@
     if (d.trigger === "/") {
       const cmd = d.value;
       document.execCommand("delete");
-      if (DIALOG_CMDS.has(cmd)) openDialog(root, cmd, null);
+      const own = ownTool(root, cmd);
+      if (own) {
+        sync(root);
+        pickTool(root, own);
+      } else if (DIALOG_CMDS.has(cmd)) openDialog(root, cmd, null);
       else if (/^h[1-3]$/.test(cmd)) execute(root, "level", cmd);
       else execute(root, cmd);
       return;
@@ -2346,6 +2503,16 @@
       return;
     }
 
+    // Not prevented: the button may open a sheet or a modal as well.
+    const own = target.closest("[data-editor-tool]");
+    if (own) {
+      const root = rootOf(own);
+      if (!root || !editable(root) || own.disabled) return;
+      if (root._edDialog) closeDialog(root, false);
+      useTool(root, own);
+      return;
+    }
+
     const view = target.closest("[data-editor-view]");
     if (view) {
       ev.preventDefault();
@@ -2423,6 +2590,9 @@
     const root = rootOf(active);
     if (!root) return;
     if (root.hasAttribute("data-editor-cursors")) reportCaret(root);
+    if (active.matches("[data-editor-surface]") && within(root, "*")) {
+      root._edRange = document.getSelection().getRangeAt(0).cloneRange(); // where a picker writes, once focus has left
+    }
     if (active.matches("[data-editor-surface], .editor__source")) reflect(root);
   });
 

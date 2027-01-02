@@ -140,6 +140,7 @@ import { usage as presenceUsage } from "./usage/presence.ts";
 import { usage as loadingBarUsage } from "./usage/loading-bar.ts";
 import { usage as loadMoreUsage } from "./usage/load-more.ts";
 import { usage as editorLiveUsage } from "./usage/editor-live.ts";
+import { usage as editorToolsUsage } from "./usage/editor-tools.ts";
 
 export type UsageExample = {
   title: string;
@@ -226,6 +227,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   loadingBarUsage,
   loadMoreUsage,
   editorLiveUsage,
+  editorToolsUsage,
 ];
 
 type Invoice = { id: string; client: string; status: string; total: string };

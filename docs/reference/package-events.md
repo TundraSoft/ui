@@ -31,6 +31,7 @@ Every custom event the kit's scripts fire. All of them bubble, so one listener o
 | `editor:caret` |  | `start`, `end` | on the root as the caret or selection moves, for an app that sends it to others (`cursors`) | `components/editor/editor.js` |
 | `editor:save-error` |  | `status` | on the root when an autosave fails; `status` is 0 for no answer | `components/editor/editor.js` |
 | `editor:saved` |  | `value` | on the root when an autosave is stored, and when an edit was taken back to the text already stored | `components/editor/editor.js` |
+| `editor:tool` | yes | `id`, `textarea`, `start`, `end` | on the root when a tool of the page's own is used, before its snippet is written; `start` and `end` are the selection, as in `editor:caret` | `components/editor/editor.js` |
 | `editor:upload` |  | `file`, `url` | on the root when an image is stored and in the text | `components/editor/editor.js` |
 | `file-input:change` |  | `files`, `removed` | on the root when the choice changes; `files` holds `{ name, size, type }` each | `components/file-input/file-input.js` |
 | `filter:applied` |  | `visible`, `total` | on the scope after its items were filtered | `shared/js/filter.js` |
@@ -104,6 +105,7 @@ Dispatched by your own script on the element named, to make a component follow a
 | Event | Can be cancelled | `detail` | When | Script |
 | --- | --- | --- | --- | --- |
 | `datepicker:refresh` |  | `value` | takes `detail.value` in when given, then draws the calendar again | `components/datepicker/datepicker.js` |
+| `editor:insert` |  | `text`, `block` | sent to the editor to write `text` at its last caret, as a tool's `insert` is | `components/editor/editor.js` |
 | `monthpicker:refresh` |  | `value` | takes `detail.value` in when given, then draws the panel again | `components/monthpicker/monthpicker.js` |
 | `otp:bad` |  |  | shows that result state on the root it is sent to | `components/otp/otp.js` |
 | `otp:checking` |  |  | shows that result state on the root it is sent to | `components/otp/otp.js` |

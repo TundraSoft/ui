@@ -435,6 +435,43 @@ app.get("/people/mentions", { template: Mentions }, (ctx) => {
 });
 ```
 
+**Tools of your own.** `tools` adds your own buttons after the toolbar's, and `slash` takes the same definitions among
+the built-in commands. `insert` is the snippet, in the editor's own format: Markdown in markdown mode, HTML in html mode
+(trusted as `value` is, so escape what you build it from). `{selection}` in it becomes the selected text and is where
+the caret ends up; a snippet without one replaces the selection. In markdown a snippet of several lines stands on lines
+of its own; `block: true` asks that of a one-line snippet too. The word count, the Split preview and autosave follow,
+and one undo takes it back.
+
+```ts
+const tip = { id: "tip", label: "Tip", glyph: "i", hint: ":::tip", insert: ":::tip\n{selection}\n:::" };
+
+Editor({
+  id: "post",
+  name: "post",
+  tools: [
+    tip,
+    { id: "media", label: "Media library", icon: "folder", group: "media", attrs: { "data-sheet-open": "#media" } },
+  ],
+  slash: [...editorSlashCommands, tip, { id: "media", label: "Media library" }],
+});
+```
+
+Every press fires `editor:tool` on the editor's root (`detail: { id, textarea, start, end }`; cancel it and nothing is
+written), which is all a tool without `insert` does, besides what its `attrs` ask for. A `/` row without `insert`
+presses the toolbar button with the same `id`, so `/media` opens the same Sheet. The picker answers with
+`editor:insert`:
+
+```js
+document.querySelector("#post-editor").dispatchEvent(
+  new CustomEvent("editor:insert", { detail: { text: "![Harbour](/media/harbour.jpg)" } }), // block: true for lines of its own
+);
+```
+
+The editor remembers where the caret was, so the picker need not. While a Sheet or a Modal is open in front of the
+editor the text waits, and goes in once that has closed, with the focus behind it. In html mode the editor's own
+whitelist drops classes, `data-*` and elements the toolbar cannot make: with `sourceView`, set `sanitizeAction` to a
+route that keeps your blocks.
+
 **Split preview.** `preview: "split"` (markdown) adds a third view button, **Split**, between Write and Preview. Write
 stays the default; Split puts the source and the server's preview side by side under **one scrollbar**: both panes sit
 in one scroll box, each clipped to it, and the box's single scroll position moves both — the preview keyed to the source

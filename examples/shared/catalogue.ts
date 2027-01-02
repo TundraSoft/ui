@@ -127,6 +127,7 @@ import { entry as fabEntry } from "./catalogue/fab.ts";
 import { entry as codeEntry } from "./catalogue/code.ts";
 import { entry as diffEntry } from "./catalogue/diff.ts";
 import { editorSuggestCases } from "./catalogue/editor-suggest.ts";
+import { editorToolsCases } from "./catalogue/editor-tools.ts";
 import { entry as repeaterEntry } from "./catalogue/repeater.ts";
 import { entry as fileInputEntry } from "./catalogue/file-input.ts";
 import { entry as choiceCardEntry } from "./catalogue/choice-card.ts";
@@ -3509,6 +3510,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         ...editorSuggestCases(routes),
+        ...editorToolsCases(),
         c(
           "html mode with sourceView — Visual / HTML: the HTML view is the editor's own textarea; going back, the source is cleaned (by the server here when there is a route, else by the editor's whitelist) before it is live markup again (#cat-ed-source)",
           Editor({
