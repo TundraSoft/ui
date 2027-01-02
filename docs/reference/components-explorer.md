@@ -320,7 +320,7 @@ Explorer<File>({
               </ul>
             </details>
             <div class="explorer__path">
-              <nav class="breadcrumb-nav" aria-label="Breadcrumb">
+              <nav class="breadcrumb-nav breadcrumb-nav--collapse" aria-label="Breadcrumb">
                 <ol class="breadcrumb">
                   <li class="breadcrumb__item">
                     <a class="breadcrumb__link" href="/files">Workspace</a>

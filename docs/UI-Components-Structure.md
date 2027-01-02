@@ -220,11 +220,13 @@ set the size on the container if a row should be larger. A row's `id` is on its 
 Chromium opens a closed row for a fragment inside it, even without the script); with the script, a hash naming a row (or
 anything inside one) opens it on arrival — before first paint, with no transition — and on hashchange, closing the rest
 of its accordion. A `Form({ validate })` that refuses a submit does the same for the field it takes the person to: every
-closed row around it opens first (so does any plain `<details>`), and so for a link of its error summary. A row inside
-another row's content is not part of that row's accordion. `headingLevel` (2–6, default 3; on an Accordion for every
-row) fits the row's heading to the page's outline without changing its size, `meta` puts a count, a badge or a short
-value between the title and the mark, and `Accordion({ multiple: true })` drops the shared name so any number of rows
-stay open.
+closed row around it opens first (so does any plain `<details>`), and so for a link of its error summary. A field in a
+tab that is not selected is checked and reached the same way: its tab is selected first. Panels that are alternatives
+(pay by card or by invoice) hide their fields with `data-show-when` instead, which switches the other panel's fields
+off; a tab only puts them out of sight. A row inside another row's content is not part of that row's accordion.
+`headingLevel` (2–6, default 3; on an Accordion for every row) fits the row's heading to the page's outline without
+changing its size, `meta` puts a count, a badge or a short value between the title and the mark, and
+`Accordion({ multiple: true })` drops the shared name so any number of rows stay open.
 
 A wizard marks the current step `aria-current="step"`, a done one with a check and an `error` one with a "!", each state
 also in words for a screen reader. A done or error step with `href` is a link back to its page; the current and coming

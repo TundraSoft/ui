@@ -539,8 +539,9 @@ unnamed and belongs to no form, so it never posts and never stops Enter in a sib
 renders the box only for a list of twelve options or more, so one wrapper suits short and long lists);
 `labels.searchPlaceholder`, `labels.search` and `labels.empty` word it. The list caps at `--dropdown-max-height`
 (`min(20rem, 60vh)`) and scrolls, opening on the picked option. A Select fills its container's width and holds at least
-`--select-min-width` (12rem). For a narrow grid cell holding two Selects, `fit: true` drops that floor so they share the
-cell instead of overflowing it; setting `--select-min-width` on any ancestor changes the floor for every Select inside.
+`--select-min-width` (12rem, at most half the screen). For a narrow grid cell holding two Selects, `fit: true` drops
+that floor so they share the cell instead of overflowing it; setting `--select-min-width` on any ancestor changes the
+floor for every Select inside.
 
 ```ts
 Select({

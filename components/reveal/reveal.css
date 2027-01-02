@@ -329,8 +329,9 @@
 }
 
 /* Not on paper: the stage shows one picture, so there each step keeps
-   its own. */
-@media screen and (min-width: 768px) {
+   its own. Nor on a phone held sideways, where a stage is too short for
+   its picture and would cut its foot off. */
+@media screen and (min-width: 768px) and (min-height: 480px) {
   .scroll-steps {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-10);

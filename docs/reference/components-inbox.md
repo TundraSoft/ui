@@ -193,7 +193,7 @@ Inbox({
 
 ```html
 <div class="inbox inbox--popover" id="notifications" data-inbox="" data-view="unread" data-unread="1" data-max="99">
-  <a class="bell btn btn--ghost btn--icon inbox__fallback" data-bell="" data-count="1" data-max="99" data-label-name="Notifications" data-label-unread="Notifications, {n} unread" href="/notifications">
+  <a class="bell btn btn--ghost btn--icon inbox__fallback" data-bell="" data-count="1" data-max="99" data-bell-announce="false" data-label-name="Notifications" data-label-unread="Notifications, {n} unread" href="/notifications">
     <span class="bell__icon" aria-hidden="true">
       <svg width="18" height="18" …>…</svg>
     </span>

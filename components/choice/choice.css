@@ -32,8 +32,10 @@
     box-shadow var(--duration-base) var(--ease-spring), scale var(--duration-base) var(--ease-spring);
 }
 
+/* Never more than a third of the box: a theme with round corners would
+   make it a circle, which is a radio. */
 .choice__input[type="checkbox"] {
-  border-radius: var(--radius-sm);
+  border-radius: min(var(--radius-sm), 34%);
 }
 
 .choice__input[type="radio"] {

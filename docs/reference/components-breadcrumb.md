@@ -43,7 +43,7 @@ The words a `Breadcrumb` prints of its own.
 | --- | --- | --- | --- | --- |
 | `items` | `BreadcrumbItem[]` | yes |  | The crumbs, from the top level to the current page, which is the last one. |
 | `ariaLabel` | `string` |  | `labels.nav` ("Breadcrumb") | The `<nav>`'s accessible name. |
-| `collapse` | `boolean` |  |  | When the trail does not fit its container, fold the middle crumbs into a "…" disclosure listing them, keeping the first and the current page whole. A container query, no script: give the breadcrumb a width to measure (it is a block; in a flex row, let it grow). |
+| `collapse` | `boolean` |  |  | When the trail does not fit its container, fold the middle crumbs into a "…" disclosure listing them, and keep the trail on one line: a current page too long for it is cut with an ellipsis. A container query, no script: give the breadcrumb a width to measure (it is a block; in a flex row, let it grow). |
 | `labels` | `Partial<BreadcrumbLabels>` |  |  | Built-in text, any subset replaced (see [`BreadcrumbLabels`](#breadcrumblabels)). |
 | `attrs` | `Attrs` |  |  | Extra attributes on the `<nav>` landmark (the root); `class` merges. |
 

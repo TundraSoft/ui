@@ -27,6 +27,13 @@
  * `place()` measures that block's origin and writes `left`/`top` from it,
  * so the panel lands by its anchor under a transformed bar too. A panel
  * in the top layer (an open popover, a modal) is always on the viewport.
+ *
+ * Both also lift what the panel opens inside. An ancestor that makes a
+ * stacking context without a z-index of its own (a transform, a filter or
+ * backdrop-filter, a `view-transition-name`…) keeps the panel's z-index to
+ * itself, and whatever comes after it paints over the panel: it wears
+ * `data-float-lift` (styles/shared.css raises it) until the panel is
+ * hidden or gone. A plain card makes none and is left alone.
  */
 (() => {
   /**
@@ -72,8 +79,52 @@
     return r;
   }
 
+  const LIFT = "data-float-lift";
+  const lifted = new Map(); // open panel → the boxes lifted for it
+
+  function trapsPanels(style) {
+    const set = (value, none = "none") => !!value && value !== none;
+    return set(style.transform) || set(style.translate) || set(style.rotate) || set(style.scale) ||
+      set(style.perspective) || set(style.filter) || set(style.backdropFilter || style.webkitBackdropFilter) ||
+      set(style.viewTransitionName) || set(style.mixBlendMode, "normal") || set(style.isolation, "auto") ||
+      Number(style.opacity) < 1 || /transform|filter|opacity|perspective/.test(style.willChange) ||
+      /paint|layout|strict|content/.test(style.contain);
+  }
+
+  // Panels that closed, or that a swap took away, hold nothing up any more.
+  const settle = () => {
+    for (const [panel, boxes] of lifted) {
+      if (panel.isConnected && !panel.hidden) continue;
+      lifted.delete(panel);
+      const held = new Set([...lifted.values()].flat());
+      boxes.forEach((box) => !held.has(box) && box.removeAttribute(LIFT));
+    }
+    if (!lifted.size) watch.disconnect();
+  };
+  const watch = new MutationObserver(settle);
+  addEventListener("rapid:swapped", settle, true);
+
+  function lift(panel) {
+    if (lifted.has(panel) || topLayer(panel)) return;
+    const boxes = [];
+    for (let box = panel.parentElement; box && box !== document.body; box = box.parentElement) {
+      if (topLayer(box)) break;
+      const style = getComputedStyle(box);
+      if (box.hasAttribute(LIFT)) boxes.push(box);
+      else if (style.zIndex === "auto" && trapsPanels(style)) {
+        box.setAttribute(LIFT, style.position === "static" ? "static" : "");
+        boxes.push(box);
+      }
+      if (style.position === "fixed") break;
+    }
+    if (!boxes.length) return;
+    lifted.set(panel, boxes);
+    watch.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+  }
+
   function fit(panel, { gutter = viewportGutter(), anchor, flip = false } = {}) {
     if (!panel) return { shift: 0, below: true };
+    lift(panel);
     panel.style.setProperty("--float-shift-x", "0px");
     const r = layoutRect(panel);
     const vw = document.documentElement.clientWidth;
@@ -131,6 +182,7 @@
 
   function place(anchor, panel, { side = "bottom", align = "center", offset = 8, gutter = viewportGutter() } = {}) {
     if (!anchor || !panel) return;
+    lift(panel);
     const a = anchor.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;

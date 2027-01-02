@@ -555,7 +555,7 @@ a.explorer__pick-link:focus-visible {
 
 .explorer[data-view="grid"] .data-table .data-table__table tbody {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--explorer-tile-min), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--explorer-tile-min), 100%), 1fr));
   gap: var(--space-3);
 }
 
@@ -688,7 +688,7 @@ a.explorer__pick-link:focus-visible {
 
 @media screen and (max-width: 767.98px) {
   .explorer[data-view="grid"] .data-table .data-table__table tbody {
-    grid-template-columns: repeat(auto-fill, minmax(var(--explorer-tile-min-phone), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--explorer-tile-min-phone), 100%), 1fr));
     gap: var(--space-2);
   }
 }

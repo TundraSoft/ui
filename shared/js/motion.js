@@ -84,15 +84,16 @@
   /**
    * Play a one-off beat on an element (`ui-shake`, `ui-pop`…): adds the
    * class, removes it when its animation ends, so the next call replays it.
-   * Nothing under reduced motion.
+   * Nothing under reduced motion. `played` is the part that moves, when the
+   * class sits on its parent.
    */
-  function beat(el, className) {
+  function beat(el, className, played = el) {
     if (!el || reduced()) return;
     el.classList.remove(className);
     void el.offsetWidth; // restart an animation already playing
     el.classList.add(className);
     const end = (event) => {
-      if (event.target !== el) return;
+      if (event.target !== played) return;
       el.classList.remove(className);
       el.removeEventListener("animationend", end);
       el.removeEventListener("animationcancel", end);

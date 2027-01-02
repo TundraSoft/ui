@@ -106,7 +106,8 @@ The first step is current in the markup; reveal.js makes the step whose
 text is nearest the viewport's middle current (`aria-current="step"`,
 `is-active`), so the stage and the text on screen always agree. A
 heading that opens a step is drawn at `--scroll-steps-title-size`.
-Below 768 the stage is hidden and each step shows its own media in
+Below 768, and on a screen lower than 480px (a phone held sideways),
+the stage is hidden and each step shows its own media in
 flow — the story reads top to bottom with nothing sticky. Only the
 current media on the stage is visible, so only its controls take focus;
 focus inside a picture moves to the new picture as the step changes.

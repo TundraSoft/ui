@@ -14,7 +14,7 @@
 
 .site-footer__top {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
 }
 
@@ -102,6 +102,10 @@
 .site-footer__link:focus-visible,
 .site-footer__social-link:focus-visible {
   border-radius: var(--radius-sm);
+}
+
+.site-footer__legal {
+  min-width: 0;
 }
 
 .site-footer__bottom {

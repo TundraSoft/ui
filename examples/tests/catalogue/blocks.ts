@@ -12,6 +12,7 @@ import { asksTables } from "./asks-tables.ts";
 import { asksExplorer } from "./asks-explorer.ts";
 import { asksForms } from "./asks-forms.ts";
 import { asksHeatmap } from "./asks-heatmap.ts";
+import { asksPages } from "./asks-pages.ts";
 import { cardMocks, editingBatch, kanbanRound4, review3C } from "./collections.ts";
 import {
   dataGridMocks,
@@ -157,6 +158,7 @@ const OLDER_BLOCKS: Record<string, (group: string) => Promise<void>> = {
   asksExplorer,
   asksHeatmap,
   asksCompare,
+  asksPages,
 };
 /** Every named block, in the order the issues are printed. */
 export const BLOCKS: Record<string, (group: string) => Promise<void>> = { ...OLDER_BLOCKS, ...R3_BLOCKS };

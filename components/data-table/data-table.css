@@ -223,7 +223,7 @@
 /* The bar's buttons take the ink-bar look from styles/shared.css. */
 .data-table__bulk .btn {
   flex: none;
-  height: calc(var(--space-5) + var(--border-width-thick));
+  min-height: calc(var(--space-5) + var(--border-width-thick));
   padding-inline: var(--space-2);
   font-size: var(--font-size-xs);
 }
@@ -720,7 +720,7 @@ td.data-table__select,
 /* The strip's buttons take the ink-bar look from styles/shared.css. */
 .data-table__row-actions .btn {
   flex: none;
-  height: calc(var(--space-5) + var(--border-width-thick));
+  min-height: calc(var(--space-5) + var(--border-width-thick));
   padding-inline: var(--space-2);
   font-size: var(--font-size-xs);
 }

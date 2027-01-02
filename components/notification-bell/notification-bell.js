@@ -26,7 +26,9 @@
         : bell.getAttribute("data-label-name") ?? "Notifications";
     }
     if (ring) {
-      globalThis.uiMotion.beat(bell, "is-ringing");
+      // A bell that is not drawn has nothing to play, so nothing would end.
+      const icon = bell.querySelector(".bell__icon");
+      if (icon?.getClientRects().length) globalThis.uiMotion.beat(bell, "is-ringing", icon);
       if (name && bell.getAttribute("data-bell-announce") !== "false") globalThis.uiLive.announce(name.textContent);
     }
     if (bell.id) last.set(bell.id, count);

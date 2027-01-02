@@ -628,8 +628,8 @@ export async function round5Forms(group: string): Promise<void> {
             copy.querySelectorAll(".rolling-number__digits").forEach((d) => d.remove());
             return copy.textContent!.replace(/\s+/g, " ").trim();
           };
-          // Measured from the plan's own top: the recommended plan stands proud of the row.
-          const top = plan.getBoundingClientRect().top;
+          // Measured from the row's top: the recommended plan stands out of it, its parts do not.
+          const top = plan.parentElement!.getBoundingClientRect().top;
           return {
             line: line ? (getComputedStyle(line).display === "none" ? "hidden" : words(line)) : null,
             amountTop: Math.round(plan.querySelector(".pricing__amount")!.getBoundingClientRect().top - top),

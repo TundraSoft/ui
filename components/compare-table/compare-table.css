@@ -276,6 +276,10 @@
   letter-spacing: inherit;
 }
 
+.compare-table__group-toggle:hover {
+  color: var(--color-accent);
+}
+
 /* Inside its cell: a pinned column or a scroll box would cut it. */
 .compare-table__group-toggle:focus-visible {
   outline-offset: var(--ring-offset-inset);

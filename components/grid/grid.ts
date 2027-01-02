@@ -1,4 +1,4 @@
-import { type Html, html } from "@tundralibs/rapid/ui";
+import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 
 export type GridColSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
@@ -36,7 +36,8 @@ export type GridProps = {
   /**
    * Below 768px the grid is one column (every item full width) unless
    * this says `"2"`: then items sit two-up — stat tiles, small cards —
-   * instead of stacking one tall tile per row. @default "1"
+   * instead of stacking one tall tile per row, as long as each has room
+   * for enlarged text (7rem). @default "1"
    */
   phoneColumns?: GridPhoneColumns;
   /** The gutter between cells. @default "md" */
@@ -52,6 +53,9 @@ export type GridProps = {
   attrs?: Attrs;
 };
 
+/** A cell with a span of its own below 768px (`col-xs-N`, `col-sm-N`). */
+const spansOnPhone = (item: Html) => /\bcol-(?:xs|sm)-\d/.test(render(item));
+
 /**
  * A 12-column grid for composing a page: a main column beside an aside, a
  * row of stat tiles, a form beside its help (`GridCol` spans, one column
@@ -65,6 +69,7 @@ export function Grid(props: GridProps): Html {
       "grid",
       props.attrs,
       props.phoneColumns === "2" && "grid--phone-2",
+      props.phoneColumns === "2" && props.items.some(spansOnPhone) && "grid--phone-spans",
       props.gap && props.gap !== "md" && `grid--gap-${props.gap}`,
       props.minItem && `grid--fit grid--fit-${props.minItem}`,
     )}>${props.items}</div>

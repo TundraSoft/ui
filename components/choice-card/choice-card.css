@@ -124,7 +124,7 @@
   width: var(--choice-card-mark-size);
   height: var(--choice-card-mark-size);
   border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-sm);
+  border-radius: min(var(--radius-sm), 34%); /* a tick box stays square, as in choice.css */
   background: var(--color-surface);
   color: var(--choice-card-accent-contrast);
   transition:
