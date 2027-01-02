@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.1](https://github.com/TundraSoft/ui/compare/v0.46.0...v0.46.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* whole logos in FileInput, long words wrap, panels that follow each other settle ([#205](https://github.com/TundraSoft/ui/issues/205)) ([5650199](https://github.com/TundraSoft/ui/commit/56501993acb73a6db1f20f3115134c2c47f06350))
+
 ## [0.46.0](https://github.com/TundraSoft/ui/compare/v0.45.1...v0.46.0) (2026-12-31)
 
 
