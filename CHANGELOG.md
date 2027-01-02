@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.46.2](https://github.com/TundraSoft/ui/compare/v0.46.1...v0.46.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **editor:** tools of your own in the toolbar and the / list ([#209](https://github.com/TundraSoft/ui/issues/209)) ([eeb66e0](https://github.com/TundraSoft/ui/commit/eeb66e025cb387cc0570f9eb391977b1c14eab74))
+* error links reach hidden tabs, menus clear the next card, enlarged text fits a phone ([#207](https://github.com/TundraSoft/ui/issues/207)) ([bd434b7](https://github.com/TundraSoft/ui/commit/bd434b7ac68fd70c2947ab7a0a12cdd75efa27aa))
+
 ## [0.46.1](https://github.com/TundraSoft/ui/compare/v0.46.0...v0.46.1) (2027-01-02)
 
 
