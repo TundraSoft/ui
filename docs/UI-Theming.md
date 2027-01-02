@@ -192,6 +192,7 @@ scroll classes). A few a theme often reaches for:
   Hero paints its own wash and has no backdrop.
 - `--data-table-shadow` (default `none`): a shadow on the table frame, `var(--shadow-sm)` for the card look. A flush
   table and the phone cards layout draw none.
+- `--file-input-preview-ground` (default `--color-border-control`): what a `FileInput` image preview is shown on.
 - `--alert-edge-width` (default `--border-width-thick`): the alert's coloured side edge; `0` drops it.
 
 ---

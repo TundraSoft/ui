@@ -60,11 +60,14 @@
 .alert__field {
   display: flex;
   gap: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .alert__field-name {
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);
+  max-width: 60%;
+  overflow-wrap: break-word; /* the message gives way, not the name */
   opacity: 0.85;
 }
 
@@ -190,6 +193,7 @@ p.alert__text {
 
 .form-errors__link {
   display: inline-flex;
+  min-width: 0;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
   color: inherit;
@@ -198,6 +202,8 @@ p.alert__text {
 }
 
 .alert__field-name.form-errors__name {
+  min-width: 0;
+  max-width: 100%;
   font-family: inherit;
   font-size: inherit;
   font-weight: var(--font-weight-semibold);

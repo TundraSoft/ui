@@ -78,7 +78,9 @@ export type FileInputProps = {
   /** The field's height, `--control-height-<size>`. @default "md" */
   size?: FileInputSize;
   /**
-   * Show the picked image. The picture is an object URL (revoked when it
+   * Show the picked image: `image` whole, on `--file-input-preview-ground`
+   * (a mid tone by default, so dark and light logos both show), `avatar`
+   * cut to fill its disc. The picture is an object URL (revoked when it
    * is replaced or cleared), so a Content-Security-Policy must allow
    * `img-src blob:`.
    */

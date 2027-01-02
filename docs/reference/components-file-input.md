@@ -73,7 +73,7 @@ Every built-in piece of text. `{n}`, `{name}`, `{max}` and `{size}` are filled i
 | `requiredMessage` | `string` |  | `labels.required`, else the browser's text | Shown when `required` fails. |
 | `invalid` | `boolean` |  |  | Reported invalid by the server: a danger frame and `aria-invalid`. |
 | `size` | `FileInputSize` |  | `"md"` | The field's height, `--control-height-<size>`. |
-| `preview` | `FileInputPreview` |  |  | Show the picked image. The picture is an object URL (revoked when it is replaced or cleared), so a Content-Security-Policy must allow `img-src blob:`. |
+| `preview` | `FileInputPreview` |  |  | Show the picked image: `image` whole, on `--file-input-preview-ground` (a mid tone by default, so dark and light logos both show), `avatar` cut to fill its disc. The picture is an object URL (revoked when it is replaced or cleared), so a Content-Security-Policy must allow `img-src blob:`. |
 | `value` | `{ name: string; url?: string }` |  |  | The file the server already holds. Display only: a file input can never be pre-filled, so nothing is posted for it. `url` is its picture for a preview. With a value the field also carries the `<name>-remove` flag: Remove sets it to `1`, and the server deletes the stored file when it arrives with no new upload. Come from your own store, never from the submitted values. |
 | `maxSize` | `number` |  |  | The largest file accepted, in bytes. Checked in the page after a pick; the server checks again. |
 | `ariaLabel` | `string` |  |  | The accessible name when nothing visible names the field; wins over `labelledBy`. |

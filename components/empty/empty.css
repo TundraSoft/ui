@@ -29,6 +29,7 @@
 }
 
 .empty__title {
+  max-width: 100%;
   /* Rendered as a heading (headingLevel), it keeps the span's look. */
   font-family: inherit;
   line-height: inherit;
@@ -39,7 +40,7 @@
 }
 
 .empty__text {
-  max-width: 34ch;
+  max-width: min(34ch, 100%);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-base);
   color: var(--color-text-muted);
