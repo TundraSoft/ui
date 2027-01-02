@@ -428,7 +428,11 @@ async function priceStaysInItsCard() {
   }</div>`;
   for (const [width, size, most] of [[390, "200%", 80], [320, "200%", 80], [320, "100%", 40]] as const) {
     const p = await bare(table, { width });
-    await p.evaluate((s) => document.documentElement.style.fontSize = s, size);
+    await p.evaluate((s) => {
+      document.documentElement.style.fontSize = s;
+      // A wide face: how wide the digits are is the theme's choice.
+      document.documentElement.style.setProperty("--font-family-display", "Verdana, 'DejaVu Sans', sans-serif");
+    }, size);
     await pause();
     const at = await p.evaluate(() => {
       const price = document.querySelector(".pricing__price--live")!;

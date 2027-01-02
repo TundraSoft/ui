@@ -119,7 +119,7 @@
   font-family: var(--font-family-display);
   /* A price never breaks: with text enlarged on a phone it stops growing
      before it is wider than its card. */
-  font-size: min(var(--font-size-4xl), 16vw);
+  font-size: min(var(--font-size-4xl), 14vw);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-tighter);
   line-height: 1;
